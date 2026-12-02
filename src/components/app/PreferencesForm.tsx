@@ -8,10 +8,9 @@ import { AlertModal, ConfirmModal } from "@/components/ui/Modal";
 import type { ReapplyInitial } from "@/domain/member-profile-form";
 
 /**
- * 내 정보의 선호 조건 수정(가입 화면의 선호 조건과 같은 입력). 저장하면 이미 고른 중요 조건은 비워져서,
- * 승인된 회원은 홈에서 다시 골라야 한다.
+ * 내 정보의 선호 조건 수정(가입 화면의 선호 조건과 같은 입력). 이미 고른 중요 조건은 그대로 둔다.
  */
-export function PreferencesForm({ initial, active }: { initial: ReapplyInitial; active: boolean }) {
+export function PreferencesForm({ initial }: { initial: ReapplyInitial }) {
   const router                      = useRouter();
   const state                       = usePreferenceState(initial);
   const [errors, setErrors]         = useState<Record<string, string>>({});
@@ -57,10 +56,9 @@ export function PreferencesForm({ initial, active }: { initial: ReapplyInitial; 
         open={done}
         icon="💗"
         title="선호 조건을 저장했어요"
-        message={active ? "중요하게 보는 조건은 홈에서 다시 골라 주세요." : undefined}
         onClose={() => {
           setDone(false);
-          router.replace(active ? "/home" : "/me");
+          router.replace("/me");
           router.refresh();
         }}
       />
@@ -68,7 +66,6 @@ export function PreferencesForm({ initial, active }: { initial: ReapplyInitial; 
         open={formData !== null}
         icon="💗"
         title="선호 조건을 저장할까요?"
-        message={active ? "저장하면 이미 고른 중요 조건은 다시 골라야 해요." : undefined}
         confirmText={busy ? "저장 중…" : "저장"}
         busy={busy}
         onConfirm={() => formData && void save(formData)}

@@ -6,6 +6,7 @@ import { resizeImage } from "@/lib/resize-image";
 export interface PickedPhoto {
   blob: Blob;
   url:  string;
+  id?:  number; // 이미 저장된 사진이면 그 id. 없으면 방금 고른 새 사진
 }
 
 /**

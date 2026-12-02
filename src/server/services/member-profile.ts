@@ -1,44 +1,68 @@
 import "server-only";
 import { LIMITS, PHOTO_KIND } from "@/domain/member-options";
 import { hashPassword, verifyPassword } from "@/server/password";
-import { findPasswordHash, replaceMemberPhotos, updatePasswordHash } from "@/server/repositories/member";
+import { applyPhotoPlans, findPasswordHash, updatePasswordHash } from "@/server/repositories/member";
 import { storePhotos } from "@/server/services/auth";
 import { deletePhotos } from "@/server/storage/photo-storage";
 
 export type EditResult = { ok: true } | { ok: false; message: string; status: number };
 
-/** 프로필 사진 수정: 새 사진을 먼저 저장하고, DB 를 한 번에 바꾼 뒤 예전 파일을 지운다. 실패하면 새 파일을 지운다. */
-export async function changePhotos(memberId: number, phone: string, face: File[], style: File[]): Promise<EditResult> {
-  if (face.length !== LIMITS.FACE_PHOTO_COUNT) {
+/** 한 종류의 사진 요청. layout 은 최종 순서(숫자=그대로 둘 기존 사진 id, null=새로 올린 사진), files 는 새로 올린 파일(layout 의 null 순서대로). */
+export interface PhotoChange {
+  layout: (number | null)[];
+  files:  File[];
+}
+
+/**
+ * 프로필 사진 수정: 바뀐 사진만 반영한다. 새 사진은 먼저 저장하고, DB 를 한 번에 바꾼 뒤 빠진 사진의 파일만 지운다.
+ * 그대로 둔 사진은 파일도 기록도 건드리지 않는다. 실패하면 새로 저장한 파일을 지운다.
+ */
+export async function changePhotos(memberId: number, phone: string, face: PhotoChange, style: PhotoChange): Promise<EditResult> {
+  if (face.layout.length !== LIMITS.FACE_PHOTO_COUNT) {
     return { ok: false, message: `얼굴이 나오는 사진 ${LIMITS.FACE_PHOTO_COUNT}장이 필요합니다.`, status: 400 };
   }
 
-  if (style.length < LIMITS.STYLE_PHOTO_MIN || style.length > LIMITS.STYLE_PHOTO_MAX) {
+  if (style.layout.length < LIMITS.STYLE_PHOTO_MIN || style.layout.length > LIMITS.STYLE_PHOTO_MAX) {
     return { ok: false, message: `스타일 사진은 ${LIMITS.STYLE_PHOTO_MIN}~${LIMITS.STYLE_PHOTO_MAX}장이 필요합니다.`, status: 400 };
   }
 
-  if ([...face, ...style].some((f) => f.size > LIMITS.PHOTO_MAX_BYTES)) {
+  if ([...face.files, ...style.files].some((f) => f.size > LIMITS.PHOTO_MAX_BYTES)) {
     return { ok: false, message: "사진은 한 장당 5MB 이하여야 합니다.", status: 400 };
   }
 
+  const badLayout = [face, style].some((c) => c.layout.filter((id) => id === null).length !== c.files.length);
+  if (badLayout) {
+    return { ok: false, message: "잘못된 요청입니다.", status: 400 };
+  }
+
   const stored = await storePhotos(phone, [
-    { kind: PHOTO_KIND.FACE,  files: face },
-    { kind: PHOTO_KIND.STYLE, files: style },
+    { kind: PHOTO_KIND.FACE,  files: face.files },
+    { kind: PHOTO_KIND.STYLE, files: style.files },
   ]);
   if (!stored.ok) {
     return stored;
   }
 
-  let oldKeys: string[];
+  const added = (kind: string) => stored.saved.filter((p) => p.kind === kind);
+  let removed: Awaited<ReturnType<typeof applyPhotoPlans>>;
 
   try {
-    oldKeys = await replaceMemberPhotos(memberId, stored.saved);
+    removed = await applyPhotoPlans(memberId, [
+      { kind: PHOTO_KIND.FACE,  layout: face.layout,  added: added(PHOTO_KIND.FACE) },
+      { kind: PHOTO_KIND.STYLE, layout: style.layout, added: added(PHOTO_KIND.STYLE) },
+    ]);
   } catch (error) {
     await deletePhotos(stored.saved.map((p) => p.fileKey));
     throw error;
   }
 
-  await deletePhotos(oldKeys).catch((error) => console.error("예전 사진 파일 삭제 실패", error));
+  if (removed === "invalid") {
+    await deletePhotos(stored.saved.map((p) => p.fileKey));
+
+    return { ok: false, message: "잘못된 요청입니다.", status: 400 };
+  }
+
+  await deletePhotos(removed).catch((error) => console.error("예전 사진 파일 삭제 실패", error));
 
   return { ok: true };
 }

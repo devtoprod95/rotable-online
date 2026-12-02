@@ -1,14 +1,26 @@
 import { MEMBER_STATUS } from "@/domain/member-options";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardMember } from "@/lib/member-api";
-import { changePhotos } from "@/server/services/member-profile";
+import { changePhotos, type PhotoChange } from "@/server/services/member-profile";
 
 /** 사진 6장(2 + 최대 4) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
 const MAX_BODY_BYTES = 35 * 1024 * 1024;
 
 const files = (form: FormData, key: string): File[] => form.getAll(key).filter((v): v is File => v instanceof File && v.size > 0);
 
-/** 내 정보에서 프로필 사진 수정. 얼굴 사진·스타일 사진을 새 목록(순서 포함)으로 통째로 바꾼다. */
+/** `${kind}Layout`(JSON 배열: 기존 사진 id 또는 null)과 `${kind}Photos`(새 파일)를 읽는다. 형식이 틀리면 null. */
+function parseChange(form: FormData, kind: "face" | "style"): PhotoChange | null {
+  try {
+    const layout: unknown = JSON.parse(String(form.get(`${kind}Layout`) ?? ""));
+    const valid           = Array.isArray(layout) && layout.every((id) => id === null || Number.isInteger(id));
+
+    return valid ? { layout: layout as (number | null)[], files: files(form, `${kind}Photos`) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 내 정보에서 프로필 사진 수정. 얼굴·스타일 각각 최종 순서(`faceLayout`·`styleLayout`: 기존 사진 id 또는 null 의 JSON 배열)와 새로 올린 파일만 받는다. */
 export async function PUT(request: Request) {
   const member = await guardMember([MEMBER_STATUS.PENDING, MEMBER_STATUS.ACTIVE]);
   if (member instanceof Response) {
@@ -24,8 +36,14 @@ export async function PUT(request: Request) {
     return apiFail("잘못된 요청입니다.");
   }
 
+  const face  = parseChange(form, "face");
+  const style = parseChange(form, "style");
+  if (face === null || style === null) {
+    return apiFail("잘못된 요청입니다.");
+  }
+
   try {
-    const result = await changePhotos(member.id, member.phone, files(form, "facePhotos"), files(form, "stylePhotos"));
+    const result = await changePhotos(member.id, member.phone, face, style);
 
     return result.ok ? apiSuccess(null, "사진을 저장했어요.") : apiFail(result.message, result.status);
   } catch (error) {

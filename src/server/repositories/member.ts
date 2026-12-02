@@ -1,10 +1,10 @@
 import "server-only";
 import { connection } from "next/server";
-import type { Gender, MemberStatus, PhotoKind } from "@/domain/member-options";
+import { PREF_PICK_LIMIT, type Gender, type MemberStatus, type PhotoKind } from "@/domain/member-options";
 import { CONSENT_VERSION } from "@/domain/consents";
 import type { MemberProfile, Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
-import { isUniqueViolation, prisma } from "@/server/prisma";
+import { getSchema, isUniqueViolation, prisma } from "@/server/prisma";
 import type { MemberEditInput } from "@/server/validators/member-edit";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
 import type { ParsedPreferences, ReapplyInput, SignupInput } from "@/server/validators/signup";
@@ -83,8 +83,11 @@ export async function recordLoginSuccess(id: number): Promise<void> {
   });
 }
 
+/** 프로필·선호 조건 입력(사진 파일 제외). */
+export type ProfileInput = Omit<ReapplyInput, "facePhotos" | "stylePhotos" | "idPhotos" | "jobPhotos">;
+
 /** 프로필·선호 조건 컬럼 값. 가입(create)과 승인 거절 뒤 재등록(update)이 같은 매핑을 쓴다. */
-function profileData(input: ReapplyInput) {
+function profileData(input: ProfileInput) {
   return {
     name:           input.name,
     gender:         input.gender,
@@ -147,6 +150,42 @@ export async function createMember(
     });
 
     return { id: Number(account.id) };
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return "duplicate_phone";
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * 로컬 개발용 더미 회원 한 명을 원하는 상태로 만든다(사진 없음). 번호가 이미 있으면 "duplicate_phone".
+ * 상태별로 승인·거절 기록 컬럼도 실제 승인·거절 때와 같게 채운다. 운영에서는 호출하지 않는다(API 가 막는다).
+ */
+export async function insertDummyMember(
+  phone:        string,
+  passwordHash: string,
+  status:       MemberStatus,
+  profile:      ProfileInput,
+): Promise<"ok" | "duplicate_phone"> {
+  const now = new Date();
+
+  try {
+    await prisma.memberAccount.create({
+      data: {
+        phone,
+        passwordHash,
+        status,
+        prefPickLimit: status === "active" ? PREF_PICK_LIMIT.DEFAULT : undefined,
+        approvedAt:    status === "active" || status === "suspended" ? now : undefined,
+        rejectReason:  status === "rejected" ? "더미 데이터: 얼굴이 잘 보이는 사진으로 다시 올려 주세요." : undefined,
+        rejectedAt:    status === "rejected" ? now : undefined,
+        profile:       { create: profileData(profile) },
+      },
+    });
+
+    return "ok";
   } catch (error) {
     if (isUniqueViolation(error)) {
       return "duplicate_phone";
@@ -470,7 +509,7 @@ const PREF_COLUMNS = {
 
 /**
  * 회원이 내 정보에서 선호 조건을 고친다. "제한 없음"으로 바꾼 항목은 DB 기본값(DEFAULT)으로 되돌린다(기본값 원본은 DB 한 곳).
- * 선호 조건이 바뀌면 이미 고른 중요 조건이 맞지 않을 수 있어 선택은 비우고, 회원이 다시 고르게 한다.
+ * 이미 고른 중요 조건(member_pref_picks)은 항목 키만 저장하므로 선호 조건을 바꿔도 그대로 둔다.
  */
 export async function updateMemberPreferences(memberId: number, prefs: ParsedPreferences): Promise<void> {
   const data: Prisma.MemberProfileUpdateInput = {};
@@ -487,24 +526,68 @@ export async function updateMemberPreferences(memberId: number, prefs: ParsedPre
   await prisma.$transaction(async (tx) => {
     await tx.memberProfile.update({ where: { memberId }, data });
 
+    // Raw SQL 은 어댑터의 schema 옵션(search_path)이 적용되지 않으므로 스키마 이름을 직접 붙인다. (getSchema 는 식별자 형식을 검증한다)
+    const table = `"${getSchema()}".member_profiles`;
     for (const column of reset) {
       // column 은 위 PREF_COLUMNS 의 고정 이름만 들어온다.
-      await tx.$executeRawUnsafe(`UPDATE member_profiles SET ${column} = DEFAULT WHERE member_id = $1`, BigInt(memberId));
+      await tx.$executeRawUnsafe(`UPDATE ${table} SET ${column} = DEFAULT WHERE member_id = $1`, BigInt(memberId));
     }
-
-    await tx.memberPrefPick.deleteMany({ where: { memberId } });
   });
 }
 
-/** 프로필 사진(얼굴·스타일)을 통째로 바꾼다(기록). 신분증·직업 증명은 그대로 둔다. 지운 사진의 파일 키를 돌려주면 호출한 쪽이 저장소에서 파일을 지운다. */
-export async function replaceMemberPhotos(memberId: number, photos: PhotoToSave[]): Promise<string[]> {
-  return prisma.$transaction(async (tx) => {
-    const where = { memberId, kind: { in: ["face", "style"] } };
-    const old   = await tx.memberPhoto.findMany({ where, select: { fileKey: true } });
-    await tx.memberPhoto.deleteMany({ where });
-    await tx.memberPhoto.createMany({ data: photos.map((photo) => ({ memberId, ...photo })) });
+/** 프로필 사진 한 종류의 새 구성. layout 은 최종 순서이고, 숫자는 그대로 두는 기존 사진 id, null 은 새로 올린 사진(added 에 올린 순서대로)이다. */
+export interface PhotoPlan {
+  kind:   PhotoKind;
+  layout: (number | null)[];
+  added:  PhotoToSave[];
+}
 
-    return old.map((o) => o.fileKey);
+/**
+ * 프로필 사진을 바뀐 것만 반영한다. 빠진 사진은 지우고, 새 사진은 추가하고, 남은 사진은 순서가 달라진 것만 sort_order 를 바꾼다.
+ * (member_id, kind, sort_order) 가 유일해서, 순서가 바뀌는 사진은 먼저 음수로 비켜 둔 뒤 새 사진을 넣고 최종 순서로 옮긴다.
+ * 지운 사진의 파일 키를 돌려주면 호출한 쪽이 저장소에서 파일을 지운다. 내 사진이 아닌 id 가 섞여 있으면 "invalid".
+ */
+export async function applyPhotoPlans(memberId: number, plans: PhotoPlan[]): Promise<string[] | "invalid"> {
+  return prisma.$transaction(async (tx) => {
+    const removedKeys: string[] = [];
+
+    for (const plan of plans) {
+      const existing = await tx.memberPhoto.findMany({ where: { memberId, kind: plan.kind } });
+      const kept     = plan.layout.filter((id): id is number => id !== null);
+      const valid    = new Set(kept).size === kept.length
+        && kept.every((id) => existing.some((e) => Number(e.id) === id))
+        && plan.layout.length - kept.length === plan.added.length;
+      if (!valid) {
+        return "invalid" as const;
+      }
+
+      const removed = existing.filter((e) => !kept.includes(Number(e.id)));
+      await tx.memberPhoto.deleteMany({ where: { id: { in: removed.map((e) => e.id) } } });
+      removedKeys.push(...removed.map((e) => e.fileKey));
+
+      // 순서가 달라진 기존 사진만 옮긴다.
+      const moves = plan.layout.flatMap((id, index) => {
+        const row = id === null ? undefined : existing.find((e) => Number(e.id) === id);
+
+        return row && row.sortOrder !== index + 1 ? [{ id: row.id, sortOrder: index + 1 }] : [];
+      });
+      for (const move of moves) {
+        await tx.memberPhoto.update({ where: { id: move.id }, data: { sortOrder: -move.sortOrder } });
+      }
+
+      let next = 0;
+      for (const [index, id] of plan.layout.entries()) {
+        if (id === null) {
+          await tx.memberPhoto.create({ data: { memberId, ...plan.added[next++], sortOrder: index + 1 } });
+        }
+      }
+
+      for (const move of moves) {
+        await tx.memberPhoto.update({ where: { id: move.id }, data: { sortOrder: move.sortOrder } });
+      }
+    }
+
+    return removedKeys;
   });
 }
 

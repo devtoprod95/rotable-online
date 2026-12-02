@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
 import { ClickableRow } from "@/components/admin/ClickableRow";
+import { DummyMembersCard } from "@/components/admin/DummyMembersCard";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { SearchForm } from "@/components/admin/SearchForm";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
@@ -60,6 +61,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
 
   return (
     <div className="d-flex flex-column gap-3">
+      {process.env.NODE_ENV !== "production" ? <DummyMembersCard /> : null}
       <div className="card">
         <div className="card-header">
           <h3 className="card-title">

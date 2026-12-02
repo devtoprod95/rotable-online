@@ -4,7 +4,7 @@ import { guardMember } from "@/lib/member-api";
 import { updateMemberPreferences } from "@/server/repositories/member";
 import { validatePreferenceEdit } from "@/server/validators/signup";
 
-/** 내 정보에서 선호 조건 수정(가입 폼의 선호 조건과 같은 항목). 고르면 이미 고른 중요 조건은 비워져 다시 골라야 한다. */
+/** 내 정보에서 선호 조건 수정(가입 폼의 선호 조건과 같은 항목). 이미 고른 중요 조건은 그대로 둔다. */
 export async function PUT(request: Request) {
   const member = await guardMember([MEMBER_STATUS.PENDING, MEMBER_STATUS.ACTIVE]);
   if (member instanceof Response) {

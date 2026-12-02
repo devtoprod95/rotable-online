@@ -33,8 +33,11 @@ export function PhotosForm({ initialIds }: { initialIds: { face: number[]; style
     setBusy(true);
 
     const form = new FormData();
-    photos.face.forEach((p, i) => form.append("facePhotos", p.blob, `face-${i + 1}.jpg`));
-    photos.style.forEach((p, i) => form.append("stylePhotos", p.blob, `style-${i + 1}.jpg`));
+    // 기존 사진은 id 만 보내고(layout), 새로 고른 사진만 파일로 올린다. 그대로 둔 사진은 서버에서 건드리지 않는다.
+    form.append("faceLayout", JSON.stringify(photos.face.map((p) => p.id ?? null)));
+    form.append("styleLayout", JSON.stringify(photos.style.map((p) => p.id ?? null)));
+    photos.face.filter((p) => p.id === undefined).forEach((p, i) => form.append("facePhotos", p.blob, `face-${i + 1}.jpg`));
+    photos.style.filter((p) => p.id === undefined).forEach((p, i) => form.append("stylePhotos", p.blob, `style-${i + 1}.jpg`));
 
     try {
       const res  = await fetch("/api/member/photos", { method: "PUT", body: form });
@@ -73,7 +76,7 @@ export function PhotosForm({ initialIds }: { initialIds: { face: number[]; style
         open={confirm}
         icon="📸"
         title="사진을 저장할까요?"
-        message="기존 사진은 지금 목록의 사진으로 바뀌어요."
+        message="바뀐 사진만 반영돼요."
         confirmText={busy ? "저장 중…" : "저장"}
         busy={busy}
         onConfirm={save}

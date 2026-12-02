@@ -39,5 +39,5 @@ async function Body() {
   // getCurrentMember()(요청이 들어온 뒤)를 기다린 다음이라 날짜를 써도 된다.
   const initial = toReapplyInitial(profile, new Date().getFullYear(), LIMITS.PREF_AGE_MIN, LIMITS.PREF_AGE_MAX);
 
-  return <PreferencesForm initial={initial} active={member.status === MEMBER_STATUS.ACTIVE} />;
+  return <PreferencesForm initial={initial} />;
 }

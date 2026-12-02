@@ -39,7 +39,7 @@ export function usePhotoLists(initialIds?: InitialPhotoIds) {
 
       const blob = await res.blob();
 
-      return { blob, url: URL.createObjectURL(blob) };
+      return { blob, url: URL.createObjectURL(blob), id };
     };
 
     (async () => {
