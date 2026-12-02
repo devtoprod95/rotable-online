@@ -48,7 +48,7 @@ async function PicksBody() {
     <>
       <section className="card-soft rounded-3xl bg-white p-5">
         <p className="text-sm leading-relaxed text-zinc-600">
-          내가 정한 선호 조건 중에서 가장 중요하게 보는 조건을 <b className="text-brand-600">{state.required}개</b> 골라 주세요. 운영진이 정한 개수는 {state.limit}개예요.
+          내가 정한 선호 조건 중에서 가장 중요하게 보는 조건을 <b className="text-brand-600">{state.required}개</b> 골라 주세요.
           {state.items.length < state.limit ? ` 정해 둔 조건이 ${state.items.length}개라서 모두 고르면 돼요.` : ""}
         </p>
       </section>

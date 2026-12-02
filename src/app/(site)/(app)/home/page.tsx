@@ -113,7 +113,7 @@ async function MemberStatus() {
         <section className="card-soft rounded-3xl bg-white p-5">
           <h2 className="text-base font-bold text-zinc-900">중요하게 보는 선호 조건을 골라 주세요</h2>
           <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
-            내가 정한 선호 조건 중에서 가장 중요한 {pick.required}개를 골라 주세요. 운영진이 정한 개수는 {pick.limit}개예요. 고르면 소개가 시작돼요.
+            내가 정한 선호 조건 중에서 가장 중요한 {pick.required}개를 골라 주세요. 고르면 소개가 시작돼요.
           </p>
           <Link href="/picks" className={primaryButtonClass + " block text-center"}>
             선호 조건 고르기
