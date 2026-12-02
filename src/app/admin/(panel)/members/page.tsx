@@ -6,6 +6,7 @@ import { ClickableRow } from "@/components/admin/ClickableRow";
 import { DummyMembersCard } from "@/components/admin/DummyMembersCard";
 import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
 import { MemberIntroductionButton } from "@/components/admin/MemberIntroductionButton";
+import { MemberPhotoPreview } from "@/components/admin/MemberPhotoPreview";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { SearchForm } from "@/components/admin/SearchForm";
 import { SortSelect } from "@/components/admin/SortSelect";
@@ -157,12 +158,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                 <ClickableRow key={m.id} href={`/admin/members/${m.id}`}>
                   <td>
                     <div className="d-flex align-items-center gap-2">
-                      <span
-                        className="avatar"
-                        style={m.facePhotoId ? { backgroundImage: `url(/api/photos/${m.facePhotoId})` } : undefined}
-                      >
-                        {m.facePhotoId ? null : m.name.slice(0, 1)}
-                      </span>
+                      <MemberPhotoPreview name={m.name} photos={m.photos} />
                       <span className="fw-bold">{m.name}</span>
                     </div>
                   </td>
@@ -192,10 +188,8 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
           {members.map((m) => (
             <div key={m.id} className="list-group-item">
               <div className="d-flex align-items-center gap-3">
+                <MemberPhotoPreview name={m.name} photos={m.photos} />
                 <Link href={`/admin/members/${m.id}`} className="d-flex align-items-center gap-3 flex-fill text-reset text-decoration-none" style={{ minWidth: 0 }}>
-                  <span className="avatar avatar-md" style={m.facePhotoId ? { backgroundImage: `url(/api/photos/${m.facePhotoId})` } : undefined}>
-                    {m.facePhotoId ? null : m.name.slice(0, 1)}
-                  </span>
                   <div className="flex-fill" style={{ minWidth: 0 }}>
                     <div className="d-flex align-items-center gap-2">
                       <span className="fw-bold text-reset text-truncate">{m.name}</span>

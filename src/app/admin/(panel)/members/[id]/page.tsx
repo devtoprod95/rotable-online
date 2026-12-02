@@ -84,6 +84,8 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
   const idCards   = member.photos.filter((ph) => ph.kind === PHOTO_KIND.ID);
   const jobProofs = member.photos.filter((ph) => ph.kind === PHOTO_KIND.JOB);
 
+  const quota = member.status === MEMBER_STATUS.ACTIVE ? await getQuota(member.id) : null;
+
   return (
     <div className="d-flex flex-column gap-3">
       <Section title={`${member.name} (#${member.id})`} icon="user">
@@ -123,12 +125,12 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         </Section>
       ) : null}
 
-      {member.status === MEMBER_STATUS.ACTIVE ? (
+      {quota !== null ? (
         <IntroductionManager
           memberId={member.id}
-          quota={await getQuota(member.id)}
+          quota={quota}
           introductions={await listIntroductionsForAdmin(member.id)}
-          candidates={canAccess(admin, ADMIN_PAGE.INTRODUCE) ? await listIntroCandidates(member.id, p.gender as Gender) : []}
+          candidateList={canAccess(admin, ADMIN_PAGE.INTRODUCE) ? await listIntroCandidates(member.id, p.gender as Gender, quota.remaining) : { candidates: [], recommendedIds: [] }}
           adjustments={await listQuotaAdjustments(member.id)}
           year={new Date().getFullYear()}
           canIntroduce={canAccess(admin, ADMIN_PAGE.INTRODUCE)}

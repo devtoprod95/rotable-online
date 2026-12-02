@@ -59,7 +59,7 @@ export function SearchForm({
     }
 
     const query = params.toString();
-    startTransition(() => router.push(query === "" ? action : `${action}?${query}`));
+    startTransition(() => router.push(query === "" ? action : `${action}?${query}`, { scroll: false })); // 조건을 바꿔도 보던 위치를 유지한다
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

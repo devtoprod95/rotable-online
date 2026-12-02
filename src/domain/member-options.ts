@@ -143,6 +143,14 @@ export const PHOTO_KIND = {
 
 export type PhotoKind = (typeof PHOTO_KIND)[keyof typeof PHOTO_KIND];
 
+/** 사진 종류의 화면 표시 이름. */
+export const PHOTO_KIND_LABEL: Record<PhotoKind, string> = {
+  [PHOTO_KIND.FACE]:  "얼굴 사진",
+  [PHOTO_KIND.STYLE]: "스타일 사진",
+  [PHOTO_KIND.ID]:    "신분증",
+  [PHOTO_KIND.JOB]:   "직업 증명",
+};
+
 export const LIMITS = {
   ADULT_AGE:         19,      // 가입 가능 최소 나이(연 나이 기준)
   MIN_BIRTH_YEAR:    1950,

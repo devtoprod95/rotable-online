@@ -172,7 +172,7 @@ export interface DummyActiveData {
 }
 
 /**
- * 로컬 개발용 더미 회원 한 명을 원하는 상태로 만든다(사진 없음). 번호가 이미 있으면 "duplicate_phone".
+ * 로컬 개발용 더미 회원 한 명을 원하는 상태로 만든다(사진은 있으면 함께 저장). 번호가 이미 있으면 "duplicate_phone".
  * 상태별로 승인·거절 기록 컬럼도 실제 승인·거절 때와 같게 채운다. 운영에서는 호출하지 않는다(API 가 막는다).
  * 승인 완료(active)는 active 인자로 받은 이용권 주문(결제 완료)과 선호 선택까지 한 번에 만들어, 가입부터 선호 선택까지 마친 회원과 같은 상태가 된다.
  */
@@ -182,6 +182,7 @@ export async function insertDummyMember(
   status:       MemberStatus,
   profile:      ProfileInput,
   active:       DummyActiveData | null,
+  photos:       PhotoToSave[],
 ): Promise<"ok" | "duplicate_phone"> {
   const now = new Date();
 
@@ -196,6 +197,7 @@ export async function insertDummyMember(
         rejectReason:  status === "rejected" ? "더미 데이터: 얼굴이 잘 보이는 사진으로 다시 올려 주세요." : undefined,
         rejectedAt:    status === "rejected" ? now : undefined,
         profile:       { create: profileData(profile) },
+        photos:        { create: photos },
         ...(active === null
           ? {}
           : {
@@ -331,13 +333,13 @@ export interface AdminMemberSummary {
   prefPickLimit: number;
   createdAt:     Date;
   lastLoginAt:   Date | null;
-  facePhotoId:   number | null;
+  photos:        { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서. 목록은 첫 사진만 미리 보여 주고 누르면 모두 보여 준다
   reapplied:     boolean; // 승인 거절 뒤 재승인을 요청한 심사 대기 회원
 }
 
 const ADMIN_MEMBER_INCLUDE = {
   profile: true,
-  photos:  { where: { kind: "face" }, orderBy: { sortOrder: "asc" }, take: 1 },
+  photos:  { where: { kind: { in: ["face", "style"] } }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] },
 } as const;
 
 /** 회원 목록 정렬 (기본 newest). login 은 마지막 로그인이 최근인 순(로그인한 적 없는 회원은 맨 뒤). */
@@ -411,7 +413,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           prefPickLimit: row.prefPickLimit,
           createdAt:     row.createdAt,
           lastLoginAt:   row.lastLoginAt,
-          facePhotoId:   row.photos[0] ? Number(row.photos[0].id) : null,
+          photos:        row.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
           reapplied:     row.reappliedAt !== null,
         }]
       : [],
@@ -426,7 +428,7 @@ export interface AdminMemberDetail extends AdminMemberSummary {
   reappliedAt:    Date | null;
   prefPicks:      string[]; // 회원이 고른 중요 선호 조건 키(src/domain/pref-items.ts)
   profile:        MemberProfile;
-  photos:  { id: number; kind: PhotoKind }[];
+  // photos 는 상세에서는 신분증·직업 증명까지 모든 종류의 사진이다.
 }
 
 export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail | null> {
@@ -437,8 +439,6 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
   if (row === null || row.profile === null) {
     return null;
   }
-
-  const face = row.photos.find((p) => p.kind === "face");
 
   return {
     id:            Number(row.id),
@@ -451,7 +451,6 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
     prefPickLimit: row.prefPickLimit,
     createdAt:     row.createdAt,
     lastLoginAt:   row.lastLoginAt,
-    facePhotoId:   face ? Number(face.id) : null,
     reapplied:     row.reappliedAt !== null,
     rejectReason:  row.rejectReason,
     reapplyMessage: row.reapplyMessage,

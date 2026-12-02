@@ -1,5 +1,7 @@
 import "server-only";
-import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender } from "@/domain/member-options";
+import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind } from "@/domain/member-options";
+import { recommendCount, unmetPicks } from "@/domain/introduction-rules";
+import { PREF_ITEMS } from "@/domain/pref-items";
 import { INTRO_RESPONSE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type OrderStatus } from "@/domain/payment";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/server/prisma";
@@ -206,12 +208,20 @@ export interface AdminIntroduction {
 }
 
 export interface IntroCandidate {
-  id:        number;
-  name:      string;
-  birthYear: number;
-  height:    number;
-  region:    string;
-  job:       string;
+  id:           number;
+  name:         string;
+  birthYear:    number;
+  height:       number;
+  region:       string;
+  job:          string;
+  photos:       { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서
+  okCount:      number;   // 인기 점수: 이 사람이 소개받아 OK 를 받은 횟수(match_introductions 에서 센다. 따로 저장하지 않는다)
+  unmet:        string[]; // 받는 회원이 고른 중요 조건 중 이 사람이 충족하지 못한 항목 이름. 비어 있으면 모두 충족
+}
+
+export interface IntroCandidateList {
+  candidates:     IntroCandidate[];
+  recommendedIds: number[]; // 시스템 추천: 중요 조건을 모두 충족한 후보를 인기순으로 recommendCount(남은 소개 수)명
 }
 
 /** 회원에게 소개한 목록(최근순). */
@@ -233,55 +243,99 @@ export async function listIntroductionsForAdmin(memberId: number): Promise<Admin
   }));
 }
 
-/** 소개할 수 있는 후보: 승인된 이성 회원 중 아직 소개하지 않은 분. 최근순으로 limit 명. */
-export async function listIntroCandidates(memberId: number, gender: Gender, limit = 30): Promise<IntroCandidate[]> {
-  const rows = await prisma.memberAccount.findMany({
+/**
+ * 소개할 수 있는 후보: 승인된 이성 회원 중 아직 소개하지 않은 분(한 번 소개한 분은 다시 나오지 않는다).
+ * 정렬: 회원이 고른 중요 조건을 모두 충족한 분 먼저, 그 안에서 인기(받은 OK 수) 많은 순, 같으면 최근 가입순. 최대 limit 명.
+ * 추천은 중요 조건을 모두 충족한 분만 대상이고, 회원이 중요 조건을 아직 고르지 않았으면 추천하지 않는다.
+ * 운영진은 조건을 못 맞춘 분도 직접 고를 수 있지만 unmet 으로 이유를 보여 준다.
+ */
+export async function listIntroCandidates(memberId: number, gender: Gender, remaining: number, limit = 100): Promise<IntroCandidateList> {
+  const seeker = await prisma.memberAccount.findUnique({ where: { id: memberId }, include: { profile: true, prefPicks: true } });
+  if (seeker?.profile == null) {
+    return { candidates: [], recommendedIds: [] };
+  }
+
+  const picks = seeker.prefPicks.map((p) => p.prefKey);
+  const rows  = await prisma.memberAccount.findMany({
     where: {
       id:           { not: memberId },
       status:       MEMBER_STATUS.ACTIVE,
       profile:      { is: { gender: gender === "M" ? "F" : "M" } },
       introducedTo: { none: { memberId } },
     },
-    include: { profile: true },
-    orderBy: { id: "desc" },
-    take:    limit,
+    include: { profile: true, photos: { where: { kind: { in: [PHOTO_KIND.FACE, PHOTO_KIND.STYLE] } }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] } },
   });
 
-  return rows.flatMap((r) =>
-    r.profile
-      ? [{ id: Number(r.id), name: r.profile.name, birthYear: r.profile.birthYear, height: r.profile.height, region: r.profile.region, job: r.profile.job }]
-      : [],
-  );
+  const oks = await prisma.matchIntroduction.groupBy({
+    by:     ["targetId"],
+    where:  { targetId: { in: rows.map((r) => r.id) }, response: INTRO_RESPONSE.OK },
+    _count: { _all: true },
+  });
+  const okByTarget = new Map(oks.map((o) => [Number(o.targetId), o._count._all]));
+
+  const all = rows.flatMap((r) => {
+    if (r.profile === null) {
+      return [];
+    }
+
+    const unmet = unmetPicks(picks, seeker.profile!, r.profile).map((key) => PREF_ITEMS.find((item) => item.key === key)!.label);
+
+    return [{
+      id:           Number(r.id),
+      name:         r.profile.name,
+      birthYear:    r.profile.birthYear,
+      height:       r.profile.height,
+      region:       r.profile.region,
+      job:          r.profile.job,
+      photos:       r.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
+      okCount:      okByTarget.get(Number(r.id)) ?? 0,
+      unmet,
+    }];
+  });
+
+  all.sort((a, b) => Number(a.unmet.length > 0) - Number(b.unmet.length > 0) || b.okCount - a.okCount || b.id - a.id);
+
+  const candidates     = all.slice(0, limit);
+  const recommendedIds = picks.length === 0 ? [] : candidates.filter((c) => c.unmet.length === 0).slice(0, recommendCount(remaining)).map((c) => c.id);
+
+  return { candidates, recommendedIds };
 }
 
 export type CreateIntroResult = "ok" | "no_quota" | "invalid" | "duplicate";
 
 /**
- * 운영진이 회원에게 상대를 소개한다. 이용권의 남은 소개 수가 있어야 하고, 둘 다 승인된 이성 회원이어야 하며, 같은 상대를 두 번 소개하지 않는다.
+ * 운영진이 회원에게 상대 여러 명을 한 번에 소개한다. 이용권의 남은 소개 수가 상대 수 이상이어야 하고,
+ * 둘 다 승인된 이성 회원이어야 하며, 같은 상대를 두 번 소개하지 않는다. 하나라도 어긋나면 아무도 소개하지 않는다.
  * 소개 수 확인과 생성을 한 트랜잭션에서 한다.
  */
-export async function createIntroduction(memberId: number, targetId: number): Promise<CreateIntroResult> {
+export async function createIntroductions(memberId: number, targetIds: number[]): Promise<CreateIntroResult> {
+  const ids = [...new Set(targetIds)];
+  if (ids.length === 0) {
+    return "invalid";
+  }
+
   return prisma.$transaction(async (tx) => {
-    const [member, target] = await Promise.all([
+    const [member, targets] = await Promise.all([
       tx.memberAccount.findUnique({ where: { id: memberId }, include: { profile: true } }),
-      tx.memberAccount.findUnique({ where: { id: targetId }, include: { profile: true } }),
+      tx.memberAccount.findMany({ where: { id: { in: ids } }, include: { profile: true } }),
     ]);
-    const valid = memberId !== targetId
-      && member?.status === MEMBER_STATUS.ACTIVE && target?.status === MEMBER_STATUS.ACTIVE
-      && member.profile !== null && target.profile !== null && member.profile.gender !== target.profile.gender;
+    const valid = !ids.includes(memberId)
+      && member?.status === MEMBER_STATUS.ACTIVE && member.profile !== null
+      && targets.length === ids.length
+      && targets.every((t) => t.status === MEMBER_STATUS.ACTIVE && t.profile !== null && t.profile.gender !== member.profile!.gender);
     if (!valid) {
       return "invalid" as const;
     }
 
-    if ((await tx.matchIntroduction.count({ where: { memberId, targetId } })) > 0) {
+    if ((await tx.matchIntroduction.count({ where: { memberId, targetId: { in: ids } } })) > 0) {
       return "duplicate" as const;
     }
 
-    if ((await computeQuota(tx, memberId)).remaining < 1) {
+    if ((await computeQuota(tx, memberId)).remaining < ids.length) {
       return "no_quota" as const;
     }
 
-    await tx.matchIntroduction.create({ data: { memberId, targetId } });
+    await tx.matchIntroduction.createMany({ data: ids.map((targetId) => ({ memberId, targetId })) });
 
     return "ok" as const;
   });

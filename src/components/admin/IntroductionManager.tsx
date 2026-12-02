@@ -8,7 +8,7 @@ import { Section } from "@/components/admin/ui";
 import { INTRO_RESPONSE, QUOTA_ADJUST, type IntroResponse } from "@/domain/payment";
 import { adminFetch } from "@/lib/admin-fetch";
 import { formatDateTime } from "@/lib/format-date";
-import type { AdminIntroduction, IntroCandidate } from "@/server/repositories/introduction";
+import type { AdminIntroduction, IntroCandidateList } from "@/server/repositories/introduction";
 import type { Quota, QuotaAdjustmentRow } from "@/server/repositories/payment";
 
 const RESPONSE_LABEL: Record<IntroResponse, { label: string; color: string }> = {
@@ -25,7 +25,7 @@ export function IntroductionManager({
   memberId,
   quota,
   introductions,
-  candidates,
+  candidateList,
   adjustments,
   year,
   canIntroduce,
@@ -33,7 +33,7 @@ export function IntroductionManager({
   memberId:      number;
   quota:         Quota;
   introductions: AdminIntroduction[];
-  candidates:    IntroCandidate[];
+  candidateList: IntroCandidateList;
   adjustments:   QuotaAdjustmentRow[];
   year:          number;
   canIntroduce:  boolean;
@@ -150,7 +150,7 @@ export function IntroductionManager({
             </div>
           ) : null}
 
-          <IntroductionCandidatePicker memberId={memberId} candidates={candidates} remaining={quota.remaining} year={year} />
+          <IntroductionCandidatePicker key={`${candidateList.candidates.length}-${candidateList.recommendedIds.join(",")}`} memberId={memberId} {...candidateList} remaining={quota.remaining} year={year} />
         </>
       ) : null}
     </Section>

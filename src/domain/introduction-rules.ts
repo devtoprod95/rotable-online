@@ -1,0 +1,56 @@
+/**
+ * 소개 추천 규칙. 단일 저장소. (설명: docs/product/introduction-logic.md)
+ * - 소개의 1원칙: 받는 회원이 중요 조건(member_pref_picks)으로 고른 항목을 상대가 모두 충족해야 한다.
+ * - 인기 점수는 저장하지 않는다. 상대가 소개받아 OK 를 받은 횟수(match_introductions.response = 'ok')를 그때그때 센다.
+ * 클라이언트에서도 쓰므로 서버 전용 코드를 넣지 않는다.
+ */
+import { DRINK_FREQUENCY_OPTIONS, PREF_SMOKER } from "@/domain/member-options";
+import type { MemberProfileForm } from "@/domain/member-profile-form";
+import type { PrefKey } from "@/domain/pref-items";
+
+/** 한 번에 추천하는 최소 인원. 남은 소개 수가 이 수 이하이면 남은 수를 모두 추천한다. */
+export const RECOMMEND_MIN = 3;
+
+/** 추천 인원: 남은 소개 수의 절반(올림). 최소 3명, 남은 수가 3 이하이면 전부. */
+export function recommendCount(remaining: number): number {
+  if (remaining <= RECOMMEND_MIN) {
+    return Math.max(remaining, 0);
+  }
+
+  return Math.max(RECOMMEND_MIN, Math.ceil(remaining / 2));
+}
+
+export type SeekerPrefs = Pick<
+  MemberProfileForm,
+  | "prefBirthYearMin" | "prefBirthYearMax" | "prefHeightMin" | "prefHeightMax" | "prefRegions" | "prefSmoker" | "prefDrinkMax" | "prefReligions"
+  | "prefEducationMin" | "prefEducationMax" | "prefAssetMin" | "prefAssetMax" | "prefIncomeMin" | "prefIncomeMax" | "prefCarRequired" | "prefHomeRequired"
+>;
+
+export type TargetTraits = Pick<
+  MemberProfileForm,
+  "birthYear" | "height" | "region" | "isSmoker" | "drinkFrequency" | "religion" | "educationLevel" | "assetLevel" | "incomeLevel" | "hasCar" | "ownsHome"
+>;
+
+const within = (value: number, min: number, max: number): boolean => value >= min && value <= max;
+
+const drinkRank = (value: string): number => DRINK_FREQUENCY_OPTIONS.indexOf(value as (typeof DRINK_FREQUENCY_OPTIONS)[number]);
+
+/** 항목별 충족 판정. 판정 규칙은 src/domain/member-options.ts 의 선호 조건 주석과 같다. */
+const PREF_CHECKS: Record<PrefKey, (p: SeekerPrefs, t: TargetTraits) => boolean> = {
+  age:       (p, t) => within(t.birthYear, p.prefBirthYearMin, p.prefBirthYearMax),
+  region:    (p, t) => p.prefRegions.length === 0 || p.prefRegions.includes(t.region),
+  height:    (p, t) => within(t.height, p.prefHeightMin, p.prefHeightMax),
+  smoker:    (p, t) => p.prefSmoker !== PREF_SMOKER.NON_SMOKER || !t.isSmoker,
+  religion:  (p, t) => p.prefReligions.length === 0 || p.prefReligions.includes(t.religion),
+  education: (p, t) => within(t.educationLevel, p.prefEducationMin, p.prefEducationMax),
+  income:    (p, t) => within(t.incomeLevel, p.prefIncomeMin, p.prefIncomeMax),
+  drink:     (p, t) => drinkRank(t.drinkFrequency) <= drinkRank(p.prefDrinkMax),
+  asset:     (p, t) => within(t.assetLevel, p.prefAssetMin, p.prefAssetMax),
+  car:       (p, t) => !p.prefCarRequired || t.hasCar,
+  home:      (p, t) => !p.prefHomeRequired || t.ownsHome,
+};
+
+/** 회원이 고른 중요 조건 중 상대가 충족하지 못한 항목 키. 빈 배열이면 모두 충족. 알 수 없는 키는 무시한다. */
+export function unmetPicks(picks: readonly string[], prefs: SeekerPrefs, target: TargetTraits): PrefKey[] {
+  return (Object.keys(PREF_CHECKS) as PrefKey[]).filter((key) => picks.includes(key) && !PREF_CHECKS[key](prefs, target));
+}

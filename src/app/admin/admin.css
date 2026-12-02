@@ -189,6 +189,8 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 /* ───────── 회원 사진 ───────── */
 .adm-photo             { width: 9rem; height: 12rem; object-fit: cover; border-radius: var(--adm-radius); border: 1px solid var(--adm-line); }
 @media (max-width: 575.98px) { .adm-photo { width: calc(50% - 0.25rem); height: auto; aspect-ratio: 3 / 4; } }
+.adm-photo.adm-photo-sm { width: 4.5rem; height: 6rem; aspect-ratio: auto; } /* 후보 목록의 작은 사진. 모바일에서도 크기 고정 */
+.adm-photo-empty       { display: inline-flex; align-items: center; justify-content: center; background: #f1f3f8; color: var(--adm-muted); font-size: var(--adm-fs-xl); } /* 사진이 없을 때 기본 이미지 */
 
 /* ───────── 목록 검색 줄 ───────── */
 .adm-search            { width: 100%; }
@@ -203,7 +205,18 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 /* ───────── 사진 크게 보기 ───────── */
 .adm-photo-btn         { padding: 0; border: 0; background: none; cursor: zoom-in; }
 .adm-photo-btn:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: 2px; border-radius: var(--adm-radius); }
-.adm-photo-big         { max-width: 100%; height: auto; } /* 모달 본문(modal-dialog-scrollable)이 화면 높이를 넘으면 그 안에서 스크롤된다 */
+
+/* ───────── 사진 크게 보기(Swiper) ───────── */
+.adm-viewer            { overflow: hidden; }
+.adm-viewer-swiper     { --swiper-theme-color: var(--adm-primary); --swiper-pagination-bullet-inactive-color: #fff; --swiper-pagination-bullet-inactive-opacity: 0.6; background: #111827; }
+.adm-viewer-swiper .swiper-slide { display: flex; align-items: center; justify-content: center; height: min(75vh, 44rem); }
+.adm-viewer-img        { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; }
+.adm-viewer-nav        { position: absolute; top: 50%; z-index: 10; display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; margin-top: -1.375rem; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--adm-ink); font-size: var(--adm-fs-xl); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); cursor: pointer; }
+.adm-viewer-nav:hover  { background: #fff; color: var(--adm-primary); }
+.adm-viewer-nav:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: 2px; }
+.adm-viewer-prev       { left: 0.75rem; }
+.adm-viewer-next       { right: 0.75rem; }
+@media (max-width: 575.98px) { .adm-viewer-nav { display: none; } } /* 모바일은 밀어서 넘긴다 */
 
 /* ───────── 화면 아래 버튼 줄(버튼이 줄 전체를 똑같이 나눠 가진다) ───────── */
 .adm-actions           { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }

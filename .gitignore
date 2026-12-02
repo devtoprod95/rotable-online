@@ -46,3 +46,6 @@ next-env.d.ts
 
 # prisma generated client
 /src/generated/
+
+# 더미 회원용 샘플 사진 (storage/dummy-photos/male, female)
+/storage/dummy-photos/

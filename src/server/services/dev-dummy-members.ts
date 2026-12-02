@@ -1,4 +1,7 @@
 import "server-only";
+import { readdir, readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { deflateSync } from "node:zlib";
 import {
   ASSET_OPTIONS,
   DRINK_FREQUENCY_OPTIONS,
@@ -8,6 +11,7 @@ import {
   INCOME_OPTIONS,
   MBTI_OPTIONS,
   MEMBER_STATUS,
+  PHOTO_KIND,
   PREF_PICK_LIMIT,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
@@ -17,12 +21,14 @@ import {
 import { DUMMY_PASSWORD } from "@/domain/dev-dummy";
 import { activePrefItems, requiredPickCount } from "@/domain/pref-items";
 import { hashPassword } from "@/server/password";
+import { deletePhotos } from "@/server/storage/photo-storage";
+import { storePhotos } from "@/server/services/auth";
 import { insertDummyMember, type DummyActiveData, type ProfileInput } from "@/server/repositories/member";
 import { findPlan, getPaymentSettings, type PlanRow } from "@/server/repositories/payment";
 
 /**
  * 로컬 개발용 더미 회원 만들기(관리자 회원 관리의 "더미 회원 추가"). 운영(NODE_ENV=production)에서는 쓰지 않는다.
- * 비밀번호는 모두 DUMMY_PASSWORD 이고, 번호는 0109 로 시작하는 임의 번호라 고정 테스트 계정(01025466499)과 겹치지 않는다. 사진은 만들지 않는다.
+ * 비밀번호는 모두 DUMMY_PASSWORD 이고, 번호는 0109 로 시작하는 임의 번호라 고정 테스트 계정(01025466499)과 겹치지 않는다. 사진은 DUMMY_PHOTO_DIR 의 male/female 폴더에 있는 파일을 골라 얼굴 2장·스타일 2장으로 붙인다(폴더가 비어 있으면 코드로 만든 임시 사람 모양 그림을 붙인다).
  * 승인 완료 더미는 기능을 바로 써 볼 수 있게 고른 이용권의 주문(결제 완료)과 선호 선택까지 만든다. 소개 수는 그 이용권의 소개 수다.
  * 선호 조건 수는 실제와 같게 기본 개수(승인 때 정함)와 이용권과 함께 산 추가 개수로 받고, 합이 PREF_PICK_LIMIT.MAX 를 넘지 않는다.
  */
@@ -114,6 +120,109 @@ function dummyActiveData(plan: PlanRow, options: DummyActiveOptions, prefPickPri
   };
 }
 
+const DUMMY_FACE_COUNT  = 2;
+const DUMMY_STYLE_COUNT = 2;
+
+/** 더미 사진을 넣어 두는 폴더(성별별 male/female). 파일은 git 에 올리지 않는다. */
+const dummyPhotoRoot = (): string => resolve(/*turbopackIgnore: true*/ process.env.DUMMY_PHOTO_DIR ?? "./storage/dummy-photos");
+
+/** 성별 폴더의 이미지 파일(jpg·png·webp)을 읽는다. 폴더가 없거나 비어 있으면 빈 배열. */
+async function loadDummyPhotos(gender: Gender): Promise<File[]> {
+  const dir   = join(/*turbopackIgnore: true*/ dummyPhotoRoot(), gender === GENDER.MALE ? "male" : "female");
+  const names = (await readdir(dir).catch(() => [] as string[])).filter((name) => /\.(jpe?g|png|webp)$/i.test(name)).sort();
+
+  return Promise.all(names.map(async (name) => new File([new Uint8Array(await readFile(join(/*turbopackIgnore: true*/ dir, name)))], name)));
+}
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) {
+    c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  }
+
+  return c >>> 0;
+});
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (const b of bytes) {
+    c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+  }
+
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const head = Buffer.alloc(4);
+  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+  const tail = Buffer.alloc(4);
+  head.writeUInt32BE(data.length);
+  tail.writeUInt32BE(crc32(body));
+
+  return Buffer.concat([head, body, tail]);
+}
+
+/** hue(0~360) 의 색을 밝기 l(0~1)로 만든 RGB. */
+function hsl(hue: number, l: number): [number, number, number] {
+  const a = 0.45 * Math.min(l, 1 - l);
+  const f = (n: number) => Math.round(255 * (l - a * Math.max(-1, Math.min((n + hue / 30) % 12 - 3, 9 - ((n + hue / 30) % 12), 1))));
+
+  return [f(0), f(8), f(4)];
+}
+
+/** 사진이 없을 때 쓰는 임시 그림: 색 배경에 사람 모양(머리·어깨) 실루엣. 외부 라이브러리 없이 PNG 로 직접 만든다. */
+function placeholderPng(): Uint8Array {
+  const w   = 240;
+  const h   = 320;
+  const hue = int(0, 359);
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 3 + 1)] = 0;
+    for (let x = 0; x < w; x++) {
+      const head      = ((x - w / 2) / 52) ** 2 + ((y - h * 0.36) / 62) ** 2 <= 1;
+      const body      = ((x - w / 2) / 105) ** 2 + ((y - h * 0.98) / 120) ** 2 <= 1;
+      const [r, g, b] = head || body ? hsl(hue, 0.92) : hsl((hue + 30 * (y / h)) % 360, 0.72 - 0.18 * (y / h));
+      const at = y * (w * 3 + 1) + 1 + x * 3;
+      raw[at]     = r;
+      raw[at + 1] = g;
+      raw[at + 2] = b;
+    }
+  }
+
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(w, 0);
+  header.writeUInt32BE(h, 4);
+  header[8] = 8; // 비트 깊이
+  header[9] = 2; // RGB
+
+  return new Uint8Array(Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk("IHDR", header),
+    pngChunk("IDAT", deflateSync(raw)),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]));
+}
+
+/**
+ * 얼굴 2장, 스타일 2장을 고른다. 파일명이 face 로 시작하면 얼굴, style 로 시작하면 스타일 사진으로 쓰고,
+ * 그런 파일이 없는 쪽은 폴더의 모든 파일에서 고른다. 사진이 모자라면 같은 사진을 다시 쓰고, 폴더가 비어 있으면 임시 그림을 새로 만든다.
+ */
+function pickDummyPhotoGroups(files: File[]) {
+  const pool   = files.length > 0 ? files : Array.from({ length: DUMMY_FACE_COUNT + DUMMY_STYLE_COUNT }, (_, i) => new File([placeholderPng() as BlobPart], `dummy-${i}.png`));
+  const byKind = (prefix: string): File[] => {
+    const own = pool.filter((f) => f.name.startsWith(prefix));
+
+    return own.length > 0 ? own : pool;
+  };
+  const take   = (list: File[], count: number): File[] => [...list].sort(() => Math.random() - 0.5).slice(0, count).concat(list).slice(0, count);
+
+  return [
+    { kind: PHOTO_KIND.FACE,  files: take(byKind("face"), DUMMY_FACE_COUNT) },
+    { kind: PHOTO_KIND.STYLE, files: take(byKind("style"), DUMMY_STYLE_COUNT) },
+  ];
+}
+
 /** 더미 회원을 count 명 만든다. 만든 인원을 돌려준다. */
 export async function createDummyMembers(
   count:         number,
@@ -122,6 +231,7 @@ export async function createDummyMembers(
   activeOptions: DummyActiveOptions,
 ): Promise<number> {
   const passwordHash = await hashPassword(DUMMY_PASSWORD);
+  const photoFiles   = await loadDummyPhotos(genderChoice);
   const year         = new Date().getFullYear();
   const isActive     = statusChoice === MEMBER_STATUS.ACTIVE;
   const plan         = isActive ? await findPlan(activeOptions.planId) : null;
@@ -138,12 +248,19 @@ export async function createDummyMembers(
 
     // 임의 번호가 이미 있으면 다른 번호로 몇 번 더 시도한다.
     for (let attempt = 0; attempt < 5; attempt++) {
-      const phone = `0109${String(int(0, 9_999_999)).padStart(7, "0")}`;
-      if ((await insertDummyMember(phone, passwordHash, statusChoice, profile, active)) === "ok") {
+      const phone  = `0109${String(int(0, 9_999_999)).padStart(7, "0")}`;
+      const stored = await storePhotos(phone, pickDummyPhotoGroups(photoFiles));
+      if (!stored.ok) {
+        throw new Error(stored.message);
+      }
+
+      if ((await insertDummyMember(phone, passwordHash, statusChoice, profile, active, stored.saved)) === "ok") {
         created++;
 
         break;
       }
+
+      await deletePhotos(stored.saved.map((p) => p.fileKey)); // 번호가 겹쳤으면 저장한 사진을 지우고 다른 번호로 다시 시도한다.
     }
   }
 
