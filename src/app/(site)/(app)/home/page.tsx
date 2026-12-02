@@ -2,15 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { primaryButtonClass } from "@/components/form-ui";
-import { HOME_PROGRESS_STEP_COUNT, HOME_SHORTCUT_FROM_STEP, JOURNEY_STEPS, resolveJourneyStep } from "@/domain/member-journey";
-import { MEMBER_STATUS } from "@/domain/member-options";
+import { GuideFlowButton } from "@/components/app/GuideFlowButton";
+import { HomeMatchSummary } from "@/components/app/HomeMatchSummary";
+import { HOME_PROGRESS_STEP_COUNT, JOURNEY_STEPS, resolveJourneyStep } from "@/domain/member-journey";
+import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
+import { getCurrentPlanName, getQuota } from "@/server/repositories/payment";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
 
 export const metadata: Metadata = { title: "홈" };
 
 /**
- * 홈. 가입 → 운영진 확인 → 선호 선택 → 소개 → 서로 OK → 결제 → 만남 순서(`src/domain/member-journey.ts`)에서
+ * 홈. 가입 → 심사 대기 → 선호 선택 → 소개 → 서로 OK → 결제 → 만남 순서(`src/domain/member-journey.ts`)에서
  * 회원이 지금 어디에 있는지 보여 준다.
  *
  * 회원 정보가 필요한 부분(인사 카드·진행 상황)만 페이지 안의 Suspense 로 감싸고, 나머지는 바로 그린다.
@@ -23,34 +26,7 @@ export default function HomePage() {
       <Suspense fallback={<MemberStatusSkeleton />}>
         <MemberStatus />
       </Suspense>
-
-      <Suspense fallback={null}>
-        <Shortcuts />
-      </Suspense>
     </>
-  );
-}
-
-/** 소개가 시작된 뒤에만 보인다. 그 전에는 매칭도 문의할 일도 없으므로 홈을 비운다. */
-async function Shortcuts() {
-  const member = await getCurrentMember();
-  const pick   = member?.status === MEMBER_STATUS.ACTIVE ? await getPrefPickState(member.id) : null;
-
-  if (member === null || resolveJourneyStep(member.status, pick?.done ?? false) < HOME_SHORTCUT_FROM_STEP) {
-    return null;
-  }
-
-  return (
-    <section className="grid grid-cols-2 gap-3">
-      <Link href="/matches" className="card-soft rounded-3xl bg-white p-4 text-sm font-bold text-zinc-800">
-        💗 매칭 보기
-        <span className="mt-1 block text-xs font-normal text-zinc-500">소개받은 분들과 진행 상황</span>
-      </Link>
-      <Link href="/inquiry" className="card-soft rounded-3xl bg-white p-4 text-sm font-bold text-zinc-800">
-        💬 문의하기
-        <span className="mt-1 block text-xs font-normal text-zinc-500">궁금한 점을 알려 주세요</span>
-      </Link>
-    </section>
   );
 }
 
@@ -100,14 +76,28 @@ async function MemberStatus() {
   const current = member === null ? 0 : resolveJourneyStep(member.status, pick?.done ?? false);
   const step    = JOURNEY_STEPS[current];
 
+  // 승인 완료 회원의 인사 카드에는 지금 이용권 등급과 남은 소개 수를 함께 보여 준다.
+  const ticket = member?.status === MEMBER_STATUS.ACTIVE
+    ? { plan: await getCurrentPlanName(member.id), remaining: (await getQuota(member.id)).remaining }
+    : null;
+
   return (
     <>
       <section className="btn-jelly rounded-3xl p-6 text-white">
-        <p className="text-sm font-semibold opacity-90">{step.badge}</p>
+        <p className="text-sm font-semibold opacity-90">{member ? MEMBER_STATUS_LABEL[member.status] : ""}</p>
         <h1 className="mt-1 text-2xl font-extrabold">{member?.name}님, 안녕하세요 👋</h1>
         <p className="mt-3 text-base font-bold">{step.title}</p>
         <p className="mt-1 text-sm leading-relaxed opacity-95">{step.description}</p>
+        {ticket ? (
+          <Link href="/tickets" className="mt-4 flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
+            <span>{ticket.plan ? `${ticket.plan} 이용권` : "이용권 없음"} · 남은 소개 {ticket.remaining}명</span>
+            <span aria-hidden="true">›</span>
+          </Link>
+        ) : null}
       </section>
+
+      {/* 승인 완료 회원은 인사 카드 바로 아래: 처음 온 회원이 서비스 흐름을 놓치지 않도록 눈에 띄게 둔다. */}
+      {member?.status === MEMBER_STATUS.ACTIVE ? <GuideFlowButton /> : null}
 
       {pick !== null && !pick.done ? (
         <section className="card-soft rounded-3xl bg-white p-5">
@@ -121,6 +111,8 @@ async function MemberStatus() {
         </section>
       ) : null}
 
+      {member?.status === MEMBER_STATUS.ACTIVE ? <HomeMatchSummary memberId={member.id} /> : null}
+
       {member?.reapplied ? (
         <section className="card-soft rounded-3xl bg-white p-5">
           <h2 className="text-base font-bold text-zinc-900">다시 승인을 요청했어요</h2>
@@ -128,7 +120,8 @@ async function MemberStatus() {
         </section>
       ) : null}
 
-      {current < HOME_PROGRESS_STEP_COUNT && (
+      {/* 승인 완료 회원에게는 진행 상황 대신 소개·선택 현황을 보여 준다. */}
+      {member?.status !== MEMBER_STATUS.ACTIVE && current < HOME_PROGRESS_STEP_COUNT && (
         <section className="card-soft rounded-3xl bg-white p-5">
           <h2 className="text-base font-bold text-zinc-900">진행 상황</h2>
           <ol className="mt-4 flex items-start">
@@ -161,6 +154,9 @@ async function MemberStatus() {
           </ol>
         </section>
       )}
+
+      {/* 승인 전에는 진행 상황 아래에 둔다. (승인 완료 회원은 인사 카드 바로 아래) */}
+      {member?.status !== MEMBER_STATUS.ACTIVE ? <GuideFlowButton /> : null}
     </>
   );
 }

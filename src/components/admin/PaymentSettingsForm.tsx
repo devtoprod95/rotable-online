@@ -1,0 +1,102 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AdminAlert } from "@/components/admin/AdminModal";
+import { FormField, Section } from "@/components/admin/ui";
+import { PAYMENT_LIMITS } from "@/domain/payment";
+import { adminFetch } from "@/lib/admin-fetch";
+import type { PaymentSettings, PlanRow } from "@/server/repositories/payment";
+
+/** 결제 설정: 이용권 가격, 매칭권 가격, 입금 계좌. 가격 0 은 "아직 정하지 않음"이라 회원이 구매할 수 없다. */
+export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSettings; plans: PlanRow[] }) {
+  const router                = useRouter();
+  const [matchPrice, setMatch] = useState(String(settings.matchTicketPrice));
+  const [pickPrice, setPick]  = useState(String(settings.prefPickPrice));
+  const [prices, setPrices]   = useState<Record<number, string>>(Object.fromEntries(plans.map((p) => [p.id, String(p.price)])));
+  const [bankName, setBank]   = useState(settings.bankName);
+  const [account, setAccount] = useState(settings.bankAccount);
+  const [holder, setHolder]   = useState(settings.bankHolder);
+  const [busy, setBusy]       = useState(false);
+  const [notice, setNotice]   = useState<{ message: string; ok: boolean } | null>(null);
+
+  async function save() {
+    setBusy(true);
+
+    try {
+      const res  = await adminFetch("/api/admin/payment-settings", {
+        method:  "PUT",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({
+          matchTicketPrice: Number(matchPrice),
+          prefPickPrice:    Number(pickPrice),
+          bankName,
+          bankAccount:      account,
+          bankHolder:       holder,
+          plans:            plans.map((p) => ({ id: p.id, price: Number(prices[p.id]) })),
+        }),
+      });
+      const json = await res.json().catch(() => null);
+
+      setNotice({ message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, ok: res.ok });
+      if (res.ok) {
+        router.refresh();
+      }
+    } catch {
+      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section
+      title="결제 설정"
+      icon="settings"
+      footer={
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
+          {busy ? "저장 중…" : "저장"}
+        </button>
+      }
+    >
+      <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? "저장했어요" : "저장할 수 없어요"} message={notice?.message} onClose={() => setNotice(null)} />
+
+      <div className="row">
+        {plans.map((plan) => (
+          <div key={plan.id} className="col-12 col-md-4">
+            <FormField label={`${plan.name} 이용권 가격 (소개 ${plan.profileCount}명)`} hint="원 단위. 0 이면 회원이 구매할 수 없어요.">
+              <input type="number" min={0} max={PAYMENT_LIMITS.PRICE_MAX} className="form-control" value={prices[plan.id]} onChange={(e) => setPrices((p) => ({ ...p, [plan.id]: e.target.value }))} />
+            </FormField>
+          </div>
+        ))}
+      </div>
+      <div className="row">
+        <div className="col-12 col-md-3">
+          <FormField label="매칭권 가격" hint="원 단위. 0 이면 회원이 구매할 수 없어요.">
+            <input type="number" min={0} max={PAYMENT_LIMITS.PRICE_MAX} className="form-control" value={matchPrice} onChange={(e) => setMatch(e.target.value)} />
+          </FormField>
+        </div>
+        <div className="col-12 col-md-3">
+          <FormField label="선호 조건 1개 추가" hint="원 단위. 기본 개수를 넘어 1개 더 고를 때의 가격이에요.">
+            <input type="number" min={0} max={PAYMENT_LIMITS.PRICE_MAX} className="form-control" value={pickPrice} onChange={(e) => setPick(e.target.value)} />
+          </FormField>
+        </div>
+        <div className="col-12 col-md-2">
+          <FormField label="은행">
+            <input className="form-control" maxLength={PAYMENT_LIMITS.BANK_NAME_MAX} value={bankName} onChange={(e) => setBank(e.target.value)} />
+          </FormField>
+        </div>
+        <div className="col-12 col-md-2">
+          <FormField label="계좌번호">
+            <input className="form-control" maxLength={PAYMENT_LIMITS.BANK_ACCOUNT_MAX} value={account} onChange={(e) => setAccount(e.target.value)} />
+          </FormField>
+        </div>
+        <div className="col-12 col-md-2">
+          <FormField label="예금주">
+            <input className="form-control" maxLength={PAYMENT_LIMITS.BANK_HOLDER_MAX} value={holder} onChange={(e) => setHolder(e.target.value)} />
+          </FormField>
+        </div>
+      </div>
+    </Section>
+  );
+}

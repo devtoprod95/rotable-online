@@ -1,13 +1,14 @@
 import { apiFail } from "@/lib/api-response";
-import { findOwnPhoto, findPhotoById } from "@/server/repositories/member";
+import { canViewMemberPhotos } from "@/server/repositories/introduction";
+import { findOwnPhoto, findPhotoById, findSharablePhoto } from "@/server/repositories/member";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
 import { canAccess, getCurrentAdmin } from "@/server/services/admin-session";
 import { getCurrentMember } from "@/server/services/session";
 import { readPhoto } from "@/server/storage/photo-storage";
 
 /**
- * 회원 사진. 회원은 본인 사진만, 회원 관리 권한이 있는 관리자는 모든 회원의 사진을 볼 수 있다.
- * (소개받은 상대의 사진 공개 규칙은 소개 기능을 만들 때 이 라우트에 추가한다.)
+ * 회원 사진. 회원은 본인 사진과, 소개받은 상대(또는 매칭권 결제가 확인된 나를 선택한 분)의 얼굴·스타일 사진을 볼 수 있다.
+ * 신분증·직업 증명 사진은 본인과 관리자만 볼 수 있다. 회원 관리 권한이 있는 관리자는 모든 회원의 사진을 볼 수 있다.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const viewer = await getCurrentAdmin();
@@ -18,11 +19,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   }
 
   const photoId = Number((await params).id);
-  const photo   = !Number.isInteger(photoId)
-    ? null
-    : admin
-      ? await findPhotoById(photoId)
-      : await findOwnPhoto(photoId, member!.id);
+  if (!Number.isInteger(photoId)) {
+    return apiFail("사진을 찾을 수 없습니다.", 404);
+  }
+
+  let photo = admin ? await findPhotoById(photoId) : await findOwnPhoto(photoId, member!.id);
+  if (photo === null && !admin) {
+    const shared = await findSharablePhoto(photoId);
+    photo        = shared !== null && (await canViewMemberPhotos(member!.id, shared.ownerId)) ? shared : null;
+  }
+
   if (photo === null) {
     return apiFail("사진을 찾을 수 없습니다.", 404);
   }

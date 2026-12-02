@@ -278,6 +278,16 @@ export async function findOwnPhoto(
   return prisma.memberPhoto.findFirst({ where: { id: photoId, memberId }, select: { fileKey: true, mime: true } });
 }
 
+/** 다른 회원이 볼 수 있는 사진(얼굴·스타일)인지 확인하기 위한 조회. 신분증·직업 증명은 돌려주지 않는다. */
+export async function findSharablePhoto(photoId: number): Promise<{ fileKey: string; mime: string; ownerId: number } | null> {
+  const row = await prisma.memberPhoto.findFirst({
+    where:  { id: photoId, kind: { in: ["face", "style"] } },
+    select: { fileKey: true, mime: true, memberId: true },
+  });
+
+  return row ? { fileKey: row.fileKey, mime: row.mime, ownerId: Number(row.memberId) } : null;
+}
+
 export async function listPhotoIds(memberId: number): Promise<{ id: number; kind: PhotoKind }[]> {
   const rows = await prisma.memberPhoto.findMany({
     where:   { memberId },
@@ -477,6 +487,13 @@ export async function countMembersByStatus(): Promise<Record<MemberStatus, numbe
 // ───────────────────────── 선호 선택·내 정보 수정 ─────────────────────────
 
 /** 선호 선택 화면에 필요한 값: 운영진이 정한 개수, 선호 조건(프로필), 이미 고른 항목 키. 회원이 없으면 null. */
+/** 회원이 무료로 고를 수 있는 선호 조건 기본 개수(승인할 때 운영진이 정한 값). 없거나 승인 전이면 0. */
+export async function findPrefPickBase(memberId: number): Promise<number> {
+  const row = await prisma.memberAccount.findUnique({ where: { id: memberId }, select: { prefPickLimit: true } });
+
+  return row?.prefPickLimit ?? 0;
+}
+
 export async function findPickData(memberId: number): Promise<{ limit: number; profile: MemberProfileForm; picks: string[] } | null> {
   const account = await prisma.memberAccount.findUnique({ where: { id: memberId }, include: { prefPicks: true } });
   const profile = await findProfileForm(memberId);

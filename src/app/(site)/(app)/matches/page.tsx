@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { MatchesSeenMarker } from "@/components/app/MatchesSeenMarker";
+import { IntroProfileView } from "@/components/app/IntroProfileView";
+import { IntroductionCard } from "@/components/app/IntroductionCard";
+import { OrderButton } from "@/components/app/OrderButton";
 import { primaryButtonClass } from "@/components/form-ui";
 import { MEMBER_STATUS } from "@/domain/member-options";
+import { ageBand, ORDER_KIND, ORDER_STATUS, ORDER_STATUS_LABEL } from "@/domain/payment";
+import { listChosenMe, listNewIntroductions } from "@/server/repositories/introduction";
+import { getQuota } from "@/server/repositories/payment";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
 
 export const metadata: Metadata = { title: "매칭" };
-
-const GROUPS = [
-  { title: "새로 도착한 소개", body: "소개받은 분의 프로필을 보고 OK 여부를 알려 주세요." },
-  { title: "답을 기다리는 중", body: "내가 OK 한 뒤 상대의 답을 기다리는 분들이에요." },
-  { title: "서로 OK", body: "두 분 모두 마음이 맞은 분들이에요. 매칭권으로 만남을 이어 가요." },
-];
 
 /** 매칭. 소개를 받으려면 승인과 선호 선택이 끝나야 해서, 아직이면 지금 무엇을 하면 되는지 먼저 안내한다. */
 export default function MatchesPage() {
@@ -24,6 +25,11 @@ export default function MatchesPage() {
       </Suspense>
     </>
   );
+}
+
+/** 아직 확인하지 않은 항목이 있다는 표시(홈의 N 과 같다). */
+function NewMark() {
+  return <span className="ml-1 rounded-full bg-brand-500 px-1.5 py-0.5 align-middle text-[10px] font-extrabold text-white">N</span>;
 }
 
 function Notice({ title, body, href, action }: { title: string; body: string; href?: string; action?: string }) {
@@ -48,7 +54,7 @@ async function MatchesBody() {
   }
 
   if (member?.status !== MEMBER_STATUS.ACTIVE) {
-    return <Notice title="가입 정보를 확인하고 있어요" body="운영진이 확인을 마치면 선호 조건을 고르고 소개를 받을 수 있어요." />;
+    return <Notice title="심사 대기 중이에요" body="운영진이 확인을 마치면 선호 조건을 고르고 소개를 받을 수 있어요." />;
   }
 
   const pick = await getPrefPickState(member.id);
@@ -63,18 +69,82 @@ async function MatchesBody() {
     );
   }
 
+  const year                          = new Date().getFullYear();
+  const [introductions, chosen, quota] = await Promise.all([listNewIntroductions(member.id), listChosenMe(member.id), getQuota(member.id)]);
+
   return (
     <>
-      {GROUPS.map((group) => (
-        <section key={group.title} className="card-soft rounded-3xl bg-white p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-zinc-900">{group.title}</h2>
-            <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700">0</span>
+      <MatchesSeenMarker />
+      <section className="card-soft rounded-3xl bg-white p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-zinc-900">
+            새로 도착한 소개 {introductions.some((i) => i.isNew) ? <NewMark /> : null}
+          </h2>
+          <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700">{introductions.length}</span>
+        </div>
+        <p className="mt-1 text-sm text-zinc-500">운영진이 직접 고른 분이에요. 프로필을 보고 OK 여부를 알려 주세요.</p>
+        {introductions.length === 0 ? (
+          <div className="mt-4 rounded-2xl bg-zinc-50 px-4 py-6 text-center text-sm text-zinc-400">
+            <p>아직 새로 도착한 소개가 없어요</p>
+            {quota.granted === 0 ? (
+              <Link href="/tickets" className="mt-2 inline-block font-semibold text-brand-600">이용권 보러 가기 →</Link>
+            ) : quota.remaining === 0 ? (
+              <Link href="/tickets" className="mt-2 inline-block font-semibold text-brand-600">소개를 모두 받았어요. 이용권 다시 결제하기 →</Link>
+            ) : null}
           </div>
-          <p className="mt-1 text-sm text-zinc-500">{group.body}</p>
+        ) : (
+          <div className="mt-4 flex flex-col gap-8">
+            {introductions.map((intro) => (
+              <IntroductionCard key={intro.id} id={intro.id} profile={intro.profile} year={year} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card-soft rounded-3xl bg-white p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-zinc-900">
+            나를 선택한 분 {chosen.some((c) => c.isNew) ? <NewMark /> : null}
+          </h2>
+          <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700">{chosen.length}</span>
+        </div>
+        <p className="mt-1 text-sm text-zinc-500">나를 먼저 선택한 분이에요. 매칭권을 결제하면 프로필을 보고 만남을 이어 갈 수 있어요.</p>
+        {chosen.length === 0 ? (
           <p className="mt-4 rounded-2xl bg-zinc-50 py-6 text-center text-sm text-zinc-400">아직 없어요</p>
-        </section>
-      ))}
+        ) : (
+          <div className="mt-4 flex flex-col gap-4">
+            {chosen.map((item) => (
+              <div key={item.id} className="rounded-2xl border border-brand-100 p-4">
+                {item.profile ? (
+                  <div className="flex flex-col gap-3">
+                    <IntroProfileView profile={item.profile} year={year} />
+                    <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">운영진이 카카오톡 방을 열어 두 분을 연결해 드려요.</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <p className="text-sm font-bold text-zinc-900">
+                      {item.isNew ? <NewMark /> : null} 💗 {ageBand(item.birthYear, year)} · {item.region}에 사는 분이 나를 선택했어요
+                      {item.mutual ? <span className="ml-1 text-brand-600">(서로 OK)</span> : null}
+                    </p>
+                    {item.orderId !== null && item.orderStatus !== ORDER_STATUS.CANCELLED ? (
+                      <Link href={`/tickets/${item.orderId}`} className={primaryButtonClass + " block text-center"}>
+                        {item.orderStatus === ORDER_STATUS.WAITING ? "입금 안내 보기" : ORDER_STATUS_LABEL[ORDER_STATUS.REPORTED]}
+                      </Link>
+                    ) : (
+                      <OrderButton
+                        body={{ kind: ORDER_KIND.MATCH, introductionId: item.id }}
+                        label="매칭권 구매하기"
+                        confirmTitle="매칭권을 구매할까요?"
+                        confirmMessage="결제가 확인되면 프로필을 보고 만남을 이어 갈 수 있어요."
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </>
   );
 }

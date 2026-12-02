@@ -131,7 +131,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                   <td>
                     <MemberStatusBadge status={m.status} />
                     {m.reapplied ? <span className="badge bg-blue-lt ms-1">재요청</span> : null}
-                    {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">선호 최대 {m.prefPickLimit}개</div> : null}
+                    {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">선호 기본 {m.prefPickLimit}개</div> : null}
                   </td>
                   <td className="text-end text-secondary">
                     <i className="ti ti-chevron-right" />

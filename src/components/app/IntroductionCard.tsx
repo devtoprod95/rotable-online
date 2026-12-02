@@ -1,0 +1,68 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { IntroProfileView } from "@/components/app/IntroProfileView";
+import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
+import { AlertModal, ConfirmModal } from "@/components/ui/Modal";
+import { INTRO_RESPONSE, type IntroResponse } from "@/domain/payment";
+import type { IntroProfile } from "@/server/repositories/introduction";
+
+/** 새로 도착한 소개 카드. 프로필을 보고 OK 또는 패스로 답한다. 답은 한 번만 할 수 있어 확인을 한 번 더 받는다. */
+export function IntroductionCard({ id, profile, year }: { id: number; profile: IntroProfile; year: number }) {
+  const router                = useRouter();
+  const [choice, setChoice]   = useState<IntroResponse | null>(null);
+  const [busy, setBusy]       = useState(false);
+  const [notice, setNotice]   = useState<{ message: string; ok: boolean } | null>(null);
+
+  async function send(response: IntroResponse) {
+    setBusy(true);
+
+    try {
+      const res  = await fetch(`/api/member/introductions/${id}/respond`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response }) });
+      const json = await res.json().catch(() => null);
+
+      setChoice(null);
+      setNotice({ message: json?.message ?? "처리하지 못했어요. 잠시 후 다시 시도해 주세요.", ok: res.ok });
+    } catch {
+      setChoice(null);
+      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const isOk = choice === INTRO_RESPONSE.OK;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <AlertModal
+        open={notice !== null}
+        icon={notice?.ok ? "💌" : "⚠️"}
+        title={notice?.ok ? "답을 보냈어요" : "처리할 수 없어요"}
+        message={notice?.message}
+        onClose={() => {
+          setNotice(null);
+          router.refresh();
+        }}
+      />
+      <ConfirmModal
+        open={choice !== null}
+        icon={isOk ? "💗" : "🙅"}
+        title={isOk ? `${profile.name}님께 OK 를 보낼까요?` : `${profile.name}님을 패스할까요?`}
+        message={isOk ? "OK 를 보내면 상대에게 '나를 선택한 분이 있어요'라고 알려져요. 답은 바꿀 수 없어요." : "패스하면 이 소개는 다시 볼 수 없어요."}
+        confirmText={busy ? "처리 중…" : isOk ? "OK 보내기" : "패스하기"}
+        busy={busy}
+        onConfirm={() => choice && void send(choice)}
+        onClose={() => setChoice(null)}
+      />
+
+      <IntroProfileView profile={profile} year={year} />
+
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => setChoice(INTRO_RESPONSE.PASS)} className={secondaryButtonClass}>패스</button>
+        <button type="button" onClick={() => setChoice(INTRO_RESPONSE.OK)} className={primaryButtonClass}>OK</button>
+      </div>
+    </div>
+  );
+}

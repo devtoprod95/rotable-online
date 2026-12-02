@@ -4,7 +4,7 @@ import { approveMember } from "@/server/repositories/member";
 import { guardAdmin } from "@/lib/admin-api";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
 
-/** 가입 승인 + 선호 조건 최대 수 설정. body: { limit: number } */
+/** 가입 승인 + 선호 조건 기본(무료) 개수 설정. body: { limit: number } */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await guardAdmin(ADMIN_PAGE.MEMBER_APPROVE);
   if (admin instanceof Response) {
@@ -20,7 +20,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   if (!Number.isInteger(limit) || limit < PREF_PICK_LIMIT.MIN || limit > PREF_PICK_LIMIT.MAX) {
-    return apiFail(`선호 조건 최대 수는 ${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX} 사이로 정해 주세요.`);
+    return apiFail(`선호 조건 기본 개수는 ${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX} 사이로 정해 주세요.`);
   }
 
   return (await approveMember(id, limit))

@@ -146,7 +146,7 @@ export function MemberDetailForm({
     const value = Number(limit);
 
     if (!Number.isInteger(value) || value < PREF_PICK_LIMIT.MIN || value > PREF_PICK_LIMIT.MAX) {
-      setNotice({ title: "선호 조건 최대 수를 정해 주세요", message: `${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX}개 사이로 입력해 주세요.`, ok: false });
+      setNotice({ title: "선호 조건 기본 개수를 정해 주세요", message: `${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX}개 사이로 입력해 주세요.`, ok: false });
 
       return;
     }
@@ -256,7 +256,7 @@ export function MemberDetailForm({
         ) : null}
 
         {reviewing ? (
-          <FormField label="선호 조건 최대 수" hint={`승인할 때 정해요. 회원이 홈에서 고를 수 있는 선호 조건의 개수예요. ${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX}개`}>
+          <FormField label="선호 조건 기본 개수" hint={`승인할 때 정해요. 회원이 무료로 고를 수 있는 개수예요(기본 ${PREF_PICK_LIMIT.DEFAULT}개). 더 고르려면 회원이 개당 추가 결제해요(최대 ${PREF_PICK_LIMIT.MAX}개). ${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX}개`}>
             <input
               type="number"
               inputMode="numeric"
@@ -270,7 +270,7 @@ export function MemberDetailForm({
         ) : (
           <p className="mb-0">
             {status === MEMBER_STATUS.ACTIVE
-              ? `승인 완료 · 선호 조건 최대 ${prefPickLimit}개`
+              ? `승인 완료 · 선호 조건 기본 ${prefPickLimit}개`
               : status === MEMBER_STATUS.PENDING
                 ? "심사 대기 중이에요. 승인 권한이 있는 관리자가 처리해요."
                 : status === MEMBER_STATUS.REJECTED

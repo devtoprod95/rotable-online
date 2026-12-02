@@ -12,6 +12,9 @@ inclusion: always
 | 로테이션(좌석 배치) | `rotation_` | `rotation_tables`, `rotation_seats` |
 | 회원(계정·프로필·사진·세션) | `member_` | `member_accounts`, `member_profiles` |
 | 관리자(계정·역할·권한·세션) | `admin_` | `admin_accounts`, `admin_roles` |
+| 이용권 종류 | `ticket_` | `ticket_plans` |
+| 결제(설정·주문) | `payment_` | `payment_settings`, `payment_orders` |
+| 소개·응답 | `match_` | `match_introductions` |
 
 - 새 테이블은 도메인을 먼저 정하고 prefix 를 붙인다. 새 prefix 를 만들면 이 표를 갱신한다.
 - `votes`, `logs`, `items` 같은 단수형·도메인 불명확 이름 금지.

@@ -6,10 +6,13 @@ import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { PhotoGallery } from "@/components/admin/PhotoGallery";
 import { AdminPage, Section, TableSkeleton } from "@/components/admin/ui";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { MEMBER_STATUS, PHOTO_KIND } from "@/domain/member-options";
+import { MEMBER_STATUS, PHOTO_KIND, type Gender } from "@/domain/member-options";
 import { PREF_ITEMS } from "@/domain/pref-items";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
+import { IntroductionManager } from "@/components/admin/IntroductionManager";
+import { listIntroCandidates, listIntroductionsForAdmin } from "@/server/repositories/introduction";
 import { findMemberForAdmin } from "@/server/repositories/member";
+import { getQuota } from "@/server/repositories/payment";
 import { canAccess, requireAdminPage } from "@/server/services/admin-session";
 
 export const metadata: Metadata = { title: "회원 상세" };
@@ -99,7 +102,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
       {member.status === MEMBER_STATUS.ACTIVE ? (
         <Section title="회원이 고른 중요 선호 조건" icon="list-check">
           {member.prefPicks.length === 0 ? (
-            <p className="mb-0 text-secondary">아직 고르지 않았어요. 승인 때 정한 최대 {member.prefPickLimit}개 안에서 회원이 직접 골라요.</p>
+            <p className="mb-0 text-secondary">아직 고르지 않았어요. 승인 때 정한 기본 {member.prefPickLimit}개(추가 구매 시 최대 6개) 안에서 회원이 직접 골라요.</p>
           ) : (
             <div className="d-flex flex-wrap gap-2">
               {PREF_ITEMS.filter((item) => member.prefPicks.includes(item.key)).map((item) => (
@@ -111,6 +114,17 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
             </div>
           )}
         </Section>
+      ) : null}
+
+      {member.status === MEMBER_STATUS.ACTIVE ? (
+        <IntroductionManager
+          memberId={member.id}
+          quota={await getQuota(member.id)}
+          introductions={await listIntroductionsForAdmin(member.id)}
+          candidates={canAccess(admin, ADMIN_PAGE.INTRODUCE) ? await listIntroCandidates(member.id, p.gender as Gender, 30) : []}
+          year={new Date().getFullYear()}
+          canIntroduce={canAccess(admin, ADMIN_PAGE.INTRODUCE)}
+        />
       ) : null}
 
       <MemberDetailForm

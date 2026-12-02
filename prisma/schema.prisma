@@ -38,6 +38,10 @@ model MemberAccount {
   consents  MemberConsent[]
   prefPicks MemberPrefPick[]
 
+  introductions MatchIntroduction[] @relation("IntroductionMember")
+  introducedTo  MatchIntroduction[] @relation("IntroductionTarget")
+  orders        PaymentOrder[]
+
   @@map("member_accounts")
 }
 
@@ -139,6 +143,77 @@ model MemberPrefPick {
 
   @@id([memberId, prefKey])
   @@map("member_pref_picks")
+}
+
+// ───────────── 이용권·결제·소개(ticket_, payment_, match_) ─────────────
+
+model TicketPlan {
+  id           BigInt   @id @default(autoincrement())
+  name         String   @unique @db.VarChar(20)
+  profileCount Int      @map("profile_count") @db.SmallInt
+  price        Int      @default(dbgenerated("0"))
+  sortOrder    Int      @default(dbgenerated("0")) @map("sort_order") @db.SmallInt
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  orders PaymentOrder[]
+
+  @@map("ticket_plans")
+}
+
+model PaymentSetting {
+  id               Int      @id @default(dbgenerated("1")) @db.SmallInt
+  matchTicketPrice Int      @default(dbgenerated("0")) @map("match_ticket_price")
+  bankName         String   @default(dbgenerated("''")) @map("bank_name") @db.VarChar(30)
+  bankAccount      String   @default(dbgenerated("''")) @map("bank_account") @db.VarChar(40)
+  bankHolder       String   @default(dbgenerated("''")) @map("bank_holder") @db.VarChar(30)
+  prefPickPrice    Int      @default(dbgenerated("5000")) @map("pref_pick_price")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("payment_settings")
+}
+
+model MatchIntroduction {
+  id           BigInt    @id @default(autoincrement())
+  memberId     BigInt    @map("member_id")
+  targetId     BigInt    @map("target_id")
+  response     String    @default(dbgenerated("'none'")) @db.VarChar(5)
+  respondedAt  DateTime? @map("responded_at") @db.Timestamptz(6)
+  seenAt       DateTime? @map("seen_at") @db.Timestamptz(6)
+  chosenSeenAt DateTime? @map("chosen_seen_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member MemberAccount  @relation("IntroductionMember", fields: [memberId], references: [id], onDelete: Cascade)
+  target MemberAccount  @relation("IntroductionTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  orders PaymentOrder[]
+
+  @@unique([memberId, targetId], map: "match_introductions_pair_unique")
+  @@index([targetId], map: "match_introductions_target_idx")
+  @@map("match_introductions")
+}
+
+model PaymentOrder {
+  id             BigInt    @id @default(autoincrement())
+  memberId       BigInt    @map("member_id")
+  kind           String    @db.VarChar(5)
+  planId         BigInt?   @map("plan_id")
+  introductionId BigInt?   @map("introduction_id")
+  profileCount   Int       @default(dbgenerated("0")) @map("profile_count") @db.SmallInt
+  pickCount      Int       @default(dbgenerated("0")) @map("pick_count") @db.SmallInt
+  amount         Int
+  status         String    @default(dbgenerated("'waiting'")) @db.VarChar(10)
+  reportedAt     DateTime? @map("reported_at") @db.Timestamptz(6)
+  confirmedAt    DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  member       MemberAccount      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  plan         TicketPlan?        @relation(fields: [planId], references: [id], onDelete: Restrict)
+  introduction MatchIntroduction? @relation(fields: [introductionId], references: [id], onDelete: Restrict)
+
+  @@index([memberId], map: "payment_orders_member_idx")
+  @@index([status], map: "payment_orders_status_idx")
+  @@map("payment_orders")
 }
 
 // ───────────── 관리자(admin_) ─────────────

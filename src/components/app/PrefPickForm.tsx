@@ -12,10 +12,10 @@ interface Item {
 }
 
 /**
- * 선호 선택: 내가 정한 선호 조건(후보) 중에서 운영진이 정한 수(required)만큼 중요한 조건을 고른다.
- * 정확히 required 개를 골라야 완료할 수 있고, 다 고르면 나머지는 눌러도 선택되지 않는다. 확인 모달을 거쳐 저장한다.
+ * 선호 선택: 내가 정한 선호 조건(후보) 중에서 중요한 조건을 고른다.
+ * 기본 개수(required)는 반드시 골라야 하고, 추가로 구매한 만큼(max 까지) 더 고를 수 있다. max 만큼 고르면 나머지는 눌러도 선택되지 않는다. 확인 모달을 거쳐 저장한다.
  */
-export function PrefPickForm({ items, picks, required }: { items: Item[]; picks: string[]; required: number }) {
+export function PrefPickForm({ items, picks, required, max }: { items: Item[]; picks: string[]; required: number; max: number }) {
   const router                = useRouter();
   const [selected, setSelected] = useState<string[]>(picks);
   const [confirm, setConfirm] = useState(false);
@@ -23,7 +23,7 @@ export function PrefPickForm({ items, picks, required }: { items: Item[]; picks:
   const [error, setError]     = useState<string | null>(null);
   const [done, setDone]       = useState(false);
 
-  const full = selected.length >= required;
+  const full = selected.length >= max;
 
   function toggle(key: string) {
     if (selected.includes(key)) {
@@ -86,7 +86,7 @@ export function PrefPickForm({ items, picks, required }: { items: Item[]; picks:
       />
 
       <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">
-        {required}개 중 {selected.length}개 선택했어요
+        {required === max ? `${required}개 중 ` : `기본 ${required}개 · 최대 ${max}개 중 `}{selected.length}개 선택했어요
       </p>
 
       <ul className="flex flex-col gap-2">
@@ -123,7 +123,7 @@ export function PrefPickForm({ items, picks, required }: { items: Item[]; picks:
         })}
       </ul>
 
-      <button type="button" disabled={selected.length !== required || busy} onClick={() => setConfirm(true)} className={primaryButtonClass}>
+      <button type="button" disabled={selected.length < required || busy} onClick={() => setConfirm(true)} className={primaryButtonClass}>
         이 조건으로 정하기
       </button>
     </div>

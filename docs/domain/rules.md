@@ -67,5 +67,8 @@ P(대기) ─[로테이션 처음 진행]→ S(진행) ─[매칭 시작]→ V(�
 | 현재 턴 | `event_rounds.current_round` | 턴별 자리는 계산 |
 | 이탈 여부(명단 / 회원) | `EventRoster.isLeft()` / `Member.isLeft()` | 조건식을 복사하지 않는다 |
 | 로테이션 참여 좌석 | `RotationSeat.registered()` | |
+| (온라인) 회원의 남은 소개 수 | 저장하지 않음. `getQuota()` = 입금 확인된 이용권 주문(`payment_orders.profile_count`)의 합 - `match_introductions` 건수 | 카운터 컬럼을 두지 않는다 |
+| (온라인) 서로 OK 여부 | 저장하지 않음. 양쪽 `match_introductions.response` 가 모두 `ok` 인가로 판정 | |
+| (온라인) 이용권 이름·소개 수·가격, 매칭권 가격·입금 계좌 | `ticket_plans`, `payment_settings` | 주문(`payment_orders`)의 금액·소개 수는 주문 시점 스냅샷 |
 
 과거 사고: 명단과 좌석에 테이블을 따로 저장해 화면마다 다른 값을 봤다(rotable, 2026-11-30 통합). 온라인에서는 처음부터 한 곳에만 둔다.

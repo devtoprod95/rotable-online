@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LogoutButton } from "@/components/LogoutButton";
-import { MEMBER_STATUS } from "@/domain/member-options";
+import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
 import { getCurrentMember } from "@/server/services/session";
 
 export const metadata: Metadata = { title: "내 정보" };
@@ -51,7 +51,7 @@ async function MemberCard() {
       <div className="flex flex-col gap-1">
         <p className="text-lg font-extrabold text-zinc-900">{member?.name}</p>
         <span className="w-fit rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700">
-          {member?.status === MEMBER_STATUS.PENDING ? "검토 중" : member?.status === MEMBER_STATUS.REJECTED ? "승인 거절" : "소개 준비 중"}
+          {member ? MEMBER_STATUS_LABEL[member.status] : ""}
         </span>
       </div>
     </section>
