@@ -190,7 +190,17 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 .adm-photo             { width: 9rem; height: 12rem; object-fit: cover; border-radius: var(--adm-radius); border: 1px solid var(--adm-line); }
 @media (max-width: 575.98px) { .adm-photo { width: calc(50% - 0.25rem); height: auto; aspect-ratio: 3 / 4; } }
 .adm-photo.adm-photo-sm { width: 4.5rem; height: 6rem; aspect-ratio: auto; } /* 후보 목록의 작은 사진. 모바일에서도 크기 고정 */
+.adm-photo-count       { position: absolute; right: 0.25rem; bottom: 0.25rem; display: inline-flex; align-items: center; gap: 0.125rem; padding: 0 0.375rem; border-radius: 999px; background: rgba(15, 23, 42, 0.7); color: #fff; font-size: var(--adm-fs-xs); } /* 사진 장수 */
+.adm-photo-cover       { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: #f1f3f8; border-radius: var(--adm-radius) var(--adm-radius) 0 0; }
 .adm-photo-empty       { display: inline-flex; align-items: center; justify-content: center; background: #f1f3f8; color: var(--adm-muted); font-size: var(--adm-fs-xl); } /* 사진이 없을 때 기본 이미지 */
+.adm-photo-cover.adm-photo-empty { display: flex; font-size: 2rem; }
+
+/* ───────── 소개 후보 카드(소개하기 모달) ───────── */
+.adm-cand              { overflow: hidden; transition: box-shadow 0.15s, border-color 0.15s; }
+.adm-cand-picked       { border-color: var(--adm-primary); box-shadow: 0 0 0 2px var(--adm-primary-soft), 0 0 0 3px var(--adm-primary); }
+.adm-cand-badges       { position: absolute; top: 0.375rem; left: 0.375rem; display: flex; gap: 0.25rem; pointer-events: none; }
+.adm-cand-tabs         { margin-bottom: -1px; border-bottom: 0; }
+.adm-cand-body         { background: var(--adm-bg); min-height: 20rem; }
 
 /* ───────── 목록 검색 줄 ───────── */
 .adm-search            { width: 100%; }
@@ -207,6 +217,8 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 .adm-photo-btn:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: 2px; border-radius: var(--adm-radius); }
 
 /* ───────── 사진 크게 보기(Swiper) ───────── */
+.adm-viewer-layer .modal          { z-index: 1075; } /* 소개하기 같은 다른 모달 위에 뜬다 */
+.adm-viewer-layer .modal-backdrop { z-index: 1070; }
 .adm-viewer            { overflow: hidden; }
 .adm-viewer-swiper     { --swiper-theme-color: var(--adm-primary); --swiper-pagination-bullet-inactive-color: #fff; --swiper-pagination-bullet-inactive-opacity: 0.6; background: #111827; }
 .adm-viewer-swiper .swiper-slide { display: flex; align-items: center; justify-content: center; height: min(75vh, 44rem); }

@@ -1,7 +1,7 @@
 import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind } from "@/domain/member-options";
 import { recommendCount, unmetPicks } from "@/domain/introduction-rules";
-import { PREF_ITEMS } from "@/domain/pref-items";
+import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/domain/pref-items";
 import { INTRO_RESPONSE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type OrderStatus } from "@/domain/payment";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/server/prisma";
@@ -220,6 +220,7 @@ export interface IntroCandidate {
 }
 
 export interface IntroCandidateList {
+  seekerPicks:    ActivePrefItem[]; // 받는 회원이 고른 중요 조건과 그 값(소개 화면에 보여 준다)
   candidates:     IntroCandidate[];
   recommendedIds: number[]; // 시스템 추천: 중요 조건을 모두 충족한 후보를 인기순으로 recommendCount(남은 소개 수)명
 }
@@ -252,10 +253,11 @@ export async function listIntroductionsForAdmin(memberId: number): Promise<Admin
 export async function listIntroCandidates(memberId: number, gender: Gender, remaining: number, limit = 100): Promise<IntroCandidateList> {
   const seeker = await prisma.memberAccount.findUnique({ where: { id: memberId }, include: { profile: true, prefPicks: true } });
   if (seeker?.profile == null) {
-    return { candidates: [], recommendedIds: [] };
+    return { seekerPicks: [], candidates: [], recommendedIds: [] };
   }
 
-  const picks = seeker.prefPicks.map((p) => p.prefKey);
+  const picks       = seeker.prefPicks.map((p) => p.prefKey);
+  const seekerPicks = activePrefItems(seeker.profile, new Date().getFullYear()).filter((item) => picks.includes(item.key));
   const rows  = await prisma.memberAccount.findMany({
     where: {
       id:           { not: memberId },
@@ -298,7 +300,7 @@ export async function listIntroCandidates(memberId: number, gender: Gender, rema
   const candidates     = all.slice(0, limit);
   const recommendedIds = picks.length === 0 ? [] : candidates.filter((c) => c.unmet.length === 0).slice(0, recommendCount(remaining)).map((c) => c.id);
 
-  return { candidates, recommendedIds };
+  return { seekerPicks, candidates, recommendedIds };
 }
 
 export type CreateIntroResult = "ok" | "no_quota" | "invalid" | "duplicate";

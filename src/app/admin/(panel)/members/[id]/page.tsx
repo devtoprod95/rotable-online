@@ -130,7 +130,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           memberId={member.id}
           quota={quota}
           introductions={await listIntroductionsForAdmin(member.id)}
-          candidateList={canAccess(admin, ADMIN_PAGE.INTRODUCE) ? await listIntroCandidates(member.id, p.gender as Gender, quota.remaining) : { candidates: [], recommendedIds: [] }}
+          candidateList={canAccess(admin, ADMIN_PAGE.INTRODUCE) ? await listIntroCandidates(member.id, p.gender as Gender, quota.remaining) : { seekerPicks: [], candidates: [], recommendedIds: [] }}
           adjustments={await listQuotaAdjustments(member.id)}
           year={new Date().getFullYear()}
           canIntroduce={canAccess(admin, ADMIN_PAGE.INTRODUCE)}

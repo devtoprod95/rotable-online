@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { A11y, Keyboard, Pagination } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperInstance } from "swiper";
@@ -33,13 +34,22 @@ export function PhotoViewer({ label, photos, index, setIndex }: {
       return;
     }
 
-    const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && setIndex(null);
-    document.addEventListener("keydown", onKeyDown);
+    // 다른 모달(소개하기) 위에 뜰 수 있으므로 Escape 는 먼저 받아 이 창만 닫고, 아래 모달까지 전달하지 않는다.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setIndex(null);
+      }
+    };
+    const hadOpen = document.body.classList.contains("modal-open");
+    window.addEventListener("keydown", onKeyDown, true);
     document.body.classList.add("modal-open"); // 모달이 열려 있는 동안 뒤 화면은 스크롤되지 않게 한다
 
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.classList.remove("modal-open");
+      window.removeEventListener("keydown", onKeyDown, true);
+      if (!hadOpen) {
+        document.body.classList.remove("modal-open");
+      }
     };
   }, [open, setIndex]);
 
@@ -50,8 +60,9 @@ export function PhotoViewer({ label, photos, index, setIndex }: {
   const kind  = photos[index]?.kind;
   const title = kind ? PHOTO_KIND_LABEL[kind] : label;
 
-  return (
-    <>
+  // body 로 띄워 다른 모달 안에서 열어도 잘리거나 가려지지 않게 하고, adm-viewer-layer 로 다른 모달보다 위에 둔다.
+  return createPortal(
+    <div className="adm-viewer-layer" onClick={(e) => e.stopPropagation()}>
       <div className="modal modal-blur fade show d-block" tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={() => setIndex(null)}>
         <div className="modal-dialog modal-lg modal-dialog-centered" role="document" onClick={(e) => e.stopPropagation()}>
           <div className="modal-content adm-viewer">
@@ -98,7 +109,8 @@ export function PhotoViewer({ label, photos, index, setIndex }: {
         </div>
       </div>
       <div className="modal-backdrop fade show" />
-    </>
+    </div>,
+    document.body,
   );
 }
 
