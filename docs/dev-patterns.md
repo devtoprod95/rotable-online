@@ -99,7 +99,7 @@ src/
 - **확인 위치**: `proxy.ts` 는 쿠키가 있는지만 본다. 페이지는 데이터를 읽기 전에 `requireAdminPage()`, API 는 `guardAdmin()`(`src/lib/admin-api.ts`)을 쓴다. 판정은 `canAccess()` 한 곳. 권한이 없으면 `/admin/forbidden`(403 화면).
 - **UI 는 Tabler**(디자인 기준: `docs/design/admin.md`)(`@tabler/core`, `@tabler/icons-webfont` 를 npm 으로 설치, CDN 아님). 관리자는 루트 레이아웃을 회원 사이트와 나눠(`src/app/(site)` / `src/app/admin`) Tailwind 와 Tabler 의 전역 CSS 가 섞이지 않는다. 그래서 관리자에서는 `brand-*` 같은 Tailwind 클래스를 쓰지 않고 Tabler(Bootstrap) 클래스만 쓴다. 공용 조각은 `src/components/admin/{ui,AdminModal,AdminSidebar}.tsx`. 왼쪽 메뉴는 `ADMIN_MENU`(`src/domain/admin-pages.ts`).
 - 화면: `/admin`(대시보드), `/admin/members`(회원 목록·상세·가입 승인), `/admin/admins`, `/admin/roles`(권한 + 항목 설정).
-- 가입 승인은 `member_accounts.status` pending → active 와 `pref_pick_limit`, `approved_at` 을 한 번에 쓴다(마이그레이션 007). 회원이 홈에서 선호 조건을 고르는 화면은 아직 없다.
+- 가입 심사: 승인(`status` pending/rejected → active, `pref_pick_limit`, `approved_at`) 또는 거절(pending → rejected, `reject_reason`, `rejected_at`, 마이그레이션 010). 거절 사유는 회원 홈에도 보인다. 관리자는 회원 프로필·선호 조건도 고쳐 저장할 수 있다(권한 항목 `members.edit`, 검증 `src/server/validators/member-edit.ts`). 승인과 `pref_pick_limit`, `approved_at` 을 한 번에 쓴다(마이그레이션 007). 회원이 홈에서 선호 조건을 고르는 화면은 아직 없다.
 - 관리자 비밀번호 규칙은 rotable 과 같다(8자 이상, 영문·숫자·특수문자). 비밀번호를 바꾸거나 정지하면 그 관리자의 세션을 모두 끊는다.
 - 404·오류 화면: 회원 사이트 `app/(site)/{not-found,error}.tsx`, 관리자 `app/admin/{not-found,error}.tsx`, 맞는 라우트가 없는 주소는 `app/global-not-found.tsx`(`experimental.globalNotFound`), 루트 레이아웃 오류는 `app/global-error.tsx`. Next 16 의 `error.tsx` 는 `reset` 대신 `retry` 를 받는다.
 

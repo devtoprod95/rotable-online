@@ -20,17 +20,7 @@ const SEARCH_TYPES = [
 
 export default function AdminRolesPage({ searchParams }: { searchParams: Search }) {
   return (
-    <AdminPage
-      title="권한"
-      pretitle="관리자 · 권한"
-      description="권한별로 접근할 수 있는 항목을 정해요."
-      actions={
-        <Link href="/admin/roles/new" className="btn btn-primary">
-          <i className="ti ti-plus me-1" />
-          권한 추가
-        </Link>
-      }
-    >
+    <AdminPage title="권한" breadcrumb={[{ label: "관리자" }, { label: "권한" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <RoleList searchParams={searchParams} />
       </Suspense>
@@ -50,6 +40,12 @@ async function RoleList({ searchParams }: { searchParams: Search }) {
   return (
     <div className="d-flex flex-column gap-3">
       <div className="card">
+        <div className="card-header">
+          <h3 className="card-title">
+            <i className="ti ti-search me-2 text-primary" />
+            검색
+          </h3>
+        </div>
         <div className="card-body">
           <SearchForm action="/admin/roles" searchTypes={[...SEARCH_TYPES]} type={type} q={q} placeholder="검색어를 입력해 주세요" />
         </div>
@@ -58,13 +54,20 @@ async function RoleList({ searchParams }: { searchParams: Search }) {
     <div className="card">
       <div className="card-header">
         <h3 className="card-title">권한별 접근 항목</h3>
+        <div className="card-actions">
+          <Link href="/admin/roles/new" className="btn btn-outline-primary btn-sm">
+            <i className="ti ti-plus me-1" />
+            권한 추가
+          </Link>
+        </div>
       </div>
       {roles.length === 0 ? (
         <div className="card-body">
           <EmptyState title="해당하는 권한이 없어요" message={q === "" ? undefined : "검색어를 바꾸거나 초기화해 보세요."} />
         </div>
       ) : (
-      <div className="table-responsive">
+      <>
+      <div className="table-responsive d-none d-md-block">
         <table className="table table-hover table-vcenter card-table">
           <thead>
             <tr>
@@ -104,6 +107,28 @@ async function RoleList({ searchParams }: { searchParams: Search }) {
           </tbody>
         </table>
       </div>
+
+      {/* 좁은 화면에서는 표 대신 카드 목록으로 보여 준다 */}
+      <div className="list-group list-group-flush d-md-none">
+        {roles.map((r) => (
+          <Link key={r.id} href={`/admin/roles/${r.id}`} className="list-group-item list-group-item-action">
+            <div className="d-flex align-items-center gap-2">
+              <span className="fw-bold text-reset">{r.displayName}</span>
+              {r.isSystem ? <span className="badge bg-secondary-lt">기본</span> : null}
+              <span className="text-secondary small ms-auto">관리자 {r.adminCount}명</span>
+              <i className="ti ti-chevron-right text-secondary" />
+            </div>
+            <div className="text-secondary small mb-2">{r.name}</div>
+            <div className="d-flex flex-wrap gap-2">
+              {GRANTABLE_PAGES.map((page) => (
+                <AccessChip key={page.key} label={page.label} on={r.isSystem || r.pages.includes(page.key)} />
+              ))}
+              <AccessChip label="관리자 설정" on={r.isSystem} />
+            </div>
+          </Link>
+        ))}
+      </div>
+      </>
       )}
       <Pagination page={result.page} total={result.total} size={result.size} hrefFor={(n) => `/admin/roles${buildQuery({ type, q, page: n > 1 ? n : undefined })}`} />
     </div>

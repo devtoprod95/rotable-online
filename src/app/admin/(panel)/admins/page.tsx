@@ -26,17 +26,7 @@ const ACTIVE_FILTER = [
 
 export default function AdminAdminsPage({ searchParams }: { searchParams: Search }) {
   return (
-    <AdminPage
-      title="관리자"
-      pretitle="관리자 · 권한"
-      description="관리자 계정을 만들고 권한을 정해요."
-      actions={
-        <Link href="/admin/admins/new" className="btn btn-primary">
-          <i className="ti ti-plus me-1" />
-          관리자 추가
-        </Link>
-      }
-    >
+    <AdminPage title="관리자 목록" breadcrumb={[{ label: "관리자" }, { label: "관리자 목록" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <AdminList searchParams={searchParams} />
       </Suspense>
@@ -61,6 +51,12 @@ async function AdminList({ searchParams }: { searchParams: Search }) {
   return (
     <div className="d-flex flex-column gap-3">
       <div className="card">
+        <div className="card-header">
+          <h3 className="card-title">
+            <i className="ti ti-search me-2 text-primary" />
+            검색
+          </h3>
+        </div>
         <div className="card-body">
           <SearchForm
             action="/admin/admins"
@@ -79,13 +75,20 @@ async function AdminList({ searchParams }: { searchParams: Search }) {
     <div className="card">
       <div className="card-header">
         <h3 className="card-title">관리자 목록</h3>
+        <div className="card-actions">
+          <Link href="/admin/admins/new" className="btn btn-outline-primary btn-sm">
+            <i className="ti ti-plus me-1" />
+            관리자 추가
+          </Link>
+        </div>
       </div>
       {admins.length === 0 ? (
         <div className="card-body">
           <EmptyState title="해당하는 관리자가 없어요" message={q === "" && active === "all" && role === "all" ? undefined : "검색 조건을 바꾸거나 초기화해 보세요."} />
         </div>
       ) : (
-        <div className="table-responsive">
+        <>
+        <div className="table-responsive d-none d-md-block">
           <table className="table table-hover table-vcenter card-table">
             <thead>
               <tr>
@@ -125,6 +128,27 @@ async function AdminList({ searchParams }: { searchParams: Search }) {
             </tbody>
           </table>
         </div>
+
+        {/* 좁은 화면에서는 표 대신 카드 목록으로 보여 준다 */}
+        <div className="list-group list-group-flush d-md-none">
+          {admins.map((a) => (
+            <Link key={a.id} href={`/admin/admins/${a.id}`} className="list-group-item list-group-item-action d-flex align-items-center gap-3">
+              <span className="adm-me-avatar" aria-hidden="true">
+                {a.name.slice(0, 1)}
+              </span>
+              <div className="flex-fill" style={{ minWidth: 0 }}>
+                <div className="d-flex align-items-center gap-2">
+                  <span className="fw-bold text-reset text-truncate">{a.name}</span>
+                  <span className={"badge " + (a.isActive ? "bg-green-lt" : "bg-red-lt")}>{a.isActive ? "활성" : "정지"}</span>
+                </div>
+                <div className="text-secondary small">{a.username}</div>
+                <div className="text-secondary small">{a.roleNames.length > 0 ? a.roleNames.join(", ") : "권한 없음"}</div>
+              </div>
+              <i className="ti ti-chevron-right text-secondary" />
+            </Link>
+          ))}
+        </div>
+        </>
       )}
       <Pagination page={result.page} total={result.total} size={result.size} hrefFor={(n) => `/admin/admins${buildQuery({ ...filters, page: n > 1 ? n : undefined })}`} />
     </div>

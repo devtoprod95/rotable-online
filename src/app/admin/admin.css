@@ -69,8 +69,9 @@ h1, h2, h3, h4, h5, h6 { color: var(--adm-ink); letter-spacing: -0.01em; }
 .adm-stat              { font-size: var(--adm-fs-stat); font-weight: 700; line-height: 1.2; color: var(--adm-ink); }
 
 /* ───────── 레이아웃 ───────── */
-.page-header           { margin: 1.5rem 0 1rem; }
-.page-body             { margin: 0 0 2rem; }
+/* Tabler 의 `.page-wrapper .page-header` 가 더 구체적이라, 같은 구체성으로 맞춰야 적용된다. 제목 줄과 본문 사이는 32px. */
+.page-wrapper .page-header { margin: 1.5rem 0 0; }
+.page-wrapper .page-body   { margin-top: 2rem; margin-bottom: 2rem; }
 .card                  { border-color: var(--adm-line); border-radius: var(--adm-radius-lg); box-shadow: var(--adm-shadow); }
 .card-header           { min-height: 3.5rem; background: transparent; border-bottom-color: var(--adm-line); }
 .card-footer           { background: transparent; border-top-color: var(--adm-line); }
@@ -169,7 +170,8 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 
 /* ───────── 작은 화면 ───────── */
 @media (max-width: 767.98px) {
-  .page-header { margin-top: 1rem; }
+  .page-wrapper .page-header { margin-top: 1rem; }
+  .page-wrapper .page-body   { margin-top: 1.5rem; }
   .page-title  { font-size: 1.125rem; }
   .btn         { min-height: 2.5rem; }
   .form-control,
@@ -197,3 +199,21 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 /* ───────── 누를 수 있는 표 행 ───────── */
 .adm-row-link          { cursor: pointer; }
 .adm-row-link:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: -2px; }
+
+/* ───────── 사진 크게 보기 ───────── */
+.adm-photo-btn         { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.adm-photo-btn:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: 2px; border-radius: var(--adm-radius); }
+.adm-photo-big         { max-width: 100%; height: auto; } /* 모달 본문(modal-dialog-scrollable)이 화면 높이를 넘으면 그 안에서 스크롤된다 */
+
+/* ───────── 화면 아래 버튼 줄(버튼이 줄 전체를 똑같이 나눠 가진다) ───────── */
+.adm-actions           { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+.adm-actions > .btn    { width: 100%; }
+@media (min-width: 576px) {
+  .adm-actions         { flex-direction: row; }
+  .adm-actions > .btn  { flex: 1 1 0; width: auto; }
+}
+
+/* ───────── 숫자 입력칸의 위아래 화살표 숨김 ───────── */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"]                            { -moz-appearance: textfield; appearance: textfield; }

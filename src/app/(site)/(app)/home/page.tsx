@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { HOME_PROGRESS_STEP_COUNT, HOME_SHORTCUT_FROM_STEP, JOURNEY_STEPS, resolveJourneyStep } from "@/domain/member-journey";
+import { MEMBER_STATUS } from "@/domain/member-options";
 import { getCurrentMember } from "@/server/services/session";
 
 export const metadata: Metadata = { title: "홈" };
@@ -61,6 +62,26 @@ function MemberStatusSkeleton() {
 
 async function MemberStatus() {
   const member  = await getCurrentMember();
+
+  // 가입이 거절된 회원: 진행 상황 대신 운영진이 남긴 사유를 보여 준다.
+  if (member?.status === MEMBER_STATUS.REJECTED) {
+    return (
+      <>
+        <section className="btn-jelly rounded-3xl p-6 text-white">
+          <p className="text-sm font-semibold opacity-90">보완이 필요해요</p>
+          <h1 className="mt-1 text-2xl font-extrabold">{member.name}님, 안녕하세요 👋</h1>
+          <p className="mt-3 text-sm leading-relaxed opacity-95">운영진이 가입 정보를 꼼꼼히 살펴봤어요. 아래 내용을 확인해 주세요.</p>
+        </section>
+
+        <section className="card-soft rounded-3xl bg-white p-5">
+          <h2 className="text-base font-bold text-zinc-900">운영진이 남긴 말</h2>
+          <p className="mt-3 whitespace-pre-wrap break-words rounded-2xl bg-brand-50/60 p-4 text-sm leading-relaxed text-zinc-800">{member.rejectReason}</p>
+          <p className="mt-3 text-sm text-zinc-500">궁금한 점은 아래 문의하기로 알려 주세요.</p>
+        </section>
+      </>
+    );
+  }
+
   const current = member === null ? 0 : resolveJourneyStep(member.status);
   const step    = JOURNEY_STEPS[current];
 

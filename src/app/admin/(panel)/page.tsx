@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "대시보드" };
 
 export default function AdminDashboardPage() {
   return (
-    <AdminPage title="대시보드" pretitle="Overview" description="회원 가입 현황과 자주 쓰는 메뉴를 한눈에 봐요.">
+    <AdminPage title="대시보드" breadcrumb={[{ label: "대시보드" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <Dashboard />
       </Suspense>
@@ -42,7 +42,7 @@ async function Dashboard() {
         <div className="row row-cards">
           <Stat label="심사 대기" value={counts[MEMBER_STATUS.PENDING]} href="/admin/members?status=pending" icon="user-question" tone="yellow" />
           <Stat label="승인 완료" value={counts[MEMBER_STATUS.ACTIVE]}  href="/admin/members?status=active"  icon="user-check"    tone="green" />
-          <Stat label="전체 회원" value={counts.pending + counts.active + counts.suspended} href="/admin/members?status=all" icon="users" tone="primary" />
+          <Stat label="전체 회원" value={counts.pending + counts.active + counts.rejected + counts.suspended} href="/admin/members?status=all" icon="users" tone="primary" />
         </div>
       )}
 

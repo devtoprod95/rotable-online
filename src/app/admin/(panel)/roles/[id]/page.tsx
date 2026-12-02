@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { RoleForm } from "@/components/admin/RoleForm";
@@ -11,16 +10,7 @@ export const metadata: Metadata = { title: "권한 수정" };
 
 export default function AdminRoleEditPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <AdminPage
-      title="권한 수정"
-      pretitle="관리자 · 권한"
-      actions={
-        <Link href="/admin/roles" className="btn">
-          <i className="ti ti-arrow-left me-1" />
-          목록
-        </Link>
-      }
-    >
+    <AdminPage title="권한 수정" breadcrumb={[{ label: "관리자" }, { label: "권한", href: "/admin/roles" }, { label: "권한 수정" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <EditForm params={params} />
       </Suspense>

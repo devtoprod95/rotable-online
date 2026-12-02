@@ -112,10 +112,19 @@ export const PREF_SMOKER_OPTIONS: { value: PrefSmoker; label: string }[] = [
 export const MEMBER_STATUS = {
   PENDING:   "pending",   // 심사대기
   ACTIVE:    "active",    // 소개 대상
+  REJECTED:  "rejected",  // 가입 거절(사유 reject_reason 을 회원도 본다)
   SUSPENDED: "suspended", // 정지
 } as const;
 
 export type MemberStatus = (typeof MEMBER_STATUS)[keyof typeof MEMBER_STATUS];
+
+/** 상태의 화면 표시 이름. 관리자·회원 화면이 같은 이름을 쓴다. */
+export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
+  [MEMBER_STATUS.PENDING]:   "심사 대기",
+  [MEMBER_STATUS.ACTIVE]:    "승인 완료",
+  [MEMBER_STATUS.REJECTED]:  "가입 거절",
+  [MEMBER_STATUS.SUSPENDED]: "정지",
+};
 
 export const PHOTO_KIND = {
   FACE:  "face",

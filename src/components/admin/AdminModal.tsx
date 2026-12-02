@@ -15,7 +15,7 @@ function Frame({
 }: {
   title:    string;
   message?: ReactNode;
-  tone:     "danger" | "primary";
+  tone:     "danger" | "primary" | "success";
   onClose:  () => void;
   children: ReactNode;
 }) {
@@ -53,9 +53,11 @@ export function AdminAlert({
   open,
   title,
   message,
+  tone = "danger",
   onClose,
 }: {
   open:     boolean;
+  tone?:    "danger" | "success";
   title:    string;
   message?: ReactNode;
   onClose:  () => void;
@@ -65,7 +67,7 @@ export function AdminAlert({
   }
 
   return (
-    <Frame title={title} message={message} tone="danger" onClose={onClose}>
+    <Frame title={title} message={message} tone={tone} onClose={onClose}>
       <div className="col">
         <button type="button" className="btn btn-primary w-100" onClick={onClose}>
           확인

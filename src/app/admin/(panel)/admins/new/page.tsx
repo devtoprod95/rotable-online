@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { AdminForm } from "@/components/admin/AdminForm";
 import { AdminPage, TableSkeleton } from "@/components/admin/ui";
@@ -10,16 +9,7 @@ export const metadata: Metadata = { title: "관리자 추가" };
 
 export default function AdminNewPage() {
   return (
-    <AdminPage
-      title="관리자 추가"
-      pretitle="관리자 · 권한"
-      actions={
-        <Link href="/admin/admins" className="btn">
-          <i className="ti ti-arrow-left me-1" />
-          목록
-        </Link>
-      }
-    >
+    <AdminPage title="관리자 추가" breadcrumb={[{ label: "관리자" }, { label: "관리자 목록", href: "/admin/admins" }, { label: "관리자 추가" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <NewForm />
       </Suspense>

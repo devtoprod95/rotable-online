@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AdminAlert, AdminConfirm } from "@/components/admin/AdminModal";
-import { FormField } from "@/components/admin/ui";
+import { AdminBackButton } from "@/components/admin/AdminBackButton";
+import { ActionBar, FormField, Section } from "@/components/admin/ui";
 import { ADMIN_LIMITS, GRANTABLE_PAGES } from "@/domain/admin-pages";
 
 interface RoleValue {
@@ -63,9 +64,7 @@ export function RoleForm({ role }: { role?: RoleValue }) {
   const locked = role?.isSystem === true;
 
   return (
-    <div className="row">
-      <div className="col-xl-8">
-    <form onSubmit={onSubmit} className="card">
+    <form onSubmit={onSubmit}>
       <AdminAlert open={error !== null} title="저장할 수 없어요" message={error ?? ""} onClose={() => setError(null)} />
       <AdminConfirm
         open={confirmDelete}
@@ -78,18 +77,44 @@ export function RoleForm({ role }: { role?: RoleValue }) {
         onClose={() => setConfirmDelete(false)}
       />
 
-      <div className="card-body">
-        <FormField label="역할 코드" hint={role ? "만든 뒤에는 바꿀 수 없어요." : "영문으로 시작하는 영문·숫자·_ (예: support)"}>
-          <input name="name" defaultValue={role?.name} required readOnly={role !== undefined} className="form-control" />
-        </FormField>
-        <FormField label="권한명">
-          <input name="displayName" defaultValue={role?.displayName} required readOnly={locked} maxLength={ADMIN_LIMITS.ROLE_NAME_MAX} className="form-control" />
-        </FormField>
+      <div className="d-flex flex-column gap-3">
+        <Section title="기본 정보" icon="id">
+          <div className="row">
+            <div className="col-md-6">
+              <FormField label="역할 코드" hint={role ? "만든 뒤에는 바꿀 수 없어요." : "영문으로 시작하는 영문·숫자·_ (예: support)"}>
+                <input name="name" defaultValue={role?.name} required readOnly={role !== undefined} className="form-control" />
+              </FormField>
+            </div>
+            <div className="col-md-6">
+              <FormField label="권한명">
+                <input name="displayName" defaultValue={role?.displayName} required readOnly={locked} maxLength={ADMIN_LIMITS.ROLE_NAME_MAX} className="form-control" />
+              </FormField>
+            </div>
+          </div>
+        </Section>
 
-        <FormField
-          label="접근할 수 있는 항목"
-          hint={locked ? "최고관리자는 모든 항목을 쓸 수 있어요. 바꿀 수 없는 기본 권한이에요." : "관리자·권한 관리 화면은 최고관리자만 쓸 수 있어서 여기서 정하지 않아요."}
+        <Section
+          title="접근할 수 있는 항목"
+          icon="lock-open"
+          footer={
+            <ActionBar>
+              {role && !locked ? (
+                <button type="button" className="btn btn-outline-danger" onClick={() => setConfirmDelete(true)}>
+                  삭제
+                </button>
+              ) : null}
+              <AdminBackButton fallbackHref="/admin/roles" />
+              {locked ? null : (
+                <button type="submit" disabled={busy} className="btn btn-primary">
+                  {busy ? "저장 중…" : "저장"}
+                </button>
+              )}
+            </ActionBar>
+          }
         >
+          <p className="text-secondary mb-3">
+            {locked ? "최고관리자는 모든 항목을 쓸 수 있어요. 바꿀 수 없는 기본 권한이에요." : "관리자·권한 관리 화면은 최고관리자만 쓸 수 있어서 여기서 정하지 않아요."}
+          </p>
           <div className="d-flex flex-column gap-2">
             {GRANTABLE_PAGES.map((page) => (
               <label key={page.key} className="adm-access-item">
@@ -108,25 +133,8 @@ export function RoleForm({ role }: { role?: RoleValue }) {
               </label>
             ))}
           </div>
-        </FormField>
+        </Section>
       </div>
-
-      {locked ? null : (
-        <div className="card-footer d-flex justify-content-between">
-          {role ? (
-            <button type="button" className="btn btn-outline-danger" onClick={() => setConfirmDelete(true)}>
-              삭제
-            </button>
-          ) : (
-            <span />
-          )}
-          <button type="submit" disabled={busy} className="btn btn-primary">
-            {busy ? "저장 중…" : "저장"}
-          </button>
-        </div>
-      )}
     </form>
-      </div>
-    </div>
   );
 }

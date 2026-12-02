@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "접근 권한 없음" };
 /** 로그인은 했지만 이 화면을 볼 권한이 없을 때 보낸다. */
 export default function AdminForbiddenPage() {
   return (
-    <AdminPage title="접근 권한 없음">
+    <AdminPage title="접근 권한 없음" breadcrumb={[{ label: "접근 권한 없음" }]}>
       <div className="empty">
         <div className="empty-header">403</div>
         <p className="empty-title">이 페이지에 접근할 권한이 없어요</p>

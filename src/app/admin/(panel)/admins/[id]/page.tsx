@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminForm } from "@/components/admin/AdminForm";
@@ -11,16 +10,7 @@ export const metadata: Metadata = { title: "관리자 수정" };
 
 export default function AdminEditPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <AdminPage
-      title="관리자 수정"
-      pretitle="관리자 · 권한"
-      actions={
-        <Link href="/admin/admins" className="btn">
-          <i className="ti ti-arrow-left me-1" />
-          목록
-        </Link>
-      }
-    >
+    <AdminPage title="관리자 수정" breadcrumb={[{ label: "관리자" }, { label: "관리자 목록", href: "/admin/admins" }, { label: "관리자 수정" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <EditForm params={params} />
       </Suspense>

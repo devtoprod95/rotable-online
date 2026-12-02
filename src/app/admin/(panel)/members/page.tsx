@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
 import { ClickableRow } from "@/components/admin/ClickableRow";
+import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { SearchForm } from "@/components/admin/SearchForm";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { GENDER_OPTIONS, MEMBER_STATUS, REGION_OPTIONS, type Gender, type MemberStatus } from "@/domain/member-options";
+import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, REGION_OPTIONS, type Gender, type MemberStatus } from "@/domain/member-options";
 import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
 import { listMembersForAdmin } from "@/server/repositories/member";
 import { requireAdminPage } from "@/server/services/admin-session";
@@ -18,24 +20,16 @@ const SEARCH_TYPES = [
 
 /** 상태 필터. 첫 항목(전체)이 기본값이다. */
 const STATUS_FILTER: { value: string; label: string }[] = [
-  { value: "all",                  label: "전체" },
-  { value: MEMBER_STATUS.PENDING,   label: "심사 대기" },
-  { value: MEMBER_STATUS.ACTIVE,    label: "승인 완료" },
-  { value: MEMBER_STATUS.SUSPENDED, label: "정지" },
+  { value: "all", label: "전체" },
+  ...Object.values(MEMBER_STATUS).map((status) => ({ value: status, label: MEMBER_STATUS_LABEL[status] })),
 ];
 
 const GENDER_FILTER = [{ value: "all", label: "전체" }, ...GENDER_OPTIONS.map((g) => ({ value: g.value, label: g.label }))];
 const REGION_FILTER = [{ value: "all", label: "전체" }, ...REGION_OPTIONS.map((r) => ({ value: r, label: r }))];
 
-const STATUS_BADGE: Record<MemberStatus, { label: string; color: string }> = {
-  [MEMBER_STATUS.PENDING]:   { label: "심사 대기", color: "bg-yellow-lt" },
-  [MEMBER_STATUS.ACTIVE]:    { label: "승인 완료", color: "bg-green-lt" },
-  [MEMBER_STATUS.SUSPENDED]: { label: "정지",      color: "bg-red-lt" },
-};
-
 export default function AdminMembersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   return (
-    <AdminPage title="회원 관리" pretitle="회원" description="가입한 회원을 확인하고 승인해요.">
+    <AdminPage title="회원 관리" breadcrumb={[{ label: "회원" }, { label: "회원 관리" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <MemberList searchParams={searchParams} />
       </Suspense>
@@ -67,6 +61,12 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   return (
     <div className="d-flex flex-column gap-3">
       <div className="card">
+        <div className="card-header">
+          <h3 className="card-title">
+            <i className="ti ti-search me-2 text-primary" />
+            검색
+          </h3>
+        </div>
         <div className="card-body">
           <SearchForm
             action="/admin/members"
@@ -92,7 +92,8 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
           <EmptyState title="해당하는 회원이 없어요" message={q === "" ? undefined : "검색어를 바꾸거나 초기화해 보세요."} />
         </div>
       ) : (
-        <div className="table-responsive">
+        <>
+        <div className="table-responsive d-none d-md-block">
           <table className="table table-hover table-vcenter card-table">
             <thead>
               <tr>
@@ -126,7 +127,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                   <td className="text-secondary">{m.phone}</td>
                   <td className="text-secondary">{m.createdAt.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
                   <td>
-                    <span className={`badge ${STATUS_BADGE[m.status].color}`}>{STATUS_BADGE[m.status].label}</span>
+                    <MemberStatusBadge status={m.status} />
                     {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">선호 최대 {m.prefPickLimit}개</div> : null}
                   </td>
                   <td className="text-end text-secondary">
@@ -137,6 +138,29 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
             </tbody>
           </table>
         </div>
+
+        {/* 좁은 화면에서는 표 대신 카드 목록으로 보여 준다 */}
+        <div className="list-group list-group-flush d-md-none">
+          {members.map((m) => (
+            <Link key={m.id} href={`/admin/members/${m.id}`} className="list-group-item list-group-item-action d-flex align-items-center gap-3">
+              <span className="avatar avatar-md" style={m.facePhotoId ? { backgroundImage: `url(/api/photos/${m.facePhotoId})` } : undefined}>
+                {m.facePhotoId ? null : m.name.slice(0, 1)}
+              </span>
+              <div className="flex-fill" style={{ minWidth: 0 }}>
+                <div className="d-flex align-items-center gap-2">
+                  <span className="fw-bold text-reset text-truncate">{m.name}</span>
+                  <MemberStatusBadge status={m.status} />
+                </div>
+                <div className="text-secondary small">
+                  {m.gender === "M" ? "남" : "여"} · {m.birthYear}년생 · {m.region}
+                </div>
+                <div className="text-secondary small">{m.phone}</div>
+              </div>
+              <i className="ti ti-chevron-right text-secondary" />
+            </Link>
+          ))}
+        </div>
+        </>
       )}
       <Pagination page={result.page} total={result.total} size={result.size} hrefFor={(n) => `/admin/members${buildQuery({ ...filters, page: n > 1 ? n : undefined })}`} />
     </div>

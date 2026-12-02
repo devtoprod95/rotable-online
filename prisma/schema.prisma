@@ -24,6 +24,8 @@ model MemberAccount {
   lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(6)
   lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
   prefPickLimit    Int       @default(dbgenerated("0")) @map("pref_pick_limit") @db.SmallInt
+  rejectReason     String    @default(dbgenerated("''")) @map("reject_reason")
+  rejectedAt       DateTime? @map("rejected_at") @db.Timestamptz(6)
   approvedAt       DateTime? @map("approved_at") @db.Timestamptz(6)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

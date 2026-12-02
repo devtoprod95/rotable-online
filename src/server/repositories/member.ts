@@ -5,6 +5,7 @@ import { CONSENT_VERSION } from "@/domain/consents";
 import type { MemberProfile, Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
 import { isUniqueViolation, prisma } from "@/server/prisma";
+import type { MemberEditInput } from "@/server/validators/member-edit";
 import type { SignupInput } from "@/server/validators/signup";
 
 /**
@@ -27,6 +28,7 @@ export interface SessionMember {
   gender:      Gender;
   status:      MemberStatus;
   facePhotoId: number | null; // 헤더 아바타용. 얼굴 사진 중 첫 번째
+  rejectReason: string;       // 가입 거절 사유(status 가 rejected 일 때만 의미). 회원 홈에 보여 준다.
 }
 
 export interface PhotoToSave {
@@ -180,6 +182,7 @@ export async function findMemberBySessionHash(tokenHash: string): Promise<Sessio
         gender:      member.profile.gender as Gender,
         status:      member.status as MemberStatus,
         facePhotoId: member.photos[0] ? Number(member.photos[0].id) : null,
+        rejectReason: member.rejectReason,
       }
     : null;
 }
@@ -294,7 +297,8 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
 }
 
 export interface AdminMemberDetail extends AdminMemberSummary {
-  profile: MemberProfile;
+  rejectReason: string;
+  profile:      MemberProfile;
   photos:  { id: number; kind: PhotoKind }[];
 }
 
@@ -320,17 +324,35 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
     prefPickLimit: row.prefPickLimit,
     createdAt:     row.createdAt,
     facePhotoId:   face ? Number(face.id) : null,
+    rejectReason:  row.rejectReason,
     profile:       row.profile,
     photos:        row.photos.map((p) => ({ id: Number(p.id), kind: p.kind as PhotoKind })),
   };
 }
 
-/** 심사대기 회원을 승인(active)하고 선호 조건 최대 수를 정한다. 이미 승인됐거나 없으면 false. */
+/** 심사대기(또는 거절된) 회원을 승인(active)하고 선호 조건 최대 수를 정한다. 거절 기록은 지운다. 대상이 아니면 false. */
 export async function approveMember(id: number, prefPickLimit: number): Promise<boolean> {
   const { count } = await prisma.memberAccount.updateMany({
-    where: { id, status: "pending" },
-    data:  { status: "active", prefPickLimit, approvedAt: new Date() },
+    where: { id, status: { in: ["pending", "rejected"] } },
+    data:  { status: "active", prefPickLimit, approvedAt: new Date(), rejectReason: "", rejectedAt: null },
   });
+
+  return count > 0;
+}
+
+/** 심사대기 회원의 가입을 거절하고 사유를 저장한다(회원도 홈에서 본다). 심사대기가 아니면 false. */
+export async function rejectMember(id: number, reason: string): Promise<boolean> {
+  const { count } = await prisma.memberAccount.updateMany({
+    where: { id, status: "pending" },
+    data:  { status: "rejected", rejectReason: reason, rejectedAt: new Date() },
+  });
+
+  return count > 0;
+}
+
+/** 관리자가 회원의 프로필·선호 조건을 고쳐 저장한다. 회원이 없으면 false. */
+export async function updateMemberProfile(id: number, data: MemberEditInput): Promise<boolean> {
+  const { count } = await prisma.memberProfile.updateMany({ where: { memberId: id }, data });
 
   return count > 0;
 }
@@ -343,7 +365,7 @@ export async function findPhotoById(photoId: number): Promise<{ fileKey: string;
 /** 관리자 대시보드용. 상태별 회원 수. */
 export async function countMembersByStatus(): Promise<Record<MemberStatus, number>> {
   const rows   = await prisma.memberAccount.groupBy({ by: ["status"], _count: { _all: true } });
-  const counts: Record<MemberStatus, number> = { pending: 0, active: 0, suspended: 0 };
+  const counts: Record<MemberStatus, number> = { pending: 0, active: 0, rejected: 0, suspended: 0 };
 
   for (const row of rows) {
     counts[row.status as MemberStatus] = row._count._all;
