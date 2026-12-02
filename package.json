@@ -8,10 +8,16 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
-    "db:reset-members": "node --env-file-if-exists=.env scripts/reset-members.mjs"
+    "db:reset-members": "node --env-file-if-exists=.env scripts/reset-members.mjs",
+    "postinstall": "prisma generate",
+    "prisma": "node --env-file-if-exists=.env node_modules/prisma/build/index.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@tabler/core": "^1.8.0",
+    "@tabler/icons-webfont": "^3.55.0",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "react": "19.3.0",
@@ -26,6 +32,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "prisma": "^7.10.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

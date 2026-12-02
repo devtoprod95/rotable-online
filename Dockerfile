@@ -5,7 +5,10 @@ FROM node:24-alpine AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 
+# postinstall 이 `prisma generate` 를 실행하므로 스키마와 설정을 npm ci 전에 복사한다.
 COPY package.json package-lock.json ./
+COPY prisma ./prisma
+COPY prisma.config.ts ./
 RUN npm ci
 
 COPY . .

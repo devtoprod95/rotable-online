@@ -9,3 +9,5 @@ inclusion: always
 - 공용 스타일은 `form-ui.tsx`, `Brand.tsx`, `AuthShell.tsx` 에서만 정의한다.
 - 알림·확인은 브라우저 `alert()`/`confirm()` 대신 항상 `src/components/ui/Modal.tsx` 의 `AlertModal`/`ConfirmModal` 을 쓴다(rotable 과 같은 모달).
 - **모든 문구·UI 는 진정성 → 설렘 → 안정감 순서로 점검한다.** 온라인이라 가볍게 보이지 않게, 운영진이 직접 소개하는 진지한 만남이라는 인상을 준다. 상세 기준과 좋은/나쁜 예는 `docs/design/concept.md` 의 "0. 서비스 톤".
+
+- **관리자(`/admin`) UI 는 `docs/design/admin.md` 를 따른다.** Tabler 클래스만 쓰고(Tailwind·`brand-*` 금지), 색·글씨 크기는 `src/app/admin/admin.css` 의 `--adm-*` 변수에서만 정한다. 공용 조각은 `src/components/admin/`.

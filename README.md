@@ -5,7 +5,7 @@
 - Next.js 16 (App Router), React 19, Tailwind CSS 4, TypeScript
 - 백엔드는 Next.js 안에서 구현 (Route Handler / Server Action)
 - PWA 고려, 모바일 우선
-- rotable 과 같은 PostgreSQL 서버의 `public_online` 스키마(`pg`, ORM 없음)
+- rotable 과 같은 PostgreSQL 서버의 `public_online` 스키마(Prisma ORM, SQL 마이그레이션)
 - Docker Compose 개발환경, Railway 배포(`Dockerfile`)
 - 푸시·자동 소개는 미정
 

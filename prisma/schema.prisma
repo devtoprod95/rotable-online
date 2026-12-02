@@ -1,0 +1,193 @@
+// Prisma 스키마. 테이블 구조의 원본은 db/migrations 의 SQL 이다(CHECK·COMMENT·인덱스는 SQL 에만 있다).
+// 이 파일은 그 구조를 Prisma Client 가 알도록 옮겨 둔 것이므로, 마이그레이션을 추가하면 함께 고친다.
+// - 마이그레이션은 Prisma Migrate 가 아니라 `npm run db:migrate`(SQL 러너)로 한다. `prisma migrate`·`db push` 는 쓰지 않는다.
+// - DB 기본값이 있는 컬럼은 @default(dbgenerated(...))로 적어, 값을 안 넘기면 Prisma 가 컬럼을 빼고 DB 기본값이 들어가게 한다.
+// - 스키마(public_online)는 코드(src/server/prisma.ts)가 어댑터 옵션으로 고정한다. rotable 의 public 은 건드리지 않는다.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── 회원(member_) ─────────────
+
+model MemberAccount {
+  id               BigInt    @id @default(autoincrement())
+  phone            String    @unique @db.VarChar(11)
+  passwordHash     String    @map("password_hash")
+  status           String    @default(dbgenerated("'pending'")) @db.VarChar(10)
+  failedLoginCount Int       @default(dbgenerated("0")) @map("failed_login_count") @db.SmallInt
+  lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
+  prefPickLimit    Int       @default(dbgenerated("0")) @map("pref_pick_limit") @db.SmallInt
+  approvedAt       DateTime? @map("approved_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile  MemberProfile?
+  photos   MemberPhoto[]
+  sessions MemberSession[]
+  consents MemberConsent[]
+
+  @@map("member_accounts")
+}
+
+model MemberProfile {
+  memberId       BigInt   @id @map("member_id")
+  name           String   @db.VarChar(30)
+  gender         String   @db.Char(1)
+  birthYear      Int      @map("birth_year") @db.SmallInt
+  height         Int      @db.SmallInt
+  job            String   @db.VarChar(50)
+  region         String   @db.VarChar(10)
+  regionDetail   String   @map("region_detail") @db.VarChar(50)
+  mbti           String   @db.Char(4)
+  isSmoker       Boolean  @map("is_smoker")
+  drinkFrequency String   @map("drink_frequency") @db.VarChar(20)
+  religion       String   @db.VarChar(10)
+  hobbies        String[] @default(dbgenerated("'{}'"))
+  educationLevel Int      @map("education_level") @db.SmallInt
+  assetLevel     Int      @map("asset_level") @db.SmallInt
+  incomeLevel    Int      @map("income_level") @db.SmallInt
+  hasCar         Boolean  @map("has_car")
+  ownsHome       Boolean  @map("owns_home")
+  intro          String
+  idealType      String   @map("ideal_type")
+
+  prefBirthYearMin Int      @default(dbgenerated("1900")) @map("pref_birth_year_min") @db.SmallInt
+  prefBirthYearMax Int      @default(dbgenerated("2100")) @map("pref_birth_year_max") @db.SmallInt
+  prefHeightMin    Int      @default(dbgenerated("100")) @map("pref_height_min") @db.SmallInt
+  prefHeightMax    Int      @default(dbgenerated("250")) @map("pref_height_max") @db.SmallInt
+  prefRegions      String[] @default(dbgenerated("'{}'")) @map("pref_regions")
+  prefSmoker       String   @default(dbgenerated("'any'")) @map("pref_smoker") @db.VarChar(10)
+  prefDrinkMax     String   @default(dbgenerated("'거의 매일'")) @map("pref_drink_max") @db.VarChar(20)
+  prefReligions    String[] @default(dbgenerated("'{}'")) @map("pref_religions")
+  prefEducationMin Int      @default(dbgenerated("1")) @map("pref_education_min") @db.SmallInt
+  prefEducationMax Int      @default(dbgenerated("4")) @map("pref_education_max") @db.SmallInt
+  prefAssetMin     Int      @default(dbgenerated("1")) @map("pref_asset_min") @db.SmallInt
+  prefAssetMax     Int      @default(dbgenerated("5")) @map("pref_asset_max") @db.SmallInt
+  prefIncomeMin    Int      @default(dbgenerated("1")) @map("pref_income_min") @db.SmallInt
+  prefIncomeMax    Int      @default(dbgenerated("5")) @map("pref_income_max") @db.SmallInt
+  prefCarRequired  Boolean  @default(dbgenerated("false")) @map("pref_car_required")
+  prefHomeRequired Boolean  @default(dbgenerated("false")) @map("pref_home_required")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("member_profiles")
+}
+
+model MemberPhoto {
+  id        BigInt   @id @default(autoincrement())
+  memberId  BigInt   @map("member_id")
+  kind      String   @db.VarChar(5)
+  sortOrder Int      @map("sort_order") @db.SmallInt
+  fileKey   String   @unique @map("file_key")
+  mime      String   @db.VarChar(20)
+  sizeBytes Int      @map("size_bytes")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, kind, sortOrder], map: "member_photos_order_unique")
+  @@map("member_photos")
+}
+
+model MemberSession {
+  id        BigInt   @id @default(autoincrement())
+  memberId  BigInt   @map("member_id")
+  tokenHash String   @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId], map: "member_sessions_member_id_idx")
+  @@map("member_sessions")
+}
+
+model MemberConsent {
+  id       BigInt   @id @default(autoincrement())
+  memberId BigInt   @map("member_id")
+  kind     String   @db.VarChar(30)
+  version  String   @db.VarChar(20)
+  agreedAt DateTime @default(now()) @map("agreed_at") @db.Timestamptz(6)
+
+  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, kind, version], map: "member_consents_unique")
+  @@map("member_consents")
+}
+
+// ───────────── 관리자(admin_) ─────────────
+
+model AdminAccount {
+  id               BigInt    @id @default(autoincrement())
+  username         String    @unique @db.VarChar(30)
+  name             String    @db.VarChar(30)
+  passwordHash     String    @map("password_hash")
+  isActive         Boolean   @default(dbgenerated("true")) @map("is_active")
+  failedLoginCount Int       @default(dbgenerated("0")) @map("failed_login_count") @db.SmallInt
+  lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  roles    AdminAccountRole[]
+  sessions AdminSession[]
+
+  @@map("admin_accounts")
+}
+
+model AdminRole {
+  id          BigInt   @id @default(autoincrement())
+  name        String   @unique @db.VarChar(30)
+  displayName String   @map("display_name") @db.VarChar(30)
+  isSystem    Boolean  @default(dbgenerated("false")) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  accounts AdminAccountRole[]
+  pages    AdminRolePage[]
+
+  @@map("admin_roles")
+}
+
+model AdminAccountRole {
+  adminId BigInt @map("admin_id")
+  roleId  BigInt @map("role_id")
+
+  admin AdminAccount @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  role  AdminRole    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([adminId, roleId])
+  @@map("admin_account_roles")
+}
+
+model AdminRolePage {
+  roleId  BigInt @map("role_id")
+  pageKey String @map("page_key") @db.VarChar(40)
+
+  role AdminRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, pageKey])
+  @@map("admin_role_pages")
+}
+
+model AdminSession {
+  id        BigInt   @id @default(autoincrement())
+  adminId   BigInt   @map("admin_id")
+  tokenHash String   @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  admin AdminAccount  @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@map("admin_sessions")
+}

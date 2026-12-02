@@ -1,0 +1,37 @@
+import "@tabler/core/dist/css/tabler.min.css";
+import "@tabler/icons-webfont/dist/tabler-icons.min.css";
+import "./admin.css";
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+
+/**
+ * 관리자 화면의 루트 레이아웃. 회원 사이트((site))와 완전히 따로 만든다.
+ * 관리자는 Tabler UI(Bootstrap 기반)를 쓰고 회원 사이트는 Tailwind 를 쓰는데, 둘의 전역 CSS 가 섞이지 않도록
+ * 루트 레이아웃을 나눴다. 그래서 관리자에서는 Tailwind 클래스(brand-*)를 쓰지 않는다.
+ * Tabler 는 npm 패키지(@tabler/core, @tabler/icons-webfont)를 설치해 쓴다. CDN 을 쓰지 않는다. (rotable 오프라인 관리자와 같은 Tabler)
+ */
+export const metadata: Metadata = {
+  title:  { default: "관리자", template: "%s | Rotable Online 관리자" },
+  robots: { index: false, follow: false },
+  icons:  { icon: "/rotable-logo.png", apple: "/rotable-logo.png" },
+};
+
+export default function AdminRootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="ko" data-bs-theme="light" suppressHydrationWarning>
+      <head>
+        {/* 접어 둔 사이드바를 첫 화면부터 접힌 채로 그린다(깜빡임 방지). 키는 AdminSidebar 의 FOLD_KEY */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("admin.sidebar")==="folded")document.documentElement.setAttribute("data-bs-sidebar","folded")}catch(e){}` }} />
+        <link
+          rel="stylesheet"
+          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css"
+        />
+        {/* 로고 글꼴 Lilita One. 회원 사이트와 같은 서브셋 */}
+        <style>{`@font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/lilita-one-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}`}</style>
+        <link rel="preload" href="/fonts/lilita-one-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <style>{`:root{--tblr-font-sans-serif:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}`}</style>
+      </head>
+      <body className="antialiased">{children}</body>
+    </html>
+  );
+}

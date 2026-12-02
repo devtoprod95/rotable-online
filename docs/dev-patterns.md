@@ -10,7 +10,7 @@ rotable(Laravel)의 패턴을 Next.js 16 App Router 로 옮긴 기준이다. 코
 | Controller (검증·응답 변환만) | Route Handler / Server Action (얇게 유지) |
 | FormRequest (`ApiFormRequest`) | `src/server/validators/*` 직접 작성한 검증 함수, 실패 시 400 + 필드별 `data.errors` |
 | `app/Services/Rotation/*` (도메인 로직 집중) | `src/server/services/*` |
-| Eloquent Model (`$table` 명시) | `src/server/repositories/*` (`pg` + 파라미터 SQL, ORM 없음) + `src/domain/*` 상수·타입 |
+| Eloquent Model (`$table` 명시) | `src/server/repositories/*` (Prisma Client) + `prisma/schema.prisma` + `src/domain/*` 상수·타입 + `src/domain/*` 상수·타입 |
 | Model 상수·스코프·판정 메서드 | `src/domain/*` 순수 함수·상수 |
 | `apiRes()` / `helpersSuccessMessage()` | `src/lib/api-response.ts` |
 | Events + Echo (Reverb) | 실시간 수단 **미정** |
@@ -41,7 +41,7 @@ src/
 ## Next.js 16 규칙
 
 - 서버/클라이언트: 기본은 Server Component. `'use client'` 는 상호작용이 필요한 말단 컴포넌트에만 붙인다.
-- 라우트 타입은 전역 `LayoutProps<'/...'>`, `PageProps<'/...'>` 헬퍼를 쓴다(`src/app/layout.tsx` 참고).
+- 라우트 타입은 전역 `LayoutProps<'/...'>`, `PageProps<'/...'>` 헬퍼를 쓴다(`src/app/(site)/layout.tsx` 참고).
 - Route Handler 의 `GET` 은 기본 캐시되지 않는다. 캐시가 필요하면 `use cache` 를 별도 함수로 뺀다.
 - 인증·인가는 `proxy.ts` 에서 1차 차단하되, 데이터 접근 지점(서비스/저장소)에서도 반드시 다시 확인한다. 관련 가이드: `01-app/02-guides/authentication.md`, `data-security.md`.
 - 환경변수 규칙: `01-app/02-guides/environment-variables.md`. 비밀 값은 코드에 쓰지 않는다.
@@ -89,11 +89,29 @@ src/
 - **Cache Components**: `next.config.ts` 에 `cacheComponents` 가 켜져 있다. 세션(`cookies()`)을 읽는 컴포넌트는 `<Suspense>` 안에 두고, 클라이언트 컴포넌트 렌더링 중에 `new Date()` 같은 값을 쓰지 않는다(빌드 에러).
 - **서버 액션 대신 Route Handler** 로 만들었다. 사진 업로드(multipart)와 표준 `apiRes` 응답을 같이 쓰기 위해서다.
 
+## 관리자 (/admin)
+
+- **테이블은 `admin_*`(마이그레이션 008, 009)이고 회원 `member_*` 와 별개다.** `admin_accounts`(계정), `admin_roles`(역할), `admin_account_roles`(계정-역할), `admin_role_pages`(역할이 허용한 항목), `admin_sessions`(세션). 저장소는 `src/server/repositories/admin.ts` 한 곳.
+- **최초 최고관리자**: 마이그레이션 009 가 `devtoprod`(이름 김도한, 초기 비밀번호 1234, 역할 `superAdmin`)를 DB 에 넣는다. 로그인한 뒤 `/admin/admins` 에서 비밀번호를 바꾼다. 환경변수 계정은 없다. 5번 실패하면 10분 잠금(DB).
+- **세션**: 무작위 토큰(httpOnly 쿠키 `admin_session`, 12시간), DB 에는 해시만 저장한다. 서명 키가 없어 위조할 수 없다.
+- **권한(허용 목록)**: 항목의 목록·이름은 `src/domain/admin-pages.ts` 가 원본이다(`GRANTABLE_PAGES`, `ADMIN_MENU`). DB 에는 역할별 허용 항목만 저장한다. 여러 역할을 가지면 합집합. 역할명이 `superAdmin` 이면 모든 항목. rotable 은 "막을 라우트" 목록(거부 목록)이지만 여기는 허용 목록이라, 새 기능은 허용하기 전까지 아무도 못 쓴다.
+- **최고관리자 전용**: 관리자·권한 관리 화면(`requireAdminPage("super")`). 권한을 바꾸는 사람이 스스로 권한을 키우지 못하게 항목으로 위임하지 않는다.
+- **확인 위치**: `proxy.ts` 는 쿠키가 있는지만 본다. 페이지는 데이터를 읽기 전에 `requireAdminPage()`, API 는 `guardAdmin()`(`src/lib/admin-api.ts`)을 쓴다. 판정은 `canAccess()` 한 곳. 권한이 없으면 `/admin/forbidden`(403 화면).
+- **UI 는 Tabler**(디자인 기준: `docs/design/admin.md`)(`@tabler/core`, `@tabler/icons-webfont` 를 npm 으로 설치, CDN 아님). 관리자는 루트 레이아웃을 회원 사이트와 나눠(`src/app/(site)` / `src/app/admin`) Tailwind 와 Tabler 의 전역 CSS 가 섞이지 않는다. 그래서 관리자에서는 `brand-*` 같은 Tailwind 클래스를 쓰지 않고 Tabler(Bootstrap) 클래스만 쓴다. 공용 조각은 `src/components/admin/{ui,AdminModal,AdminSidebar}.tsx`. 왼쪽 메뉴는 `ADMIN_MENU`(`src/domain/admin-pages.ts`).
+- 화면: `/admin`(대시보드), `/admin/members`(회원 목록·상세·가입 승인), `/admin/admins`, `/admin/roles`(권한 + 항목 설정).
+- 가입 승인은 `member_accounts.status` pending → active 와 `pref_pick_limit`, `approved_at` 을 한 번에 쓴다(마이그레이션 007). 회원이 홈에서 선호 조건을 고르는 화면은 아직 없다.
+- 관리자 비밀번호 규칙은 rotable 과 같다(8자 이상, 영문·숫자·특수문자). 비밀번호를 바꾸거나 정지하면 그 관리자의 세션을 모두 끊는다.
+- 404·오류 화면: 회원 사이트 `app/(site)/{not-found,error}.tsx`, 관리자 `app/admin/{not-found,error}.tsx`, 맞는 라우트가 없는 주소는 `app/global-not-found.tsx`(`experimental.globalNotFound`), 루트 레이아웃 오류는 `app/global-error.tsx`. Next 16 의 `error.tsx` 는 `reset` 대신 `retry` 를 받는다.
+
 ## DB (rotable 과 같은 서버, 별도 스키마)
 
 - rotable 이 쓰는 PostgreSQL 서버(Supabase)에 그대로 접속하고, 이 앱은 **`public_online` 스키마만** 쓴다. rotable 은 `public` 스키마를 쓴다.
 - 접속 정보는 rotable 과 같은 이름의 `DB_HOST/DB_PORT/DB_DATABASE/DB_USERNAME/DB_PASSWORD` 에 `DB_SCHEMA=public_online`, `DB_SSLMODE=require` 를 더한다. `.env` 는 git 에 올리지 않는다.
-- `search_path` 에는 `public_online` 만 넣고 `public` 은 넣지 않는다(`src/server/db.ts`, `scripts/migrate.mjs`). `DB_SCHEMA=public` 은 코드가 거부한다.
+- `search_path` 에는 `public_online` 만 넣고 `public` 은 넣지 않는다(`src/server/prisma.ts` 의 어댑터 옵션 `schema`, `scripts/migrate.mjs`). `DB_SCHEMA=public` 은 코드가 거부한다.
+- **ORM 은 Prisma 7**(`@prisma/client`, `@prisma/adapter-pg`). 클라이언트는 `src/server/prisma.ts` 한 곳이고, 쿼리는 `src/server/repositories/*` 에서만 쓴다. 생성된 클라이언트는 `src/generated/prisma`(git 제외)이며 `npm install` 의 postinstall 이 `prisma generate` 로 만든다(Dockerfile 은 `prisma/` 를 `npm ci` 전에 복사한다).
+- **테이블 구조의 원본은 `db/migrations` 의 SQL 이다.** `prisma/schema.prisma` 는 그것을 옮겨 둔 것이라 마이그레이션을 추가하면 함께 고친다. `prisma migrate`·`prisma db push` 는 쓰지 않는다(같은 서버의 rotable `public` 스키마와 섞일 위험, CHECK·COMMENT 를 SQL 에서만 관리). 스키마가 DB 와 맞는지는 `npm run prisma -- db pull --print` 로 비교한다(읽기 전용).
+- DB 기본값이 있는 컬럼은 스키마에서 `@default(dbgenerated(...))` 로 적어, 값을 넘기지 않으면 컬럼이 INSERT 에서 빠지고 DB 기본값이 들어간다(코드에 기본값을 복사하지 않는다).
+- DB 의 BIGINT id 는 Prisma 에서 `bigint` 로 나오므로 저장소 파일에서 `number` 로 바꿔 내보낸다.
 - 스키마 이름에 하이픈(`public-online`)은 쓰지 않는다. 따옴표 없이는 SQL 에서 쓸 수 없어서 `public_online` 으로 했다.
 - 마이그레이션 러너는 스키마가 없으면 만들고, 이력 테이블(`schema_migrations`)도 `public_online` 안에 둔다. rotable 의 `migrations` 테이블과 섞이지 않는다.
 - **주의**: 로컬 개발과 Railway 운영이 같은 DB·스키마를 보면 개발 중 데이터가 운영에 섞인다. 운영을 시작하기 전에 개발용 스키마(예: `public_online_dev`)를 `DB_SCHEMA` 로 나누는 것을 권한다.

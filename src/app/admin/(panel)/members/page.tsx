@@ -1,0 +1,145 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
+import { ClickableRow } from "@/components/admin/ClickableRow";
+import { SearchForm } from "@/components/admin/SearchForm";
+import { ADMIN_PAGE } from "@/domain/admin-pages";
+import { GENDER_OPTIONS, MEMBER_STATUS, REGION_OPTIONS, type Gender, type MemberStatus } from "@/domain/member-options";
+import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
+import { listMembersForAdmin } from "@/server/repositories/member";
+import { requireAdminPage } from "@/server/services/admin-session";
+
+export const metadata: Metadata = { title: "회원 관리" };
+
+const SEARCH_TYPES = [
+  { value: "name",  label: "이름" },
+  { value: "phone", label: "휴대폰 번호" },
+] as const;
+
+/** 상태 필터. 첫 항목(전체)이 기본값이다. */
+const STATUS_FILTER: { value: string; label: string }[] = [
+  { value: "all",                  label: "전체" },
+  { value: MEMBER_STATUS.PENDING,   label: "심사 대기" },
+  { value: MEMBER_STATUS.ACTIVE,    label: "승인 완료" },
+  { value: MEMBER_STATUS.SUSPENDED, label: "정지" },
+];
+
+const GENDER_FILTER = [{ value: "all", label: "전체" }, ...GENDER_OPTIONS.map((g) => ({ value: g.value, label: g.label }))];
+const REGION_FILTER = [{ value: "all", label: "전체" }, ...REGION_OPTIONS.map((r) => ({ value: r, label: r }))];
+
+const STATUS_BADGE: Record<MemberStatus, { label: string; color: string }> = {
+  [MEMBER_STATUS.PENDING]:   { label: "심사 대기", color: "bg-yellow-lt" },
+  [MEMBER_STATUS.ACTIVE]:    { label: "승인 완료", color: "bg-green-lt" },
+  [MEMBER_STATUS.SUSPENDED]: { label: "정지",      color: "bg-red-lt" },
+};
+
+export default function AdminMembersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  return (
+    <AdminPage title="회원 관리" pretitle="회원" description="가입한 회원을 확인하고 승인해요.">
+      <Suspense fallback={<TableSkeleton />}>
+        <MemberList searchParams={searchParams} />
+      </Suspense>
+    </AdminPage>
+  );
+}
+
+async function MemberList({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAdminPage(ADMIN_PAGE.MEMBERS);
+
+  const params  = await searchParams;
+  const type    = pick(params.type, SEARCH_TYPES.map((t) => t.value), "name");
+  const q       = parseQuery(params.q);
+  const status  = pick(params.status, STATUS_FILTER.map((f) => f.value), "all");
+  const gender  = pick(params.gender, GENDER_FILTER.map((f) => f.value), "all");
+  const region  = pick(params.region, REGION_FILTER.map((f) => f.value), "all");
+  const result  = await listMembersForAdmin({
+    searchType: type,
+    q,
+    status:     status === "all" ? null : (status as MemberStatus),
+    gender:     gender === "all" ? null : (gender as Gender),
+    region:     region === "all" ? null : region,
+    page:       parsePage(params.page),
+    size:       PAGE_SIZE,
+  });
+  const members = result.items;
+  const filters = { type, q, status, gender, region };
+
+  return (
+    <div className="d-flex flex-column gap-3">
+      <div className="card">
+        <div className="card-body">
+          <SearchForm
+            action="/admin/members"
+            searchTypes={[...SEARCH_TYPES]}
+            type={type}
+            q={q}
+            placeholder="검색어를 입력해 주세요"
+            filters={[
+              { name: "status", label: "상태", value: status, options: STATUS_FILTER },
+              { name: "gender", label: "성별", value: gender, options: GENDER_FILTER },
+              { name: "region", label: "지역", value: region, options: REGION_FILTER },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-header">
+          <h3 className="card-title">회원 목록</h3>
+        </div>
+      {members.length === 0 ? (
+        <div className="card-body">
+          <EmptyState title="해당하는 회원이 없어요" message={q === "" ? undefined : "검색어를 바꾸거나 초기화해 보세요."} />
+        </div>
+      ) : (
+        <div className="table-responsive">
+          <table className="table table-hover table-vcenter card-table">
+            <thead>
+              <tr>
+                <th>회원</th>
+                <th>성별 · 출생</th>
+                <th>지역</th>
+                <th>휴대폰</th>
+                <th>가입일</th>
+                <th>상태</th>
+                <th className="w-1" />
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((m) => (
+                <ClickableRow key={m.id} href={`/admin/members/${m.id}`}>
+                  <td>
+                    <div className="d-flex align-items-center gap-2">
+                      <span
+                        className="avatar"
+                        style={m.facePhotoId ? { backgroundImage: `url(/api/photos/${m.facePhotoId})` } : undefined}
+                      >
+                        {m.facePhotoId ? null : m.name.slice(0, 1)}
+                      </span>
+                      <span className="fw-bold">{m.name}</span>
+                    </div>
+                  </td>
+                  <td className="text-secondary">
+                    {m.gender === "M" ? "남" : "여"} · {m.birthYear}년생
+                  </td>
+                  <td className="text-secondary">{m.region}</td>
+                  <td className="text-secondary">{m.phone}</td>
+                  <td className="text-secondary">{m.createdAt.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
+                  <td>
+                    <span className={`badge ${STATUS_BADGE[m.status].color}`}>{STATUS_BADGE[m.status].label}</span>
+                    {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">선호 최대 {m.prefPickLimit}개</div> : null}
+                  </td>
+                  <td className="text-end text-secondary">
+                    <i className="ti ti-chevron-right" />
+                  </td>
+                </ClickableRow>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pagination page={result.page} total={result.total} size={result.size} hrefFor={(n) => `/admin/members${buildQuery({ ...filters, page: n > 1 ? n : undefined })}`} />
+    </div>
+    </div>
+  );
+}

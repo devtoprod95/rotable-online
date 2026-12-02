@@ -147,3 +147,9 @@ export const LIMITS = {
   STYLE_PHOTO_MAX:   4,
   PHOTO_MAX_BYTES:   5 * 1024 * 1024,
 } as const;
+
+/** 운영진이 승인하면서 정하는 "선호 조건 최대 수"의 범위. 고를 수 있는 조건 항목은 11가지(나이~자가). 0 은 아직 정하지 않음. */
+export const PREF_PICK_LIMIT = {
+  MIN: 1,
+  MAX: 11,
+} as const;

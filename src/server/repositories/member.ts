@@ -1,13 +1,15 @@
 import "server-only";
-import type { PoolClient } from "pg";
-import { getPool } from "@/server/db";
+import { connection } from "next/server";
 import type { Gender, MemberStatus, PhotoKind } from "@/domain/member-options";
 import { CONSENT_VERSION } from "@/domain/consents";
+import type { MemberProfile, Prisma } from "@/generated/prisma/client";
+import { clampPage, type Paged } from "@/lib/pagination";
+import { isUniqueViolation, prisma } from "@/server/prisma";
 import type { SignupInput } from "@/server/validators/signup";
 
 /**
- * 회원 도메인 저장소. 테이블명(member_*)은 이 파일에서만 선언한다.
- * snake_case(DB) ↔ camelCase(TS) 매핑도 여기서만 한다.
+ * 회원 도메인 저장소(Prisma). 테이블명(member_*)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다.
+ * DB 의 BigInt id 는 이 파일에서 number 로 바꿔 밖으로 내보낸다.
  */
 
 export interface AccountRow {
@@ -39,184 +41,151 @@ export const LOGIN_FAIL_LIMIT = 5;
 export const LOGIN_LOCK_MINUTES = 10;
 
 export async function findAccountByPhone(phone: string): Promise<AccountRow | null> {
-  const { rows } = await getPool().query(
-    `SELECT id, phone, password_hash, status, failed_login_count, locked_until
-       FROM member_accounts WHERE phone = $1`,
-    [phone],
-  );
-  const row = rows[0];
+  const row = await prisma.memberAccount.findUnique({ where: { phone } });
 
   return row
     ? {
         id:               Number(row.id),
         phone:            row.phone,
-        passwordHash:     row.password_hash,
-        status:           row.status,
-        failedLoginCount: row.failed_login_count,
-        lockedUntil:      row.locked_until,
+        passwordHash:     row.passwordHash,
+        status:           row.status as MemberStatus,
+        failedLoginCount: row.failedLoginCount,
+        lockedUntil:      row.lockedUntil,
       }
     : null;
 }
 
 /** 로그인 실패를 1회 기록한다. 연속 실패가 한도에 닿으면 잠금 시각을 건다. */
 export async function recordLoginFailure(id: number): Promise<void> {
-  await getPool().query(
-    `UPDATE member_accounts
-        SET failed_login_count = failed_login_count + 1,
-            locked_until       = CASE WHEN failed_login_count + 1 >= $2
-                                      THEN now() + make_interval(mins => $3) ELSE locked_until END,
-            updated_at         = now()
-      WHERE id = $1`,
-    [id, LOGIN_FAIL_LIMIT, LOGIN_LOCK_MINUTES],
-  );
+  const { failedLoginCount } = await prisma.memberAccount.update({
+    where:  { id },
+    data:   { failedLoginCount: { increment: 1 } },
+    select: { failedLoginCount: true },
+  });
+
+  if (failedLoginCount >= LOGIN_FAIL_LIMIT) {
+    await prisma.memberAccount.update({
+      where: { id },
+      data:  { lockedUntil: new Date(Date.now() + LOGIN_LOCK_MINUTES * 60 * 1000) },
+    });
+  }
 }
 
 export async function recordLoginSuccess(id: number): Promise<void> {
-  await getPool().query(
-    `UPDATE member_accounts
-        SET failed_login_count = 0, locked_until = NULL, last_login_at = now(), updated_at = now()
-      WHERE id = $1`,
-    [id],
-  );
+  await prisma.memberAccount.update({
+    where: { id },
+    data:  { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() },
+  });
 }
 
-/** 가입: 계정 + 프로필 + 사진을 한 트랜잭션으로 저장한다. 번호가 이미 있으면 false. */
+/** 가입: 계정 + 프로필 + 동의 + 사진을 한 트랜잭션(중첩 create)으로 저장한다. 번호가 이미 있으면 "duplicate_phone". */
 export async function createMember(
   input:        SignupInput,
   passwordHash: string,
   photos:       PhotoToSave[],
 ): Promise<{ id: number } | "duplicate_phone"> {
-  const client: PoolClient = await getPool().connect();
-
   try {
-    await client.query("BEGIN");
+    const account = await prisma.memberAccount.create({
+      data: {
+        phone: input.phone,
+        passwordHash,
+        profile: {
+          create: {
+            name:           input.name,
+            gender:         input.gender,
+            birthYear:      input.birthYear,
+            height:         input.height,
+            job:            input.job,
+            region:         input.region,
+            regionDetail:   input.regionDetail,
+            mbti:           input.mbti,
+            isSmoker:       input.isSmoker,
+            drinkFrequency: input.drinkFrequency,
+            religion:       input.religion,
+            hobbies:        input.hobbies,
+            educationLevel: input.educationLevel,
+            assetLevel:     input.assetLevel,
+            incomeLevel:    input.incomeLevel,
+            hasCar:         input.hasCar,
+            ownsHome:       input.ownsHome,
+            intro:          input.intro,
+            idealType:      input.idealType,
 
-    const account = await client.query(
-      `INSERT INTO member_accounts (phone, password_hash) VALUES ($1, $2) RETURNING id`,
-      [input.phone, passwordHash],
-    );
-    const memberId = Number(account.rows[0].id);
+            prefRegions:      input.prefRegions,
+            prefSmoker:       input.prefSmoker,
+            prefReligions:    input.prefReligions,
+            prefCarRequired:  input.prefCarRequired,
+            prefHomeRequired: input.prefHomeRequired,
 
-    // 선호 조건 중 입력하지 않은 값(null)은 컬럼을 빼서 DB 의 DEFAULT(= 제한 없음)가 들어가게 한다.
-    // 기본값의 원본은 DB 한 곳이다. 코드에 같은 숫자를 복사하지 않는다.
-    const columns: Record<string, unknown> = {
-      member_id:          memberId,
-      name:               input.name,
-      gender:             input.gender,
-      birth_year:         input.birthYear,
-      height:             input.height,
-      job:                input.job,
-      region:             input.region,
-      region_detail:      input.regionDetail,
-      mbti:               input.mbti,
-      is_smoker:          input.isSmoker,
-      drink_frequency:    input.drinkFrequency,
-      religion:           input.religion,
-      hobbies:            input.hobbies,
-      education_level:    input.educationLevel,
-      asset_level:        input.assetLevel,
-      income_level:       input.incomeLevel,
-      has_car:            input.hasCar,
-      owns_home:          input.ownsHome,
-      intro:              input.intro,
-      ideal_type:         input.idealType,
-      pref_regions:       input.prefRegions,
-      pref_smoker:        input.prefSmoker,
-      pref_religions:     input.prefReligions,
-      pref_car_required:  input.prefCarRequired,
-      pref_home_required: input.prefHomeRequired,
-    };
-    const optional: Record<string, number | string | null> = {
-      pref_birth_year_min: input.prefBirthYearMin,
-      pref_birth_year_max: input.prefBirthYearMax,
-      pref_height_min:     input.prefHeightMin,
-      pref_height_max:     input.prefHeightMax,
-      pref_drink_max:      input.prefDrinkMax,
-      pref_education_min:  input.prefEducationMin,
-      pref_education_max:  input.prefEducationMax,
-      pref_asset_min:      input.prefAssetMin,
-      pref_asset_max:      input.prefAssetMax,
-      pref_income_min:     input.prefIncomeMin,
-      pref_income_max:     input.prefIncomeMax,
-    };
-    for (const [column, value] of Object.entries(optional)) {
-      if (value !== null) {
-        columns[column] = value;
-      }
-    }
+            // 입력하지 않은 선호 조건(null)은 undefined 로 넘겨 컬럼을 빼고, DB 의 DEFAULT(= 제한 없음)가 들어가게 한다.
+            // 기본값의 원본은 DB 한 곳이다. 코드에 같은 숫자를 복사하지 않는다.
+            prefBirthYearMin: input.prefBirthYearMin ?? undefined,
+            prefBirthYearMax: input.prefBirthYearMax ?? undefined,
+            prefHeightMin:    input.prefHeightMin ?? undefined,
+            prefHeightMax:    input.prefHeightMax ?? undefined,
+            prefDrinkMax:     input.prefDrinkMax ?? undefined,
+            prefEducationMin: input.prefEducationMin ?? undefined,
+            prefEducationMax: input.prefEducationMax ?? undefined,
+            prefAssetMin:     input.prefAssetMin ?? undefined,
+            prefAssetMax:     input.prefAssetMax ?? undefined,
+            prefIncomeMin:    input.prefIncomeMin ?? undefined,
+            prefIncomeMax:    input.prefIncomeMax ?? undefined,
+          },
+        },
+        consents: { create: input.consents.map((kind) => ({ kind, version: CONSENT_VERSION })) },
+        photos:   { create: photos },
+      },
+      select: { id: true },
+    });
 
-    const names = Object.keys(columns);
-    await client.query(
-      `INSERT INTO member_profiles (${names.join(", ")})
-       VALUES (${names.map((_, i) => `$${i + 1}`).join(", ")})`,
-      Object.values(columns),
-    );
-
-    for (const kind of input.consents) {
-      await client.query(
-        `INSERT INTO member_consents (member_id, kind, version) VALUES ($1, $2, $3)`,
-        [memberId, kind, CONSENT_VERSION],
-      );
-    }
-
-    for (const photo of photos) {
-      await client.query(
-        `INSERT INTO member_photos (member_id, kind, sort_order, file_key, mime, size_bytes)
-         VALUES ($1,$2,$3,$4,$5,$6)`,
-        [memberId, photo.kind, photo.sortOrder, photo.fileKey, photo.mime, photo.sizeBytes],
-      );
-    }
-
-    await client.query("COMMIT");
-
-    return { id: memberId };
+    return { id: Number(account.id) };
   } catch (error) {
-    await client.query("ROLLBACK");
-
-    if ((error as { code?: string }).code === "23505") {
+    if (isUniqueViolation(error)) {
       return "duplicate_phone";
     }
 
     throw error;
-  } finally {
-    client.release();
   }
 }
 
 export async function insertSession(memberId: number, tokenHash: string, expiresAt: Date): Promise<void> {
-  await getPool().query(
-    `INSERT INTO member_sessions (member_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
-    [memberId, tokenHash, expiresAt],
-  );
+  await prisma.memberSession.create({ data: { memberId, tokenHash, expiresAt } });
 }
 
 export async function findMemberBySessionHash(tokenHash: string): Promise<SessionMember | null> {
-  const { rows } = await getPool().query(
-    `SELECT a.id, a.status, p.name, p.gender,
-            (SELECT ph.id FROM member_photos ph
-              WHERE ph.member_id = a.id AND ph.kind = 'face'
-              ORDER BY ph.sort_order LIMIT 1) AS face_photo_id
-       FROM member_sessions s
-       JOIN member_accounts a ON a.id = s.member_id
-       JOIN member_profiles p ON p.member_id = a.id
-      WHERE s.token_hash = $1 AND s.expires_at > now() AND a.status <> 'suspended'`,
-    [tokenHash],
-  );
-  const row = rows[0];
+  // 화면을 그리는 중에 호출된다. new Date() 는 매 요청마다 달라지는 값이라, 요청이 들어온 뒤에 계산하도록 먼저 연결을 기다린다(Cache Components).
+  await connection();
 
-  return row
+  const session = await prisma.memberSession.findFirst({
+    where:   {
+      tokenHash,
+      expiresAt: { gt: new Date() },
+      member:    { status: { not: "suspended" }, profile: { isNot: null } },
+    },
+    include: {
+      member: {
+        include: {
+          profile: true,
+          photos:  { where: { kind: "face" }, orderBy: { sortOrder: "asc" }, take: 1 },
+        },
+      },
+    },
+  });
+  const member = session?.member;
+
+  return member?.profile
     ? {
-        id:          Number(row.id),
-        name:        row.name,
-        gender:      row.gender,
-        status:      row.status,
-        facePhotoId: row.face_photo_id === null ? null : Number(row.face_photo_id),
+        id:          Number(member.id),
+        name:        member.profile.name,
+        gender:      member.profile.gender as Gender,
+        status:      member.status as MemberStatus,
+        facePhotoId: member.photos[0] ? Number(member.photos[0].id) : null,
       }
     : null;
 }
 
 export async function deleteSession(tokenHash: string): Promise<void> {
-  await getPool().query(`DELETE FROM member_sessions WHERE token_hash = $1`, [tokenHash]);
+  await prisma.memberSession.deleteMany({ where: { tokenHash } });
 }
 
 /** 본인 소유 사진만 조회한다. 소유자가 다르면 null. */
@@ -224,19 +193,161 @@ export async function findOwnPhoto(
   photoId:  number,
   memberId: number,
 ): Promise<{ fileKey: string; mime: string } | null> {
-  const { rows } = await getPool().query(
-    `SELECT file_key, mime FROM member_photos WHERE id = $1 AND member_id = $2`,
-    [photoId, memberId],
-  );
-
-  return rows[0] ? { fileKey: rows[0].file_key, mime: rows[0].mime } : null;
+  return prisma.memberPhoto.findFirst({ where: { id: photoId, memberId }, select: { fileKey: true, mime: true } });
 }
 
 export async function listPhotoIds(memberId: number): Promise<{ id: number; kind: PhotoKind }[]> {
-  const { rows } = await getPool().query(
-    `SELECT id, kind FROM member_photos WHERE member_id = $1 ORDER BY kind, sort_order`,
-    [memberId],
+  const rows = await prisma.memberPhoto.findMany({
+    where:   { memberId },
+    orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
+    select:  { id: true, kind: true },
+  });
+
+  return rows.map((r) => ({ id: Number(r.id), kind: r.kind as PhotoKind }));
+}
+
+// ───────────────────────── 관리자용 ─────────────────────────
+
+export interface AdminMemberSummary {
+  id:            number;
+  phone:         string;
+  name:          string;
+  gender:        Gender;
+  birthYear:     number;
+  region:        string;
+  status:        MemberStatus;
+  prefPickLimit: number;
+  createdAt:     Date;
+  facePhotoId:   number | null;
+}
+
+const ADMIN_MEMBER_INCLUDE = {
+  profile: true,
+  photos:  { where: { kind: "face" }, orderBy: { sortOrder: "asc" }, take: 1 },
+} as const;
+
+export interface MemberListQuery {
+  searchType: "name" | "phone"; // q 가 이름인지 휴대폰 번호인지
+  q:          string;
+  status:     MemberStatus | null;
+  gender:     Gender | null;
+  region:     string | null;    // 시·도(REGION_OPTIONS)
+  page:       number;
+  size:       number;
+}
+
+/** 가입한 회원 목록(검색·필터·쪽 나누기). 최신 가입순. 쪽이 범위를 넘으면 마지막 쪽으로 맞춘다. */
+export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged<AdminMemberSummary>> {
+  const digits = query.q.replace(/\D/g, "");
+  const and: Prisma.MemberAccountWhereInput[] = [{ profile: { isNot: null } }];
+
+  if (query.status !== null) {
+    and.push({ status: query.status });
+  }
+
+  if (query.q !== "") {
+    and.push(
+      query.searchType === "phone"
+        ? { phone: { contains: digits === "" ? query.q : digits } }
+        : { profile: { is: { name: { contains: query.q, mode: "insensitive" } } } },
+    );
+  }
+
+  if (query.gender !== null) {
+    and.push({ profile: { is: { gender: query.gender } } });
+  }
+
+  if (query.region !== null) {
+    and.push({ profile: { is: { region: query.region } } });
+  }
+
+  const where: Prisma.MemberAccountWhereInput = { AND: and };
+
+  const total = await prisma.memberAccount.count({ where });
+  const page  = clampPage(query.page, total, query.size);
+  const rows  = await prisma.memberAccount.findMany({
+    where,
+    include: ADMIN_MEMBER_INCLUDE,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip:    (page - 1) * query.size,
+    take:    query.size,
+  });
+
+  const items = rows.flatMap((row) =>
+    row.profile
+      ? [{
+          id:            Number(row.id),
+          phone:         row.phone,
+          name:          row.profile.name,
+          gender:        row.profile.gender as Gender,
+          birthYear:     row.profile.birthYear,
+          region:        row.profile.region,
+          status:        row.status as MemberStatus,
+          prefPickLimit: row.prefPickLimit,
+          createdAt:     row.createdAt,
+          facePhotoId:   row.photos[0] ? Number(row.photos[0].id) : null,
+        }]
+      : [],
   );
 
-  return rows.map((r) => ({ id: Number(r.id), kind: r.kind }));
+  return { items, total, page, size: query.size };
+}
+
+export interface AdminMemberDetail extends AdminMemberSummary {
+  profile: MemberProfile;
+  photos:  { id: number; kind: PhotoKind }[];
+}
+
+export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail | null> {
+  const row = await prisma.memberAccount.findUnique({
+    where:   { id },
+    include: { profile: true, photos: { orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] } },
+  });
+  if (row === null || row.profile === null) {
+    return null;
+  }
+
+  const face = row.photos.find((p) => p.kind === "face");
+
+  return {
+    id:            Number(row.id),
+    phone:         row.phone,
+    name:          row.profile.name,
+    gender:        row.profile.gender as Gender,
+    birthYear:     row.profile.birthYear,
+    region:        row.profile.region,
+    status:        row.status as MemberStatus,
+    prefPickLimit: row.prefPickLimit,
+    createdAt:     row.createdAt,
+    facePhotoId:   face ? Number(face.id) : null,
+    profile:       row.profile,
+    photos:        row.photos.map((p) => ({ id: Number(p.id), kind: p.kind as PhotoKind })),
+  };
+}
+
+/** 심사대기 회원을 승인(active)하고 선호 조건 최대 수를 정한다. 이미 승인됐거나 없으면 false. */
+export async function approveMember(id: number, prefPickLimit: number): Promise<boolean> {
+  const { count } = await prisma.memberAccount.updateMany({
+    where: { id, status: "pending" },
+    data:  { status: "active", prefPickLimit, approvedAt: new Date() },
+  });
+
+  return count > 0;
+}
+
+/** 관리자가 사진을 볼 때 쓴다. 소유자를 따지지 않는다. 호출 전에 관리자 확인이 필요하다. */
+export async function findPhotoById(photoId: number): Promise<{ fileKey: string; mime: string } | null> {
+  return prisma.memberPhoto.findUnique({ where: { id: photoId }, select: { fileKey: true, mime: true } });
+}
+
+/** 관리자 대시보드용. 상태별 회원 수. */
+export async function countMembersByStatus(): Promise<Record<MemberStatus, number>> {
+  const rows   = await prisma.memberAccount.groupBy({ by: ["status"], _count: { _all: true } });
+  const counts: Record<MemberStatus, number> = { pending: 0, active: 0, suspended: 0 };
+
+  for (const row of rows) {
+    counts[row.status as MemberStatus] = row._count._all;
+  }
+
+  return counts;
 }

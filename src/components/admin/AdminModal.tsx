@@ -1,0 +1,115 @@
+"use client";
+
+import { useEffect, type ReactNode } from "react";
+
+/**
+ * 관리자용 알림·확인 모달(Tabler/Bootstrap 모양). 브라우저 alert()/confirm() 대신 항상 이것을 쓴다.
+ * Tabler 의 JS 를 쓰지 않고 클래스만 써서 직접 열고 닫는다.
+ */
+function Frame({
+  title,
+  message,
+  tone,
+  onClose,
+  children,
+}: {
+  title:    string;
+  message?: ReactNode;
+  tone:     "danger" | "primary";
+  onClose:  () => void;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  return (
+    <>
+      <div className="modal modal-blur fade show d-block" tabIndex={-1} role="dialog" aria-modal="true" onClick={onClose}>
+        <div className="modal-dialog modal-sm modal-dialog-centered" role="document" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content">
+            <div className={`modal-status bg-${tone}`} />
+            <div className="modal-body text-center py-4">
+              <h3>{title}</h3>
+              {message ? <div className="text-secondary">{message}</div> : null}
+            </div>
+            <div className="modal-footer">
+              <div className="w-100">
+                <div className="row">{children}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="modal-backdrop fade show" />
+    </>
+  );
+}
+
+export function AdminAlert({
+  open,
+  title,
+  message,
+  onClose,
+}: {
+  open:     boolean;
+  title:    string;
+  message?: ReactNode;
+  onClose:  () => void;
+}) {
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <Frame title={title} message={message} tone="danger" onClose={onClose}>
+      <div className="col">
+        <button type="button" className="btn btn-primary w-100" onClick={onClose}>
+          확인
+        </button>
+      </div>
+    </Frame>
+  );
+}
+
+export function AdminConfirm({
+  open,
+  title,
+  message,
+  confirmText = "확인",
+  danger      = false,
+  busy        = false,
+  onConfirm,
+  onClose,
+}: {
+  open:         boolean;
+  title:        string;
+  message?:     ReactNode;
+  confirmText?: string;
+  danger?:      boolean;
+  busy?:        boolean;
+  onConfirm:    () => void;
+  onClose:      () => void;
+}) {
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <Frame title={title} message={message} tone={danger ? "danger" : "primary"} onClose={onClose}>
+      <div className="col">
+        <button type="button" className="btn w-100" onClick={onClose}>
+          취소
+        </button>
+      </div>
+      <div className="col">
+        <button type="button" className={`btn w-100 ${danger ? "btn-danger" : "btn-primary"}`} onClick={onConfirm} disabled={busy}>
+          {confirmText}
+        </button>
+      </div>
+    </Frame>
+  );
+}

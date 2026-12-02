@@ -1,0 +1,48 @@
+import { Suspense, type ReactNode } from "react";
+import { AdminBrand } from "@/components/admin/AdminBrand";
+import { AdminFooter } from "@/components/admin/AdminShell";
+import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { ADMIN_MENU, visibleMenu } from "@/domain/admin-pages";
+import { getCurrentAdmin } from "@/server/services/admin-session";
+
+/**
+ * 관리자 화면의 공통 틀: 왼쪽 세로 메뉴 + 오른쪽 본문(Tabler).
+ * 틀은 바로 그리고, 로그인한 관리자가 필요한 메뉴·이름만 Suspense 로 기다린다.
+ * 접근 확인은 각 페이지가 데이터를 읽기 전에 requireAdminPage() 로 한다.
+ */
+export default function AdminPanelLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="page">
+      <Suspense fallback={<SidebarSkeleton />}>
+        <Sidebar />
+      </Suspense>
+      <div className="page-wrapper">
+        {children}
+        <AdminFooter />
+      </div>
+    </div>
+  );
+}
+
+async function Sidebar() {
+  const admin = await getCurrentAdmin();
+  if (admin === null) {
+    return <SidebarSkeleton />;
+  }
+
+  const menus = visibleMenu(ADMIN_MENU, admin);
+
+  return <AdminSidebar menus={menus} name={admin.name} username={admin.username} />;
+}
+
+function SidebarSkeleton() {
+  return (
+    <aside className="navbar navbar-vertical navbar-expand-lg">
+      <div className="container-fluid">
+        <div className="navbar-brand navbar-brand-autodark">
+          <AdminBrand />
+        </div>
+      </div>
+    </aside>
+  );
+}

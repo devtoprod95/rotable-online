@@ -1,0 +1,199 @@
+/*
+ * 관리자 화면 디자인 토큰과 Tabler 덮어쓰기. 기준 문서: docs/design/admin.md
+ * Tabler(@tabler/core) CSS 뒤에 불러오므로 같은 이름의 변수는 여기 값이 이긴다.
+ * 색·글씨 크기·간격은 아래 --adm-* 변수 한 곳에서만 정한다.
+ */
+
+:root,
+[data-bs-theme="light"] {
+  /* 색 */
+  --adm-primary:        #ff2d8a; /* 브랜드 핑크. 주요 버튼·활성 메뉴·링크 */
+  --adm-primary-strong: #e0147a;
+  --adm-primary-soft:   #fff0f7;
+  --adm-secondary:      #64748b; /* 슬레이트. 보조 버튼·보조 글씨·아이콘 */
+  --adm-ink:            #0f172a; /* 제목·강조 글씨 */
+  --adm-text:           #334155; /* 본문 글씨 */
+  --adm-muted:          #64748b; /* 보조 글씨(= secondary) */
+  --adm-line:           #e8eaf0; /* 테두리·구분선 */
+  --adm-bg:             #f6f7fb; /* 화면 배경 */
+  --adm-surface:        #ffffff; /* 카드·사이드바 */
+
+  /* 글씨 크기 (기본 14px) */
+  --adm-fs-xs:    0.75rem;   /* 12px 표 머리글·보조 설명·배지 */
+  --adm-fs-sm:    0.8125rem; /* 13px 폼 라벨·힌트 */
+  --adm-fs-base:  0.875rem;  /* 14px 본문·표·버튼·메뉴 */
+  --adm-fs-lg:    1rem;      /* 16px 카드 제목 */
+  --adm-fs-xl:    1.25rem;   /* 20px 페이지 제목 */
+  --adm-fs-stat:  1.75rem;   /* 28px 숫자 카드 */
+
+  /* 모양 */
+  --adm-radius:    0.625rem; /* 버튼·입력 */
+  --adm-radius-lg: 0.875rem; /* 카드 */
+  --adm-shadow:    0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.05);
+
+  /* Tabler 변수에 연결 */
+  --tblr-primary:               var(--adm-primary);
+  --tblr-secondary:             var(--adm-secondary);
+  --tblr-body-bg:               var(--adm-bg);
+  --tblr-body-color:            var(--adm-text);
+  --tblr-heading-color:         var(--adm-ink);
+  --tblr-border-color:          var(--adm-line);
+  --tblr-bg-surface:            var(--adm-surface);
+  --tblr-bg-surface-secondary:  var(--adm-bg);
+  --tblr-body-font-size:        var(--adm-fs-base);
+  --tblr-body-line-height:      1.6;
+  --tblr-border-radius:         var(--adm-radius);
+  --tblr-border-radius-lg:      var(--adm-radius-lg);
+  --tblr-card-box-shadow:       var(--adm-shadow);
+  --tblr-sidebar-width:         16rem;
+  --tblr-sidebar-folded-width:  4.5rem;
+}
+
+body {
+  background: var(--adm-bg);
+  color:      var(--adm-text);
+  font-size:  var(--adm-fs-base);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ───────── 제목·글씨 ───────── */
+h1, h2, h3, h4, h5, h6 { color: var(--adm-ink); letter-spacing: -0.01em; }
+.page-title            { font-size: var(--adm-fs-xl); font-weight: 700; line-height: 1.35; }
+.page-pretitle         { font-size: var(--adm-fs-xs); font-weight: 600; color: var(--adm-primary-strong); letter-spacing: 0; text-transform: none; }
+.card-title            { font-size: var(--adm-fs-lg); font-weight: 700; }
+.text-secondary        { color: var(--adm-muted) !important; }
+.form-label            { font-size: var(--adm-fs-sm); font-weight: 600; color: var(--adm-ink); margin-bottom: 0.375rem; }
+.form-hint             { font-size: var(--adm-fs-xs); color: var(--adm-muted); }
+.badge                 { font-size: var(--adm-fs-xs); font-weight: 600; }
+.adm-page-desc         { font-size: var(--adm-fs-base); color: var(--adm-muted); margin: 0.25rem 0 0; }
+.adm-stat              { font-size: var(--adm-fs-stat); font-weight: 700; line-height: 1.2; color: var(--adm-ink); }
+
+/* ───────── 레이아웃 ───────── */
+.page-header           { margin: 1.5rem 0 1rem; }
+.page-body             { margin: 0 0 2rem; }
+.card                  { border-color: var(--adm-line); border-radius: var(--adm-radius-lg); box-shadow: var(--adm-shadow); }
+.card-header           { min-height: 3.5rem; background: transparent; border-bottom-color: var(--adm-line); }
+.card-footer           { background: transparent; border-top-color: var(--adm-line); }
+.empty                 { padding: 2.5rem 1rem; }
+
+/* ───────── 버튼·입력 ───────── */
+.btn                   { font-size: var(--adm-fs-base); font-weight: 600; border-radius: var(--adm-radius); }
+.btn-primary           { box-shadow: 0 4px 12px rgba(255, 45, 138, 0.28); }
+.btn-primary:hover     { box-shadow: 0 6px 16px rgba(255, 45, 138, 0.34); }
+.form-control,
+.form-select           { font-size: var(--adm-fs-base); border-radius: var(--adm-radius); border-color: #dde1ea; }
+.form-control:focus,
+.form-select:focus     { border-color: var(--adm-primary); box-shadow: 0 0 0 0.2rem rgba(255, 45, 138, 0.14); }
+.form-check-input:checked { background-color: var(--adm-primary); border-color: var(--adm-primary); }
+
+/* ───────── 표 ───────── */
+.table thead th        { font-size: var(--adm-fs-xs); font-weight: 600; color: var(--adm-muted); text-transform: none; letter-spacing: 0; background: #fafbfd; white-space: nowrap; }
+.table tbody td        { font-size: var(--adm-fs-base); }
+.table-hover tbody tr:hover > * { background: var(--adm-primary-soft); }
+.card-table tbody tr:last-child td { border-bottom: 0; }
+
+/* ───────── 왼쪽 메뉴 ───────── */
+.navbar-vertical {
+  --tblr-navbar-bg:           var(--adm-surface);
+  --tblr-navbar-color:        var(--adm-text);
+  --tblr-navbar-active-bg:    var(--adm-primary-soft);
+  --tblr-navbar-border-color: var(--adm-line);
+  box-shadow: inset -1px 0 0 0 var(--adm-line);
+}
+.navbar-vertical .navbar-brand { padding: 1.25rem 1rem 0.75rem; }
+.adm-nav-label {
+  padding: 0.75rem 1rem 0.25rem;
+  font-size: var(--adm-fs-xs);
+  font-weight: 600;
+  color: var(--adm-muted);
+}
+aside.navbar-vertical[class*="navbar-expand"] .navbar-nav .nav-link {
+  margin: 0.125rem 0.5rem;
+  padding: 0.625rem 0.75rem;
+  font-size: var(--adm-fs-base);
+  font-weight: 500;
+  color: var(--adm-text);
+  border-radius: var(--adm-radius);
+}
+aside.navbar-vertical[class*="navbar-expand"] .navbar-nav .nav-link:hover {
+  background: #f3f4f8;
+}
+aside.navbar-vertical[class*="navbar-expand"] .navbar-nav .nav-item.active > .nav-link {
+  color: var(--adm-primary-strong);
+  font-weight: 700;
+  background: var(--adm-primary-soft);
+}
+aside.navbar-vertical[class*="navbar-expand"] .navbar-nav .nav-item.active > .nav-link .nav-link-icon,
+aside.navbar-vertical[class*="navbar-expand"] .navbar-nav .nav-item.active > .nav-link .ti {
+  color: var(--adm-primary);
+}
+
+/* 묶음 메뉴(2뎁스) */
+.adm-group-toggle      { width: calc(100% - 1rem); background: none; border: 0; text-align: start; }
+.adm-chevron           { margin-inline-start: auto; font-size: 1rem; color: var(--adm-muted); transition: transform 0.15s; }
+.adm-chevron.open      { transform: rotate(180deg); }
+.adm-subnav            { display: none; list-style: none; margin: 0; padding: 0; }
+.adm-subnav.show       { display: block; }
+aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-inline-start: 1.5rem; }
+.adm-subnav .nav-item.active > .nav-link { box-shadow: none; }
+
+/* 사이드바 아래쪽(접기 버튼·내 정보) */
+.adm-sidebar-footer    { margin-top: auto; width: 100%; padding: 0.75rem 0.75rem 1rem; border-top: 1px solid var(--adm-line); }
+.adm-me                { display: flex; align-items: center; gap: 0.625rem; padding: 0.25rem 0.25rem 0.75rem; min-width: 0; }
+.adm-me-avatar         { flex: none; width: 2.25rem; height: 2.25rem; border-radius: 999px; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--adm-primary), #ff7a59); }
+.adm-me-name           { font-weight: 700; color: var(--adm-ink); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-me-sub            { font-size: var(--adm-fs-xs); color: var(--adm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-sidebar-actions   { display: flex; gap: 0.5rem; }
+.adm-sidebar-actions .btn { flex: 1; }
+.adm-fold-icon-expand  { display: none; }
+
+/* 접힌 상태(데스크톱). Tabler 가 html[data-bs-sidebar=folded] 로 폭과 글씨 숨김을 처리하고, 여기서는 아래쪽만 맞춘다. */
+@media (min-width: 992px) {
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-nav-label,
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-me-text,
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-btn-label { display: none; }
+  html[data-bs-sidebar="folded"] .navbar-vertical .navbar-brand { padding-inline: 0.75rem; }
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-brand-text { display: none !important; } /* 접으면 로고만 */
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-group-toggle { display: none; } /* 묶음 제목은 숨기고 안의 메뉴를 아이콘으로 */
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-subnav { display: block; }
+  html[data-bs-sidebar="folded"] aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-inline-start: 0.75rem; }
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-me { justify-content: center; padding-inline: 0; }
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-sidebar-actions { flex-direction: column; }
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-fold-icon-collapse { display: none; }
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-fold-icon-expand   { display: inline; }
+  html[data-bs-sidebar="folded"] aside.navbar-vertical[class*="navbar-expand"] .navbar-nav .nav-link { justify-content: center; }
+}
+@media (max-width: 991.98px) {
+  .adm-fold-btn { display: none !important; }
+}
+
+/* ───────── 작은 화면 ───────── */
+@media (max-width: 767.98px) {
+  .page-header { margin-top: 1rem; }
+  .page-title  { font-size: 1.125rem; }
+  .btn         { min-height: 2.5rem; }
+  .form-control,
+  .form-select { font-size: 1rem; } /* iOS 가 입력칸을 확대하지 않도록 */
+  .card-header { flex-wrap: wrap; gap: 0.5rem; }
+}
+
+/* ───────── 접근 설정(권한) ───────── */
+.adm-access-item       { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.875rem 1rem; border: 1px solid var(--adm-line); border-radius: var(--adm-radius); background: var(--adm-surface); cursor: pointer; }
+.adm-access-item:has(input:checked) { border-color: var(--adm-primary); background: var(--adm-primary-soft); }
+.adm-access-item:has(input:disabled) { cursor: default; opacity: 0.85; }
+.adm-chip              { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.625rem; border-radius: 999px; font-size: var(--adm-fs-xs); font-weight: 600; background: var(--adm-primary-soft); color: var(--adm-primary-strong); }
+.adm-chip-off          { background: #f1f3f8; color: var(--adm-muted); }
+
+/* ───────── 회원 사진 ───────── */
+.adm-photo             { width: 9rem; height: 12rem; object-fit: cover; border-radius: var(--adm-radius); border: 1px solid var(--adm-line); }
+@media (max-width: 575.98px) { .adm-photo { width: calc(50% - 0.25rem); height: auto; aspect-ratio: 3 / 4; } }
+
+/* ───────── 목록 검색 줄 ───────── */
+.adm-search            { width: 100%; }
+.adm-search .input-icon { flex: 1 1 12rem; }
+.card-header .card-actions { margin-inline-start: auto; }
+@media (max-width: 767.98px) { .card-header .card-actions { width: 100%; margin-inline-start: 0; } }
+
+/* ───────── 누를 수 있는 표 행 ───────── */
+.adm-row-link          { cursor: pointer; }
+.adm-row-link:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: -2px; }

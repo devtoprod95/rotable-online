@@ -5,10 +5,16 @@ const nextConfig: NextConfig = {
   // Railway 배포용 Docker 이미지가 작은 standalone 서버를 쓰도록 한다.
   output: "standalone",
   cacheComponents: true,
+  experimental: {
+    // 루트 레이아웃이 둘((site), admin)이라 하나의 not-found 로 합칠 수 없다. 맞는 라우트가 없는 주소는 app/global-not-found.tsx 가 맡는다.
+    globalNotFound: true,
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {
+        // node_modules 의 CSS(관리자 Tabler)는 Tailwind 로더를 거치지 않는다.
+        condition: { not: "foreign" },
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },

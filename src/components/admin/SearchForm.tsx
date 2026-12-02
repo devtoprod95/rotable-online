@@ -1,0 +1,138 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTransition, type FormEvent } from "react";
+
+export interface SearchOption {
+  value: string;
+  label: string;
+}
+
+/** 상태·성별·권한처럼 정해진 값(enum)으로 거르는 필터. 라디오로 보여 주고, 고르면 바로 검색한다. 첫 항목(전체)이 기본값이다. */
+export interface SearchFilter {
+  name:    string;
+  label:   string;
+  value:   string;
+  options: SearchOption[];
+}
+
+/**
+ * 목록 검색 영역(검색 카드 안).
+ * - 위: enum 필터(라디오). 고르는 즉시 그 조건으로 다시 조회한다.
+ * - 맨 아래 한 줄: [검색 조건 select] [검색어] [초기화] [검색] 이 한 세트. (검색어는 버튼이나 Enter 로 검색)
+ * 값은 주소(?type=&q=&status=…)에 담겨 새로고침해도 유지되고, 검색하면 1쪽으로 돌아간다.
+ */
+export function SearchForm({
+  action,
+  searchTypes,
+  type,
+  q,
+  placeholder,
+  filters = [],
+}: {
+  action:      string;
+  searchTypes: SearchOption[];
+  type:        string;
+  q:           string;
+  placeholder: string;
+  filters?:    SearchFilter[];
+}) {
+  const router                    = useRouter();
+  const [pending, startTransition] = useTransition();
+
+  const dirty = q !== "" || filters.some((f) => f.value !== f.options[0]?.value);
+
+  /** 폼 값을 주소로 바꿔 이동한다. 기본값(전체)과 빈 검색어는 주소에서 뺀다. */
+  function go(form: HTMLFormElement) {
+    const data   = new FormData(form);
+    const params = new URLSearchParams();
+
+    for (const [key, value] of data.entries()) {
+      const isDefault = filters.some((f) => f.name === key && f.options[0]?.value === value);
+
+      if (typeof value === "string" && value !== "" && !isDefault) {
+        params.set(key, value);
+      }
+    }
+
+    const query = params.toString();
+    startTransition(() => router.push(query === "" ? action : `${action}?${query}`));
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    go(event.currentTarget);
+  }
+
+  // 조건이 바뀌면(주소가 바뀌어 새 값이 내려오면) 폼을 새로 그려서 입력 상태가 주소와 항상 같게 한다.
+  const formKey = JSON.stringify([type, q, filters.map((f) => f.value)]);
+
+  return (
+    <form
+      key={formKey}
+      method="get"
+      action={action}
+      onSubmit={onSubmit}
+      aria-busy={pending}
+      className="adm-search row g-3"
+      style={pending ? { opacity: 0.7 } : undefined}
+    >
+      {filters.map((f) => (
+        <div key={f.name} className="col-12">
+          <label className="form-label">{f.label}</label>
+          <div className="form-selectgroup">
+            {f.options.map((o) => (
+              <label key={o.value} className="form-selectgroup-item">
+                <input
+                  type="radio"
+                  name={f.name}
+                  value={o.value}
+                  defaultChecked={o.value === f.value}
+                  className="form-selectgroup-input"
+                  onChange={(e) => go(e.currentTarget.form as HTMLFormElement)}
+                />
+                <span className="form-selectgroup-label">{o.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      {/* 검색 조건·검색어·버튼은 한 줄 세트로 맨 아래에 둔다 */}
+      <div className="col-12">
+        <div className="row g-3 align-items-end">
+          <div className="col-12 col-md-4 col-lg-3">
+            <label className="form-label">검색 조건</label>
+            <select name="type" defaultValue={type} className="form-select">
+              {searchTypes.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-12 col-md-8 col-lg-6">
+            <label className="form-label">검색어</label>
+            <div className="input-icon">
+              <span className="input-icon-addon">
+                <i className="ti ti-search" />
+              </span>
+              <input type="search" name="q" defaultValue={q} placeholder={placeholder} className="form-control" maxLength={50} />
+            </div>
+          </div>
+          <div className="col-12 col-lg-3 d-flex gap-2">
+            {dirty ? (
+              <Link href={action} className="btn flex-fill">
+                초기화
+              </Link>
+            ) : null}
+            <button type="submit" className="btn btn-primary flex-fill">
+              검색
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}

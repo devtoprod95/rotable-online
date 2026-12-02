@@ -1,0 +1,95 @@
+/**
+ * 관리자 권한 항목과 메뉴. 단일 저장소.
+ * DB(admin_role_pages)에는 "역할이 어느 항목을 허용하는가"만 저장하고, 항목의 목록·이름은 여기서만 정한다.
+ * 새 관리자 기능을 만들면 항목을 여기에 추가하고, 최고관리자가 권한 화면에서 역할에 허용한다.
+ *
+ * - GRANTABLE: 역할에 허용/불허를 정할 수 있는 항목.
+ * - 관리자·권한 관리 화면은 최고관리자 전용이다(권한을 바꿀 수 있는 사람이 스스로 권한을 키우지 못하게).
+ * - 역할 이름이 SUPER_ROLE(superAdmin) 인 역할은 모든 항목을 가진다.
+ */
+
+export const SUPER_ROLE = "superAdmin";
+
+export const ADMIN_PAGE = {
+  MEMBERS:        "members",
+  MEMBER_APPROVE: "members.approve",
+} as const;
+
+export type AdminPageKey = (typeof ADMIN_PAGE)[keyof typeof ADMIN_PAGE];
+
+export const GRANTABLE_PAGES: { key: AdminPageKey; label: string; description: string }[] = [
+  { key: ADMIN_PAGE.MEMBERS,        label: "회원 관리", description: "회원 목록·상세(사진 포함)를 볼 수 있어요." },
+  { key: ADMIN_PAGE.MEMBER_APPROVE, label: "가입 승인", description: "심사 대기 회원을 승인하고 선호 조건 최대 수를 정해요. 회원 관리와 함께 허용해야 해요." },
+];
+
+export const isGrantablePage = (value: string): value is AdminPageKey =>
+  GRANTABLE_PAGES.some((page) => page.key === value);
+
+/**
+ * 왼쪽 메뉴(Tabler 아이콘 이름은 `ti-` 뒤 부분). 2뎁스까지: href 가 없고 children 이 있으면 묶음 메뉴다.
+ * page 가 있으면 그 항목을 허용받은 관리자에게만, superOnly 는 최고관리자에게만 보인다.
+ */
+export interface AdminMenuItem {
+  label:      string;
+  icon:       string;
+  href?:      string;
+  page?:      AdminPageKey;
+  superOnly?: true;
+  children?:  AdminMenuItem[];
+}
+
+export const ADMIN_MENU: AdminMenuItem[] = [
+  { label: "회원 관리", icon: "users", href: "/admin/members", page: ADMIN_PAGE.MEMBERS },
+  {
+    label:     "관리자",
+    icon:      "user-cog",
+    superOnly: true,
+    children:  [
+      { label: "관리자 목록", icon: "users-group", href: "/admin/admins", superOnly: true },
+      { label: "권한",        icon: "shield-lock", href: "/admin/roles",  superOnly: true },
+    ],
+  },
+];
+
+/** 이 관리자에게 보이는 메뉴만 남긴다. 자식이 모두 사라진 묶음 메뉴도 뺀다. 판정은 canAccess 와 같은 규칙. */
+export function visibleMenu(menu: AdminMenuItem[], can: { isSuper: boolean; pages: ReadonlySet<string> }): AdminMenuItem[] {
+  return menu.flatMap((item) => {
+    if (item.superOnly ? !can.isSuper : item.page !== undefined && !can.isSuper && !can.pages.has(item.page)) {
+      return [];
+    }
+
+    if (item.children === undefined) {
+      return [item];
+    }
+
+    const children = visibleMenu(item.children, can);
+
+    return children.length > 0 ? [{ ...item, children }] : [];
+  });
+}
+
+/** 링크가 있는 메뉴(잎)만 평평하게. */
+export const menuLeaves = (menu: AdminMenuItem[]): AdminMenuItem[] =>
+  menu.flatMap((item) => (item.children ? menuLeaves(item.children) : [item]));
+
+export const ADMIN_LIMITS = {
+  USERNAME_MIN:  4,
+  USERNAME_MAX:  30,
+  NAME_MAX:      30,
+  ROLE_NAME_MAX: 30,
+  PASSWORD_MIN:  8,
+  PASSWORD_MAX:  64,
+} as const;
+
+/** 관리자 비밀번호 규칙(rotable 과 같다): 8자 이상, 영문·숫자·특수문자를 모두 포함. 맞으면 null. */
+export function adminPasswordError(password: string): string | null {
+  if (password.length < ADMIN_LIMITS.PASSWORD_MIN || password.length > ADMIN_LIMITS.PASSWORD_MAX) {
+    return `비밀번호는 ${ADMIN_LIMITS.PASSWORD_MIN}~${ADMIN_LIMITS.PASSWORD_MAX}자로 정해 주세요.`;
+  }
+
+  if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9]/.test(password)) {
+    return "비밀번호는 영문, 숫자, 특수문자를 모두 포함해 주세요.";
+  }
+
+  return null;
+}

@@ -1,0 +1,133 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { AdminBrand } from "@/components/admin/AdminBrand";
+import { AdminConfirm } from "@/components/admin/AdminModal";
+import type { AdminMenuItem } from "@/domain/admin-pages";
+
+
+/** 접은 상태를 브라우저에 저장하는 키. 루트 레이아웃(app/admin/layout.tsx)의 초기 스크립트도 같은 키를 읽는다. */
+const FOLD_KEY = "admin.sidebar";
+
+/** 왼쪽 세로 메뉴(Tabler navbar-vertical). 데스크톱은 접을 수 있고, 작은 화면에서는 위쪽 버튼으로 펼친다. */
+export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]; name: string; username: string }) {
+  const pathname              = usePathname();
+  const router                = useRouter();
+  const [open, setOpen]       = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy]       = useState(false);
+  const [opened, setOpened]   = useState<Record<string, boolean>>({}); // 묶음 메뉴를 직접 열고 닫은 기록. 없으면 현재 페이지가 안에 있을 때 열린다.
+
+  const all: AdminMenuItem[] = [{ label: "대시보드", icon: "dashboard", href: "/admin" }, ...menus];
+  const active               = (href: string | undefined): boolean => href !== undefined && (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
+
+  /** html 의 data-bs-sidebar 를 바꾸면 Tabler CSS 가 폭과 글씨 숨김을 처리한다. */
+  function toggleFold() {
+    const html   = document.documentElement;
+    const folded = html.getAttribute("data-bs-sidebar") === "folded";
+
+    if (folded) {
+      html.removeAttribute("data-bs-sidebar");
+      localStorage.removeItem(FOLD_KEY);
+    } else {
+      html.setAttribute("data-bs-sidebar", "folded");
+      localStorage.setItem(FOLD_KEY, "folded");
+    }
+  }
+
+  async function logout() {
+    setBusy(true);
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.replace("/admin/login");
+    router.refresh();
+  }
+
+  function renderItem(item: AdminMenuItem) {
+    if (item.children === undefined) {
+      return (
+        <li key={item.href} className={"nav-item" + (active(item.href) ? " active" : "")}>
+          <Link href={item.href ?? "/admin"} className="nav-link" title={item.label} onClick={() => setOpen(false)}>
+            <span className="nav-link-icon d-md-none d-lg-inline-block">
+              <i className={`ti ti-${item.icon} fs-2`} />
+            </span>
+            <span className="nav-link-title">{item.label}</span>
+          </Link>
+        </li>
+      );
+    }
+
+    const inside = item.children.some((c) => active(c.href));
+    const isOpen = opened[item.label] ?? inside;
+
+    return (
+      <li key={item.label} className={"nav-item adm-group" + (inside ? " active" : "")}>
+        <button
+          type="button"
+          className="nav-link adm-group-toggle"
+          aria-expanded={isOpen}
+          title={item.label}
+          onClick={() => setOpened({ ...opened, [item.label]: !isOpen })}
+        >
+          <span className="nav-link-icon d-md-none d-lg-inline-block">
+            <i className={`ti ti-${item.icon} fs-2`} />
+          </span>
+          <span className="nav-link-title">{item.label}</span>
+          <i className={"ti ti-chevron-down adm-chevron" + (isOpen ? " open" : "")} />
+        </button>
+        <ul className={"adm-subnav" + (isOpen ? " show" : "")}>{item.children.map(renderItem)}</ul>
+      </li>
+    );
+  }
+
+  return (
+    <aside className="navbar navbar-vertical navbar-expand-lg">
+      <div className="container-fluid">
+        <button type="button" className="navbar-toggler" aria-label="메뉴 열기" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="navbar-toggler-icon" />
+        </button>
+        <div className="navbar-brand navbar-brand-autodark">
+          <AdminBrand />
+        </div>
+
+        <div className={"collapse navbar-collapse" + (open ? " show" : "")}>
+          <div className="adm-nav-label">메뉴</div>
+          <ul className="navbar-nav">{all.map(renderItem)}</ul>
+
+          <div className="adm-sidebar-footer">
+            <div className="adm-me">
+              <span className="adm-me-avatar" aria-hidden="true">
+                {name.slice(0, 1)}
+              </span>
+              <span className="adm-me-text" style={{ minWidth: 0 }}>
+                <div className="adm-me-name">{name}</div>
+                <div className="adm-me-sub">{username}</div>
+              </span>
+            </div>
+            <div className="adm-sidebar-actions">
+              <button type="button" className="btn btn-sm adm-fold-btn" title="메뉴 접기·펼치기" onClick={toggleFold}>
+                <i className="ti ti-layout-sidebar-left-collapse adm-fold-icon-collapse" />
+                <i className="ti ti-layout-sidebar-left-expand adm-fold-icon-expand" />
+                <span className="adm-btn-label ms-1">접기</span>
+              </button>
+              <button type="button" className="btn btn-sm" title="로그아웃" onClick={() => setConfirm(true)}>
+                <i className="ti ti-logout" />
+                <span className="adm-btn-label ms-1">로그아웃</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <AdminConfirm
+        open={confirm}
+        title="로그아웃 할까요?"
+        confirmText={busy ? "로그아웃 중…" : "로그아웃"}
+        busy={busy}
+        onConfirm={logout}
+        onClose={() => setConfirm(false)}
+      />
+    </aside>
+  );
+}
