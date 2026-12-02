@@ -1,7 +1,34 @@
 import { ADMIN_PAGE } from "@/domain/admin-pages";
+import { MEMBER_STATUS } from "@/domain/member-options";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardAdmin } from "@/lib/admin-api";
-import { createIntroduction } from "@/server/repositories/introduction";
+import { createIntroduction, listIntroCandidates } from "@/server/repositories/introduction";
+import { findMemberForAdmin } from "@/server/repositories/member";
+import { getQuota } from "@/server/repositories/payment";
+import { canAccess } from "@/server/services/admin-session";
+
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const admin = await guardAdmin(ADMIN_PAGE.INTRODUCE);
+  if (admin instanceof Response) {
+    return admin;
+  }
+  if (!canAccess(admin, ADMIN_PAGE.MEMBERS)) {
+    return apiFail("이 기능을 쓸 권한이 없습니다.", 403);
+  }
+
+  const id     = Number((await params).id);
+  const member = Number.isSafeInteger(id) && id > 0 ? await findMemberForAdmin(id) : null;
+  if (member === null || member.status !== MEMBER_STATUS.ACTIVE) {
+    return apiFail("승인 완료 회원에게만 소개할 수 있어요.", 404);
+  }
+
+  const [candidates, quota] = await Promise.all([
+    listIntroCandidates(member.id, member.gender),
+    getQuota(member.id),
+  ]);
+
+  return apiSuccess({ candidates, remaining: quota.remaining, year: new Date().getFullYear() });
+}
 
 /** 회원에게 상대를 소개한다. body: { targetId }. 이용권의 남은 소개 수가 있어야 한다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

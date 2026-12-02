@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { PREF_PICK_LIMIT, type Gender, type MemberStatus, type PhotoKind } from "@/domain/member-options";
+import type { Gender, MemberStatus, PhotoKind } from "@/domain/member-options";
 import { CONSENT_VERSION } from "@/domain/consents";
 import type { MemberProfile, Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
@@ -160,14 +160,28 @@ export async function createMember(
 }
 
 /**
+ * 승인 완료 더미 회원이 함께 받는 데이터: 승인 때 정하는 선호 조건 기본 개수, 결제 완료된 이용권 주문 1건(추가 개수 포함), 고른 중요 선호 조건.
+ * 실제 흐름과 같게 기본 개수는 member_accounts.pref_pick_limit, 추가 개수는 주문의 pick_count 에 저장한다.
+ */
+export interface DummyActiveData {
+  prefPickLimit: number;
+  plan:          { id: number; profileCount: number };
+  pickCount:     number;
+  amount:        number;
+  picks:         string[];
+}
+
+/**
  * 로컬 개발용 더미 회원 한 명을 원하는 상태로 만든다(사진 없음). 번호가 이미 있으면 "duplicate_phone".
  * 상태별로 승인·거절 기록 컬럼도 실제 승인·거절 때와 같게 채운다. 운영에서는 호출하지 않는다(API 가 막는다).
+ * 승인 완료(active)는 active 인자로 받은 이용권 주문(결제 완료)과 선호 선택까지 한 번에 만들어, 가입부터 선호 선택까지 마친 회원과 같은 상태가 된다.
  */
 export async function insertDummyMember(
   phone:        string,
   passwordHash: string,
   status:       MemberStatus,
   profile:      ProfileInput,
+  active:       DummyActiveData | null,
 ): Promise<"ok" | "duplicate_phone"> {
   const now = new Date();
 
@@ -177,11 +191,17 @@ export async function insertDummyMember(
         phone,
         passwordHash,
         status,
-        prefPickLimit: status === "active" ? PREF_PICK_LIMIT.DEFAULT : undefined,
+        prefPickLimit: active?.prefPickLimit,
         approvedAt:    status === "active" || status === "suspended" ? now : undefined,
         rejectReason:  status === "rejected" ? "더미 데이터: 얼굴이 잘 보이는 사진으로 다시 올려 주세요." : undefined,
         rejectedAt:    status === "rejected" ? now : undefined,
         profile:       { create: profileData(profile) },
+        ...(active === null
+          ? {}
+          : {
+              orders:    { create: { kind: "plan", planId: active.plan.id, profileCount: active.plan.profileCount, pickCount: active.pickCount, amount: active.amount, status: "confirmed", confirmedAt: now } },
+              prefPicks: { create: active.picks.map((prefKey) => ({ prefKey })) },
+            }),
       },
     });
 
@@ -310,6 +330,7 @@ export interface AdminMemberSummary {
   status:        MemberStatus;
   prefPickLimit: number;
   createdAt:     Date;
+  lastLoginAt:   Date | null;
   facePhotoId:   number | null;
   reapplied:     boolean; // 승인 거절 뒤 재승인을 요청한 심사 대기 회원
 }
@@ -319,8 +340,12 @@ const ADMIN_MEMBER_INCLUDE = {
   photos:  { where: { kind: "face" }, orderBy: { sortOrder: "asc" }, take: 1 },
 } as const;
 
+/** 회원 목록 정렬 (기본 newest). login 은 마지막 로그인이 최근인 순(로그인한 적 없는 회원은 맨 뒤). */
+export type MemberSort = "newest" | "oldest" | "name" | "login";
+
 export interface MemberListQuery {
   searchType: "name" | "phone"; // q 가 이름인지 휴대폰 번호인지
+  sort:       MemberSort;
   q:          string;
   status:     MemberStatus | null;
   gender:     Gender | null;
@@ -329,7 +354,14 @@ export interface MemberListQuery {
   size:       number;
 }
 
-/** 가입한 회원 목록(검색·필터·쪽 나누기). 최신 가입순. 쪽이 범위를 넘으면 마지막 쪽으로 맞춘다. */
+const MEMBER_ORDER: Record<MemberSort, Prisma.MemberAccountOrderByWithRelationInput[]> = {
+  newest: [{ createdAt: "desc" }, { id: "desc" }],
+  oldest: [{ createdAt: "asc" }, { id: "asc" }],
+  name:   [{ profile: { name: "asc" } }, { id: "asc" }],
+  login:  [{ lastLoginAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+};
+
+/** 가입한 회원 목록(검색·필터·정렬·쪽 나누기). 쪽이 범위를 넘으면 마지막 쪽으로 맞춘다. */
 export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged<AdminMemberSummary>> {
   const digits = query.q.replace(/\D/g, "");
   const and: Prisma.MemberAccountWhereInput[] = [{ profile: { isNot: null } }];
@@ -361,7 +393,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
   const rows  = await prisma.memberAccount.findMany({
     where,
     include: ADMIN_MEMBER_INCLUDE,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    orderBy: MEMBER_ORDER[query.sort],
     skip:    (page - 1) * query.size,
     take:    query.size,
   });
@@ -378,6 +410,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           status:        row.status as MemberStatus,
           prefPickLimit: row.prefPickLimit,
           createdAt:     row.createdAt,
+          lastLoginAt:   row.lastLoginAt,
           facePhotoId:   row.photos[0] ? Number(row.photos[0].id) : null,
           reapplied:     row.reappliedAt !== null,
         }]
@@ -417,6 +450,7 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
     status:        row.status as MemberStatus,
     prefPickLimit: row.prefPickLimit,
     createdAt:     row.createdAt,
+    lastLoginAt:   row.lastLoginAt,
     facePhotoId:   face ? Number(face.id) : null,
     reapplied:     row.reappliedAt !== null,
     rejectReason:  row.rejectReason,

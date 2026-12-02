@@ -149,8 +149,19 @@ function toAdmin(row: AdminRow): AdminDetail {
   };
 }
 
+/** 관리자 목록 정렬 (기본 newest). login 은 마지막 로그인이 최근인 순(로그인한 적 없는 계정은 맨 뒤). */
+export type AdminSort = "newest" | "oldest" | "name" | "login";
+
+const ADMIN_ORDER: Record<AdminSort, Prisma.AdminAccountOrderByWithRelationInput[]> = {
+  newest: [{ id: "desc" }],
+  oldest: [{ id: "asc" }],
+  name:   [{ name: "asc" }, { id: "asc" }],
+  login:  [{ lastLoginAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+};
+
 export interface AdminListQuery {
   searchType: "username" | "name";
+  sort:       AdminSort;
   q:          string;
   active:     "all" | "active" | "inactive";
   roleId:     number | null; // 이 권한을 가진 관리자만
@@ -175,7 +186,7 @@ export async function listAdmins(query: AdminListQuery): Promise<Paged<AdminList
   const rows  = await prisma.adminAccount.findMany({
     where,
     include: ADMIN_INCLUDE,
-    orderBy: { id: "desc" },
+    orderBy: ADMIN_ORDER[query.sort],
     skip:    (page - 1) * query.size,
     take:    query.size,
   });
@@ -304,14 +315,23 @@ export async function listRoles(): Promise<RoleDetail[]> {
   return rows.map(toRole);
 }
 
+export type RoleSort = "system" | "newest" | "name";
+
+const ROLE_ORDER: Record<RoleSort, Prisma.AdminRoleOrderByWithRelationInput[]> = {
+  system: [{ isSystem: "desc" }, { id: "asc" }],
+  newest: [{ createdAt: "desc" }, { id: "desc" }],
+  name:   [{ displayName: "asc" }, { id: "asc" }],
+};
+
 export interface RoleListQuery {
   searchType: "displayName" | "name"; // 권한명 / 역할 코드
+  sort:       RoleSort;
   q:          string;
   page:       number;
   size:       number;
 }
 
-/** 권한 목록(검색·쪽 나누기). 기본 권한이 먼저, 그다음 만든 순. */
+/** 권한 목록(검색·정렬·쪽 나누기). */
 export async function listRolesPaged(query: RoleListQuery): Promise<Paged<RoleDetail>> {
   const where: Prisma.AdminRoleWhereInput =
     query.q === ""
@@ -325,7 +345,7 @@ export async function listRolesPaged(query: RoleListQuery): Promise<Paged<RoleDe
   const rows  = await prisma.adminRole.findMany({
     where,
     include: ROLE_INCLUDE,
-    orderBy: [{ isSystem: "desc" }, { id: "asc" }],
+    orderBy: ROLE_ORDER[query.sort],
     skip:    (page - 1) * query.size,
     take:    query.size,
   });

@@ -7,26 +7,39 @@ import {
   HOBBY_OPTIONS,
   INCOME_OPTIONS,
   MBTI_OPTIONS,
-  SELECTABLE_MEMBER_STATUSES,
+  MEMBER_STATUS,
+  PREF_PICK_LIMIT,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
   type Gender,
   type MemberStatus,
 } from "@/domain/member-options";
 import { DUMMY_PASSWORD } from "@/domain/dev-dummy";
+import { activePrefItems, requiredPickCount } from "@/domain/pref-items";
 import { hashPassword } from "@/server/password";
-import { insertDummyMember, type ProfileInput } from "@/server/repositories/member";
+import { insertDummyMember, type DummyActiveData, type ProfileInput } from "@/server/repositories/member";
+import { findPlan, getPaymentSettings, type PlanRow } from "@/server/repositories/payment";
 
 /**
  * 로컬 개발용 더미 회원 만들기(관리자 회원 관리의 "더미 회원 추가"). 운영(NODE_ENV=production)에서는 쓰지 않는다.
  * 비밀번호는 모두 DUMMY_PASSWORD 이고, 번호는 0109 로 시작하는 임의 번호라 고정 테스트 계정(01025466499)과 겹치지 않는다. 사진은 만들지 않는다.
+ * 승인 완료 더미는 기능을 바로 써 볼 수 있게 고른 이용권의 주문(결제 완료)과 선호 선택까지 만든다. 소개 수는 그 이용권의 소개 수다.
+ * 선호 조건 수는 실제와 같게 기본 개수(승인 때 정함)와 이용권과 함께 산 추가 개수로 받고, 합이 PREF_PICK_LIMIT.MAX 를 넘지 않는다.
  */
 export const DUMMY_COUNT_MAX = 50;
 
-/** 상태 선택: 한 가지로 통일하거나(MemberStatus), 네 상태를 무작위로 섞는다. */
-export type DummyStatusChoice = MemberStatus | "mixed";
-/** 성별 선택: 한 가지로 통일하거나, 무작위로 섞는다. */
-export type DummyGenderChoice = Gender | "mixed";
+/** 상태 선택: 한 가지 상태로 통일한다. 섞어서 만들지 않는다(상태마다 필요한 데이터가 다르다). */
+export type DummyStatusChoice = MemberStatus;
+
+/** 승인 완료 더미의 이용권·선호 조건 수. */
+export interface DummyActiveOptions {
+  planId:     number;
+  basePicks:  number; // 선호 조건 기본 개수(승인 때 정하는 값)
+  extraPicks: number; // 이용권과 함께 산 추가 개수
+}
+
+/** 성별 선택: 한 가지 성별로 통일한다. */
+export type DummyGenderChoice = Gender;
 
 const SURNAMES     = ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권"];
 const MALE_NAMES   = ["민준", "서준", "도윤", "하준", "지호", "준우", "현우", "지훈", "도현", "시우"];
@@ -82,20 +95,51 @@ function dummyProfile(gender: Gender, year: number): ProfileInput {
   };
 }
 
+/**
+ * 승인 완료 더미의 이용권 주문·선호 선택. 고를 수 있는 수(기본 + 추가, 최대 MAX)와 후보 수 중 작은 쪽만큼 후보 중에서 고른다.
+ * 금액은 실제 주문과 같게 이용권 가격 + 선호 조건 추가 가격 × 추가 개수다.
+ */
+function dummyActiveData(plan: PlanRow, options: DummyActiveOptions, prefPickPrice: number, profile: ProfileInput, year: number): DummyActiveData {
+  const items = activePrefItems(profile, year);
+  const limit = Math.min(PREF_PICK_LIMIT.MAX, options.basePicks + options.extraPicks);
+  const count = requiredPickCount(limit, items.length);
+  const picks = some(items.map((item) => item.key), count, count);
+
+  return {
+    prefPickLimit: options.basePicks,
+    plan:          { id: plan.id, profileCount: plan.profileCount },
+    pickCount:     options.extraPicks,
+    amount:        plan.price + prefPickPrice * options.extraPicks,
+    picks,
+  };
+}
+
 /** 더미 회원을 count 명 만든다. 만든 인원을 돌려준다. */
-export async function createDummyMembers(count: number, statusChoice: DummyStatusChoice, genderChoice: DummyGenderChoice): Promise<number> {
+export async function createDummyMembers(
+  count:         number,
+  statusChoice:  DummyStatusChoice,
+  genderChoice:  DummyGenderChoice,
+  activeOptions: DummyActiveOptions,
+): Promise<number> {
   const passwordHash = await hashPassword(DUMMY_PASSWORD);
   const year         = new Date().getFullYear();
+  const isActive     = statusChoice === MEMBER_STATUS.ACTIVE;
+  const plan         = isActive ? await findPlan(activeOptions.planId) : null;
+  const pickPrice    = isActive ? (await getPaymentSettings()).prefPickPrice : 0;
   let created        = 0;
 
+  if (isActive && plan === null) {
+    throw new Error("선택한 이용권을 찾을 수 없어요.");
+  }
+
   for (let i = 0; i < count; i++) {
-    const status = statusChoice === "mixed" ? pick(SELECTABLE_MEMBER_STATUSES) : statusChoice;
-    const gender = genderChoice === "mixed" ? pick([GENDER.MALE, GENDER.FEMALE]) : genderChoice;
+    const profile = dummyProfile(genderChoice, year);
+    const active  = plan === null ? null : dummyActiveData(plan, activeOptions, pickPrice, profile, year);
 
     // 임의 번호가 이미 있으면 다른 번호로 몇 번 더 시도한다.
     for (let attempt = 0; attempt < 5; attempt++) {
       const phone = `0109${String(int(0, 9_999_999)).padStart(7, "0")}`;
-      if ((await insertDummyMember(phone, passwordHash, status, dummyProfile(gender, year))) === "ok") {
+      if ((await insertDummyMember(phone, passwordHash, statusChoice, profile, active)) === "ok") {
         created++;
 
         break;

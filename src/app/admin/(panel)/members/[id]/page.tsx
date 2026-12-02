@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { formatDateTime } from "@/lib/format-date";
+import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
 import { MemberDetailForm } from "@/components/admin/MemberEditor";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { PhotoGallery } from "@/components/admin/PhotoGallery";
@@ -90,6 +92,11 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           <span className="text-secondary">
             {member.gender === "M" ? "남자" : "여자"} · {member.birthYear}년생 · {member.region} · {member.phone}
           </span>
+          {member.status === MEMBER_STATUS.SUSPENDED || member.status === MEMBER_STATUS.WITHDRAWN ? null : (
+            <span className="ms-auto">
+              <ImpersonateButton memberId={member.id} />
+            </span>
+          )}
         </div>
         <div className="d-flex flex-column gap-3">
           <PhotoGallery label="얼굴 사진" photos={faces} />
@@ -121,7 +128,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           memberId={member.id}
           quota={await getQuota(member.id)}
           introductions={await listIntroductionsForAdmin(member.id)}
-          candidates={canAccess(admin, ADMIN_PAGE.INTRODUCE) ? await listIntroCandidates(member.id, p.gender as Gender, 30) : []}
+          candidates={canAccess(admin, ADMIN_PAGE.INTRODUCE) ? await listIntroCandidates(member.id, p.gender as Gender) : []}
           adjustments={await listQuotaAdjustments(member.id)}
           year={new Date().getFullYear()}
           canIntroduce={canAccess(admin, ADMIN_PAGE.INTRODUCE)}
@@ -135,7 +142,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         status={member.status}
         rejectReason={member.rejectReason}
         reapplyMessage={member.reapplyMessage}
-        reappliedAt={member.reappliedAt?.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) ?? null}
+        reappliedAt={member.reappliedAt ? formatDateTime(member.reappliedAt) : null}
         prefPickLimit={member.prefPickLimit}
         canEdit={canAccess(admin, ADMIN_PAGE.MEMBER_EDIT)}
         canApprove={canAccess(admin, ADMIN_PAGE.MEMBER_APPROVE)}

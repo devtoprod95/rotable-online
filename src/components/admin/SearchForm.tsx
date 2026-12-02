@@ -30,6 +30,7 @@ export function SearchForm({
   q,
   placeholder,
   filters = [],
+  sort,
 }: {
   action:      string;
   searchTypes: SearchOption[];
@@ -37,11 +38,12 @@ export function SearchForm({
   q:           string;
   placeholder: string;
   filters?:    SearchFilter[];
+  sort?:       string;
 }) {
   const router                    = useRouter();
   const [pending, startTransition] = useTransition();
 
-  const dirty = q !== "" || filters.some((f) => f.value !== f.options[0]?.value);
+  const dirty = q !== "" || sort !== undefined || filters.some((f) => f.value !== f.options[0]?.value);
 
   /** 폼 값을 주소로 바꿔 이동한다. 기본값(전체)과 빈 검색어는 주소에서 뺀다. */
   function go(form: HTMLFormElement) {
@@ -78,6 +80,8 @@ export function SearchForm({
       className="adm-search row g-3"
       style={pending ? { opacity: 0.7 } : undefined}
     >
+      {sort !== undefined ? <input type="hidden" name="sort" value={sort} /> : null}
+
       {filters.map((f) => (
         <div key={f.name} className="col-12">
           <label className="form-label">{f.label}</label>

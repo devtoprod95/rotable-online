@@ -3,27 +3,36 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert } from "@/components/admin/AdminModal";
-import { GENDER_OPTIONS, MEMBER_STATUS_LABEL, SELECTABLE_MEMBER_STATUSES } from "@/domain/member-options";
+import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, PREF_PICK_LIMIT, SELECTABLE_MEMBER_STATUSES } from "@/domain/member-options";
 import { adminFetch } from "@/lib/admin-fetch";
 
 const COUNTS         = [1, 5, 10, 20, 50];
-const STATUS_CHOICES = [
-  ...SELECTABLE_MEMBER_STATUSES.map((status) => ({ value: status as string, label: MEMBER_STATUS_LABEL[status] })),
-  { value: "mixed", label: "섞어서(무작위)" },
-];
-const GENDER_CHOICES = [...GENDER_OPTIONS.map((g) => ({ value: g.value as string, label: g.label })), { value: "mixed", label: "섞어서(무작위)" }];
+const STATUS_CHOICES = SELECTABLE_MEMBER_STATUSES.map((status) => ({ value: status as string, label: MEMBER_STATUS_LABEL[status] }));
+const GENDER_CHOICES = GENDER_OPTIONS.map((g) => ({ value: g.value as string, label: g.label }));
+
+const countOptions = (min: number, max: number) =>
+  Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => <option key={n} value={n}>{n}개</option>);
 
 /**
  * 로컬 개발 전용 "더미 회원 추가". 인원·상태·성별을 골라 만든다. (사진은 만들지 않는다)
  * 회원 관리 화면이 NODE_ENV 가 production 이 아닐 때만 그리고, API 도 운영에서는 404 로 막는다.
  */
-export function DummyMembersCard() {
+export function DummyMembersCard({ plans }: { plans: { id: number; name: string; profileCount: number }[] }) {
   const router              = useRouter();
   const [count, setCount]   = useState(String(COUNTS[1]));
-  const [status, setStatus] = useState("mixed");
-  const [gender, setGender] = useState("mixed");
-  const [busy, setBusy]     = useState(false);
+  const [status, setStatus] = useState(String(MEMBER_STATUS.ACTIVE));
+  const [gender, setGender] = useState(String(GENDER_OPTIONS[0].value));
+  const [planId, setPlanId]   = useState(String(plans[0]?.id ?? ""));
+  const [base, setBase]       = useState(String(PREF_PICK_LIMIT.DEFAULT));
+  const [extra, setExtra]     = useState("0");
+  const [busy, setBusy]       = useState(false);
   const [notice, setNotice] = useState<{ message: string; ok: boolean } | null>(null);
+
+  /** 기본 개수를 바꾸면 합이 최대(6)를 넘지 않게 추가 개수를 줄인다. */
+  function changeBase(value: string) {
+    setBase(value);
+    setExtra((current) => String(Math.min(Number(current), PREF_PICK_LIMIT.MAX - Number(value))));
+  }
 
   async function create() {
     setBusy(true);
@@ -32,7 +41,7 @@ export function DummyMembersCard() {
       const res  = await adminFetch("/api/admin/dev/dummy-members", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ count: Number(count), status, gender }),
+        body:    JSON.stringify({ count: Number(count), status, gender, planId: Number(planId), basePicks: Number(base), extraPicks: Number(extra) }),
       });
       const json = await res.json().catch(() => null);
 
@@ -83,7 +92,29 @@ export function DummyMembersCard() {
             </button>
           </div>
         </div>
-        <div className="text-secondary small mt-2">비밀번호는 모두 1234예요. 사진은 만들지 않아요.</div>
+        {status === MEMBER_STATUS.ACTIVE ? (
+          <div className="row g-2 align-items-end mt-1">
+            <div className="col-12 col-md-4">
+              <label className="form-label">이용권 (결제 완료로 만들어요)</label>
+              <select className="form-select" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                {plans.map((p) => <option key={p.id} value={p.id}>{p.name} · 소개 {p.profileCount}명</option>)}
+              </select>
+            </div>
+            <div className="col-6 col-md-4">
+              <label className="form-label">선호 조건 기본 개수</label>
+              <select className="form-select" value={base} onChange={(e) => changeBase(e.target.value)}>
+                {countOptions(PREF_PICK_LIMIT.MIN, PREF_PICK_LIMIT.MAX)}
+              </select>
+            </div>
+            <div className="col-6 col-md-4">
+              <label className="form-label">선호 조건 추가 개수 (이용권과 함께 산 것)</label>
+              <select className="form-select" value={extra} onChange={(e) => setExtra(e.target.value)}>
+                {countOptions(0, PREF_PICK_LIMIT.MAX - Number(base))}
+              </select>
+            </div>
+          </div>
+        ) : null}
+        <div className="text-secondary small mt-2">비밀번호는 모두 1234예요. 사진은 만들지 않아요. 승인 완료는 고른 이용권(결제 완료)과 선호 선택까지 만들어 바로 소개받을 수 있어요.</div>
       </div>
     </div>
   );

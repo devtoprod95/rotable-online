@@ -4,8 +4,10 @@ import { Suspense } from "react";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
 import { ClickableRow } from "@/components/admin/ClickableRow";
 import { SearchForm } from "@/components/admin/SearchForm";
+import { SortSelect } from "@/components/admin/SortSelect";
+import { formatDateTime } from "@/lib/format-date";
 import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
-import { listAdmins, listRoles } from "@/server/repositories/admin";
+import { listAdmins, listRoles, type AdminSort } from "@/server/repositories/admin";
 import { requireAdminPage } from "@/server/services/admin-session";
 
 export const metadata: Metadata = { title: "관리자 목록" };
@@ -23,6 +25,14 @@ const ACTIVE_FILTER = [
   { value: "active",   label: "활성" },
   { value: "inactive", label: "정지" },
 ] as const;
+
+/** 정렬. 첫 항목(등록 최신순)이 기본값이다. */
+const SORT_FILTER: { value: AdminSort; label: string }[] = [
+  { value: "newest", label: "등록 최신순" },
+  { value: "oldest", label: "등록 오래된순" },
+  { value: "name",   label: "이름순" },
+  { value: "login",  label: "최근 로그인순" },
+];
 
 export default function AdminAdminsPage({ searchParams }: { searchParams: Search }) {
   return (
@@ -42,11 +52,12 @@ async function AdminList({ searchParams }: { searchParams: Search }) {
   const roleOptions = [{ value: "all", label: "전체" }, ...roles.map((r) => ({ value: String(r.id), label: r.displayName }))];
   const type        = pick(params.type, SEARCH_TYPES.map((t) => t.value), "username");
   const q           = parseQuery(params.q);
+  const sort        = pick(params.sort, SORT_FILTER.map((f) => f.value), "newest");
   const active      = pick(params.active, ACTIVE_FILTER.map((f) => f.value), "all");
   const role        = pick(params.role, roleOptions.map((o) => o.value), "all");
-  const result      = await listAdmins({ searchType: type, q, active, roleId: role === "all" ? null : Number(role), page: parsePage(params.page), size: PAGE_SIZE });
+  const result      = await listAdmins({ searchType: type, sort, q, active, roleId: role === "all" ? null : Number(role), page: parsePage(params.page), size: PAGE_SIZE });
   const admins      = result.items;
-  const filters     = { type, q, active, role };
+  const filters     = { type, q, sort, active, role };
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -68,6 +79,7 @@ async function AdminList({ searchParams }: { searchParams: Search }) {
               { name: "active", label: "상태", value: active, options: [...ACTIVE_FILTER] },
               { name: "role",   label: "권한", value: role,   options: roleOptions },
             ]}
+            sort={sort === "newest" ? undefined : sort}
           />
         </div>
       </div>
@@ -75,7 +87,8 @@ async function AdminList({ searchParams }: { searchParams: Search }) {
     <div className="card">
       <div className="card-header">
         <h3 className="card-title">관리자 목록</h3>
-        <div className="card-actions">
+        <div className="card-actions d-flex flex-wrap align-items-center justify-content-end gap-2">
+          <SortSelect action="/admin/admins" value={sort} options={SORT_FILTER} />
           <Link href="/admin/admins/new" className="btn btn-outline-primary btn-sm">
             <i className="ti ti-plus me-1" />
             관리자 추가
@@ -116,7 +129,7 @@ async function AdminList({ searchParams }: { searchParams: Search }) {
                       <span className="text-secondary">없음</span>
                     )}
                   </td>
-                  <td className="text-secondary">{a.lastLoginAt ? a.lastLoginAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "없음"}</td>
+                  <td className="text-secondary">{a.lastLoginAt ? formatDateTime(a.lastLoginAt) : "없음"}</td>
                   <td>
                     <span className={"badge " + (a.isActive ? "bg-green-lt" : "bg-red-lt")}>{a.isActive ? "활성" : "정지"}</span>
                   </td>

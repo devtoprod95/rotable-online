@@ -234,7 +234,7 @@ export async function listIntroductionsForAdmin(memberId: number): Promise<Admin
 }
 
 /** 소개할 수 있는 후보: 승인된 이성 회원 중 아직 소개하지 않은 분. 최근순으로 limit 명. */
-export async function listIntroCandidates(memberId: number, gender: Gender, limit: number): Promise<IntroCandidate[]> {
+export async function listIntroCandidates(memberId: number, gender: Gender, limit = 30): Promise<IntroCandidate[]> {
   const rows = await prisma.memberAccount.findMany({
     where: {
       id:           { not: memberId },

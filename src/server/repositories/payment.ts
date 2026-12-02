@@ -291,14 +291,23 @@ export async function cancelOrderForMember(orderId: number, memberId: number): P
   return count > 0;
 }
 
-export async function listOrdersForAdmin(query: { status: OrderStatus | null; page: number; size: number }): Promise<Paged<OrderRow>> {
+/** 주문 목록 정렬 (기본 newest). amount 는 금액이 큰 순. */
+export type OrderSort = "newest" | "oldest" | "amount";
+
+const ORDER_ORDER: Record<OrderSort, Prisma.PaymentOrderOrderByWithRelationInput[]> = {
+  newest: [{ id: "desc" }],
+  oldest: [{ id: "asc" }],
+  amount: [{ amount: "desc" }, { id: "desc" }],
+};
+
+export async function listOrdersForAdmin(query: { status: OrderStatus | null; sort: OrderSort; page: number; size: number }): Promise<Paged<OrderRow>> {
   const where: Prisma.PaymentOrderWhereInput = query.status === null ? {} : { status: query.status };
   const total = await prisma.paymentOrder.count({ where });
   const page  = clampPage(query.page, total, query.size);
   const rows  = await prisma.paymentOrder.findMany({
     where,
     include: ORDER_INCLUDE,
-    orderBy: { id: "desc" },
+    orderBy: ORDER_ORDER[query.sort],
     skip:    (page - 1) * query.size,
     take:    query.size,
   });

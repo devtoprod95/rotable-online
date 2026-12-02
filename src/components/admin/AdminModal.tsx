@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 /**
  * 관리자용 알림·확인 모달(Tabler/Bootstrap 모양). 브라우저 alert()/confirm() 대신 항상 이것을 쓴다.
@@ -10,15 +10,23 @@ function Frame({
   title,
   message,
   tone,
+  wide = false,
   onClose,
   children,
 }: {
   title:    string;
   message?: ReactNode;
   tone:     "danger" | "primary" | "success";
+  wide?:    boolean;
   onClose:  () => void;
   children: ReactNode;
 }) {
+  const dialog = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    dialog.current?.focus();
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKeyDown);
@@ -28,8 +36,8 @@ function Frame({
 
   return (
     <>
-      <div className="modal modal-blur fade show d-block" tabIndex={-1} role="dialog" aria-modal="true" onClick={onClose}>
-        <div className="modal-dialog modal-sm modal-dialog-centered" role="document" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialog} className="modal modal-blur fade show d-block" tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+        <div className={`modal-dialog modal-dialog-centered ${wide ? "modal-lg modal-dialog-scrollable" : "modal-sm"}`} role="document" onClick={(e) => e.stopPropagation()}>
           <div className="modal-content">
             <div className={`modal-status bg-${tone}`} />
             <div className="modal-body text-center py-4">
@@ -46,6 +54,16 @@ function Frame({
       </div>
       <div className="modal-backdrop fade show" />
     </>
+  );
+}
+
+export function AdminDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  return (
+    <Frame title={title} message={children} tone="primary" wide onClose={onClose}>
+      <div className="col">
+        <button type="button" className="btn w-100" onClick={onClose}>닫기</button>
+      </div>
+    </Frame>
   );
 }
 

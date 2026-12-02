@@ -125,7 +125,7 @@ async function MemberStatus() {
         </section>
       ) : null}
 
-      {pick !== null && pick.paid && !pick.done ? (
+      {pick !== null && pick.paid && !pick.done && pick.picks.length === 0 ? (
         <section className="card-soft rounded-3xl bg-white p-5">
           <h2 className="text-base font-bold text-zinc-900">중요하게 보는 선호 조건을 골라 주세요</h2>
           <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">

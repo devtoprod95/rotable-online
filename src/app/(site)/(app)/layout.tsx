@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { AppNav } from "@/components/app/AppNav";
 import { HeaderActions } from "@/components/app/HeaderActions";
 import { Brand } from "@/components/Brand";
+import { ImpersonationBanner } from "@/components/app/ImpersonationBanner";
 import { getCurrentMember } from "@/server/services/session";
 
 /**
@@ -19,12 +20,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex-1 bg-zinc-200">
       <div className="relative mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-gray-50 shadow-xl">
-        <header className="app-header-bar sticky top-0 z-30 flex items-center justify-between rounded-b-3xl border-b-2 border-brand-200 bg-white/95 px-4 shadow-[0_4px_16px_-6px_rgba(255,45,138,0.25)] backdrop-blur">
-          <Brand size={36} compact href="/home" />
-          <Suspense fallback={<div className="h-9 w-32 animate-pulse rounded-full bg-zinc-100" />}>
-            <HeaderMember />
+        <div className="sticky top-0 z-30">
+          <Suspense fallback={null}>
+            <ImpersonationBanner />
           </Suspense>
-        </header>
+          <header className="app-header-bar flex items-center justify-between rounded-b-3xl border-b-2 border-brand-200 bg-white/95 px-4 shadow-[0_4px_16px_-6px_rgba(255,45,138,0.25)] backdrop-blur">
+            <Brand size={36} compact href="/home" />
+            <Suspense fallback={<div className="h-9 w-32 animate-pulse rounded-full bg-zinc-100" />}>
+              <HeaderMember />
+            </Suspense>
+          </header>
+        </div>
         <main className="flex flex-1 flex-col gap-5 px-4 pt-5 pb-8">
           {children}
         </main>
