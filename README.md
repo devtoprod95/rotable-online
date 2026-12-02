@@ -1,36 +1,31 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# rotable-online
 
-## Getting Started
+온라인 소개팅 서비스. 회원이 정한 우선순위에 따라 이성 n명을 소개하고, 양쪽이 OK 하면 매칭권을 구매(계좌이체)해 만남으로 잇는다. 오프라인 로테이션 소개팅 [rotable](../rotable)과 세계관을 공유하며 별개 레포다. 자세한 설명은 `docs/product/overview.md`.
 
-First, run the development server:
+- Next.js 16 (App Router), React 19, Tailwind CSS 4, TypeScript
+- 백엔드는 Next.js 안에서 구현 (Route Handler / Server Action)
+- PWA 고려, 모바일 우선
+- rotable 과 같은 PostgreSQL 서버의 `public_online` 스키마(`pg`, ORM 없음)
+- Docker Compose 개발환경, Railway 배포(`Dockerfile`)
+- 푸시·자동 소개는 미정
+
+## 실행 (Docker)
+
+`.env.example` 을 `.env` 로 복사하고 `DB_*` 는 `~/project/rotable/.env` 값을 옮긴다.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+docker compose up -d --build               # http://localhost:3100
+docker compose exec app npm run db:migrate # 최초 1회
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+호스트에서 직접 띄우는 방법, 포트 변경은 `docs/dev-patterns.md` 의 "Docker 개발환경" 참고.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 문서
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| 문서 | 내용 |
+|---|---|
+| `docs/product/overview.md` | 서비스 개념, 핵심 흐름, 미정 사항 |
+| `docs/domain/models.md` | 오프라인 도메인 모델 참고 자료 |
+| `docs/domain/rules.md` | 오프라인 상태 전이·로테이션·투표 규칙 |
+| `docs/dev-patterns.md` | 개발 패턴, 디렉터리·레이어 규칙 |
+| `.kiro/steering/` | AI CLI 가 자동으로 읽는 프로젝트 규칙 |

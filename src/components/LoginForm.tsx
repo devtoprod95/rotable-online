@@ -1,0 +1,63 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { ErrorBanner, Field, inputClass, primaryButtonClass } from "@/components/form-ui";
+
+export function LoginForm() {
+  const router                = useRouter();
+  const [error, setError]     = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setPending(true);
+
+    const form = new FormData(event.currentTarget);
+
+    try {
+      const res  = await fetch("/api/auth/login", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ phone: form.get("phone"), password: form.get("password") }),
+      });
+      const json = await res.json();
+
+      if (!res.ok) {
+        setError(json.message ?? "로그인에 실패했습니다.");
+
+        return;
+      }
+
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setError("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <ErrorBanner message={error} />
+      <Field label="휴대폰 번호">
+        <input name="phone" type="tel" inputMode="numeric" autoComplete="tel" placeholder="010-0000-0000" required className={inputClass} />
+      </Field>
+      <Field label="비밀번호">
+        <input name="password" type="password" autoComplete="current-password" required className={inputClass} />
+      </Field>
+      <button type="submit" disabled={pending} className={primaryButtonClass}>
+        {pending ? "로그인 중…" : "로그인"}
+      </button>
+      <p className="text-center text-sm text-zinc-500">
+        아직 회원이 아니신가요?{" "}
+        <Link href="/signup" className="font-medium text-rose-600">
+          회원가입
+        </Link>
+      </p>
+    </form>
+  );
+}

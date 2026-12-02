@@ -1,0 +1,27 @@
+import { apiRes, apiFail, apiSuccess } from "@/lib/api-response";
+import { signup } from "@/server/services/auth";
+import { validateSignup } from "@/server/validators/signup";
+
+/** 사진 6장(2 + 최대 4) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
+const MAX_BODY_BYTES = 35 * 1024 * 1024;
+
+export async function POST(request: Request) {
+  const length = Number(request.headers.get("content-length") ?? 0);
+  if (length > MAX_BODY_BYTES) {
+    return apiFail("요청 크기가 너무 큽니다. 사진 크기를 줄여 주세요.", 413);
+  }
+
+  const form = await request.formData().catch(() => null);
+  if (form === null) {
+    return apiFail("잘못된 요청입니다.");
+  }
+
+  const validated = validateSignup(form);
+  if (!validated.ok) {
+    return apiRes(false, Object.values(validated.errors)[0], { errors: validated.errors });
+  }
+
+  const result = await signup(validated.input);
+
+  return result.ok ? apiSuccess(null, "가입이 완료되었습니다.") : apiFail(result.message, result.status);
+}

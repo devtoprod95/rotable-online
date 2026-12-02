@@ -7,3 +7,18 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# 프로젝트 규칙 (MUST — 작업 전에 먼저 읽기)
+
+rotable-online 은 우선순위 기반 소개 + 양쪽 OK + 매칭권 구매 구조의 온라인 소개팅 서비스다. 오프라인 `rotable` 과 세계관을 공유하는 별개 레포다. 규칙 원본은 `.kiro/steering/` 에 있다. Kiro 는 자동으로 읽고, 다른 에이전트는 아래 파일을 직접 읽는다. 내용은 복사하지 않는다.
+
+| 파일 | 내용 |
+|---|---|
+| `.kiro/steering/project-overview.md` | 프로젝트 개요, 미정 사항(DB·ORM 등), 읽어야 할 문서 목록 |
+| `.kiro/steering/single-source-of-truth.md` | 데이터 단일 저장 원칙 |
+| `.kiro/steering/table-naming.md` | DB 테이블 도메인 prefix 규칙 |
+| `.kiro/steering/code-style.md` | `=` · `key:` · `=>` 세로 정렬 |
+| `.kiro/steering/verification.md` | 빌드·타입체크·린트·테스트·Docker 실행 등 느린 확인은 하지 않는다(요청받을 때만). DB·의존성 변경은 승인 후 |
+
+서비스 설명은 `docs/product/overview.md` 를 가장 먼저 읽는다. 도메인·패턴 문서: `docs/domain/models.md`, `docs/domain/rules.md`, `docs/dev-patterns.md`.
+전역 규칙 `~/.kiro/steering/*.md` 도 함께 따른다. 충돌하면 이 프로젝트 규칙이 우선한다.

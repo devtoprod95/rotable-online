@@ -1,0 +1,15 @@
+FROM node:24-alpine
+
+ENV TZ=Asia/Seoul \
+    NEXT_TELEMETRY_DISABLED=1
+
+WORKDIR /app
+
+# 명명 볼륨(node_modules, 업로드)이 node 사용자 소유로 만들어지도록 미리 생성한다.
+RUN apk add --no-cache tzdata \
+    && mkdir -p /app/node_modules /data/uploads \
+    && chown -R node:node /app /data
+
+USER node
+
+EXPOSE 3000
