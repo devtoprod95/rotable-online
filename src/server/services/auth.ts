@@ -1,6 +1,6 @@
 import "server-only";
 import { normalizePhone } from "@/domain/phone";
-import { PHOTO_KIND } from "@/domain/member-options";
+import { PHOTO_KIND, type PhotoKind } from "@/domain/member-options";
 import {
   createMember,
   reapplyWithRegistration,
@@ -51,13 +51,14 @@ export async function login(phoneInput: string, password: string): Promise<AuthR
   return { ok: true };
 }
 
+export interface PhotoGroup {
+  kind:  PhotoKind;
+  files: File[];
+}
+
 /** 올린 사진 파일을 저장소에 저장한다. 형식이 올바르지 않으면 이미 저장한 파일을 지우고 실패를 돌려준다. */
-export async function storePhotos(phone: string, facePhotos: File[], stylePhotos: File[]): Promise<{ ok: true; saved: PhotoToSave[] } | { ok: false; message: string; status: number }> {
+export async function storePhotos(phone: string, groups: PhotoGroup[]): Promise<{ ok: true; saved: PhotoToSave[] } | { ok: false; message: string; status: number }> {
   const saved: PhotoToSave[] = [];
-  const groups               = [
-    { kind: PHOTO_KIND.FACE,  files: facePhotos },
-    { kind: PHOTO_KIND.STYLE, files: stylePhotos },
-  ];
 
   try {
     for (const { kind, files } of groups) {
@@ -82,9 +83,17 @@ export async function storePhotos(phone: string, facePhotos: File[], stylePhotos
   return { ok: true, saved };
 }
 
+/** 가입·다시 등록 때 올리는 사진 전부(프로필 사진 + 신분증 + 직업 증명). */
+const registrationPhotoGroups = (input: ReapplyInput): PhotoGroup[] => [
+  { kind: PHOTO_KIND.FACE,  files: input.facePhotos },
+  { kind: PHOTO_KIND.STYLE, files: input.stylePhotos },
+  { kind: PHOTO_KIND.ID,    files: input.idPhotos },
+  { kind: PHOTO_KIND.JOB,   files: input.jobPhotos },
+];
+
 /** 사진 파일을 먼저 저장하고 DB 에 기록한다. DB 저장이 실패하면 저장한 파일을 지운다. */
 export async function signup(input: SignupInput): Promise<AuthResult> {
-  const stored = await storePhotos(input.phone, input.facePhotos, input.stylePhotos);
+  const stored = await storePhotos(input.phone, registrationPhotoGroups(input));
   if (!stored.ok) {
     return stored;
   }
@@ -116,7 +125,7 @@ export async function signup(input: SignupInput): Promise<AuthResult> {
  * DB 저장이 실패하면 새로 저장한 파일을 지운다.
  */
 export async function reapply(memberId: number, phone: string, input: ReapplyInput, message: string): Promise<AuthResult> {
-  const stored = await storePhotos(phone, input.facePhotos, input.stylePhotos);
+  const stored = await storePhotos(phone, registrationPhotoGroups(input));
   if (!stored.ok) {
     return stored;
   }

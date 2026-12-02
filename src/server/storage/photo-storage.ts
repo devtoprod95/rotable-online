@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import type { PhotoKind } from "@/domain/member-options";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 export type PhotoMime = "image/jpeg" | "image/png" | "image/webp";
@@ -61,7 +62,7 @@ export function detectImageMime(bytes: Uint8Array): PhotoMime | null {
  * 저장 위치(UPLOAD_DIR 또는 S3 prefix 아래): 년도/월/휴대폰번호_사진타입_파일명 (예: 2026/12/01012345678_face_<고유값>.jpg).
  * 파일명은 같은 사람이 같은 종류를 여러 장 올려도 겹치지 않게 무작위 고유값을 쓴다.
  */
-export async function savePhoto(bytes: Uint8Array, mime: PhotoMime, owner: { phone: string; kind: "face" | "style" }): Promise<string> {
+export async function savePhoto(bytes: Uint8Array, mime: PhotoMime, owner: { phone: string; kind: PhotoKind }): Promise<string> {
   const now     = new Date();
   const year    = String(now.getFullYear());
   const month   = String(now.getMonth() + 1).padStart(2, "0");
@@ -119,7 +120,7 @@ export async function deletePhotos(fileKeys: string[]): Promise<void> {
  */
 function assertFileKey(fileKey: string): void {
   const legacy  = /^[0-9a-f-]{36}\.(jpg|png|webp)$/;
-  const current = /^\d{4}\/\d{2}\/\d{10,11}_(face|style)_[0-9a-f-]{36}\.(jpg|png|webp)$/;
+  const current = /^\d{4}\/\d{2}\/\d{10,11}_(face|style|id|job)_[0-9a-f-]{36}\.(jpg|png|webp)$/;
 
   if (!legacy.test(fileKey) && !current.test(fileKey)) {
     throw new Error("잘못된 file_key");

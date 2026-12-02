@@ -496,11 +496,12 @@ export async function updateMemberPreferences(memberId: number, prefs: ParsedPre
   });
 }
 
-/** 프로필 사진을 통째로 바꾼다(기록). 지운 사진의 파일 키를 돌려주면 호출한 쪽이 저장소에서 파일을 지운다. */
+/** 프로필 사진(얼굴·스타일)을 통째로 바꾼다(기록). 신분증·직업 증명은 그대로 둔다. 지운 사진의 파일 키를 돌려주면 호출한 쪽이 저장소에서 파일을 지운다. */
 export async function replaceMemberPhotos(memberId: number, photos: PhotoToSave[]): Promise<string[]> {
   return prisma.$transaction(async (tx) => {
-    const old = await tx.memberPhoto.findMany({ where: { memberId }, select: { fileKey: true } });
-    await tx.memberPhoto.deleteMany({ where: { memberId } });
+    const where = { memberId, kind: { in: ["face", "style"] } };
+    const old   = await tx.memberPhoto.findMany({ where, select: { fileKey: true } });
+    await tx.memberPhoto.deleteMany({ where });
     await tx.memberPhoto.createMany({ data: photos.map((photo) => ({ memberId, ...photo })) });
 
     return old.map((o) => o.fileKey);

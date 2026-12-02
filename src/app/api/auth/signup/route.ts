@@ -2,8 +2,8 @@ import { apiRes, apiFail, apiSuccess } from "@/lib/api-response";
 import { signup } from "@/server/services/auth";
 import { validateSignup } from "@/server/validators/signup";
 
-/** 사진 6장(2 + 최대 4) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
-const MAX_BODY_BYTES = 35 * 1024 * 1024;
+/** 사진 8장(2 + 최대 4 + 신분증 1 + 직업 증명 1) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
+const MAX_BODY_BYTES = 45 * 1024 * 1024;
 
 export async function POST(request: Request) {
   const length = Number(request.headers.get("content-length") ?? 0);

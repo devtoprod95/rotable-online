@@ -4,8 +4,8 @@ import { getCurrentMember } from "@/server/services/session";
 import { validateReapply } from "@/server/validators/signup";
 import { MEMBER_STATUS } from "@/domain/member-options";
 
-/** 사진 6장(2 + 최대 4) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
-const MAX_BODY_BYTES = 35 * 1024 * 1024;
+/** 사진 8장(2 + 최대 4 + 신분증 1 + 직업 증명 1) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
+const MAX_BODY_BYTES = 45 * 1024 * 1024;
 const MESSAGE_MAX    = 500;
 
 /**

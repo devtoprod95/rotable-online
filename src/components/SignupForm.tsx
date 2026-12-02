@@ -10,7 +10,7 @@ import { MultiChips } from "@/components/MultiChips";
 import { PhoneInput } from "@/components/PhoneInput";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { PreferenceFields, usePreferenceState } from "@/components/PreferenceFields";
-import { usePhotoLists } from "@/components/use-photo-lists";
+import { usePhotoLists, type InitialPhotoIds } from "@/components/use-photo-lists";
 import { fillDummyFields, makeDummyPhoto } from "@/components/signup-dummy";
 import { findEmptyFields } from "@/components/signup-required";
 import {
@@ -71,13 +71,14 @@ export function SignupForm({
 }: {
   mode?:          "signup" | "reapply";
   initial?:       ReapplyInitial;
-  initialPhotos?: { face: number[]; style: number[] }; // 기존 사진 id. 불러와서 보여 주고, 제출하면 새 사진으로 교체된다.
+  initialPhotos?: InitialPhotoIds; // 기존 사진 id. 불러와서 보여 주고, 제출하면 새 사진으로 교체된다.
 }) {
   const reapply                          = mode === "reapply";
   const shift                            = reapply ? -1 : 0; // 계정 구역이 없으면 구역 번호가 하나씩 당겨진다
   const router                           = useRouter();
   const photos                              = usePhotoLists(initialPhotos);
   const { face: facePhotos, setFace: setFacePhotos, style: stylePhotos, setStyle: setStylePhotos } = photos;
+  const { idCard: idPhotos, setIdCard: setIdPhotos, job: jobPhotos, setJob: setJobPhotos }         = photos;
   const [errors, setErrors]                 = useState<Record<string, string>>({});
   const [notice, setNotice]                 = useState<Notice | null>(null);
   const [pending, setPending]               = useState(false);
@@ -120,6 +121,8 @@ export function SignupForm({
     const styles = await Promise.all([1, 2, 3].map((n) => makeDummyPhoto(`STYLE ${n}`)));
     setFacePhotos(faces);
     setStylePhotos(styles);
+    setIdPhotos([await makeDummyPhoto("ID")]);
+    setJobPhotos([await makeDummyPhoto("JOB")]);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -146,6 +149,14 @@ export function SignupForm({
       clientErrors.stylePhotos = `스타일 사진을 ${LIMITS.STYLE_PHOTO_MIN}장 이상 올려 주세요.`;
       missing.push(`스타일 사진 ${LIMITS.STYLE_PHOTO_MIN}장 이상`);
     }
+    if (idPhotos.length !== LIMITS.ID_PHOTO_COUNT) {
+      clientErrors.idPhotos = `신분증 사진 ${LIMITS.ID_PHOTO_COUNT}장을 올려 주세요.`;
+      missing.push("신분증 사진");
+    }
+    if (jobPhotos.length !== LIMITS.JOB_PHOTO_COUNT) {
+      clientErrors.jobPhotos = `직업 증명 사진 ${LIMITS.JOB_PHOTO_COUNT}장을 올려 주세요.`;
+      missing.push("직업 증명 사진");
+    }
     if (!reapply && !consentsOk) {
       clientErrors.consents = "필수 항목에 모두 동의해 주세요.";
       missing.push("필수 약관 동의");
@@ -160,6 +171,8 @@ export function SignupForm({
     const form = new FormData(event.currentTarget);
     facePhotos.forEach((p, i) => form.append("facePhotos", p.blob, `face-${i + 1}.jpg`));
     stylePhotos.forEach((p, i) => form.append("stylePhotos", p.blob, `style-${i + 1}.jpg`));
+    idPhotos.forEach((p, i)    => form.append("idPhotos", p.blob, `id-${i + 1}.jpg`));
+    jobPhotos.forEach((p, i)   => form.append("jobPhotos", p.blob, `job-${i + 1}.jpg`));
 
     // 가입·다시 등록은 서버에 저장되는 동작이라 마지막으로 한 번 더 확인한다.
     setConfirmForm(form);
@@ -251,6 +264,7 @@ export function SignupForm({
         <ul className="flex flex-col gap-1 text-[13px] text-zinc-600">
           <li>• 얼굴 정면이 잘 보이지 않는 사진 (마스크·선글라스·과한 보정·뒷모습·단체 사진)</li>
           <li>• 본인이 아닌 사진이나 사실과 다른 정보</li>
+          <li>• 신분증·직업 증명이 확인되지 않거나, 입력한 정보와 다른 경우</li>
           <li>• 성의 없이 짧거나 내용이 부실한 자기소개</li>
         </ul>
         <p className="text-[13px] text-zinc-500">거절되면 이유를 안내해 드리고, 보완해서 다시 신청할 수 있어요.</p>
@@ -400,14 +414,38 @@ export function SignupForm({
         </Field>
       </Section>
 
+      <Section
+        step={6 + shift}
+        title="본인 확인 서류"
+        description="진지한 만남을 위해 운영진이 직접 확인해요. 확인용으로만 쓰이고, 소개받는 상대에게는 절대 보이지 않아요."
+      >
+        <Field
+          label="신분증 사진"
+          error={errors.idPhotos}
+          hint="주민등록증·운전면허증 등. 주민등록번호 뒷자리와 주소는 가리고, 얼굴·이름·생년월일만 보이게 올려 주세요."
+        >
+          <PhotoPicker photos={idPhotos} max={LIMITS.ID_PHOTO_COUNT} onChange={setIdPhotos} />
+        </Field>
+        <Field
+          label="직업 증명 사진"
+          error={errors.jobPhotos}
+          hint="명함이나 재직증명서 등 직업을 확인할 수 있는 사진이면 돼요. 직업과 이름이 보이면 충분해요."
+        >
+          <PhotoPicker photos={jobPhotos} max={LIMITS.JOB_PHOTO_COUNT} onChange={setJobPhotos} />
+        </Field>
+        <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-xs leading-relaxed text-zinc-500">
+          🔒 가릴 곳을 가리지 않았다면 다시 올려 달라고 안내드릴 수 있어요.
+        </p>
+      </Section>
+
       {reapply ? (
-        <Section step={6 + shift} title="운영진께 전할 말 (선택)" description="어떤 점을 보완했는지 알려 주시면 심사에 도움이 돼요.">
+        <Section step={7 + shift} title="운영진께 전할 말 (선택)" description="어떤 점을 보완했는지 알려 주시면 심사에 도움이 돼요.">
           <Field label="보완한 내용">
             <textarea name="message" rows={4} maxLength={500} placeholder="예) 얼굴이 잘 보이는 사진으로 바꿨어요. 자기소개도 구체적으로 다시 썼어요." className={inputClass} />
           </Field>
         </Section>
       ) : (
-        <Section step={6} title="약관 및 개인정보 동의" description="안내를 확인하고 동의해 주세요. 필수 항목에 모두 동의해야 가입할 수 있어요.">
+        <Section step={7} title="약관 및 개인정보 동의" description="안내를 확인하고 동의해 주세요. 필수 항목에 모두 동의해야 가입할 수 있어요.">
           <ConsentSection value={consents} onChange={setConsents} error={errors.consents} />
         </Section>
       )}

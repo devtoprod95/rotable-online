@@ -58,6 +58,8 @@ async function ReapplyBody() {
         initialPhotos={{
           face:  photos.filter((p) => p.kind === PHOTO_KIND.FACE).map((p) => p.id),
           style: photos.filter((p) => p.kind === PHOTO_KIND.STYLE).map((p) => p.id),
+          id:    photos.filter((p) => p.kind === PHOTO_KIND.ID).map((p) => p.id),
+          job:   photos.filter((p) => p.kind === PHOTO_KIND.JOB).map((p) => p.id),
         }}
       />
     </>

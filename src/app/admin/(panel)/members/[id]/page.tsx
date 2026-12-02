@@ -76,6 +76,8 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
 
   const faces     = member.photos.filter((ph) => ph.kind === PHOTO_KIND.FACE);
   const styles    = member.photos.filter((ph) => ph.kind === PHOTO_KIND.STYLE);
+  const idCards   = member.photos.filter((ph) => ph.kind === PHOTO_KIND.ID);
+  const jobProofs = member.photos.filter((ph) => ph.kind === PHOTO_KIND.JOB);
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -89,6 +91,8 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         <div className="d-flex flex-column gap-3">
           <PhotoGallery label="얼굴 사진" photos={faces} />
           <PhotoGallery label="스타일 사진" photos={styles} />
+          <PhotoGallery label="신분증 (본인 확인용)" photos={idCards} />
+          <PhotoGallery label="직업 증명 (명함·재직 증명 등)" photos={jobProofs} />
         </div>
       </Section>
 

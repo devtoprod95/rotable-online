@@ -129,6 +129,8 @@ export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
 export const PHOTO_KIND = {
   FACE:  "face",
   STYLE: "style",
+  ID:    "id",  // 신분증(관리자 확인용)
+  JOB:   "job", // 직업 증명(명함·재직 증명 등, 관리자 확인용)
 } as const;
 
 export type PhotoKind = (typeof PHOTO_KIND)[keyof typeof PHOTO_KIND];
@@ -154,6 +156,8 @@ export const LIMITS = {
   FACE_PHOTO_COUNT:  2,
   STYLE_PHOTO_MIN:   2,
   STYLE_PHOTO_MAX:   4,
+  ID_PHOTO_COUNT:    1,
+  JOB_PHOTO_COUNT:   1,
   PHOTO_MAX_BYTES:   5 * 1024 * 1024,
 } as const;
 

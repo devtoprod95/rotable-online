@@ -60,6 +60,8 @@ export interface SignupInput {
   consents:          ConsentKind[];
   facePhotos:        File[];
   stylePhotos:       File[];
+  idPhotos:          File[]; // 신분증 사진(관리자 확인용)
+  jobPhotos:         File[]; // 직업 증명 사진(명함·재직 증명 등, 관리자 확인용)
 }
 
 export type FieldErrors = Record<string, string>;
@@ -347,13 +349,21 @@ function validateForm(form: FormData, account: boolean, now: Date): SignupResult
 
   const facePhotos  = files(form, "facePhotos");
   const stylePhotos = files(form, "stylePhotos");
+  const idPhotos    = files(form, "idPhotos");
+  const jobPhotos   = files(form, "jobPhotos");
   if (facePhotos.length !== LIMITS.FACE_PHOTO_COUNT) {
     errors.facePhotos = `얼굴이 나오는 사진 ${LIMITS.FACE_PHOTO_COUNT}장이 필요합니다.`;
   }
   if (stylePhotos.length < LIMITS.STYLE_PHOTO_MIN || stylePhotos.length > LIMITS.STYLE_PHOTO_MAX) {
     errors.stylePhotos = `스타일 사진은 ${LIMITS.STYLE_PHOTO_MIN}~${LIMITS.STYLE_PHOTO_MAX}장이 필요합니다.`;
   }
-  if ([...facePhotos, ...stylePhotos].some((f) => f.size > LIMITS.PHOTO_MAX_BYTES)) {
+  if (idPhotos.length !== LIMITS.ID_PHOTO_COUNT) {
+    errors.idPhotos = `신분증 사진 ${LIMITS.ID_PHOTO_COUNT}장이 필요합니다.`;
+  }
+  if (jobPhotos.length !== LIMITS.JOB_PHOTO_COUNT) {
+    errors.jobPhotos = `직업 증명 사진 ${LIMITS.JOB_PHOTO_COUNT}장이 필요합니다.`;
+  }
+  if ([...facePhotos, ...stylePhotos, ...idPhotos, ...jobPhotos].some((f) => f.size > LIMITS.PHOTO_MAX_BYTES)) {
     errors.photos = "사진은 한 장당 5MB 이하여야 합니다.";
   }
 
@@ -390,6 +400,8 @@ function validateForm(form: FormData, account: boolean, now: Date): SignupResult
       consents,
       facePhotos,
       stylePhotos,
+      idPhotos,
+      jobPhotos,
     },
   };
 }

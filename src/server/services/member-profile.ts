@@ -1,5 +1,5 @@
 import "server-only";
-import { LIMITS } from "@/domain/member-options";
+import { LIMITS, PHOTO_KIND } from "@/domain/member-options";
 import { hashPassword, verifyPassword } from "@/server/password";
 import { findPasswordHash, replaceMemberPhotos, updatePasswordHash } from "@/server/repositories/member";
 import { storePhotos } from "@/server/services/auth";
@@ -21,7 +21,10 @@ export async function changePhotos(memberId: number, phone: string, face: File[]
     return { ok: false, message: "사진은 한 장당 5MB 이하여야 합니다.", status: 400 };
   }
 
-  const stored = await storePhotos(phone, face, style);
+  const stored = await storePhotos(phone, [
+    { kind: PHOTO_KIND.FACE,  files: face },
+    { kind: PHOTO_KIND.STYLE, files: style },
+  ]);
   if (!stored.ok) {
     return stored;
   }
