@@ -6,7 +6,8 @@ import type { MemberProfile, Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
 import { isUniqueViolation, prisma } from "@/server/prisma";
 import type { MemberEditInput } from "@/server/validators/member-edit";
-import type { SignupInput } from "@/server/validators/signup";
+import type { MemberProfileForm } from "@/domain/member-profile-form";
+import type { ParsedPreferences, ReapplyInput, SignupInput } from "@/server/validators/signup";
 
 /**
  * 회원 도메인 저장소(Prisma). 테이블명(member_*)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다.
@@ -23,12 +24,14 @@ export interface AccountRow {
 }
 
 export interface SessionMember {
-  id:          number;
-  name:        string;
-  gender:      Gender;
-  status:      MemberStatus;
-  facePhotoId: number | null; // 헤더 아바타용. 얼굴 사진 중 첫 번째
-  rejectReason: string;       // 가입 거절 사유(status 가 rejected 일 때만 의미). 회원 홈에 보여 준다.
+  id:           number;
+  phone:        string;       // 사진 저장 경로(년도/월/휴대폰번호_…)에 쓴다
+  name:         string;
+  gender:       Gender;
+  status:       MemberStatus;
+  facePhotoId:  number | null; // 헤더 아바타용. 얼굴 사진 중 첫 번째
+  rejectReason: string;        // 승인 거절 사유(status 가 rejected 일 때만 의미). 회원 홈에 보여 준다.
+  reapplied:    boolean;       // 승인 거절 뒤 재승인을 요청해 다시 심사 대기 중인가
 }
 
 export interface PhotoToSave {
@@ -80,6 +83,51 @@ export async function recordLoginSuccess(id: number): Promise<void> {
   });
 }
 
+/** 프로필·선호 조건 컬럼 값. 가입(create)과 승인 거절 뒤 재등록(update)이 같은 매핑을 쓴다. */
+function profileData(input: ReapplyInput) {
+  return {
+    name:           input.name,
+    gender:         input.gender,
+    birthYear:      input.birthYear,
+    height:         input.height,
+    job:            input.job,
+    region:         input.region,
+    regionDetail:   input.regionDetail,
+    mbti:           input.mbti,
+    isSmoker:       input.isSmoker,
+    drinkFrequency: input.drinkFrequency,
+    religion:       input.religion,
+    hobbies:        input.hobbies,
+    educationLevel: input.educationLevel,
+    assetLevel:     input.assetLevel,
+    incomeLevel:    input.incomeLevel,
+    hasCar:         input.hasCar,
+    ownsHome:       input.ownsHome,
+    intro:          input.intro,
+    idealType:      input.idealType,
+
+    prefRegions:      input.prefRegions,
+    prefSmoker:       input.prefSmoker,
+    prefReligions:    input.prefReligions,
+    prefCarRequired:  input.prefCarRequired,
+    prefHomeRequired: input.prefHomeRequired,
+
+    // 입력하지 않은 선호 조건(null)은 undefined 로 넘겨 컬럼을 빼고, DB 의 DEFAULT(= 제한 없음)가 들어가게 한다.
+    // 기본값의 원본은 DB 한 곳이다. 코드에 같은 숫자를 복사하지 않는다.
+    prefBirthYearMin: input.prefBirthYearMin ?? undefined,
+    prefBirthYearMax: input.prefBirthYearMax ?? undefined,
+    prefHeightMin:    input.prefHeightMin ?? undefined,
+    prefHeightMax:    input.prefHeightMax ?? undefined,
+    prefDrinkMax:     input.prefDrinkMax ?? undefined,
+    prefEducationMin: input.prefEducationMin ?? undefined,
+    prefEducationMax: input.prefEducationMax ?? undefined,
+    prefAssetMin:     input.prefAssetMin ?? undefined,
+    prefAssetMax:     input.prefAssetMax ?? undefined,
+    prefIncomeMin:    input.prefIncomeMin ?? undefined,
+    prefIncomeMax:    input.prefIncomeMax ?? undefined,
+  };
+}
+
 /** 가입: 계정 + 프로필 + 동의 + 사진을 한 트랜잭션(중첩 create)으로 저장한다. 번호가 이미 있으면 "duplicate_phone". */
 export async function createMember(
   input:        SignupInput,
@@ -91,49 +139,7 @@ export async function createMember(
       data: {
         phone: input.phone,
         passwordHash,
-        profile: {
-          create: {
-            name:           input.name,
-            gender:         input.gender,
-            birthYear:      input.birthYear,
-            height:         input.height,
-            job:            input.job,
-            region:         input.region,
-            regionDetail:   input.regionDetail,
-            mbti:           input.mbti,
-            isSmoker:       input.isSmoker,
-            drinkFrequency: input.drinkFrequency,
-            religion:       input.religion,
-            hobbies:        input.hobbies,
-            educationLevel: input.educationLevel,
-            assetLevel:     input.assetLevel,
-            incomeLevel:    input.incomeLevel,
-            hasCar:         input.hasCar,
-            ownsHome:       input.ownsHome,
-            intro:          input.intro,
-            idealType:      input.idealType,
-
-            prefRegions:      input.prefRegions,
-            prefSmoker:       input.prefSmoker,
-            prefReligions:    input.prefReligions,
-            prefCarRequired:  input.prefCarRequired,
-            prefHomeRequired: input.prefHomeRequired,
-
-            // 입력하지 않은 선호 조건(null)은 undefined 로 넘겨 컬럼을 빼고, DB 의 DEFAULT(= 제한 없음)가 들어가게 한다.
-            // 기본값의 원본은 DB 한 곳이다. 코드에 같은 숫자를 복사하지 않는다.
-            prefBirthYearMin: input.prefBirthYearMin ?? undefined,
-            prefBirthYearMax: input.prefBirthYearMax ?? undefined,
-            prefHeightMin:    input.prefHeightMin ?? undefined,
-            prefHeightMax:    input.prefHeightMax ?? undefined,
-            prefDrinkMax:     input.prefDrinkMax ?? undefined,
-            prefEducationMin: input.prefEducationMin ?? undefined,
-            prefEducationMax: input.prefEducationMax ?? undefined,
-            prefAssetMin:     input.prefAssetMin ?? undefined,
-            prefAssetMax:     input.prefAssetMax ?? undefined,
-            prefIncomeMin:    input.prefIncomeMin ?? undefined,
-            prefIncomeMax:    input.prefIncomeMax ?? undefined,
-          },
-        },
+        profile: { create: profileData(input) },
         consents: { create: input.consents.map((kind) => ({ kind, version: CONSENT_VERSION })) },
         photos:   { create: photos },
       },
@@ -148,6 +154,38 @@ export async function createMember(
 
     throw error;
   }
+}
+
+/**
+ * 승인 거절된 회원의 재등록: 프로필·선호 조건을 새로 등록하고, 기존 사진 기록을 모두 지우고 새 사진으로 바꾸며,
+ * 심사 대기로 돌려 보낸다. 한 트랜잭션이다. 지운 사진의 파일 키를 돌려주면 호출한 쪽이 저장소에서 파일을 지운다.
+ * 거절 상태가 아니면 "not_rejected".
+ */
+export async function reapplyWithRegistration(
+  memberId: number,
+  input:    ReapplyInput,
+  photos:   PhotoToSave[],
+  message:  string,
+): Promise<{ oldFileKeys: string[] } | "not_rejected"> {
+  return prisma.$transaction(async (tx) => {
+    const moved = await tx.memberAccount.updateMany({
+      where: { id: memberId, status: "rejected" },
+      data:  { status: "pending", reapplyMessage: message, reappliedAt: new Date() },
+    });
+    if (moved.count === 0) {
+      return "not_rejected" as const;
+    }
+
+    const old = await tx.memberPhoto.findMany({ where: { memberId }, select: { fileKey: true } });
+    await tx.memberPhoto.deleteMany({ where: { memberId } });
+    await tx.memberPhoto.createMany({ data: photos.map((photo) => ({ memberId, ...photo })) });
+    // 프로필은 지우고 새로 만든다. 선호 조건에서 "제한 없음"으로 바꾼 항목은 컬럼을 빼서 DB 기본값이 들어가야 하는데,
+    // update 는 값을 빼면 예전 값이 남기 때문이다. (기본값의 원본은 DB 한 곳)
+    await tx.memberProfile.delete({ where: { memberId } });
+    await tx.memberProfile.create({ data: { memberId, ...profileData(input) } });
+
+    return { oldFileKeys: old.map((o) => o.fileKey) };
+  });
 }
 
 export async function insertSession(memberId: number, tokenHash: string, expiresAt: Date): Promise<void> {
@@ -177,12 +215,14 @@ export async function findMemberBySessionHash(tokenHash: string): Promise<Sessio
 
   return member?.profile
     ? {
-        id:          Number(member.id),
-        name:        member.profile.name,
-        gender:      member.profile.gender as Gender,
-        status:      member.status as MemberStatus,
-        facePhotoId: member.photos[0] ? Number(member.photos[0].id) : null,
+        id:           Number(member.id),
+        phone:        member.phone,
+        name:         member.profile.name,
+        gender:       member.profile.gender as Gender,
+        status:       member.status as MemberStatus,
+        facePhotoId:  member.photos[0] ? Number(member.photos[0].id) : null,
         rejectReason: member.rejectReason,
+        reapplied:    member.reappliedAt !== null,
       }
     : null;
 }
@@ -222,6 +262,7 @@ export interface AdminMemberSummary {
   prefPickLimit: number;
   createdAt:     Date;
   facePhotoId:   number | null;
+  reapplied:     boolean; // 승인 거절 뒤 재승인을 요청한 심사 대기 회원
 }
 
 const ADMIN_MEMBER_INCLUDE = {
@@ -289,6 +330,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           prefPickLimit: row.prefPickLimit,
           createdAt:     row.createdAt,
           facePhotoId:   row.photos[0] ? Number(row.photos[0].id) : null,
+          reapplied:     row.reappliedAt !== null,
         }]
       : [],
   );
@@ -297,15 +339,18 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
 }
 
 export interface AdminMemberDetail extends AdminMemberSummary {
-  rejectReason: string;
-  profile:      MemberProfile;
+  rejectReason:   string;
+  reapplyMessage: string;
+  reappliedAt:    Date | null;
+  prefPicks:      string[]; // 회원이 고른 중요 선호 조건 키(src/domain/pref-items.ts)
+  profile:        MemberProfile;
   photos:  { id: number; kind: PhotoKind }[];
 }
 
 export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail | null> {
   const row = await prisma.memberAccount.findUnique({
     where:   { id },
-    include: { profile: true, photos: { orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] } },
+    include: { profile: true, prefPicks: true, photos: { orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] } },
   });
   if (row === null || row.profile === null) {
     return null;
@@ -324,35 +369,51 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
     prefPickLimit: row.prefPickLimit,
     createdAt:     row.createdAt,
     facePhotoId:   face ? Number(face.id) : null,
+    reapplied:     row.reappliedAt !== null,
     rejectReason:  row.rejectReason,
+    reapplyMessage: row.reapplyMessage,
+    reappliedAt:   row.reappliedAt,
+    prefPicks:     row.prefPicks.map((p) => p.prefKey),
     profile:       row.profile,
     photos:        row.photos.map((p) => ({ id: Number(p.id), kind: p.kind as PhotoKind })),
   };
 }
 
-/** 심사대기(또는 거절된) 회원을 승인(active)하고 선호 조건 최대 수를 정한다. 거절 기록은 지운다. 대상이 아니면 false. */
+/** 심사대기 회원을 승인(active)하고 선호 조건 최대 수를 정한다. 거절·재요청 기록은 지운다. 대상이 아니면 false. */
 export async function approveMember(id: number, prefPickLimit: number): Promise<boolean> {
   const { count } = await prisma.memberAccount.updateMany({
-    where: { id, status: { in: ["pending", "rejected"] } },
-    data:  { status: "active", prefPickLimit, approvedAt: new Date(), rejectReason: "", rejectedAt: null },
+    where: { id, status: "pending" },
+    data:  { status: "active", prefPickLimit, approvedAt: new Date(), rejectReason: "", rejectedAt: null, reapplyMessage: "", reappliedAt: null },
   });
 
   return count > 0;
 }
 
-/** 심사대기 회원의 가입을 거절하고 사유를 저장한다(회원도 홈에서 본다). 심사대기가 아니면 false. */
+/** 심사대기 회원의 승인을 거절하고 사유를 저장한다(회원도 홈에서 본다). 재요청 기록은 비운다. 심사대기가 아니면 false. */
 export async function rejectMember(id: number, reason: string): Promise<boolean> {
   const { count } = await prisma.memberAccount.updateMany({
     where: { id, status: "pending" },
-    data:  { status: "rejected", rejectReason: reason, rejectedAt: new Date() },
+    data:  { status: "rejected", rejectReason: reason, rejectedAt: new Date(), reapplyMessage: "", reappliedAt: null },
   });
 
   return count > 0;
 }
 
-/** 관리자가 회원의 프로필·선호 조건을 고쳐 저장한다. 회원이 없으면 false. */
+/** 회원 본인의 프로필·선호 조건(다시 등록 화면에 미리 채울 값). BigInt·Date 를 뺀 폼 값만 돌려준다. 없으면 null. */
+export async function findProfileForm(memberId: number): Promise<MemberProfileForm | null> {
+  const p = await prisma.memberProfile.findUnique({ where: { memberId } });
+  if (p === null) {
+    return null;
+  }
+
+  const { memberId: _memberId, createdAt: _createdAt, updatedAt: _updatedAt, ...form } = p; // eslint-disable-line @typescript-eslint/no-unused-vars
+
+  return form;
+}
+
+/** 관리자가 회원의 프로필·선호 조건을 고쳐 저장한다. 회원이 없거나 승인 거절 상태면 false. */
 export async function updateMemberProfile(id: number, data: MemberEditInput): Promise<boolean> {
-  const { count } = await prisma.memberProfile.updateMany({ where: { memberId: id }, data });
+  const { count } = await prisma.memberProfile.updateMany({ where: { memberId: id, member: { status: { not: "rejected" } } }, data });
 
   return count > 0;
 }
@@ -372,4 +433,86 @@ export async function countMembersByStatus(): Promise<Record<MemberStatus, numbe
   }
 
   return counts;
+}
+
+// ───────────────────────── 선호 선택·내 정보 수정 ─────────────────────────
+
+/** 선호 선택 화면에 필요한 값: 운영진이 정한 개수, 선호 조건(프로필), 이미 고른 항목 키. 회원이 없으면 null. */
+export async function findPickData(memberId: number): Promise<{ limit: number; profile: MemberProfileForm; picks: string[] } | null> {
+  const account = await prisma.memberAccount.findUnique({ where: { id: memberId }, include: { prefPicks: true } });
+  const profile = await findProfileForm(memberId);
+
+  return account && profile ? { limit: account.prefPickLimit, profile, picks: account.prefPicks.map((p) => p.prefKey) } : null;
+}
+
+/** 고른 중요 선호 조건을 통째로 바꾼다. */
+export async function replacePrefPicks(memberId: number, keys: string[]): Promise<void> {
+  await prisma.$transaction([
+    prisma.memberPrefPick.deleteMany({ where: { memberId } }),
+    prisma.memberPrefPick.createMany({ data: keys.map((prefKey) => ({ memberId, prefKey })) }),
+  ]);
+}
+
+/** 선호 조건 컬럼 이름. "제한 없음"(null)은 값을 지우는 대신 DB 기본값으로 되돌릴 때 이 이름을 쓴다. */
+const PREF_COLUMNS = {
+  prefBirthYearMin: "pref_birth_year_min",
+  prefBirthYearMax: "pref_birth_year_max",
+  prefHeightMin:    "pref_height_min",
+  prefHeightMax:    "pref_height_max",
+  prefDrinkMax:     "pref_drink_max",
+  prefEducationMin: "pref_education_min",
+  prefEducationMax: "pref_education_max",
+  prefAssetMin:     "pref_asset_min",
+  prefAssetMax:     "pref_asset_max",
+  prefIncomeMin:    "pref_income_min",
+  prefIncomeMax:    "pref_income_max",
+} as const;
+
+/**
+ * 회원이 내 정보에서 선호 조건을 고친다. "제한 없음"으로 바꾼 항목은 DB 기본값(DEFAULT)으로 되돌린다(기본값 원본은 DB 한 곳).
+ * 선호 조건이 바뀌면 이미 고른 중요 조건이 맞지 않을 수 있어 선택은 비우고, 회원이 다시 고르게 한다.
+ */
+export async function updateMemberPreferences(memberId: number, prefs: ParsedPreferences): Promise<void> {
+  const data: Prisma.MemberProfileUpdateInput = {};
+  const reset: string[]                       = [];
+
+  for (const [key, value] of Object.entries(prefs)) {
+    if (value === null) {
+      reset.push(PREF_COLUMNS[key as keyof typeof PREF_COLUMNS]);
+    } else {
+      (data as Record<string, unknown>)[key] = value;
+    }
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.memberProfile.update({ where: { memberId }, data });
+
+    for (const column of reset) {
+      // column 은 위 PREF_COLUMNS 의 고정 이름만 들어온다.
+      await tx.$executeRawUnsafe(`UPDATE member_profiles SET ${column} = DEFAULT WHERE member_id = $1`, BigInt(memberId));
+    }
+
+    await tx.memberPrefPick.deleteMany({ where: { memberId } });
+  });
+}
+
+/** 프로필 사진을 통째로 바꾼다(기록). 지운 사진의 파일 키를 돌려주면 호출한 쪽이 저장소에서 파일을 지운다. */
+export async function replaceMemberPhotos(memberId: number, photos: PhotoToSave[]): Promise<string[]> {
+  return prisma.$transaction(async (tx) => {
+    const old = await tx.memberPhoto.findMany({ where: { memberId }, select: { fileKey: true } });
+    await tx.memberPhoto.deleteMany({ where: { memberId } });
+    await tx.memberPhoto.createMany({ data: photos.map((photo) => ({ memberId, ...photo })) });
+
+    return old.map((o) => o.fileKey);
+  });
+}
+
+export async function findPasswordHash(memberId: number): Promise<string | null> {
+  const row = await prisma.memberAccount.findUnique({ where: { id: memberId }, select: { passwordHash: true } });
+
+  return row?.passwordHash ?? null;
+}
+
+export async function updatePasswordHash(memberId: number, passwordHash: string): Promise<void> {
+  await prisma.memberAccount.update({ where: { id: memberId }, data: { passwordHash } });
 }

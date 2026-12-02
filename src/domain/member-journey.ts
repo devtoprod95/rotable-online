@@ -4,8 +4,8 @@
  * 가입 → 운영진 확인(선호 조건 최대 수 설정) → 회원이 선호 조건 선택 → 소개받기
  *      → 서로 OK → 결제(매칭권) → 운영진이 카톡방 개설, 매칭 완료
  *
- * 지금은 회원 상태(pending/active)로 알 수 있는 단계까지만 판정한다.
- * 선호 선택 이후 단계는 해당 데이터(최대 수, 소개, 결제)가 생기면 `resolveJourneyStep` 에 조건을 추가한다.
+ * 지금은 회원 상태(pending/active)와 선호 선택 완료 여부로 알 수 있는 단계까지만 판정한다.
+ * 소개 이후 단계는 해당 데이터(소개, 양쪽 OK, 결제)가 생기면 `resolveJourneyStep` 에 조건을 추가한다.
  */
 import { MEMBER_STATUS, type MemberStatus } from "@/domain/member-options";
 
@@ -60,12 +60,19 @@ export const JOURNEY_STEPS = [
  */
 export const HOME_PROGRESS_STEP_COUNT = 4;
 
-/** 홈에서 "매칭 결과 보기"·"문의하기" 바로가기를 보여 줄 첫 단계(소개). 그 전에는 볼 내용이 없다. */
+/** 홈에서 "매칭 보기"·"문의하기" 바로가기를 보여 줄 첫 단계(소개). 그 전에는 볼 내용이 없다. */
 export const HOME_SHORTCUT_FROM_STEP = 3;
 
 export type JourneyStep = (typeof JOURNEY_STEPS)[number];
 
-/** 현재 단계 번호(0부터). 판정 규칙은 여기 한 곳에만 둔다. */
-export function resolveJourneyStep(status: MemberStatus): number {
-  return status === MEMBER_STATUS.ACTIVE ? 2 : 1;
+/**
+ * 현재 단계 번호(0부터). 판정 규칙은 여기 한 곳에만 둔다.
+ * 승인된 회원은 선호 선택을 마치기 전까지 3단계(선호 선택), 마친 뒤에는 4단계(소개)다.
+ */
+export function resolveJourneyStep(status: MemberStatus, prefPicked: boolean): number {
+  if (status !== MEMBER_STATUS.ACTIVE) {
+    return 1;
+  }
+
+  return prefPicked ? 3 : 2;
 }

@@ -97,21 +97,151 @@ function pickOrdered(form: FormData, key: string, allowed: readonly string[], er
   return [...new Set(values.filter((v) => allowed.includes(v)))];
 }
 
-export function validateSignup(form: FormData, now: Date = new Date()): SignupResult {
+/** 가입 폼 검증. 계정(휴대폰·비밀번호)과 약관 동의까지 확인한다. */
+export const validateSignup = (form: FormData, now: Date = new Date()): SignupResult => validateForm(form, true, now);
+
+/** 승인 거절된 회원이 처음부터 다시 등록하는 폼 검증. 계정·약관은 이미 있으므로 건너뛰고 프로필·선호 조건·사진만 확인한다. */
+export type ReapplyInput = Omit<SignupInput, "phone" | "password" | "consents">;
+
+export type ReapplyResult =
+  | { ok: true;  input: ReapplyInput }
+  | { ok: false; errors: FieldErrors };
+
+export function validateReapply(form: FormData, now: Date = new Date()): ReapplyResult {
+  const result = validateForm(form, false, now);
+  if (!result.ok) {
+    return result;
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { phone, password, consents, ...input } = result.input;
+
+  return { ok: true, input };
+}
+
+/** 선호 조건 입력(가입·재등록·내 정보의 선호 조건 수정이 같이 쓴다). 틀린 항목은 errors 에 담고, "제한 없음"은 null 로 돌려준다. */
+export interface ParsedPreferences {
+  prefBirthYearMin: number | null; // null = 제한 없음(DB 기본값)
+  prefBirthYearMax: number | null;
+  prefHeightMin:    number | null;
+  prefHeightMax:    number | null;
+  prefRegions:      string[];
+  prefSmoker:       PrefSmoker;
+  prefDrinkMax:     string | null;
+  prefReligions:    string[];
+  prefEducationMin: number | null;
+  prefEducationMax: number | null;
+  prefAssetMin:     number | null;
+  prefAssetMax:     number | null;
+  prefIncomeMin:    number | null;
+  prefIncomeMax:    number | null;
+  prefCarRequired:  boolean;
+  prefHomeRequired: boolean;
+}
+
+function parsePreferences(form: FormData, errors: FieldErrors, year: number): ParsedPreferences {
+  const prefAgeMin    = optionalInt(form, "prefAgeMin");
+  const prefAgeMax    = optionalInt(form, "prefAgeMax");
+  const prefHeightMin = optionalInt(form, "prefHeightMin");
+  const prefHeightMax = optionalInt(form, "prefHeightMax");
+
+  for (const [key, value, min, max] of [
+    ["prefAgeMin",    prefAgeMin,    LIMITS.ADULT_AGE,  99],
+    ["prefAgeMax",    prefAgeMax,    LIMITS.ADULT_AGE,  99],
+    ["prefHeightMin", prefHeightMin, LIMITS.HEIGHT_MIN, LIMITS.HEIGHT_MAX],
+    ["prefHeightMax", prefHeightMax, LIMITS.HEIGHT_MIN, LIMITS.HEIGHT_MAX],
+  ] as const) {
+    if (value !== null && (!Number.isInteger(value) || value < min || value > max)) {
+      errors[key] = "범위를 확인해 주세요.";
+    }
+  }
+  if (prefAgeMin !== null && prefAgeMax !== null && prefAgeMin > prefAgeMax) {
+    errors.prefAgeMin = "선호 나이 범위를 다시 확인해 주세요.";
+  }
+  if (prefHeightMin !== null && prefHeightMax !== null && prefHeightMin > prefHeightMax) {
+    errors.prefHeightMin = "선호 키 범위를 다시 확인해 주세요.";
+  }
+
+  // 선호 나이는 출생연도 범위로 바꿔 저장한다(나이 = 올해 - 출생연도). 최대 나이 -> 출생연도 하한, 최소 나이 -> 상한.
+  const prefBirthYearMin = prefAgeMax === null ? null : year - prefAgeMax;
+  const prefBirthYearMax = prefAgeMin === null ? null : year - prefAgeMin;
+
+  const levelRanges = [
+    ["prefEducation", EDUCATION_OPTIONS, "선호 학력"],
+    ["prefAsset",     ASSET_OPTIONS,     "선호 자산 규모"],
+    ["prefIncome",    INCOME_OPTIONS,    "선호 연봉"],
+  ] as const;
+  const prefLevels: Record<string, [number | null, number | null]> = {};
+  for (const [key, options, label] of levelRanges) {
+    const min = text(form, `${key}Min`) === "" ? null : level(form, `${key}Min`, options);
+    const max = text(form, `${key}Max`) === "" ? null : level(form, `${key}Max`, options);
+    if ((text(form, `${key}Min`) !== "" && min === null) || (text(form, `${key}Max`) !== "" && max === null)) {
+      errors[`${key}Min`] = `${label}를 다시 선택해 주세요.`;
+    } else if (min !== null && max !== null && min > max) {
+      errors[`${key}Min`] = `${label} 범위를 다시 확인해 주세요.`;
+    }
+    prefLevels[key] = [min, max];
+  }
+
+  const prefCarRequired  = text(form, "prefCar") === "required";
+  const prefHomeRequired = text(form, "prefHome") === "required";
+
+  const prefRegions   = pickOrdered(form, "prefRegions", REGION_OPTIONS, errors);
+  const prefReligions = pickOrdered(form, "prefReligions", RELIGION_OPTIONS, errors);
+
+  const prefSmoker = text(form, "prefSmoker") || "any";
+  if (!PREF_SMOKER_OPTIONS.some((o) => o.value === prefSmoker)) {
+    errors.prefSmoker = "올바르지 않은 선택값입니다.";
+  }
+
+  const prefDrinkMax = text(form, "prefDrinkMax");
+  if (prefDrinkMax !== "" && !(DRINK_FREQUENCY_OPTIONS as readonly string[]).includes(prefDrinkMax)) {
+    errors.prefDrinkMax = "올바르지 않은 선택값입니다.";
+  }
+
+  return {
+    prefBirthYearMin,
+    prefBirthYearMax,
+    prefHeightMin,
+    prefHeightMax,
+    prefRegions,
+    prefSmoker:       prefSmoker as PrefSmoker,
+    prefDrinkMax:     prefDrinkMax || null,
+    prefReligions,
+    prefEducationMin: prefLevels.prefEducation[0],
+    prefEducationMax: prefLevels.prefEducation[1],
+    prefAssetMin:     prefLevels.prefAsset[0],
+    prefAssetMax:     prefLevels.prefAsset[1],
+    prefIncomeMin:    prefLevels.prefIncome[0],
+    prefIncomeMax:    prefLevels.prefIncome[1],
+    prefCarRequired,
+    prefHomeRequired,
+  };
+}
+
+/** 내 정보에서 선호 조건만 고칠 때의 검증. */
+export function validatePreferenceEdit(form: FormData, now: Date = new Date()): { ok: true; prefs: ParsedPreferences } | { ok: false; errors: FieldErrors } {
+  const errors: FieldErrors = {};
+  const prefs               = parsePreferences(form, errors, now.getFullYear());
+
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, prefs };
+}
+
+function validateForm(form: FormData, account: boolean, now: Date): SignupResult {
   const errors: FieldErrors = {};
   const year                = now.getFullYear();
 
-  const phone    = normalizePhone(text(form, "phone"));
-  const password = String(form.get("password") ?? "");
-  if (phone === null) {
+  const phone    = account ? normalizePhone(text(form, "phone")) : "";
+  const password = account ? String(form.get("password") ?? "") : "";
+  if (account && phone === null) {
     errors.phone = "휴대폰 번호를 올바르게 입력해 주세요.";
   }
   // 개발 환경의 고정 테스트 계정만 비밀번호 규칙을 건너뛴다. (운영에서는 항상 규칙 적용)
-  if (!isDummyAccount(phone, password) && (password.length < LIMITS.PASSWORD_MIN || password.length > LIMITS.PASSWORD_MAX
+  if (account && !isDummyAccount(phone, password) && (password.length < LIMITS.PASSWORD_MIN || password.length > LIMITS.PASSWORD_MAX
     || !/[A-Za-z]/.test(password) || !/\d/.test(password))) {
     errors.password = `비밀번호는 영문과 숫자를 포함해 ${LIMITS.PASSWORD_MIN}자 이상이어야 합니다.`;
   }
-  if (password !== String(form.get("passwordConfirm") ?? "")) {
+  if (account && password !== String(form.get("passwordConfirm") ?? "")) {
     errors.passwordConfirm = "비밀번호가 서로 달라요. 다시 확인해 주세요.";
   }
 
@@ -208,67 +338,10 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
     errors.idealType = `이상형을 ${LIMITS.TEXT_MIN}자 이상 입력해 주세요.`;
   }
 
-  const prefAgeMin    = optionalInt(form, "prefAgeMin");
-  const prefAgeMax    = optionalInt(form, "prefAgeMax");
-  const prefHeightMin = optionalInt(form, "prefHeightMin");
-  const prefHeightMax = optionalInt(form, "prefHeightMax");
+  const prefs = parsePreferences(form, errors, year);
 
-  for (const [key, value, min, max] of [
-    ["prefAgeMin",    prefAgeMin,    LIMITS.ADULT_AGE,  99],
-    ["prefAgeMax",    prefAgeMax,    LIMITS.ADULT_AGE,  99],
-    ["prefHeightMin", prefHeightMin, LIMITS.HEIGHT_MIN, LIMITS.HEIGHT_MAX],
-    ["prefHeightMax", prefHeightMax, LIMITS.HEIGHT_MIN, LIMITS.HEIGHT_MAX],
-  ] as const) {
-    if (value !== null && (!Number.isInteger(value) || value < min || value > max)) {
-      errors[key] = "범위를 확인해 주세요.";
-    }
-  }
-  if (prefAgeMin !== null && prefAgeMax !== null && prefAgeMin > prefAgeMax) {
-    errors.prefAgeMin = "선호 나이 범위를 다시 확인해 주세요.";
-  }
-  if (prefHeightMin !== null && prefHeightMax !== null && prefHeightMin > prefHeightMax) {
-    errors.prefHeightMin = "선호 키 범위를 다시 확인해 주세요.";
-  }
-
-  // 선호 나이는 출생연도 범위로 바꿔 저장한다(나이 = 올해 - 출생연도). 최대 나이 -> 출생연도 하한, 최소 나이 -> 상한.
-  const prefBirthYearMin = prefAgeMax === null ? null : year - prefAgeMax;
-  const prefBirthYearMax = prefAgeMin === null ? null : year - prefAgeMin;
-
-  const levelRanges = [
-    ["prefEducation", EDUCATION_OPTIONS, "선호 학력"],
-    ["prefAsset",     ASSET_OPTIONS,     "선호 자산 규모"],
-    ["prefIncome",    INCOME_OPTIONS,    "선호 연봉"],
-  ] as const;
-  const prefLevels: Record<string, [number | null, number | null]> = {};
-  for (const [key, options, label] of levelRanges) {
-    const min = text(form, `${key}Min`) === "" ? null : level(form, `${key}Min`, options);
-    const max = text(form, `${key}Max`) === "" ? null : level(form, `${key}Max`, options);
-    if ((text(form, `${key}Min`) !== "" && min === null) || (text(form, `${key}Max`) !== "" && max === null)) {
-      errors[`${key}Min`] = `${label}를 다시 선택해 주세요.`;
-    } else if (min !== null && max !== null && min > max) {
-      errors[`${key}Min`] = `${label} 범위를 다시 확인해 주세요.`;
-    }
-    prefLevels[key] = [min, max];
-  }
-
-  const prefCarRequired  = text(form, "prefCar") === "required";
-  const prefHomeRequired = text(form, "prefHome") === "required";
-
-  const prefRegions   = pickOrdered(form, "prefRegions", REGION_OPTIONS, errors);
-  const prefReligions = pickOrdered(form, "prefReligions", RELIGION_OPTIONS, errors);
-
-  const prefSmoker = text(form, "prefSmoker") || "any";
-  if (!PREF_SMOKER_OPTIONS.some((o) => o.value === prefSmoker)) {
-    errors.prefSmoker = "올바르지 않은 선택값입니다.";
-  }
-
-  const prefDrinkMax = text(form, "prefDrinkMax");
-  if (prefDrinkMax !== "" && !(DRINK_FREQUENCY_OPTIONS as readonly string[]).includes(prefDrinkMax)) {
-    errors.prefDrinkMax = "올바르지 않은 선택값입니다.";
-  }
-
-  const consents = pickOrdered(form, "consents", CONSENT_ITEMS.map((c) => c.kind), errors) as ConsentKind[];
-  if (REQUIRED_CONSENT_KINDS.some((kind) => !consents.includes(kind))) {
+  const consents = account ? (pickOrdered(form, "consents", CONSENT_ITEMS.map((c) => c.kind), errors) as ConsentKind[]) : [];
+  if (account && REQUIRED_CONSENT_KINDS.some((kind) => !consents.includes(kind))) {
     errors.consents = "필수 항목에 모두 동의해 주세요.";
   }
 
@@ -313,22 +386,7 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
       ownsHome:         ownsHome === "yes",
       intro,
       idealType,
-      prefBirthYearMin,
-      prefBirthYearMax,
-      prefHeightMin,
-      prefHeightMax,
-      prefRegions,
-      prefSmoker:       prefSmoker as PrefSmoker,
-      prefDrinkMax:     prefDrinkMax || null,
-      prefReligions,
-      prefEducationMin: prefLevels.prefEducation[0],
-      prefEducationMax: prefLevels.prefEducation[1],
-      prefAssetMin:     prefLevels.prefAsset[0],
-      prefAssetMax:     prefLevels.prefAsset[1],
-      prefIncomeMin:    prefLevels.prefIncome[0],
-      prefIncomeMax:    prefLevels.prefIncome[1],
-      prefCarRequired,
-      prefHomeRequired,
+      ...prefs,
       consents,
       facePhotos,
       stylePhotos,

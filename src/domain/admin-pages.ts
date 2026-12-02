@@ -20,7 +20,7 @@ export type AdminPageKey = (typeof ADMIN_PAGE)[keyof typeof ADMIN_PAGE];
 
 export const GRANTABLE_PAGES: { key: AdminPageKey; label: string; description: string }[] = [
   { key: ADMIN_PAGE.MEMBERS,        label: "회원 관리", description: "회원 목록·상세(사진 포함)를 볼 수 있어요." },
-  { key: ADMIN_PAGE.MEMBER_APPROVE, label: "가입 승인·거절", description: "심사 대기 회원을 승인하고 선호 조건 최대 수를 정하거나, 사유를 적어 거절해요. 회원 관리와 함께 허용해야 해요." },
+  { key: ADMIN_PAGE.MEMBER_APPROVE, label: "승인 · 승인 거절", description: "심사 대기 회원을 승인하고 선호 조건 최대 수를 정하거나, 사유를 적어 거절해요. 회원 관리와 함께 허용해야 해요." },
   { key: ADMIN_PAGE.MEMBER_EDIT,    label: "회원 정보 수정", description: "회원의 프로필과 선호 조건을 고쳐 저장해요. 회원 관리와 함께 허용해야 해요." },
 ];
 

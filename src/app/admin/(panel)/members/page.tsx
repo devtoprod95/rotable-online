@@ -128,6 +128,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                   <td className="text-secondary">{m.createdAt.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
                   <td>
                     <MemberStatusBadge status={m.status} />
+                    {m.reapplied ? <span className="badge bg-blue-lt ms-1">재요청</span> : null}
                     {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">선호 최대 {m.prefPickLimit}개</div> : null}
                   </td>
                   <td className="text-end text-secondary">
@@ -150,6 +151,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                 <div className="d-flex align-items-center gap-2">
                   <span className="fw-bold text-reset text-truncate">{m.name}</span>
                   <MemberStatusBadge status={m.status} />
+                  {m.reapplied ? <span className="badge bg-blue-lt">재요청</span> : null}
                 </div>
                 <div className="text-secondary small">
                   {m.gender === "M" ? "남" : "여"} · {m.birthYear}년생 · {m.region}

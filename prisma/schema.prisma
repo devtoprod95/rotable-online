@@ -26,14 +26,17 @@ model MemberAccount {
   prefPickLimit    Int       @default(dbgenerated("0")) @map("pref_pick_limit") @db.SmallInt
   rejectReason     String    @default(dbgenerated("''")) @map("reject_reason")
   rejectedAt       DateTime? @map("rejected_at") @db.Timestamptz(6)
+  reapplyMessage   String    @default(dbgenerated("''")) @map("reapply_message")
+  reappliedAt      DateTime? @map("reapplied_at") @db.Timestamptz(6)
   approvedAt       DateTime? @map("approved_at") @db.Timestamptz(6)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  profile  MemberProfile?
-  photos   MemberPhoto[]
-  sessions MemberSession[]
-  consents MemberConsent[]
+  profile   MemberProfile?
+  photos    MemberPhoto[]
+  sessions  MemberSession[]
+  consents  MemberConsent[]
+  prefPicks MemberPrefPick[]
 
   @@map("member_accounts")
 }
@@ -127,6 +130,17 @@ model MemberConsent {
   @@map("member_consents")
 }
 
+model MemberPrefPick {
+  memberId  BigInt   @map("member_id")
+  prefKey   String   @map("pref_key") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, prefKey])
+  @@map("member_pref_picks")
+}
+
 // ───────────── 관리자(admin_) ─────────────
 
 model AdminAccount {
@@ -189,7 +203,7 @@ model AdminSession {
   expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  admin AdminAccount  @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  admin AdminAccount @relation(fields: [adminId], references: [id], onDelete: Cascade)
 
   @@map("admin_sessions")
 }

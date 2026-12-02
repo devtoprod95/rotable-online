@@ -1,8 +1,10 @@
 "use client";
 
+import { adminFetch } from "@/lib/admin-fetch";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { AdminBackButton } from "@/components/admin/AdminBackButton";
+import { AdminRangeSlider, type AdminRange } from "@/components/admin/AdminRangeSlider";
 import { AdminAlert, AdminConfirm } from "@/components/admin/AdminModal";
 import { ActionBar, FormField, Section } from "@/components/admin/ui";
 import {
@@ -19,6 +21,7 @@ import {
   PREF_SMOKER_OPTIONS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
+  levelLabel,
   type LevelOption,
   type MemberStatus,
 } from "@/domain/member-options";
@@ -26,14 +29,14 @@ import { PREF_FULL_RANGE, type MemberProfileForm } from "@/domain/member-profile
 
 const REASON_MAX = 500;
 
-type Dialog = "approve" | "reject" | null;
+type Dialog = "save" | "approve" | "reject" | "rejectFinal" | null;
 
 /**
  * 회원 상세의 편집 영역. 프로필·선호 조건은 처음부터 바로 고칠 수 있는 입력칸이고, 맨 아래 버튼 줄이 상태에 따라 달라진다.
- * - 심사 대기: [목록으로] [저장 후 승인] [승인거절]    (승인은 선호 조건 최대 수가 필요하다)
- * - 거절된 회원: [목록으로] [저장 후 승인]
+ * - 심사 대기: [목록으로] [저장 후 승인] [승인 거절]   (승인은 선호 조건 최대 수가 필요하다)
+ * - 승인 거절된 회원: [목록으로]                       (저장·승인 버튼 없음, 입력칸은 잠긴다. 회원이 다시 승인을 요청하면 심사 대기로 돌아온다)
  * - 그 밖: [목록으로] [저장]                           (수정 권한이 있을 때)
- * 승인거절을 누르면 사유를 입력하는 모달이 뜨고, 사유는 회원 홈에 그대로 보인다.
+ * 승인 거절을 누르면 사유를 입력하는 모달이 뜨고, 사유는 회원 홈에 그대로 보인다.
  */
 export function MemberDetailForm({
   memberId,
@@ -41,40 +44,46 @@ export function MemberDetailForm({
   initial,
   status,
   rejectReason,
+  reapplyMessage,
+  reappliedAt,
   prefPickLimit,
   canEdit,
   canApprove,
+  year,
 }: {
   memberId:      number;
   name:          string;
   initial:       MemberProfileForm;
   status:        MemberStatus;
   rejectReason:  string;
+  reapplyMessage: string;
+  reappliedAt:   string | null; // 재승인을 요청한 시각(표시용 문자열)
   prefPickLimit: number;
   canEdit:       boolean;
   canApprove:    boolean;
+  year:          number; // 선호 나이 ↔ 출생연도 변환에 쓰는 올해(서버가 요청 시점에 계산해 넘긴다)
 }) {
   const router              = useRouter();
   const [form, setForm]     = useState<MemberProfileForm>(initial);
-  const [limit, setLimit]   = useState("");
+  const [limit, setLimit]   = useState(String(PREF_PICK_LIMIT.DEFAULT));
   const [reason, setReason] = useState("");
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy]     = useState(false);
   const [notice, setNotice] = useState<{ title: string; message: string; ok: boolean } | null>(null);
 
-  const reviewing = canApprove && (status === MEMBER_STATUS.PENDING || status === MEMBER_STATUS.REJECTED);
-  const canReject = reviewing && status === MEMBER_STATUS.PENDING;
+  const reviewing = canApprove && status === MEMBER_STATUS.PENDING;
+  const canSave   = canEdit && status !== MEMBER_STATUS.REJECTED; // 승인 거절된 회원은 고치지 않는다(회원이 다시 요청할 때까지 그대로 둔다)
 
   const set = <K extends keyof MemberProfileForm>(key: K, value: MemberProfileForm[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   /** JSON 요청 하나. 실패하면 알림 모달을 띄우고 false. */
   async function call(url: string, method: string, body: unknown, failTitle: string): Promise<boolean> {
     try {
-      const res  = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const json = await res.json();
+      const res  = await adminFetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const json = await res.json().catch(() => null); // 서버가 JSON 이 아닌 오류를 돌려줘도 아래에서 안내한다
 
       if (!res.ok) {
-        setNotice({ title: failTitle, message: json.message ?? "처리하지 못했어요. 다시 시도해 주세요.", ok: false });
+        setNotice({ title: failTitle, message: json?.message ?? `서버에서 오류가 났어요. (${res.status}) 잠시 후 다시 시도해 주세요.`, ok: false });
 
         return false;
       }
@@ -93,8 +102,11 @@ export function MemberDetailForm({
     setBusy(true);
 
     if (await saveProfile()) {
+      setDialog(null);
       setNotice({ title: "저장했어요", message: "프로필과 선호 조건을 저장했어요.", ok: true });
       router.refresh();
+    } else {
+      setDialog(null);
     }
 
     setBusy(false);
@@ -106,6 +118,7 @@ export function MemberDetailForm({
 
     if ((!canEdit || (await saveProfile())) && (await call(`/api/admin/members/${memberId}/approve`, "POST", { limit: Number(limit) }, "승인할 수 없어요"))) {
       setDialog(null);
+      setNotice({ title: "승인되었습니다.", message: `선호 조건을 최대 ${limit}개까지 고를 수 있어요.`, ok: true });
       router.refresh();
     } else {
       setDialog(null);
@@ -120,6 +133,7 @@ export function MemberDetailForm({
     if (await call(`/api/admin/members/${memberId}/reject`, "POST", { reason }, "거절할 수 없어요")) {
       setDialog(null);
       setReason("");
+      setNotice({ title: "승인이 거절되었습니다.", message: "입력한 사유가 회원 화면에 보여요.", ok: true });
       router.refresh();
     } else {
       setDialog(null);
@@ -150,6 +164,14 @@ export function MemberDetailForm({
         onClose={() => setNotice(null)}
       />
       <AdminConfirm
+        open={dialog === "save"}
+        title="프로필과 선호 조건을 저장할까요?"
+        confirmText={busy ? "저장 중…" : "저장"}
+        busy={busy}
+        onConfirm={save}
+        onClose={() => setDialog(null)}
+      />
+      <AdminConfirm
         open={dialog === "approve"}
         title={`${name}님을 ${canEdit ? "저장 후 " : ""}승인할까요?`}
         message={`선호 조건을 최대 ${limit}개까지 고를 수 있게 돼요.`}
@@ -161,7 +183,7 @@ export function MemberDetailForm({
       <AdminConfirm
         open={dialog === "reject"}
         danger
-        title="가입을 거절할까요?"
+        title="승인을 거절할까요?"
         message={
           <div className="text-start">
             <div className="mb-2">입력한 사유가 회원 홈 화면에 그대로 보여요. 무엇을 보완하면 되는지 적어 주세요.</div>
@@ -177,27 +199,59 @@ export function MemberDetailForm({
             <div className="form-hint mt-1">{reason.length} / {REASON_MAX}자</div>
           </div>
         }
-        confirmText={busy ? "거절 중…" : "거절"}
-        busy={busy || reason.trim() === ""}
-        onConfirm={reject}
+        confirmText="다음"
+        busy={reason.trim() === ""}
+        onConfirm={() => setDialog("rejectFinal")}
         onClose={() => setDialog(null)}
+      />
+      <AdminConfirm
+        open={dialog === "rejectFinal"}
+        danger
+        title="정말 거절하시겠습니까?"
+        message={
+          <div className="text-start">
+            <div className="mb-2">거절하면 아래 사유가 {name}님 화면에 그대로 보여요.</div>
+            <div className="bg-body-tertiary rounded p-2 text-break" style={{ whiteSpace: "pre-wrap" }}>
+              {reason.trim()}
+            </div>
+          </div>
+        }
+        confirmText={busy ? "거절 중…" : "거절"}
+        busy={busy}
+        onConfirm={reject}
+        onClose={() => setDialog("reject")}
       />
 
       <Section title="프로필" icon="id">
-        <ProfileFields form={form} set={set} disabled={!canEdit} />
+        <ProfileFields form={form} set={set} disabled={!canSave} />
       </Section>
 
       <Section title="선호 조건" icon="heart">
-        <PrefFields form={form} set={set} disabled={!canEdit} />
+        <PrefFields form={form} set={set} disabled={!canSave} year={year} />
       </Section>
 
       <Section title="가입 심사" icon="user-check">
-        {status === MEMBER_STATUS.REJECTED ? (
-          <div className="alert alert-warning">
-            <div className="fw-bold mb-1">거절한 회원이에요</div>
+        {reappliedAt !== null && status === MEMBER_STATUS.PENDING ? (
+          <div className="alert alert-info">
+            <div className="fw-bold mb-1">다시 승인을 요청한 회원이에요 ({reappliedAt})</div>
+            <div className="small text-secondary">회원이 남긴 말</div>
+            <div className="text-break mb-2" style={{ whiteSpace: "pre-wrap" }}>
+              {reapplyMessage}
+            </div>
+            <div className="small text-secondary">이전 거절 사유</div>
             <div className="text-break" style={{ whiteSpace: "pre-wrap" }}>
               {rejectReason}
             </div>
+          </div>
+        ) : null}
+
+        {status === MEMBER_STATUS.REJECTED ? (
+          <div className="alert alert-warning">
+            <div className="fw-bold mb-1">승인을 거절한 회원이에요</div>
+            <div className="text-break" style={{ whiteSpace: "pre-wrap" }}>
+              {rejectReason}
+            </div>
+            <div className="small text-secondary mt-2">회원이 보완한 내용을 적어 다시 승인을 요청하면 심사 대기로 돌아와요.</div>
           </div>
         ) : null}
 
@@ -220,7 +274,7 @@ export function MemberDetailForm({
               : status === MEMBER_STATUS.PENDING
                 ? "심사 대기 중이에요. 승인 권한이 있는 관리자가 처리해요."
                 : status === MEMBER_STATUS.REJECTED
-                  ? "승인 권한이 있는 관리자가 다시 승인할 수 있어요."
+                  ? "회원이 다시 요청하면 심사할 수 있어요."
                   : "정지된 회원이에요."}
           </p>
         )}
@@ -233,15 +287,13 @@ export function MemberDetailForm({
             <button type="button" className="btn btn-primary" onClick={askApprove} disabled={busy}>
               {canEdit ? "저장 후 승인" : "승인"}
             </button>
-            {canReject ? (
-              <button type="button" className="btn btn-outline-danger" onClick={() => setDialog("reject")} disabled={busy}>
-                승인거절
-              </button>
-            ) : null}
+            <button type="button" className="btn btn-outline-danger" onClick={() => setDialog("reject")} disabled={busy}>
+              승인 거절
+            </button>
           </>
-        ) : canEdit ? (
-          <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>
-            {busy ? "저장 중…" : "저장"}
+        ) : canSave ? (
+          <button type="button" className="btn btn-primary" onClick={() => setDialog("save")} disabled={busy}>
+            저장
           </button>
         ) : null}
       </ActionBar>
@@ -348,41 +400,106 @@ function ProfileFields({ form, set, disabled }: { form: MemberProfileForm; set: 
   );
 }
 
-function PrefFields({ form, set, disabled }: { form: MemberProfileForm; set: Setter; disabled: boolean }) {
+/** 선호 나이는 출생연도 범위로 저장되어 있어, 화면에서는 가입 때와 같이 나이 슬라이더로 다룬다(나이 = 올해 - 출생연도). */
+function PrefFields({ form, set, disabled, year }: { form: MemberProfileForm; set: Setter; disabled: boolean; year: number }) {
   const { BIRTH_YEAR, HEIGHT } = PREF_FULL_RANGE;
 
+  const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
+
+  // 저장값 -> 슬라이더 값. 범위 전체(제한 없음)는 슬라이더의 양 끝이다.
+  const age: AdminRange    = [
+    form.prefBirthYearMax >= BIRTH_YEAR.max ? LIMITS.PREF_AGE_MIN : clamp(year - form.prefBirthYearMax, LIMITS.PREF_AGE_MIN, LIMITS.PREF_AGE_MAX),
+    form.prefBirthYearMin <= BIRTH_YEAR.min ? LIMITS.PREF_AGE_MAX : clamp(year - form.prefBirthYearMin, LIMITS.PREF_AGE_MIN, LIMITS.PREF_AGE_MAX),
+  ];
+  const height: AdminRange = [clamp(form.prefHeightMin, LIMITS.PREF_HEIGHT_MIN, LIMITS.PREF_HEIGHT_MAX), clamp(form.prefHeightMax, LIMITS.PREF_HEIGHT_MIN, LIMITS.PREF_HEIGHT_MAX)];
+
+  const levelOf = (options: LevelOption[]) => ({ min: options[0].level, max: options[options.length - 1].level });
+  const ed      = levelOf(EDUCATION_OPTIONS);
+  const asset   = levelOf(ASSET_OPTIONS);
+  const income  = levelOf(INCOME_OPTIONS);
+
   return (
-    <fieldset disabled={disabled} className="row">
-      <Col><TextInput label={`선호 출생연도 최소 (${BIRTH_YEAR.min} = 제한 없음)`} type="number" value={form.prefBirthYearMin} onChange={(v) => set("prefBirthYearMin", Number(v))} /></Col>
-      <Col><TextInput label={`선호 출생연도 최대 (${BIRTH_YEAR.max} = 제한 없음)`} type="number" value={form.prefBirthYearMax} onChange={(v) => set("prefBirthYearMax", Number(v))} /></Col>
-      <Col><TextInput label={`선호 키 최소 (${HEIGHT.min} = 제한 없음)`} type="number" value={form.prefHeightMin} onChange={(v) => set("prefHeightMin", Number(v))} /></Col>
-      <Col><TextInput label={`선호 키 최대 (${HEIGHT.max} = 제한 없음)`} type="number" value={form.prefHeightMax} onChange={(v) => set("prefHeightMax", Number(v))} /></Col>
-      <Col><SelectInput label="선호 흡연" value={form.prefSmoker} options={PREF_SMOKER_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} onChange={(v) => set("prefSmoker", v)} /></Col>
-      <Col><SelectInput label="선호 음주 상한" value={form.prefDrinkMax} options={plain(DRINK_FREQUENCY_OPTIONS)} onChange={(v) => set("prefDrinkMax", v)} /></Col>
-      <Col><SelectInput label="선호 학력 최소" value={form.prefEducationMin} options={levels(EDUCATION_OPTIONS)} onChange={(v) => set("prefEducationMin", Number(v))} /></Col>
-      <Col><SelectInput label="선호 학력 최대" value={form.prefEducationMax} options={levels(EDUCATION_OPTIONS)} onChange={(v) => set("prefEducationMax", Number(v))} /></Col>
-      <Col><SelectInput label="선호 자산 최소" value={form.prefAssetMin} options={levels(ASSET_OPTIONS)} onChange={(v) => set("prefAssetMin", Number(v))} /></Col>
-      <Col><SelectInput label="선호 자산 최대" value={form.prefAssetMax} options={levels(ASSET_OPTIONS)} onChange={(v) => set("prefAssetMax", Number(v))} /></Col>
-      <Col><SelectInput label="선호 연봉 최소" value={form.prefIncomeMin} options={levels(INCOME_OPTIONS)} onChange={(v) => set("prefIncomeMin", Number(v))} /></Col>
-      <Col><SelectInput label="선호 연봉 최대" value={form.prefIncomeMax} options={levels(INCOME_OPTIONS)} onChange={(v) => set("prefIncomeMax", Number(v))} /></Col>
-      <Col wide>
-        <Chips label="선호 지역" hint="고르지 않으면 상관없음" options={REGION_OPTIONS} value={form.prefRegions} onChange={(v) => set("prefRegions", v)} />
-      </Col>
-      <Col wide>
-        <Chips label="선호 종교" hint="고르지 않으면 상관없음" options={RELIGION_OPTIONS} value={form.prefReligions} onChange={(v) => set("prefReligions", v)} />
-      </Col>
-      <Col>
-        <label className="form-check form-switch">
-          <input type="checkbox" className="form-check-input" checked={form.prefCarRequired} onChange={(e) => set("prefCarRequired", e.target.checked)} />
-          <span className="form-check-label">자차 있는 분만</span>
-        </label>
-      </Col>
-      <Col>
-        <label className="form-check form-switch">
-          <input type="checkbox" className="form-check-input" checked={form.prefHomeRequired} onChange={(e) => set("prefHomeRequired", e.target.checked)} />
-          <span className="form-check-label">자가 있는 분만</span>
-        </label>
-      </Col>
+    <fieldset disabled={disabled}>
+      <AdminRangeSlider
+        label="상대의 나이"
+        min={LIMITS.PREF_AGE_MIN}
+        max={LIMITS.PREF_AGE_MAX}
+        unit="세"
+        value={age}
+        defaultRange={[25, 35]}
+        onChange={([lo, hi]) => {
+          set("prefBirthYearMin", hi >= LIMITS.PREF_AGE_MAX ? BIRTH_YEAR.min : year - hi);
+          set("prefBirthYearMax", lo <= LIMITS.PREF_AGE_MIN ? BIRTH_YEAR.max : year - lo);
+        }}
+      />
+      <Chips label="선호 지역" hint="고르지 않으면 상관없음" options={REGION_OPTIONS} value={form.prefRegions} onChange={(v) => set("prefRegions", v)} />
+      <AdminRangeSlider
+        label="상대의 키"
+        min={LIMITS.PREF_HEIGHT_MIN}
+        max={LIMITS.PREF_HEIGHT_MAX}
+        unit="cm"
+        value={height}
+        defaultRange={[160, 180]}
+        onChange={([lo, hi]) => {
+          set("prefHeightMin", lo <= LIMITS.PREF_HEIGHT_MIN ? HEIGHT.min : lo);
+          set("prefHeightMax", hi >= LIMITS.PREF_HEIGHT_MAX ? HEIGHT.max : hi);
+        }}
+      />
+      <div className="row">
+        <Col><SelectInput label="선호 흡연" value={form.prefSmoker} options={PREF_SMOKER_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} onChange={(v) => set("prefSmoker", v)} /></Col>
+        <Col><SelectInput label="선호 음주 상한" value={form.prefDrinkMax} options={plain(DRINK_FREQUENCY_OPTIONS)} onChange={(v) => set("prefDrinkMax", v)} /></Col>
+      </div>
+      <Chips label="선호 종교" hint="고르지 않으면 상관없음" options={RELIGION_OPTIONS} value={form.prefReligions} onChange={(v) => set("prefReligions", v)} />
+      <AdminRangeSlider
+        label="상대의 학력"
+        min={ed.min}
+        max={ed.max}
+        format={(n) => levelLabel(EDUCATION_OPTIONS, n)}
+        value={[form.prefEducationMin, form.prefEducationMax]}
+        defaultRange={[3, 4]}
+        onChange={([lo, hi]) => {
+          set("prefEducationMin", lo);
+          set("prefEducationMax", hi);
+        }}
+      />
+      <AdminRangeSlider
+        label="상대의 연봉"
+        min={income.min}
+        max={income.max}
+        format={(n) => levelLabel(INCOME_OPTIONS, n)}
+        value={[form.prefIncomeMin, form.prefIncomeMax]}
+        defaultRange={[2, 5]}
+        onChange={([lo, hi]) => {
+          set("prefIncomeMin", lo);
+          set("prefIncomeMax", hi);
+        }}
+      />
+      <AdminRangeSlider
+        label="상대의 자산 규모"
+        min={asset.min}
+        max={asset.max}
+        format={(n) => levelLabel(ASSET_OPTIONS, n)}
+        value={[form.prefAssetMin, form.prefAssetMax]}
+        defaultRange={[2, 5]}
+        onChange={([lo, hi]) => {
+          set("prefAssetMin", lo);
+          set("prefAssetMax", hi);
+        }}
+      />
+      <div className="row">
+        <Col>
+          <label className="form-check form-switch">
+            <input type="checkbox" className="form-check-input" checked={form.prefCarRequired} onChange={(e) => set("prefCarRequired", e.target.checked)} />
+            <span className="form-check-label">자차 있는 분만</span>
+          </label>
+        </Col>
+        <Col>
+          <label className="form-check form-switch">
+            <input type="checkbox" className="form-check-input" checked={form.prefHomeRequired} onChange={(e) => set("prefHomeRequired", e.target.checked)} />
+            <span className="form-check-label">자가 있는 분만</span>
+          </label>
+        </Col>
+      </div>
     </fieldset>
   );
 }

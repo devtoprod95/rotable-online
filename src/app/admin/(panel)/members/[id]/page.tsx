@@ -6,7 +6,8 @@ import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { PhotoGallery } from "@/components/admin/PhotoGallery";
 import { AdminPage, Section, TableSkeleton } from "@/components/admin/ui";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { PHOTO_KIND } from "@/domain/member-options";
+import { MEMBER_STATUS, PHOTO_KIND } from "@/domain/member-options";
+import { PREF_ITEMS } from "@/domain/pref-items";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
 import { findMemberForAdmin } from "@/server/repositories/member";
 import { canAccess, requireAdminPage } from "@/server/services/admin-session";
@@ -91,15 +92,35 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </Section>
 
+      {member.status === MEMBER_STATUS.ACTIVE ? (
+        <Section title="회원이 고른 중요 선호 조건" icon="list-check">
+          {member.prefPicks.length === 0 ? (
+            <p className="mb-0 text-secondary">아직 고르지 않았어요. 승인 때 정한 최대 {member.prefPickLimit}개 안에서 회원이 직접 골라요.</p>
+          ) : (
+            <div className="d-flex flex-wrap gap-2">
+              {PREF_ITEMS.filter((item) => member.prefPicks.includes(item.key)).map((item) => (
+                <span key={item.key} className="adm-chip">
+                  <i className="ti ti-check" />
+                  {item.label}
+                </span>
+              ))}
+            </div>
+          )}
+        </Section>
+      ) : null}
+
       <MemberDetailForm
         memberId={member.id}
         name={member.name}
         initial={form}
         status={member.status}
         rejectReason={member.rejectReason}
+        reapplyMessage={member.reapplyMessage}
+        reappliedAt={member.reappliedAt?.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) ?? null}
         prefPickLimit={member.prefPickLimit}
         canEdit={canAccess(admin, ADMIN_PAGE.MEMBER_EDIT)}
         canApprove={canAccess(admin, ADMIN_PAGE.MEMBER_APPROVE)}
+        year={new Date().getFullYear()}
       />
     </div>
   );

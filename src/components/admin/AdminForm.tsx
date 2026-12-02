@@ -1,5 +1,6 @@
 "use client";
 
+import { adminFetch } from "@/lib/admin-fetch";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AdminAlert, AdminConfirm } from "@/components/admin/AdminModal";
@@ -26,6 +27,8 @@ interface AdminValue {
 export function AdminForm({ roles, admin }: { roles: RoleOption[]; admin?: AdminValue }) {
   const router                              = useRouter();
   const [busy, setBusy]                     = useState(false);
+  const [savePayload, setSavePayload]        = useState<Record<string, unknown> | null>(null); // 저장 확인을 기다리는 내용
+  const [done, setDone]                    = useState<string | null>(null); // 성공 안내(확인하면 목록으로)
   const [error, setError]                   = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete]   = useState(false);
   const [selected, setSelected]             = useState<number[]>(admin?.roleIds ?? []);
@@ -39,7 +42,7 @@ export function AdminForm({ roles, admin }: { roles: RoleOption[]; admin?: Admin
     setBusy(true);
 
     try {
-      const res  = await fetch(url, {
+      const res  = await adminFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body:    body === undefined ? undefined : JSON.stringify(body),
@@ -53,8 +56,8 @@ export function AdminForm({ roles, admin }: { roles: RoleOption[]; admin?: Admin
         return;
       }
 
-      router.push("/admin/admins");
-      router.refresh();
+      setConfirmDelete(false);
+      setDone(method === "DELETE" ? "삭제되었습니다." : "저장되었습니다.");
     } catch {
       setConfirmDelete(false);
       setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
@@ -67,7 +70,8 @@ export function AdminForm({ roles, admin }: { roles: RoleOption[]; admin?: Admin
     event.preventDefault();
     const form = new FormData(event.currentTarget);
 
-    void call(admin ? `/api/admin/admins/${admin.id}` : "/api/admin/admins", admin ? "PUT" : "POST", {
+    // 만들기·수정은 서버에 저장되는 동작이라 한 번 더 확인한다.
+    setSavePayload({
       username: form.get("username"),
       name:     form.get("name"),
       password: form.get("password"),
@@ -78,7 +82,25 @@ export function AdminForm({ roles, admin }: { roles: RoleOption[]; admin?: Admin
 
   return (
     <form onSubmit={onSubmit}>
+      <AdminAlert
+        open={done !== null}
+        tone="success"
+        title={done ?? ""}
+        onClose={() => {
+          setDone(null);
+          router.push("/admin/admins");
+          router.refresh();
+        }}
+      />
       <AdminAlert open={error !== null} title="저장할 수 없어요" message={error ?? ""} onClose={() => setError(null)} />
+      <AdminConfirm
+        open={savePayload !== null}
+        title={admin ? "수정 내용을 저장할까요?" : "관리자를 추가할까요?"}
+        confirmText={busy ? "저장 중…" : "저장"}
+        busy={busy}
+        onConfirm={() => void call(admin ? `/api/admin/admins/${admin.id}` : "/api/admin/admins", admin ? "PUT" : "POST", savePayload).then(() => setSavePayload(null))}
+        onClose={() => setSavePayload(null)}
+      />
       <AdminConfirm
         open={confirmDelete}
         danger
@@ -141,12 +163,12 @@ export function AdminForm({ roles, admin }: { roles: RoleOption[]; admin?: Admin
           icon="lock-open"
           footer={
             <ActionBar>
+              <AdminBackButton fallbackHref="/admin/admins" />
               {admin ? (
                 <button type="button" className="btn btn-outline-danger" onClick={() => setConfirmDelete(true)}>
                   삭제
                 </button>
               ) : null}
-              <AdminBackButton fallbackHref="/admin/admins" />
               <button type="submit" disabled={busy} className="btn btn-primary">
                 {busy ? "저장 중…" : "저장"}
               </button>

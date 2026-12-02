@@ -3,7 +3,7 @@ export type NavIcon = "home" | "heart" | "chat" | "user";
 
 export const NAV_ITEMS: { href: string; label: string; icon: NavIcon }[] = [
   { href: "/home",    label: "홈",      icon: "home" },
-  { href: "/matches", label: "매칭 결과", icon: "heart" },
+  { href: "/matches", label: "매칭", icon: "heart" },
   { href: "/inquiry", label: "문의",    icon: "chat" },
   { href: "/me",      label: "내 정보",  icon: "user" },
 ];

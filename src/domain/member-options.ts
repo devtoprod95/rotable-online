@@ -112,7 +112,7 @@ export const PREF_SMOKER_OPTIONS: { value: PrefSmoker; label: string }[] = [
 export const MEMBER_STATUS = {
   PENDING:   "pending",   // 심사대기
   ACTIVE:    "active",    // 소개 대상
-  REJECTED:  "rejected",  // 가입 거절(사유 reject_reason 을 회원도 본다)
+  REJECTED:  "rejected",  // 승인 거절(사유 reject_reason 을 회원도 본다)
   SUSPENDED: "suspended", // 정지
 } as const;
 
@@ -122,7 +122,7 @@ export type MemberStatus = (typeof MEMBER_STATUS)[keyof typeof MEMBER_STATUS];
 export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
   [MEMBER_STATUS.PENDING]:   "심사 대기",
   [MEMBER_STATUS.ACTIVE]:    "승인 완료",
-  [MEMBER_STATUS.REJECTED]:  "가입 거절",
+  [MEMBER_STATUS.REJECTED]:  "승인 거절",
   [MEMBER_STATUS.SUSPENDED]: "정지",
 };
 
@@ -159,6 +159,7 @@ export const LIMITS = {
 
 /** 운영진이 승인하면서 정하는 "선호 조건 최대 수"의 범위. 고를 수 있는 조건 항목은 11가지(나이~자가). 0 은 아직 정하지 않음. */
 export const PREF_PICK_LIMIT = {
-  MIN: 1,
-  MAX: 11,
+  MIN:     1,
+  MAX:     11,
+  DEFAULT: 2, // 승인 화면 입력칸의 처음 값(운영진이 바꿀 수 있다). DB 의 pref_pick_limit 0 은 "아직 정하지 않음"이라 별개다.
 } as const;

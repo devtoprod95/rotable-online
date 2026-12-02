@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { adminFetch } from "@/lib/admin-fetch";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminBrand } from "@/components/admin/AdminBrand";
@@ -39,7 +40,7 @@ export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]
 
   async function logout() {
     setBusy(true);
-    await fetch("/api/admin/logout", { method: "POST" });
+    await adminFetch("/api/admin/logout", { method: "POST" });
     router.replace("/admin/login");
     router.refresh();
   }

@@ -99,7 +99,7 @@ src/
 - **확인 위치**: `proxy.ts` 는 쿠키가 있는지만 본다. 페이지는 데이터를 읽기 전에 `requireAdminPage()`, API 는 `guardAdmin()`(`src/lib/admin-api.ts`)을 쓴다. 판정은 `canAccess()` 한 곳. 권한이 없으면 `/admin/forbidden`(403 화면).
 - **UI 는 Tabler**(디자인 기준: `docs/design/admin.md`)(`@tabler/core`, `@tabler/icons-webfont` 를 npm 으로 설치, CDN 아님). 관리자는 루트 레이아웃을 회원 사이트와 나눠(`src/app/(site)` / `src/app/admin`) Tailwind 와 Tabler 의 전역 CSS 가 섞이지 않는다. 그래서 관리자에서는 `brand-*` 같은 Tailwind 클래스를 쓰지 않고 Tabler(Bootstrap) 클래스만 쓴다. 공용 조각은 `src/components/admin/{ui,AdminModal,AdminSidebar}.tsx`. 왼쪽 메뉴는 `ADMIN_MENU`(`src/domain/admin-pages.ts`).
 - 화면: `/admin`(대시보드), `/admin/members`(회원 목록·상세·가입 승인), `/admin/admins`, `/admin/roles`(권한 + 항목 설정).
-- 가입 심사: 승인(`status` pending/rejected → active, `pref_pick_limit`, `approved_at`) 또는 거절(pending → rejected, `reject_reason`, `rejected_at`, 마이그레이션 010). 거절 사유는 회원 홈에도 보인다. 관리자는 회원 프로필·선호 조건도 고쳐 저장할 수 있다(권한 항목 `members.edit`, 검증 `src/server/validators/member-edit.ts`). 승인과 `pref_pick_limit`, `approved_at` 을 한 번에 쓴다(마이그레이션 007). 회원이 홈에서 선호 조건을 고르는 화면은 아직 없다.
+- 가입 심사: 승인(`status` pending/rejected → active, `pref_pick_limit`, `approved_at`) 또는 승인 거절(pending → rejected, `reject_reason`, `rejected_at`, 마이그레이션 010). 거절된 회원은 `/reapply`(가입 폼 `SignupForm mode="reapply"` + `initial`, 계정·약관 제외)에서 기존 프로필·선호 조건·사진을 불러와(사진은 `/api/photos/[id]` 로 받아 파일로 다시 담는다) 고쳐서 다시 등록하고 `POST /api/member/reapply`(multipart)로 보낸다: 프로필은 지우고 새로 만들고(선호 조건의 기본값을 DB 가 채우게), 기존 사진 기록·파일은 모두 지우고 새 사진으로 바꾸며, rejected → pending, `reapply_message`, `reapplied_at`(마이그레이션 011). 관리자는 승인 거절 상태의 회원을 고치거나 승인할 수 없다. 거절 사유는 회원 홈에도 보인다. 관리자는 회원 프로필·선호 조건도 고쳐 저장할 수 있다(권한 항목 `members.edit`, 검증 `src/server/validators/member-edit.ts`). 승인과 `pref_pick_limit`, `approved_at` 을 한 번에 쓴다(마이그레이션 007). 회원이 홈에서 선호 조건을 고르는 화면은 아직 없다.
 - 관리자 비밀번호 규칙은 rotable 과 같다(8자 이상, 영문·숫자·특수문자). 비밀번호를 바꾸거나 정지하면 그 관리자의 세션을 모두 끊는다.
 - 404·오류 화면: 회원 사이트 `app/(site)/{not-found,error}.tsx`, 관리자 `app/admin/{not-found,error}.tsx`, 맞는 라우트가 없는 주소는 `app/global-not-found.tsx`(`experimental.globalNotFound`), 루트 레이아웃 오류는 `app/global-error.tsx`. Next 16 의 `error.tsx` 는 `reset` 대신 `retry` 를 받는다.
 
@@ -116,9 +116,16 @@ src/
 - 마이그레이션 러너는 스키마가 없으면 만들고, 이력 테이블(`schema_migrations`)도 `public_online` 안에 둔다. rotable 의 `migrations` 테이블과 섞이지 않는다.
 - **주의**: 로컬 개발과 Railway 운영이 같은 DB·스키마를 보면 개발 중 데이터가 운영에 섞인다. 운영을 시작하기 전에 개발용 스키마(예: `public_online_dev`)를 `DB_SCHEMA` 로 나누는 것을 권한다.
 
+## 선호 선택·내 정보
+
+- **선호 선택**: 운영진이 승인할 때 정한 수(`member_accounts.pref_pick_limit`)만큼, 회원이 **자신이 제한을 건 선호 조건**(후보: "상관없음"이 아닌 항목) 중에서 중요한 조건을 고른다(`/picks`, `POST /api/member/pref-picks`). 항목 목록·후보 판정은 `src/domain/pref-items.ts`, 선택 결과는 `member_pref_picks`(마이그레이션 012), 완료 판정은 `src/server/services/member-prefs.ts` 한 곳(후보가 한도보다 적으면 후보 수만큼). 선택을 마쳐야 홈 진행 단계가 "소개"로 넘어가고, 마치기 전에는 홈·매칭 화면이 선택을 안내한다.
+- **내 정보에서 고칠 수 있는 것**은 선호 조건(`/me/preferences`), 프로필 사진(`/me/photos`), 비밀번호(`/me/password`)까지다. 선호 조건을 바꾸면 고른 중요 조건은 비워져 다시 고른다. 프로필 본문은 회원이 고치지 않는다(운영진이 회원 상세에서 고친다). 승인 거절된 회원은 홈에서 다시 등록한다.
+- 화면 이름은 "매칭 결과"가 아니라 **"매칭"**이다.
+
 ## 사진 저장소
 
 - `PHOTO_STORAGE=local`: `UPLOAD_DIR` 디스크(개발). 로컬 Docker 에서는 `/app/storage/uploads` = 호스트의 `./storage/uploads`(git 제외)라 파일을 바로 열어 볼 수 있다. `PHOTO_STORAGE=s3`: S3(운영). 구현은 `src/server/storage/photo-storage.ts` 한 곳.
+- **저장 경로**: `년도/월/휴대폰번호_사진타입_고유값.확장자`(예: `2026/12/01012345678_face_<uuid>.jpg`). 로컬은 `UPLOAD_DIR` 아래, S3 는 `S3_PREFIX` 아래에 같은 경로로 둔다. 예전에 저장한 `<uuid>.확장자` 형식도 읽을 수 있다.
 - Railway 컨테이너 디스크는 배포마다 사라지므로 운영은 반드시 `s3` 로 둔다. `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET` 은 rotable 과 같은 이름이다.
 - 버킷을 다른 서비스와 나눠 쓰면 파일은 `S3_PREFIX`(기본 `rotable-online/members`) 아래에만 둔다. 사진은 항상 `GET /api/photos/[id]` 로 로그인·소유자를 확인한 뒤 내려준다(버킷은 공개하지 않는다).
 

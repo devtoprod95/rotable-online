@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 export type PhotoMime = "image/jpeg" | "image/png" | "image/webp";
@@ -56,9 +56,16 @@ export function detectImageMime(bytes: Uint8Array): PhotoMime | null {
   return isRiff ? "image/webp" : null;
 }
 
-/** 사진을 저장하고 file_key 를 돌려준다. file_key 는 member_photos.file_key 에만 기록한다. */
-export async function savePhoto(bytes: Uint8Array, mime: PhotoMime): Promise<string> {
-  const fileKey = `${randomUUID()}.${EXTENSIONS[mime]}`;
+/**
+ * 사진을 저장하고 file_key 를 돌려준다. file_key 는 member_photos.file_key 에만 기록한다.
+ * 저장 위치(UPLOAD_DIR 또는 S3 prefix 아래): 년도/월/휴대폰번호_사진타입_파일명 (예: 2026/12/01012345678_face_<고유값>.jpg).
+ * 파일명은 같은 사람이 같은 종류를 여러 장 올려도 겹치지 않게 무작위 고유값을 쓴다.
+ */
+export async function savePhoto(bytes: Uint8Array, mime: PhotoMime, owner: { phone: string; kind: "face" | "style" }): Promise<string> {
+  const now     = new Date();
+  const year    = String(now.getFullYear());
+  const month   = String(now.getMonth() + 1).padStart(2, "0");
+  const fileKey = `${year}/${month}/${owner.phone}_${owner.kind}_${randomUUID()}.${EXTENSIONS[mime]}`;
 
   if (isS3Storage()) {
     const { client, bucket } = s3();
@@ -72,8 +79,8 @@ export async function savePhoto(bytes: Uint8Array, mime: PhotoMime): Promise<str
     return fileKey;
   }
 
-  await mkdir(/*turbopackIgnore: true*/ uploadDir(), { recursive: true });
-  await writeFile(join(/*turbopackIgnore: true*/ uploadDir(), fileKey), bytes, { flag: "wx" });
+  await mkdir(/*turbopackIgnore: true*/ dirname(localPath(fileKey)), { recursive: true });
+  await writeFile(localPath(fileKey), bytes, { flag: "wx" });
 
   return fileKey;
 }
@@ -106,9 +113,15 @@ export async function deletePhotos(fileKeys: string[]): Promise<void> {
   }));
 }
 
-/** file_key 가 이 앱이 만든 형식이 아니면(경로 조작 등) 거부한다. */
+/**
+ * file_key 가 이 앱이 만든 형식이 아니면(경로 조작 등) 거부한다.
+ * 현재 형식: 년도/월/휴대폰번호_사진타입_고유값.확장자. 예전에 저장한 사진은 고유값.확장자 형식이라 그것도 허용한다.
+ */
 function assertFileKey(fileKey: string): void {
-  if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(fileKey)) {
+  const legacy  = /^[0-9a-f-]{36}\.(jpg|png|webp)$/;
+  const current = /^\d{4}\/\d{2}\/\d{10,11}_(face|style)_[0-9a-f-]{36}\.(jpg|png|webp)$/;
+
+  if (!legacy.test(fileKey) && !current.test(fileKey)) {
     throw new Error("잘못된 file_key");
   }
 }

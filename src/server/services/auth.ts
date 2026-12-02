@@ -3,6 +3,7 @@ import { normalizePhone } from "@/domain/phone";
 import { PHOTO_KIND } from "@/domain/member-options";
 import {
   createMember,
+  reapplyWithRegistration,
   findAccountByPhone,
   recordLoginFailure,
   recordLoginSuccess,
@@ -10,7 +11,7 @@ import {
 } from "@/server/repositories/member";
 import { burnPasswordCheck, hashPassword, verifyPassword } from "@/server/password";
 import { deletePhotos, detectImageMime, savePhoto } from "@/server/storage/photo-storage";
-import type { SignupInput } from "@/server/validators/signup";
+import type { ReapplyInput, SignupInput } from "@/server/validators/signup";
 import { MEMBER_STATUS } from "@/domain/member-options";
 import { createSession } from "@/server/services/session";
 
@@ -50,17 +51,15 @@ export async function login(phoneInput: string, password: string): Promise<AuthR
   return { ok: true };
 }
 
-/** 사진 파일을 먼저 저장하고 DB 에 기록한다. DB 저장이 실패하면 저장한 파일을 지운다. */
-export async function signup(input: SignupInput): Promise<AuthResult> {
+/** 올린 사진 파일을 저장소에 저장한다. 형식이 올바르지 않으면 이미 저장한 파일을 지우고 실패를 돌려준다. */
+export async function storePhotos(phone: string, facePhotos: File[], stylePhotos: File[]): Promise<{ ok: true; saved: PhotoToSave[] } | { ok: false; message: string; status: number }> {
   const saved: PhotoToSave[] = [];
-  let   memberId: number;
+  const groups               = [
+    { kind: PHOTO_KIND.FACE,  files: facePhotos },
+    { kind: PHOTO_KIND.STYLE, files: stylePhotos },
+  ];
 
   try {
-    const groups = [
-      { kind: PHOTO_KIND.FACE,  files: input.facePhotos },
-      { kind: PHOTO_KIND.STYLE, files: input.stylePhotos },
-    ];
-
     for (const { kind, files } of groups) {
       for (const [index, file] of files.entries()) {
         const bytes = new Uint8Array(await file.arrayBuffer());
@@ -71,26 +70,74 @@ export async function signup(input: SignupInput): Promise<AuthResult> {
           return { ok: false, message: "JPG, PNG, WEBP 사진만 올릴 수 있어요.", status: 400 };
         }
 
-        const fileKey = await savePhoto(bytes, mime);
+        const fileKey = await savePhoto(bytes, mime, { phone, kind });
         saved.push({ kind, sortOrder: index + 1, fileKey, mime, sizeBytes: bytes.length });
       }
     }
+  } catch (error) {
+    await deletePhotos(saved.map((p) => p.fileKey));
+    throw error;
+  }
 
-    const created = await createMember(input, await hashPassword(input.password), saved);
+  return { ok: true, saved };
+}
+
+/** 사진 파일을 먼저 저장하고 DB 에 기록한다. DB 저장이 실패하면 저장한 파일을 지운다. */
+export async function signup(input: SignupInput): Promise<AuthResult> {
+  const stored = await storePhotos(input.phone, input.facePhotos, input.stylePhotos);
+  if (!stored.ok) {
+    return stored;
+  }
+
+  let memberId: number;
+
+  try {
+    const created = await createMember(input, await hashPassword(input.password), stored.saved);
     if (created === "duplicate_phone") {
-      await deletePhotos(saved.map((p) => p.fileKey));
+      await deletePhotos(stored.saved.map((p) => p.fileKey));
 
       return { ok: false, message: "이미 가입된 휴대폰 번호예요. 로그인해 주세요.", status: 409 };
     }
 
     memberId = created.id;
   } catch (error) {
-    await deletePhotos(saved.map((p) => p.fileKey));
+    await deletePhotos(stored.saved.map((p) => p.fileKey));
     throw error;
   }
 
   // 가입이 끝난 뒤의 실패(세션 생성)로는 이미 DB 에 기록된 사진 파일을 지우지 않는다.
   await createSession(memberId);
+
+  return { ok: true };
+}
+
+/**
+ * 승인 거절된 회원의 재등록. 새 사진을 먼저 저장하고, DB 에서 프로필·사진을 한 번에 바꾼 뒤 예전 사진 파일을 지운다.
+ * DB 저장이 실패하면 새로 저장한 파일을 지운다.
+ */
+export async function reapply(memberId: number, phone: string, input: ReapplyInput, message: string): Promise<AuthResult> {
+  const stored = await storePhotos(phone, input.facePhotos, input.stylePhotos);
+  if (!stored.ok) {
+    return stored;
+  }
+
+  let result: Awaited<ReturnType<typeof reapplyWithRegistration>>;
+
+  try {
+    result = await reapplyWithRegistration(memberId, input, stored.saved, message);
+  } catch (error) {
+    await deletePhotos(stored.saved.map((p) => p.fileKey));
+    throw error;
+  }
+
+  if (result === "not_rejected") {
+    await deletePhotos(stored.saved.map((p) => p.fileKey));
+
+    return { ok: false, message: "승인이 거절된 상태일 때만 다시 등록할 수 있어요.", status: 409 };
+  }
+
+  // 예전 사진 파일은 기록이 지워진 뒤에 정리한다. 여기서 실패해도 등록은 이미 끝났으므로 오류로 보지 않는다.
+  await deletePhotos(result.oldFileKeys).catch((error) => console.error("예전 사진 파일 삭제 실패", error));
 
   return { ok: true };
 }

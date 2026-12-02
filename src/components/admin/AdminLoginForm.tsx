@@ -1,5 +1,6 @@
 "use client";
 
+import { adminFetch } from "@/lib/admin-fetch";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AdminAlert } from "@/components/admin/AdminModal";
@@ -18,7 +19,7 @@ export function AdminLoginForm() {
     const form = new FormData(event.currentTarget);
 
     try {
-      const res  = await fetch("/api/admin/login", {
+      const res  = await adminFetch("/api/admin/login", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
         body:    JSON.stringify({ id: form.get("id"), password: form.get("password") }),

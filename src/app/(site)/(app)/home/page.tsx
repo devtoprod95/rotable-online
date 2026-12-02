@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { primaryButtonClass } from "@/components/form-ui";
 import { HOME_PROGRESS_STEP_COUNT, HOME_SHORTCUT_FROM_STEP, JOURNEY_STEPS, resolveJourneyStep } from "@/domain/member-journey";
 import { MEMBER_STATUS } from "@/domain/member-options";
+import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
 
 export const metadata: Metadata = { title: "홈" };
@@ -29,18 +31,19 @@ export default function HomePage() {
   );
 }
 
-/** 소개가 시작된 뒤에만 보인다. 그 전에는 매칭 결과도 문의할 일도 없으므로 홈을 비운다. */
+/** 소개가 시작된 뒤에만 보인다. 그 전에는 매칭도 문의할 일도 없으므로 홈을 비운다. */
 async function Shortcuts() {
   const member = await getCurrentMember();
+  const pick   = member?.status === MEMBER_STATUS.ACTIVE ? await getPrefPickState(member.id) : null;
 
-  if (member === null || resolveJourneyStep(member.status) < HOME_SHORTCUT_FROM_STEP) {
+  if (member === null || resolveJourneyStep(member.status, pick?.done ?? false) < HOME_SHORTCUT_FROM_STEP) {
     return null;
   }
 
   return (
     <section className="grid grid-cols-2 gap-3">
       <Link href="/matches" className="card-soft rounded-3xl bg-white p-4 text-sm font-bold text-zinc-800">
-        💗 매칭 결과 보기
+        💗 매칭 보기
         <span className="mt-1 block text-xs font-normal text-zinc-500">소개받은 분들과 진행 상황</span>
       </Link>
       <Link href="/inquiry" className="card-soft rounded-3xl bg-white p-4 text-sm font-bold text-zinc-800">
@@ -63,26 +66,38 @@ function MemberStatusSkeleton() {
 async function MemberStatus() {
   const member  = await getCurrentMember();
 
-  // 가입이 거절된 회원: 진행 상황 대신 운영진이 남긴 사유를 보여 준다.
+  // 승인이 거절된 회원: 진행 상황 대신 거절 상태와 사유, 다시 요청하는 방법을 보여 준다.
   if (member?.status === MEMBER_STATUS.REJECTED) {
     return (
       <>
-        <section className="btn-jelly rounded-3xl p-6 text-white">
-          <p className="text-sm font-semibold opacity-90">보완이 필요해요</p>
-          <h1 className="mt-1 text-2xl font-extrabold">{member.name}님, 안녕하세요 👋</h1>
-          <p className="mt-3 text-sm leading-relaxed opacity-95">운영진이 가입 정보를 꼼꼼히 살펴봤어요. 아래 내용을 확인해 주세요.</p>
+        <section className="rounded-3xl bg-zinc-800 p-6 text-white shadow-lg">
+          <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold">승인 거절</span>
+          <h1 className="mt-3 text-2xl font-extrabold">{member.name}님, 승인이 거절되었어요</h1>
+          <p className="mt-2 text-sm leading-relaxed opacity-90">
+            운영진이 가입 정보를 꼼꼼히 살펴봤어요. 아래 사유를 확인하고 내용을 보완해 다시 등록해 주시면 운영진이 다시 확인해 드려요.
+          </p>
         </section>
 
         <section className="card-soft rounded-3xl bg-white p-5">
-          <h2 className="text-base font-bold text-zinc-900">운영진이 남긴 말</h2>
+          <h2 className="text-base font-bold text-zinc-900">거절 사유</h2>
           <p className="mt-3 whitespace-pre-wrap break-words rounded-2xl bg-brand-50/60 p-4 text-sm leading-relaxed text-zinc-800">{member.rejectReason}</p>
-          <p className="mt-3 text-sm text-zinc-500">궁금한 점은 아래 문의하기로 알려 주세요.</p>
+        </section>
+
+        <section className="card-soft rounded-3xl bg-white p-5">
+          <h2 className="text-base font-bold text-zinc-900">다시 승인 요청하기</h2>
+          <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
+            기존에 등록한 내용을 불러와 보완한 뒤 다시 등록해 주세요.
+          </p>
+          <Link href="/reapply" className={primaryButtonClass + " block text-center"}>
+            보완해서 다시 등록하기
+          </Link>
         </section>
       </>
     );
   }
 
-  const current = member === null ? 0 : resolveJourneyStep(member.status);
+  const pick    = member?.status === MEMBER_STATUS.ACTIVE ? await getPrefPickState(member.id) : null;
+  const current = member === null ? 0 : resolveJourneyStep(member.status, pick?.done ?? false);
   const step    = JOURNEY_STEPS[current];
 
   return (
@@ -94,15 +109,41 @@ async function MemberStatus() {
         <p className="mt-1 text-sm leading-relaxed opacity-95">{step.description}</p>
       </section>
 
+      {pick !== null && !pick.done ? (
+        <section className="card-soft rounded-3xl bg-white p-5">
+          <h2 className="text-base font-bold text-zinc-900">중요하게 보는 선호 조건을 골라 주세요</h2>
+          <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
+            내가 정한 선호 조건 중에서 가장 중요한 {pick.required}개를 골라 주세요. 운영진이 정한 개수는 {pick.limit}개예요. 고르면 소개가 시작돼요.
+          </p>
+          <Link href="/picks" className={primaryButtonClass + " block text-center"}>
+            선호 조건 고르기
+          </Link>
+        </section>
+      ) : null}
+
+      {member?.reapplied ? (
+        <section className="card-soft rounded-3xl bg-white p-5">
+          <h2 className="text-base font-bold text-zinc-900">다시 승인을 요청했어요</h2>
+          <p className="mt-1 text-sm text-zinc-500">보내 주신 내용을 운영진이 확인하고 있어요. 결과가 나오면 이 화면에서 알려 드릴게요.</p>
+        </section>
+      ) : null}
+
       {current < HOME_PROGRESS_STEP_COUNT && (
         <section className="card-soft rounded-3xl bg-white p-5">
           <h2 className="text-base font-bold text-zinc-900">진행 상황</h2>
-          <ol className="mt-4 flex items-start justify-between gap-0.5">
+          <ol className="mt-4 flex items-start">
             {JOURNEY_STEPS.slice(0, HOME_PROGRESS_STEP_COUNT).map((item, index) => (
-              <li key={item.label} className="flex flex-1 flex-col items-center gap-2 text-center">
+              <li key={item.label} className="relative flex flex-1 flex-col items-center gap-2 text-center">
+                {/* 앞 단계와 이어지는 줄. 이미 지난 구간(이 단계 포함 현재까지)은 브랜드색, 아직 안 온 구간은 회색 */}
+                {index > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className={"absolute top-3.5 right-1/2 h-0.5 w-full -translate-y-1/2 " + (index <= current ? "bg-brand-500" : "bg-zinc-200")}
+                  />
+                ) : null}
                 <span
                   className={
-                    "flex size-7 items-center justify-center rounded-full text-xs font-bold " +
+                    "relative z-10 flex size-7 items-center justify-center rounded-full text-xs font-bold " +
                     (index < current
                       ? "bg-brand-500 text-white"
                       : index === current

@@ -2,6 +2,7 @@ import "@tabler/core/dist/css/tabler.min.css";
 import "@tabler/icons-webfont/dist/tabler-icons.min.css";
 import "./admin.css";
 import type { Metadata } from "next";
+import { AdminProgress } from "@/components/admin/AdminProgress";
 import type { ReactNode } from "react";
 
 /**
@@ -31,7 +32,10 @@ export default function AdminRootLayout({ children }: { children: ReactNode }) {
         <link rel="preload" href="/fonts/lilita-one-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <style>{`:root{--tblr-font-sans-serif:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}`}</style>
       </head>
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        {children}
+        <AdminProgress />
+      </body>
     </html>
   );
 }

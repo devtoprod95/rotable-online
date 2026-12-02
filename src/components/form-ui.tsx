@@ -65,3 +65,18 @@ export function Section({
     </section>
   );
 }
+
+export const radioClass = chipClass.replace("rounded-full", "rounded-2xl") + " gap-2 px-4 py-3 text-base";
+
+/** 두 가지 중 하나를 고르는 라디오(자차·자가, 선호 조건의 상관없음/있는 분만). */
+export function PairRadios({ name, options, defaultValue }: { name: string; options: readonly { value: string; label: string }[]; defaultValue?: string }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {options.map((o) => (
+        <label key={o.value} className={radioClass}>
+          <input type="radio" name={name} value={o.value} defaultChecked={o.value === defaultValue} /> {o.label}
+        </label>
+      ))}
+    </div>
+  );
+}

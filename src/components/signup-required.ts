@@ -26,9 +26,12 @@ export const REQUIRED_FIELDS: { name: string; label: string }[] = [
   { name: "idealType",       label: "만나고 싶은 사람" },
 ];
 
-/** 폼에서 비어 있는 필수 칸의 이름 목록. 라디오는 선택된 값이 없으면 비어 있는 것으로 본다. */
-export function findEmptyFields(form: HTMLFormElement): { name: string; label: string }[] {
+/** 계정 칸. 승인 거절 뒤 다시 등록할 때는 이미 계정이 있어서 묻지 않는다. */
+const ACCOUNT_FIELDS = ["phone", "password", "passwordConfirm"];
+
+/** 폼에서 비어 있는 필수 칸의 이름 목록. 라디오는 선택된 값이 없으면 비어 있는 것으로 본다. withAccount=false 면 계정 칸은 건너뛴다. */
+export function findEmptyFields(form: HTMLFormElement, withAccount = true): { name: string; label: string }[] {
   const data = new FormData(form);
 
-  return REQUIRED_FIELDS.filter(({ name }) => String(data.get(name) ?? "").trim() === "");
+  return REQUIRED_FIELDS.filter(({ name }) => (withAccount || !ACCOUNT_FIELDS.includes(name)) && String(data.get(name) ?? "").trim() === "");
 }

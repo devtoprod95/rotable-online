@@ -5,7 +5,7 @@ import { rejectMember } from "@/server/repositories/member";
 
 const REASON_MAX = 500;
 
-/** 가입 거절. body: { reason: string } — 사유는 회원도 홈에서 본다. */
+/** 승인 거절. body: { reason: string } — 사유는 회원도 홈에서 본다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await guardAdmin(ADMIN_PAGE.MEMBER_APPROVE);
   if (admin instanceof Response) {
@@ -24,5 +24,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return apiFail(`거절 사유를 1~${REASON_MAX}자로 입력해 주세요.`);
   }
 
-  return (await rejectMember(id, reason)) ? apiSuccess(null, "거절했어요.") : apiFail("심사 대기 중인 회원이 아니에요.", 409);
+  try {
+    return (await rejectMember(id, reason)) ? apiSuccess(null, "거절했어요.") : apiFail("심사 대기 중인 회원이 아니에요.", 409);
+  } catch (error) {
+    // 마이그레이션 010 을 아직 실행하지 않았거나 Prisma 클라이언트가 예전 것이면 여기로 온다.
+    console.error("회원 승인 거절 실패", error);
+
+    return apiFail("거절을 저장하지 못했어요. DB 마이그레이션(010)과 Prisma 클라이언트(npm install)가 최신인지 확인해 주세요.", 500);
+  }
 }

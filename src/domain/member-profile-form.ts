@@ -45,3 +45,23 @@ export const PREF_FULL_RANGE = {
   BIRTH_YEAR: { min: 1900, max: 2100 },
   HEIGHT:     { min: 100,  max: 250 },
 } as const;
+
+/** 다시 등록·선호 조건 수정 화면에 미리 채워 넣을 값. 선호 나이는 화면이 나이로 고르므로 서버가 올해 기준으로 바꿔 보낸다. */
+export interface ReapplyInitial extends MemberProfileForm {
+  prefAgeMin: number;
+  prefAgeMax: number;
+}
+
+/**
+ * 저장된 프로필을 폼 초기값으로 바꾼다. 선호 나이는 출생연도 범위로 저장돼 있어 올해 기준 나이로 바꾸고, 범위 전체(제한 없음)는 슬라이더 끝값(최소 19세·최대 60세)이다.
+ * year 는 요청이 들어온 뒤에 계산한 올해여야 한다(렌더 중 날짜는 매 요청 달라지는 값이라 Cache Components 에서 오류가 난다).
+ */
+export function toReapplyInitial(profile: MemberProfileForm, year: number, ageMin: number, ageMax: number): ReapplyInitial {
+  const clamp = (n: number): number => Math.min(ageMax, Math.max(ageMin, n));
+
+  return {
+    ...profile,
+    prefAgeMin: profile.prefBirthYearMax >= PREF_FULL_RANGE.BIRTH_YEAR.max ? ageMin : clamp(year - profile.prefBirthYearMax),
+    prefAgeMax: profile.prefBirthYearMin <= PREF_FULL_RANGE.BIRTH_YEAR.min ? ageMax : clamp(year - profile.prefBirthYearMin),
+  };
+}

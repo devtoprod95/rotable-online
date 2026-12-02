@@ -1,0 +1,95 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { Field, primaryButtonClass } from "@/components/form-ui";
+import { PhotoPicker } from "@/components/PhotoPicker";
+import { usePhotoLists } from "@/components/use-photo-lists";
+import { AlertModal, ConfirmModal } from "@/components/ui/Modal";
+import { LIMITS } from "@/domain/member-options";
+
+/** 내 정보의 프로필 사진 수정. 기존 사진을 불러와 순서를 바꾸거나 지우고 새로 올린 뒤, 저장하면 지금 목록으로 통째로 바뀐다. */
+export function PhotosForm({ initialIds }: { initialIds: { face: number[]; style: number[] } }) {
+  const router                = useRouter();
+  const photos                = usePhotoLists(initialIds);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy]       = useState(false);
+  const [error, setError]     = useState<string | null>(null);
+  const [done, setDone]       = useState(false);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (photos.face.length !== LIMITS.FACE_PHOTO_COUNT) {
+      setError(`얼굴이 나오는 사진 ${LIMITS.FACE_PHOTO_COUNT}장을 올려 주세요.`);
+    } else if (photos.style.length < LIMITS.STYLE_PHOTO_MIN) {
+      setError(`스타일 사진을 ${LIMITS.STYLE_PHOTO_MIN}장 이상 올려 주세요.`);
+    } else {
+      setConfirm(true);
+    }
+  }
+
+  async function save() {
+    setBusy(true);
+
+    const form = new FormData();
+    photos.face.forEach((p, i) => form.append("facePhotos", p.blob, `face-${i + 1}.jpg`));
+    photos.style.forEach((p, i) => form.append("stylePhotos", p.blob, `style-${i + 1}.jpg`));
+
+    try {
+      const res  = await fetch("/api/member/photos", { method: "PUT", body: form });
+      const json = await res.json().catch(() => null);
+
+      setConfirm(false);
+      if (!res.ok) {
+        setError(json?.message ?? "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+
+        return;
+      }
+
+      setDone(true);
+    } catch {
+      setConfirm(false);
+      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="card-soft flex flex-col gap-5 rounded-3xl bg-white p-5">
+      <AlertModal open={error !== null || photos.loadFailed} title="확인해 주세요" message={error ?? "기존 사진을 불러오지 못했어요. 사진을 새로 올려 주세요."} onClose={() => setError(null)} />
+      <AlertModal
+        open={done}
+        icon="📸"
+        title="사진을 저장했어요"
+        onClose={() => {
+          setDone(false);
+          router.replace("/me");
+          router.refresh();
+        }}
+      />
+      <ConfirmModal
+        open={confirm}
+        icon="📸"
+        title="사진을 저장할까요?"
+        message="기존 사진은 지금 목록의 사진으로 바뀌어요."
+        confirmText={busy ? "저장 중…" : "저장"}
+        busy={busy}
+        onConfirm={save}
+        onClose={() => setConfirm(false)}
+      />
+
+      {photos.loading ? <p className="text-sm text-zinc-500">기존 사진을 불러오는 중이에요…</p> : null}
+      <Field label={`얼굴이 잘 나온 사진 ${LIMITS.FACE_PHOTO_COUNT}장`}>
+        <PhotoPicker photos={photos.face} max={LIMITS.FACE_PHOTO_COUNT} onChange={photos.setFace} />
+      </Field>
+      <Field label={`스타일(전신·분위기) 사진 ${LIMITS.STYLE_PHOTO_MIN}~${LIMITS.STYLE_PHOTO_MAX}장`}>
+        <PhotoPicker photos={photos.style} max={LIMITS.STYLE_PHOTO_MAX} onChange={photos.setStyle} />
+      </Field>
+      <button type="submit" disabled={busy || photos.loading} className={primaryButtonClass}>
+        저장하기
+      </button>
+    </form>
+  );
+}
