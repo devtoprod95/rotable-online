@@ -1,19 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { LogoutConfirm } from "@/components/app/LogoutConfirm";
 
 export function LogoutButton() {
-  const router = useRouter();
-
-  async function onClick() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/");
-    router.refresh();
-  }
-
   return (
-    <button type="button" onClick={onClick} className="text-sm font-medium text-zinc-500 underline underline-offset-4">
-      로그아웃
-    </button>
+    <LogoutConfirm>
+      {(open) => (
+        <button type="button" onClick={open} className="text-sm font-medium text-zinc-500 underline underline-offset-4">
+          로그아웃
+        </button>
+      )}
+    </LogoutConfirm>
   );
 }

@@ -1,6 +1,10 @@
 import "server-only";
 import {
+  ASSET_OPTIONS,
   DRINK_FREQUENCY_OPTIONS,
+  EDUCATION_OPTIONS,
+  INCOME_OPTIONS,
+  type LevelOption,
   GENDER_OPTIONS,
   HOBBY_OPTIONS,
   LIMITS,
@@ -11,6 +15,7 @@ import {
   type Gender,
   type PrefSmoker,
 } from "@/domain/member-options";
+import { CONSENT_ITEMS, REQUIRED_CONSENT_KINDS, type ConsentKind } from "@/domain/consents";
 import { isDummyAccount } from "@/domain/dev-dummy";
 import { normalizePhone } from "@/domain/phone";
 
@@ -29,16 +34,30 @@ export interface SignupInput {
   drinkFrequency:    string;
   religion:          string;
   hobbies:           string[];
+  educationLevel:    number;
+  assetLevel:        number;
+  incomeLevel:       number;
+  hasCar:            boolean;
+  ownsHome:          boolean;
   intro:             string;
   idealType:         string;
-  prefAgeMin:        number | null;
-  prefAgeMax:        number | null;
+  prefBirthYearMin:  number | null; // null = 제한 없음(DB 기본값)
+  prefBirthYearMax:  number | null;
   prefHeightMin:     number | null;
   prefHeightMax:     number | null;
   prefRegions:       string[];
   prefSmoker:        PrefSmoker;
   prefDrinkMax:      string | null;
   prefReligions:     string[];
+  prefEducationMin:  number | null;
+  prefEducationMax:  number | null;
+  prefAssetMin:      number | null;
+  prefAssetMax:      number | null;
+  prefIncomeMin:     number | null;
+  prefIncomeMax:     number | null;
+  prefCarRequired:   boolean;
+  prefHomeRequired:  boolean;
+  consents:          ConsentKind[];
   facePhotos:        File[];
   stylePhotos:       File[];
 }
@@ -55,6 +74,13 @@ function optionalInt(form: FormData, key: string): number | null {
   const raw = text(form, key);
 
   return raw === "" ? null : Number(raw);
+}
+
+/** 순서 있는 선택지(level) 하나. 목록에 없는 값이면 null. */
+function level(form: FormData, key: string, options: LevelOption[]): number | null {
+  const value = Number(text(form, key));
+
+  return options.some((o) => o.level === value) ? value : null;
 }
 
 function files(form: FormData, key: string): File[] {
@@ -86,7 +112,7 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
     errors.password = `비밀번호는 영문과 숫자를 포함해 ${LIMITS.PASSWORD_MIN}자 이상이어야 합니다.`;
   }
   if (password !== String(form.get("passwordConfirm") ?? "")) {
-    errors.passwordConfirm = "비밀번호가 일치하지 않습니다.";
+    errors.passwordConfirm = "비밀번호가 서로 달라요. 다시 확인해 주세요.";
   }
 
   const name = text(form, "name");
@@ -151,6 +177,28 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
     errors.hobbies = `취미를 1~${LIMITS.HOBBY_MAX_COUNT}개 선택해 주세요.`;
   }
 
+  const educationLevel = level(form, "educationLevel", EDUCATION_OPTIONS);
+  const assetLevel     = level(form, "assetLevel", ASSET_OPTIONS);
+  const incomeLevel    = level(form, "incomeLevel", INCOME_OPTIONS);
+  if (educationLevel === null) {
+    errors.educationLevel = "학력을 선택해 주세요.";
+  }
+  if (assetLevel === null) {
+    errors.assetLevel = "자산 규모를 선택해 주세요.";
+  }
+  if (incomeLevel === null) {
+    errors.incomeLevel = "연봉을 선택해 주세요.";
+  }
+
+  const hasCar   = text(form, "hasCar");
+  const ownsHome = text(form, "ownsHome");
+  if (hasCar !== "yes" && hasCar !== "no") {
+    errors.hasCar = "자차 여부를 선택해 주세요.";
+  }
+  if (ownsHome !== "yes" && ownsHome !== "no") {
+    errors.ownsHome = "자가 여부를 선택해 주세요.";
+  }
+
   const intro     = text(form, "intro");
   const idealType = text(form, "idealType");
   if (intro.length < LIMITS.TEXT_MIN || intro.length > LIMITS.TEXT_MAX) {
@@ -176,11 +224,35 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
     }
   }
   if (prefAgeMin !== null && prefAgeMax !== null && prefAgeMin > prefAgeMax) {
-    errors.prefAgeMin = "선호 나이의 최소가 최대보다 클 수 없습니다.";
+    errors.prefAgeMin = "선호 나이 범위를 다시 확인해 주세요.";
   }
   if (prefHeightMin !== null && prefHeightMax !== null && prefHeightMin > prefHeightMax) {
-    errors.prefHeightMin = "선호 키의 최소가 최대보다 클 수 없습니다.";
+    errors.prefHeightMin = "선호 키 범위를 다시 확인해 주세요.";
   }
+
+  // 선호 나이는 출생연도 범위로 바꿔 저장한다(나이 = 올해 - 출생연도). 최대 나이 -> 출생연도 하한, 최소 나이 -> 상한.
+  const prefBirthYearMin = prefAgeMax === null ? null : year - prefAgeMax;
+  const prefBirthYearMax = prefAgeMin === null ? null : year - prefAgeMin;
+
+  const levelRanges = [
+    ["prefEducation", EDUCATION_OPTIONS, "선호 학력"],
+    ["prefAsset",     ASSET_OPTIONS,     "선호 자산 규모"],
+    ["prefIncome",    INCOME_OPTIONS,    "선호 연봉"],
+  ] as const;
+  const prefLevels: Record<string, [number | null, number | null]> = {};
+  for (const [key, options, label] of levelRanges) {
+    const min = text(form, `${key}Min`) === "" ? null : level(form, `${key}Min`, options);
+    const max = text(form, `${key}Max`) === "" ? null : level(form, `${key}Max`, options);
+    if ((text(form, `${key}Min`) !== "" && min === null) || (text(form, `${key}Max`) !== "" && max === null)) {
+      errors[`${key}Min`] = `${label}를 다시 선택해 주세요.`;
+    } else if (min !== null && max !== null && min > max) {
+      errors[`${key}Min`] = `${label} 범위를 다시 확인해 주세요.`;
+    }
+    prefLevels[key] = [min, max];
+  }
+
+  const prefCarRequired  = text(form, "prefCar") === "required";
+  const prefHomeRequired = text(form, "prefHome") === "required";
 
   const prefRegions   = pickOrdered(form, "prefRegions", REGION_OPTIONS, errors);
   const prefReligions = pickOrdered(form, "prefReligions", RELIGION_OPTIONS, errors);
@@ -195,6 +267,11 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
     errors.prefDrinkMax = "올바르지 않은 선택값입니다.";
   }
 
+  const consents = pickOrdered(form, "consents", CONSENT_ITEMS.map((c) => c.kind), errors) as ConsentKind[];
+  if (REQUIRED_CONSENT_KINDS.some((kind) => !consents.includes(kind))) {
+    errors.consents = "필수 항목에 모두 동의해 주세요.";
+  }
+
   const facePhotos  = files(form, "facePhotos");
   const stylePhotos = files(form, "stylePhotos");
   if (facePhotos.length !== LIMITS.FACE_PHOTO_COUNT) {
@@ -207,7 +284,8 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
     errors.photos = "사진은 한 장당 5MB 이하여야 합니다.";
   }
 
-  if (Object.keys(errors).length > 0 || phone === null) {
+  if (Object.keys(errors).length > 0 || phone === null
+    || educationLevel === null || assetLevel === null || incomeLevel === null) {
     return { ok: false, errors };
   }
 
@@ -228,16 +306,30 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
       drinkFrequency,
       religion,
       hobbies,
+      educationLevel,
+      assetLevel,
+      incomeLevel,
+      hasCar:           hasCar === "yes",
+      ownsHome:         ownsHome === "yes",
       intro,
       idealType,
-      prefAgeMin,
-      prefAgeMax,
+      prefBirthYearMin,
+      prefBirthYearMax,
       prefHeightMin,
       prefHeightMax,
       prefRegions,
       prefSmoker:       prefSmoker as PrefSmoker,
       prefDrinkMax:     prefDrinkMax || null,
       prefReligions,
+      prefEducationMin: prefLevels.prefEducation[0],
+      prefEducationMax: prefLevels.prefEducation[1],
+      prefAssetMin:     prefLevels.prefAsset[0],
+      prefAssetMax:     prefLevels.prefAsset[1],
+      prefIncomeMin:    prefLevels.prefIncome[0],
+      prefIncomeMax:    prefLevels.prefIncome[1],
+      prefCarRequired,
+      prefHomeRequired,
+      consents,
       facePhotos,
       stylePhotos,
     },

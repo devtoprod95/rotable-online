@@ -66,9 +66,16 @@ export function fillDummyFields(form: HTMLFormElement): DummyValues {
   setField(form, "prefDrinkMax",    "");
   setField(form, "intro",           "테스트 계정입니다. 주말에는 카페나 산책을 좋아하고 사람들과 이야기 나누는 것을 즐겨요.");
   setField(form, "idealType",       "대화가 잘 통하고 서로 배려하는, 따뜻한 분을 만나고 싶어요.");
-  checkRadio(form, "gender",   pick(["M", "F"]));
-  checkRadio(form, "isSmoker", "no");
-  checkRadio(form, "prefSmoker", "any");
+  checkRadio(form, "gender",         pick(["M", "F"]));
+  checkRadio(form, "isSmoker",       "no");
+  checkRadio(form, "prefSmoker",     "any");
+  checkRadio(form, "educationLevel", String(int(2, 4)));
+  checkRadio(form, "incomeLevel",    String(int(1, 5)));
+  checkRadio(form, "assetLevel",     String(int(1, 5)));
+  checkRadio(form, "hasCar",         pick(["yes", "no"]));
+  checkRadio(form, "ownsHome",       pick(["yes", "no"]));
+  checkRadio(form, "prefCar",        "any");
+  checkRadio(form, "prefHome",       "any");
 
   const age = int(25, 30);
 

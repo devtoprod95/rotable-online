@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { getPool } from "@/server/db";
 import type { Gender, MemberStatus, PhotoKind } from "@/domain/member-options";
+import { CONSENT_VERSION } from "@/domain/consents";
 import type { SignupInput } from "@/server/validators/signup";
 
 /**
@@ -99,31 +100,44 @@ export async function createMember(
     // 선호 조건 중 입력하지 않은 값(null)은 컬럼을 빼서 DB 의 DEFAULT(= 제한 없음)가 들어가게 한다.
     // 기본값의 원본은 DB 한 곳이다. 코드에 같은 숫자를 복사하지 않는다.
     const columns: Record<string, unknown> = {
-      member_id:       memberId,
-      name:            input.name,
-      gender:          input.gender,
-      birth_year:      input.birthYear,
-      height:          input.height,
-      job:             input.job,
-      region:          input.region,
-      region_detail:   input.regionDetail,
-      mbti:            input.mbti,
-      is_smoker:       input.isSmoker,
-      drink_frequency: input.drinkFrequency,
-      religion:        input.religion,
-      hobbies:         input.hobbies,
-      intro:           input.intro,
-      ideal_type:      input.idealType,
-      pref_regions:    input.prefRegions,
-      pref_smoker:     input.prefSmoker,
-      pref_religions:  input.prefReligions,
+      member_id:          memberId,
+      name:               input.name,
+      gender:             input.gender,
+      birth_year:         input.birthYear,
+      height:             input.height,
+      job:                input.job,
+      region:             input.region,
+      region_detail:      input.regionDetail,
+      mbti:               input.mbti,
+      is_smoker:          input.isSmoker,
+      drink_frequency:    input.drinkFrequency,
+      religion:           input.religion,
+      hobbies:            input.hobbies,
+      education_level:    input.educationLevel,
+      asset_level:        input.assetLevel,
+      income_level:       input.incomeLevel,
+      has_car:            input.hasCar,
+      owns_home:          input.ownsHome,
+      intro:              input.intro,
+      ideal_type:         input.idealType,
+      pref_regions:       input.prefRegions,
+      pref_smoker:        input.prefSmoker,
+      pref_religions:     input.prefReligions,
+      pref_car_required:  input.prefCarRequired,
+      pref_home_required: input.prefHomeRequired,
     };
     const optional: Record<string, number | string | null> = {
-      pref_age_min:    input.prefAgeMin,
-      pref_age_max:    input.prefAgeMax,
-      pref_height_min: input.prefHeightMin,
-      pref_height_max: input.prefHeightMax,
-      pref_drink_max:  input.prefDrinkMax,
+      pref_birth_year_min: input.prefBirthYearMin,
+      pref_birth_year_max: input.prefBirthYearMax,
+      pref_height_min:     input.prefHeightMin,
+      pref_height_max:     input.prefHeightMax,
+      pref_drink_max:      input.prefDrinkMax,
+      pref_education_min:  input.prefEducationMin,
+      pref_education_max:  input.prefEducationMax,
+      pref_asset_min:      input.prefAssetMin,
+      pref_asset_max:      input.prefAssetMax,
+      pref_income_min:     input.prefIncomeMin,
+      pref_income_max:     input.prefIncomeMax,
     };
     for (const [column, value] of Object.entries(optional)) {
       if (value !== null) {
@@ -137,6 +151,13 @@ export async function createMember(
        VALUES (${names.map((_, i) => `$${i + 1}`).join(", ")})`,
       Object.values(columns),
     );
+
+    for (const kind of input.consents) {
+      await client.query(
+        `INSERT INTO member_consents (member_id, kind, version) VALUES ($1, $2, $3)`,
+        [memberId, kind, CONSENT_VERSION],
+      );
+    }
 
     for (const photo of photos) {
       await client.query(

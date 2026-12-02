@@ -18,7 +18,7 @@ export type AuthResult =
   | { ok: true }
   | { ok: false; message: string; status: number };
 
-const LOGIN_FAILED = "휴대폰 번호 또는 비밀번호가 올바르지 않습니다.";
+const LOGIN_FAILED = "휴대폰 번호 또는 비밀번호를 다시 확인해 주세요.";
 
 export async function login(phoneInput: string, password: string): Promise<AuthResult> {
   const phone   = normalizePhone(phoneInput);
@@ -31,7 +31,7 @@ export async function login(phoneInput: string, password: string): Promise<AuthR
   }
 
   if (account.lockedUntil !== null && account.lockedUntil.getTime() > Date.now()) {
-    return { ok: false, message: "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.", status: 429 };
+    return { ok: false, message: "로그인 시도가 많아 잠시 막아 두었어요. 10분 뒤에 다시 시도해 주세요.", status: 429 };
   }
 
   if (!(await verifyPassword(password, account.passwordHash))) {
@@ -41,7 +41,7 @@ export async function login(phoneInput: string, password: string): Promise<AuthR
   }
 
   if (account.status === MEMBER_STATUS.SUSPENDED) {
-    return { ok: false, message: "이용이 제한된 계정입니다. 운영팀에 문의해 주세요.", status: 403 };
+    return { ok: false, message: "지금은 이용이 제한된 계정이에요. 운영팀에 문의해 주세요.", status: 403 };
   }
 
   await recordLoginSuccess(account.id);
@@ -68,7 +68,7 @@ export async function signup(input: SignupInput): Promise<AuthResult> {
         if (mime === null) {
           await deletePhotos(saved.map((p) => p.fileKey));
 
-          return { ok: false, message: "JPG, PNG, WEBP 형식의 사진만 올릴 수 있습니다.", status: 400 };
+          return { ok: false, message: "JPG, PNG, WEBP 사진만 올릴 수 있어요.", status: 400 };
         }
 
         const fileKey = await savePhoto(bytes, mime);
@@ -80,7 +80,7 @@ export async function signup(input: SignupInput): Promise<AuthResult> {
     if (created === "duplicate_phone") {
       await deletePhotos(saved.map((p) => p.fileKey));
 
-      return { ok: false, message: "이미 가입된 휴대폰 번호입니다.", status: 409 };
+      return { ok: false, message: "이미 가입된 휴대폰 번호예요. 로그인해 주세요.", status: 409 };
     }
 
     memberId = created.id;

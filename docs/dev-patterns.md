@@ -81,7 +81,8 @@ src/
 - **비밀번호**: Node `scrypt` 해시. rotable 의 평문 4자리와 다르게 8자 이상, 영문+숫자. 5회 연속 실패 시 10분 잠금.
 - **세션**: 랜덤 토큰을 httpOnly 쿠키로 보내고 DB 에는 SHA-256 해시만 저장(30일). 로그인 여부는 쿠키가 아니라 DB 로 확인한다.
 - **사진**: 얼굴 2장 + 스타일 2~4장. 브라우저에서 긴 변 1600px JPEG 로 줄여 올리고, 서버는 매직 바이트로 형식(JPG/PNG/WEBP)과 5MB 를 다시 검사한다. 파일 위치는 `member_photos.file_key` 한 곳에만 기록한다.
-- **선호 조건**: 모두 NOT NULL + DEFAULT 이다(`.kiro/steering/column-rules.md`). `pref_age_min/max`(기본 19~99), `pref_height_min/max`(기본 100~250), `pref_drink_max`(기본 '거의 매일')는 "제한 없음"이 범위 전체 값이고, `pref_regions`·`pref_religions` 는 빈 배열이 상관없음이다. 슬라이더 양 끝값은 서버에 빈 값으로 보내고, 저장 때 그 컬럼을 INSERT 에서 빼서 DB 기본값이 들어간다. 거주지는 `region`(시·도, 선택·매칭용)과 `region_detail`(구·동, 입력·표시용)로 나눠 저장한다.
+- **선호 조건**: 모두 NOT NULL + DEFAULT 이다(`.kiro/steering/column-rules.md`). `pref_birth_year_min/max`(화면은 나이로 고르고 서버가 올해 기준 출생연도로 바꿔 저장, 기본 1900~2100), `pref_education/asset/income_min/max`(level 범위, 기본 전체), `pref_car_required`·`pref_home_required`(기본 false), `pref_height_min/max`(기본 100~250), `pref_drink_max`(기본 '거의 매일')는 "제한 없음"이 범위 전체 값이고, `pref_regions`·`pref_religions` 는 빈 배열이 상관없음이다. 슬라이더 양 끝값은 서버에 빈 값으로 보내고, 저장 때 그 컬럼을 INSERT 에서 빼서 DB 기본값이 들어간다. 거주지는 `region`(시·도, 선택·매칭용)과 `region_detail`(구·동, 입력·표시용)로 나눠 저장한다.
+- **가입 동의**: 항목·안내문은 `src/domain/consents.ts` 한 곳(개인정보 보호법 제15·17·22·23조 고지 항목). 필수 항목을 모두 체크해야 가입 버튼이 켜지고, 서버도 다시 확인한다. 동의 사실은 `member_consents`(항목, 안내문 버전 `CONSENT_VERSION`, 동의 시각)에 저장한다. 안내문을 고치면 버전을 올린다.
 - **로컬 전용 더미 채우기**: `SignupForm` 의 '테스트 데이터 채우기' 버튼은 `NODE_ENV !== production` 일 때만 나온다(`signup-dummy.ts`). 번호·비밀번호는 `src/domain/dev-dummy.ts` 의 고정값(01025466499 / 1234)이고, 서버 검증도 개발 환경에서만 이 조합의 비밀번호 규칙을 건너뛴다. 같은 번호로 다시 가입하면 중복 오류가 난다.
 - **계정 상태**: 가입 직후 `pending`(심사대기). 운영자가 `active` 로 바꾸는 화면은 아직 없다.
 - **Cache Components**: `next.config.ts` 에 `cacheComponents` 가 켜져 있다. 세션(`cookies()`)을 읽는 컴포넌트는 `<Suspense>` 안에 두고, 클라이언트 컴포넌트 렌더링 중에 `new Date()` 같은 값을 쓰지 않는다(빌드 에러).
@@ -108,6 +109,7 @@ src/
 docker compose up -d --build               # app 만 뜬다. http://localhost:3100  (DB 는 .env 의 원격 DB)
 docker compose exec app npm run db:migrate # public_online 스키마에 테이블 생성. DB 변경이므로 직접 실행
 docker compose logs -f app
+docker compose exec app npm run db:reset-members          # 회원 데이터·사진 전부 삭제(개발용). 스키마 이름을 입력해야 진행
 docker compose down                        # 업로드 사진 볼륨은 유지. down -v 는 로컬 업로드 사진을 지운다
 ```
 

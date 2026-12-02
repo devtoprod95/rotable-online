@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PhoneInput } from "@/components/PhoneInput";
-import { ErrorBanner, Field, inputClass, primaryButtonClass } from "@/components/form-ui";
+import { Field, inputClass, primaryButtonClass } from "@/components/form-ui";
+import { AlertModal } from "@/components/ui/Modal";
 
 export function LoginForm() {
   const router                = useRouter();
@@ -27,7 +28,7 @@ export function LoginForm() {
       const json = await res.json();
 
       if (!res.ok) {
-        setError(json.message ?? "로그인에 실패했습니다.");
+        setError(json.message ?? "로그인하지 못했어요. 다시 시도해 주세요.");
 
         return;
       }
@@ -35,7 +36,7 @@ export function LoginForm() {
       router.replace("/home");
       router.refresh();
     } catch {
-      setError("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setPending(false);
     }
@@ -43,7 +44,7 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="card-soft flex flex-col gap-4 rounded-3xl bg-white p-5 sm:p-6">
-      <ErrorBanner message={error} />
+      <AlertModal open={error !== null} title="로그인할 수 없어요" message={error ?? ""} onClose={() => setError(null)} />
       <Field label="휴대폰 번호">
         <PhoneInput autoComplete="username" />
       </Field>

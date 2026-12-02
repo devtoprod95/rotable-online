@@ -8,6 +8,7 @@ inclusion: always
 - 오프라인 `~/project/rotable`(Laravel)과 **별개 레포**. 코드·DB 는 공유하지 않는다.
 - Next.js 16 (App Router) + React 19 + Tailwind 4 + TypeScript. 백엔드는 Next 안에서 직접 만든다. **PWA 고려**, 모바일 우선.
 - 로테이션 좌석·턴·현장 체크인은 오프라인 개념이라 온라인에 그대로 쓰지 않을 가능성이 높다.
+- 서비스 톤: **진정성 · 설렘 · 안정감**. 가벼운 데이팅 앱이 아니라 운영진이 직접 소개하는 진지한 만남으로 보이게 한다(`docs/design/concept.md` 0장).
 - 결정됨: DB 는 rotable 과 같은 PostgreSQL 서버(Supabase)의 **`public_online` 스키마**(rotable 은 `public`)를 `pg` 로 직접 쓴다(ORM 없음, SQL 마이그레이션 `db/migrations`). 사진은 개발 `local` / 운영 `s3`. 개발은 Docker Compose, 배포는 Railway(`Dockerfile`, `railway.toml`). 소개는 초기에 운영자가 수동으로 한다.
 - **`public` 스키마(rotable)의 테이블을 읽거나 쓰지 않는다.** 마이그레이션·SQL 은 `public_online` 안에서만 실행한다.
 - 푸시/실시간 수단·자동 소개 알고리즘·매칭권 상세는 **미정**이다. 임의로 고르거나 의존성을 추가하지 말고 사용자에게 먼저 묻는다. `overview.md` 의 **[가정]** 표시 항목도 확인 전에는 구현하지 않는다.

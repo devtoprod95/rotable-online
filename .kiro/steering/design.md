@@ -7,3 +7,5 @@ inclusion: always
 - UI(화면·컴포넌트·스타일)를 만들거나 고칠 때 먼저 `docs/design/concept.md` 를 읽고 따른다.
 - 핵심: **온라인 소개팅 앱 느낌**(핑크 젤리 로고 `public/rotable-logo.png` 기준, 둥글고 따뜻하게), **모바일 우선 반응형**, 라이트 고정(`dark:` 금지), 색은 `brand-*` 토큰만.
 - 공용 스타일은 `form-ui.tsx`, `Brand.tsx`, `AuthShell.tsx` 에서만 정의한다.
+- 알림·확인은 브라우저 `alert()`/`confirm()` 대신 항상 `src/components/ui/Modal.tsx` 의 `AlertModal`/`ConfirmModal` 을 쓴다(rotable 과 같은 모달).
+- **모든 문구·UI 는 진정성 → 설렘 → 안정감 순서로 점검한다.** 온라인이라 가볍게 보이지 않게, 운영진이 직접 소개하는 진지한 만남이라는 인상을 준다. 상세 기준과 좋은/나쁜 예는 `docs/design/concept.md` 의 "0. 서비스 톤".

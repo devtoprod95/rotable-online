@@ -37,13 +37,63 @@ export const HOBBY_OPTIONS = [
 ] as const;
 
 /**
+ * 순서가 있는 선택지(학력·자산·연봉). DB 에는 level(숫자)만 저장하고 표시 이름은 여기서만 정한다.
+ * 선호 조건은 level 범위(min~max)로 저장해 BETWEEN 으로 판정한다. 범위 전체가 기본값(= 상관없음)이다.
+ * 선택지를 늘리면 DB CHECK·DEFAULT 도 함께 바꾸는 마이그레이션이 필요하다.
+ */
+export interface LevelOption {
+  level: number;
+  label: string;
+}
+
+export const EDUCATION_OPTIONS: LevelOption[] = [
+  { level: 1, label: "고등학교 졸업" },
+  { level: 2, label: "전문대 졸업" },
+  { level: 3, label: "대학교 졸업" },
+  { level: 4, label: "대학원 졸업" },
+];
+
+export const ASSET_OPTIONS: LevelOption[] = [
+  { level: 1, label: "5천만 원 미만" },
+  { level: 2, label: "5천만~1억 원" },
+  { level: 3, label: "1억~3억 원" },
+  { level: 4, label: "3억~5억 원" },
+  { level: 5, label: "5억 원 이상" },
+];
+
+export const INCOME_OPTIONS: LevelOption[] = [
+  { level: 1, label: "3천만 원 미만" },
+  { level: 2, label: "3천~5천만 원" },
+  { level: 3, label: "5천~7천만 원" },
+  { level: 4, label: "7천만~1억 원" },
+  { level: 5, label: "1억 원 이상" },
+];
+
+export const levelLabel = (options: LevelOption[], level: number): string =>
+  options.find((o) => o.level === level)?.label ?? "";
+
+/** 자차·자가: 본인은 있음/없음, 선호는 상관없음/있는 분만. */
+export const HAS_OPTIONS = [
+  { value: "yes", label: "있어요" },
+  { value: "no",  label: "없어요" },
+] as const;
+
+export const PREF_REQUIRED_OPTIONS = [
+  { value: "any",      label: "상관없어요" },
+  { value: "required", label: "있는 분만" },
+] as const;
+
+/**
  * 상대에게 바라는 조건 중 매칭 로직이 그대로 판정할 수 있는 항목들. (판정은 member_profiles 의 pref_* 컬럼)
- * - 나이: 상대의 만 나이(올해 - 출생연도)가 pref_age_min~pref_age_max 안인가. 제한 없음은 DB 기본값(19~99).
+ * - 나이: 화면에서는 나이(올해 - 출생연도)로 고르고, 저장은 출생연도 범위(pref_birth_year_min~max)로 한다.
+ *         상대의 birth_year 가 그 범위 안인가. 제한 없음은 DB 기본값(1900~2100). 변환은 서버 검증(validateSignup) 한 곳에서 한다.
  * - 키: 상대의 키가 pref_height_min~pref_height_max 안인가. 제한 없음은 DB 기본값(100~250).
  * - 지역: 상대의 시·도(region)가 pref_regions 안인가. 구·동(region_detail)은 매칭에 쓰지 않는다. 빈 배열은 상관없음.
  * - 흡연: pref_smoker 가 non_smoker 면 상대가 비흡연자인가.
  * - 음주: 상대의 음주 빈도가 pref_drink_max 이하인가. 상관없음은 DB 기본값('거의 매일').
  * - 종교: 상대의 종교가 pref_religions 안인가. 빈 배열은 상관없음.
+ * - 학력·자산·연봉: 상대의 level 이 pref_*_min~max 안인가. 제한 없음은 선택지 전체 범위(DB 기본값).
+ * - 자차·자가: pref_car_required / pref_home_required 가 true 면 상대가 있음(has_car / owns_home)인가.
  */
 
 export const PREF_SMOKER = {
