@@ -3,7 +3,6 @@ import { DUMMY_PASSWORD, DUMMY_PHONE } from "@/domain/dev-dummy";
 import {
   DRINK_FREQUENCY_OPTIONS,
   HOBBY_OPTIONS,
-  MBTI_OPTIONS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
 } from "@/domain/member-options";
@@ -13,17 +12,17 @@ import {
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 const int  = (min: number, max: number): number => min + Math.floor(Math.random() * (max - min + 1));
 
-const NAMES     = ["김하늘", "이서연", "박지후", "최도윤", "정수아", "한지민", "오세훈", "윤하린"];
-const JOBS      = ["개발자", "디자이너", "간호사", "마케터", "교사", "회계사", "공무원"];
-const ADDRESSES = [
-  { region: "서울", detail: "강남구" },
-  { region: "서울", detail: "마포구" },
-  { region: "서울", detail: "송파구" },
-  { region: "경기", detail: "수원시" },
-  { region: "경기", detail: "성남시 분당구" },
-  { region: "인천", detail: "연수구" },
-  { region: "부산", detail: "해운대구" },
-];
+/** 테스트 계정의 고정 기본 정보. 나머지 항목은 매번 무작위로 채운다. */
+const FIXED = {
+  name:         "김도한",
+  birthYear:    "1995",
+  gender:       "M",
+  height:       "181",
+  job:          "개발자",
+  region:       "서울",
+  regionDetail: "강동구",
+  mbti:         "ISFJ",
+} as const;
 
 export interface DummyValues {
   hobbies:       string[];
@@ -49,24 +48,22 @@ function checkRadio(form: HTMLFormElement, name: string, value: string) {
 
 /** 비제어 입력(휴대폰·비밀번호·이름 등)을 채우고, 상태로 관리하는 값은 돌려준다. */
 export function fillDummyFields(form: HTMLFormElement): DummyValues {
-  const address = pick(ADDRESSES);
-
   setField(form, "phone",           DUMMY_PHONE);
   setField(form, "password",        DUMMY_PASSWORD);
   setField(form, "passwordConfirm", DUMMY_PASSWORD);
-  setField(form, "name",            pick(NAMES));
-  setField(form, "birthYear",       String(int(1988, 2000)));
-  setField(form, "height",          String(int(155, 185)));
-  setField(form, "job",             pick(JOBS));
-  setField(form, "region",          address.region);
-  setField(form, "regionDetail",    address.detail);
-  setField(form, "mbti",            pick(MBTI_OPTIONS));
+  setField(form, "name",            FIXED.name);
+  setField(form, "birthYear",       FIXED.birthYear);
+  setField(form, "height",          FIXED.height);
+  setField(form, "job",             FIXED.job);
+  setField(form, "region",          FIXED.region);
+  setField(form, "regionDetail",    FIXED.regionDetail);
+  setField(form, "mbti",            FIXED.mbti);
   setField(form, "drinkFrequency",  pick(DRINK_FREQUENCY_OPTIONS));
   setField(form, "religion",        pick(RELIGION_OPTIONS));
   setField(form, "prefDrinkMax",    "");
   setField(form, "intro",           "테스트 계정입니다. 주말에는 카페나 산책을 좋아하고 사람들과 이야기 나누는 것을 즐겨요.");
   setField(form, "idealType",       "대화가 잘 통하고 서로 배려하는, 따뜻한 분을 만나고 싶어요.");
-  checkRadio(form, "gender",         pick(["M", "F"]));
+  checkRadio(form, "gender",         FIXED.gender);
   checkRadio(form, "isSmoker",       "no");
   checkRadio(form, "prefSmoker",     "any");
   checkRadio(form, "educationLevel", String(int(2, 4)));

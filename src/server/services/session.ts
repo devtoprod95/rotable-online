@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { SESSION_COOKIE } from "@/lib/session-cookie";
 import {
   deleteSession,
   findMemberBySessionHash,
@@ -9,8 +10,7 @@ import {
   type SessionMember,
 } from "@/server/repositories/member";
 
-export const SESSION_COOKIE = "session";
-const SESSION_DAYS          = 30;
+const SESSION_DAYS = 30;
 
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
 

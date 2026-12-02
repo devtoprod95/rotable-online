@@ -8,35 +8,48 @@ import { getCurrentMember } from "@/server/services/session";
 /**
  * 로그인 후 앱 화면의 공통 틀. rotable 앱(AppLayout)과 같은 구조다.
  * 가운데 480px 모바일 프레임, 위쪽 헤더(아래 모서리 둥글게), 아래쪽 탭(위 모서리 둥글게). 둘 다 sticky 로 화면에 붙어 다닌다.
- * 로그인하지 않았으면 로그인 화면으로 보낸다.
+ *
+ * 틀(헤더·탭·본문 자리)은 회원 정보 없이 바로 그린다. 회원 정보(쿠키·DB)가 필요한 부분만 각자 Suspense 로 감싼다.
+ * 이렇게 해야 페이지를 옮길 때 DB 조회를 기다리지 않고 화면이 바로 바뀐다(Next instant navigation).
+ * - 쿠키가 없으면 proxy.ts 가 화면을 그리기 전에 /login 으로 보낸다.
+ * - 쿠키가 있지만 세션이 만료·정지면 AuthGuard 가 /login 으로 보낸다.
+ * - 페이지 본문에서 회원 정보가 필요한 부분은 각 페이지 안에서 Suspense 로 감싼다(home, me).
  */
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<div className="min-h-screen flex-1 bg-zinc-200" />}>
-      <AppFrame>{children}</AppFrame>
-    </Suspense>
-  );
-}
-
-async function AppFrame({ children }: { children: ReactNode }) {
-  const member = await getCurrentMember();
-  if (member === null) {
-    redirect("/login");
-  }
-
-  return (
     <div className="min-h-screen flex-1 bg-zinc-200">
       <div className="relative mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-gray-50 shadow-xl">
-        {/* 헤더·하단 탭은 sticky 다. 화면 흐름 안에서 자기 높이만큼 자리를 차지하므로 본문과 겹치지 않는다. */}
         <header className="app-header-bar sticky top-0 z-30 flex items-center justify-between rounded-b-3xl border-b-2 border-brand-200 bg-white/95 px-4 shadow-[0_4px_16px_-6px_rgba(255,45,138,0.25)] backdrop-blur">
           <Brand size={36} compact href="/home" />
-          <HeaderActions name={member.name} gender={member.gender} facePhotoId={member.facePhotoId} />
+          <Suspense fallback={<div className="h-9 w-32 animate-pulse rounded-full bg-zinc-100" />}>
+            <HeaderMember />
+          </Suspense>
         </header>
         <main className="flex flex-1 flex-col gap-5 px-4 pt-5 pb-8">
           {children}
         </main>
         <AppNav />
+        <Suspense fallback={null}>
+          <AuthGuard />
+        </Suspense>
       </div>
     </div>
   );
+}
+
+async function HeaderMember() {
+  const member = await getCurrentMember();
+
+  return member === null ? null : (
+    <HeaderActions name={member.name} gender={member.gender} facePhotoId={member.facePhotoId} />
+  );
+}
+
+/** 세션이 만료됐거나 정지된 회원을 로그인 화면으로 보낸다. 화면에는 아무것도 그리지 않는다. */
+async function AuthGuard() {
+  if ((await getCurrentMember()) === null) {
+    redirect("/login");
+  }
+
+  return null;
 }
