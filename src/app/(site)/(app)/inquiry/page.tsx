@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BackLink } from "@/components/app/BackLink";
 
 export const metadata: Metadata = { title: "문의" };
 
@@ -33,6 +34,8 @@ export default function InquiryPage() {
         <h2 className="text-base font-bold text-zinc-900">1:1 문의</h2>
         <p className="mt-1 text-sm text-zinc-500">문의 접수 방법은 준비 중이에요. 곧 이곳에서 안내해 드릴게요.</p>
       </section>
+
+      <BackLink fallbackHref="/me" />
     </>
   );
 }

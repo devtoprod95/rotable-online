@@ -1,8 +1,9 @@
 import "server-only";
-import { MEMBER_STATUS, PHOTO_KIND, type Gender } from "@/domain/member-options";
+import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender } from "@/domain/member-options";
 import { INTRO_RESPONSE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type OrderStatus } from "@/domain/payment";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/server/prisma";
+import { computeQuota } from "@/server/repositories/payment";
 
 /**
  * 소개 저장소(Prisma). 테이블명(match_*)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다.
@@ -31,18 +32,23 @@ export interface IntroProfile {
   photoIds:       number[]; // 얼굴 사진 → 스타일 사진 순서
 }
 
+/** 새로 도착한 소개. 상대가 탈퇴했으면 profile 은 null(화면에 "탈퇴 회원"으로 보이고, 패스로만 정리할 수 있다). */
 export interface NewIntroduction {
   id:      number;
-  profile: IntroProfile;
+  profile: IntroProfile | null;
   isNew:   boolean; // 아직 매칭 탭에서 확인하지 않음(홈에 N 표시)
 }
 
-/** 나를 선택한 분. profile 은 매칭권을 구매해 결제가 확인된 뒤에만 채운다(그 전에는 나이대·지역만 알려 준다). */
+/**
+ * 나를 선택한 분. profile 은 매칭권을 구매해 결제가 확인된 뒤에만 채운다(그 전에는 나이대·지역만 알려 준다).
+ * 상대가 탈퇴했으면 withdrawn 이 true 이고 나이·지역·프로필은 없다(화면에 "탈퇴 회원"). 매칭권도 살 수 없다.
+ */
 export interface ChosenMe {
   id:          number;                // 상대가 나를 OK 한 소개 행(매칭권 주문의 introduction_id)
   isNew:       boolean;               // 아직 매칭 탭에서 확인하지 않음(홈에 N 표시)
-  birthYear:   number;
-  region:      string;
+  withdrawn:   boolean;
+  birthYear:   number;                // 탈퇴했으면 0
+  region:      string;                // 탈퇴했으면 빈 문자열
   mutual:      boolean;               // 나도 상대에게 OK 했는가(서로 OK)
   orderId:     number | null;         // 취소되지 않은 매칭권 주문
   orderStatus: OrderStatus | null;
@@ -94,7 +100,8 @@ export async function listNewIntroductions(memberId: number): Promise<NewIntrodu
   return rows.flatMap((row) => {
     const profile = toIntroProfile(row.target);
 
-    return profile ? [{ id: Number(row.id), profile, isNew: row.seenAt === null }] : [];
+    // 프로필이 없는 것은 탈퇴한 회원뿐이다(가입은 프로필과 함께 만들어진다).
+    return profile || row.target.status === MEMBER_STATUS.WITHDRAWN ? [{ id: Number(row.id), profile, isNew: row.seenAt === null }] : [];
   });
 }
 
@@ -119,8 +126,9 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
   const mutualIds = new Set(mine.map((m) => Number(m.targetId)));
 
   return rows.flatMap((row) => {
-    const profile = toIntroProfile(row.member);
-    if (profile === null) {
+    const profile   = toIntroProfile(row.member);
+    const withdrawn = row.member.status === MEMBER_STATUS.WITHDRAWN;
+    if (profile === null && !withdrawn) {
       return [];
     }
 
@@ -129,12 +137,13 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
     return [{
       id:          Number(row.id),
       isNew:       row.chosenSeenAt === null,
-      birthYear:   profile.birthYear,
-      region:      profile.region,
+      withdrawn,
+      birthYear:   profile?.birthYear ?? 0,
+      region:      profile?.region ?? "",
       mutual:      mutualIds.has(Number(row.memberId)),
       orderId:     order ? Number(order.id) : null,
       orderStatus: order ? (order.status as OrderStatus) : null,
-      profile:     order?.status === ORDER_STATUS.CONFIRMED ? profile : null,
+      profile:     order?.status === ORDER_STATUS.CONFIRMED ? profile : null, // 탈퇴했으면 null
     }];
   });
 }
@@ -149,10 +158,15 @@ export async function markMatchesSeen(memberId: number): Promise<void> {
   ]);
 }
 
-/** 새로 도착한 소개에 OK 또는 패스로 답한다. 아직 답하지 않은 내 소개일 때만 바뀐다. */
+/** 새로 도착한 소개에 OK 또는 패스로 답한다. 아직 답하지 않은 내 소개일 때만 바뀐다. 탈퇴한 회원에게는 OK 를 보낼 수 없다(패스로 정리만 한다). */
 export async function respondToIntroduction(id: number, memberId: number, response: IntroResponse): Promise<boolean> {
   const { count } = await prisma.matchIntroduction.updateMany({
-    where: { id, memberId, response: INTRO_RESPONSE.NONE },
+    where: {
+      id,
+      memberId,
+      response: INTRO_RESPONSE.NONE,
+      ...(response === INTRO_RESPONSE.OK ? { target: { status: { not: MEMBER_STATUS.WITHDRAWN } } } : {}),
+    },
     data:  { response, respondedAt: new Date() },
   });
 
@@ -211,7 +225,7 @@ export async function listIntroductionsForAdmin(memberId: number): Promise<Admin
   return rows.map((r) => ({
     id:        Number(r.id),
     targetId:  Number(r.targetId),
-    name:      r.target.profile?.name ?? "",
+    name:      r.target.profile?.name ?? WITHDRAWN_NAME, // 프로필이 없는 것은 탈퇴한 회원뿐이다
     birthYear: r.target.profile?.birthYear ?? 0,
     region:    r.target.profile?.region ?? "",
     response:  r.response as IntroResponse,
@@ -263,11 +277,7 @@ export async function createIntroduction(memberId: number, targetId: number): Pr
       return "duplicate" as const;
     }
 
-    const [sum, used] = await Promise.all([
-      tx.paymentOrder.aggregate({ where: { memberId, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED }, _sum: { profileCount: true } }),
-      tx.matchIntroduction.count({ where: { memberId } }),
-    ]);
-    if ((sum._sum.profileCount ?? 0) - used < 1) {
+    if ((await computeQuota(tx, memberId)).remaining < 1) {
       return "no_quota" as const;
     }
 

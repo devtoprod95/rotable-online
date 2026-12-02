@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert } from "@/components/admin/AdminModal";
-import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
+import { GENDER_OPTIONS, MEMBER_STATUS_LABEL, SELECTABLE_MEMBER_STATUSES } from "@/domain/member-options";
 import { adminFetch } from "@/lib/admin-fetch";
 
 const COUNTS         = [1, 5, 10, 20, 50];
 const STATUS_CHOICES = [
-  ...Object.values(MEMBER_STATUS).map((status) => ({ value: status as string, label: MEMBER_STATUS_LABEL[status] })),
+  ...SELECTABLE_MEMBER_STATUSES.map((status) => ({ value: status as string, label: MEMBER_STATUS_LABEL[status] })),
   { value: "mixed", label: "섞어서(무작위)" },
 ];
 const GENDER_CHOICES = [...GENDER_OPTIONS.map((g) => ({ value: g.value as string, label: g.label })), { value: "mixed", label: "섞어서(무작위)" }];

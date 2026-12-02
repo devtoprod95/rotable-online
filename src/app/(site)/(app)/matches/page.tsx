@@ -6,7 +6,7 @@ import { IntroProfileView } from "@/components/app/IntroProfileView";
 import { IntroductionCard } from "@/components/app/IntroductionCard";
 import { OrderButton } from "@/components/app/OrderButton";
 import { primaryButtonClass } from "@/components/form-ui";
-import { MEMBER_STATUS } from "@/domain/member-options";
+import { MEMBER_STATUS, WITHDRAWN_NAME } from "@/domain/member-options";
 import { ageBand, ORDER_KIND, ORDER_STATUS, ORDER_STATUS_LABEL } from "@/domain/payment";
 import { listChosenMe, listNewIntroductions } from "@/server/repositories/introduction";
 import { getQuota } from "@/server/repositories/payment";
@@ -58,6 +58,10 @@ async function MatchesBody() {
   }
 
   const pick = await getPrefPickState(member.id);
+  if (pick !== null && !pick.paid) {
+    return <Notice title="이용권 결제가 먼저 필요해요" body="이용권을 결제하고 운영진이 확인하면 선호 조건을 고르고 소개를 받을 수 있어요." href="/tickets" action="이용권 보러 가기" />;
+  }
+
   if (pick !== null && !pick.done) {
     return (
       <Notice
@@ -115,7 +119,18 @@ async function MatchesBody() {
           <div className="mt-4 flex flex-col gap-4">
             {chosen.map((item) => (
               <div key={item.id} className="rounded-2xl border border-brand-100 p-4">
-                {item.profile ? (
+                {item.withdrawn ? (
+                  <div className="flex flex-col gap-1 text-sm">
+                    <p className="font-bold text-zinc-500">
+                      {item.isNew ? <NewMark /> : null} {WITHDRAWN_NAME}
+                      {item.mutual ? <span className="ml-1 text-zinc-400">(서로 OK)</span> : null}
+                    </p>
+                    <p className="text-zinc-500">
+                      나를 선택했던 분이 탈퇴했어요.
+                      {item.orderStatus === ORDER_STATUS.CONFIRMED || item.orderStatus === ORDER_STATUS.REPORTED ? " 매칭권 결제는 운영진이 확인해 안내해 드릴게요. 문의하기로 알려 주셔도 돼요." : ""}
+                    </p>
+                  </div>
+                ) : item.profile ? (
                   <div className="flex flex-col gap-3">
                     <IntroProfileView profile={item.profile} year={year} />
                     <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">운영진이 카카오톡 방을 열어 두 분을 연결해 드려요.</p>

@@ -2,9 +2,8 @@
 
 /** 주문 종류 (payment_orders.kind) */
 export const ORDER_KIND = {
-  PLAN:  "plan",  // 이용권
+  PLAN:  "plan",  // 이용권(선호 조건 추가 개수 포함)
   MATCH: "match", // 매칭권
-  PICK:  "pick",  // 선호 조건 추가
 } as const;
 
 export type OrderKind = (typeof ORDER_KIND)[keyof typeof ORDER_KIND];
@@ -12,13 +11,12 @@ export type OrderKind = (typeof ORDER_KIND)[keyof typeof ORDER_KIND];
 export const ORDER_KIND_LABEL: Record<OrderKind, string> = {
   [ORDER_KIND.PLAN]:  "이용권",
   [ORDER_KIND.MATCH]: "매칭권",
-  [ORDER_KIND.PICK]:  "선호 조건 추가",
 };
 
 /** 주문 상태 (payment_orders.status) */
 export const ORDER_STATUS = {
-  WAITING:   "waiting",   // 입금 대기
-  REPORTED:  "reported",  // 회원이 입금 완료를 누름(운영진 확인 대기)
+  WAITING:   "waiting",   // 결제 대기(아직 입금 완료를 누르지 않음)
+  REPORTED:  "reported",  // 결제 확인 중(회원이 입금 완료를 누름, 운영진 확인 대기)
   CONFIRMED: "confirmed", // 운영진이 입금 확인
   CANCELLED: "cancelled", // 취소
 } as const;
@@ -26,8 +24,8 @@ export const ORDER_STATUS = {
 export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
-  [ORDER_STATUS.WAITING]:   "입금 대기",
-  [ORDER_STATUS.REPORTED]:  "입금 확인 중",
+  [ORDER_STATUS.WAITING]:   "결제 대기",
+  [ORDER_STATUS.REPORTED]:  "결제 확인 중",
   [ORDER_STATUS.CONFIRMED]: "결제 완료",
   [ORDER_STATUS.CANCELLED]: "취소",
 };
@@ -41,6 +39,12 @@ export const INTRO_RESPONSE = {
 
 export type IntroResponse = (typeof INTRO_RESPONSE)[keyof typeof INTRO_RESPONSE];
 
+/** 운영진의 소개 수 조정 한도(match_quota_adjustments). */
+export const QUOTA_ADJUST = {
+  MAX:        50,
+  REASON_MAX: 200,
+} as const;
+
 export const PAYMENT_LIMITS = {
   PRICE_MAX:        10_000_000,
   BANK_NAME_MAX:    30,
@@ -51,6 +55,13 @@ export const PAYMENT_LIMITS = {
 /** 금액 표시. 예) 29,000원. 0 은 아직 정하지 않은 가격이다. */
 export const formatPrice = (price: number): string => (price > 0 ? `${price.toLocaleString("ko-KR")}원` : "가격 준비 중");
 
+/**
+ * 주문 금액 표시. 0원 이용권 주문은 오픈 기념 이벤트로 지급한 것이라 "무료 (오픈 기념 이벤트)"로 보여 준다.
+ * (회원이 직접 하는 이용권 주문은 0원이면 받지 않으므로, 0원 이용권 주문은 이벤트 지급뿐이다.)
+ */
+export const orderPriceLabel = (order: { kind: OrderKind; amount: number }): string =>
+  order.kind === ORDER_KIND.PLAN && order.amount === 0 ? "무료 (오픈 기념 이벤트)" : formatPrice(order.amount);
+
 /** 출생연도를 "30대 초반"처럼 대략적인 나이대로 바꾼다. 나를 선택한 분을 매칭권 구매 전에 알려 줄 때 쓴다. */
 export function ageBand(birthYear: number, year: number): string {
   const age  = year - birthYear;
@@ -58,4 +69,17 @@ export function ageBand(birthYear: number, year: number): string {
   const unit = age % 10;
 
   return `${tens}대 ${unit <= 3 ? "초반" : unit <= 6 ? "중반" : "후반"}`;
+}
+
+/**
+ * 이용권을 지금 살 수 없는 이유. 살 수 있으면 null. 주문 API 와 이용권 화면이 같은 판정을 쓴다.
+ * - 남은 소개 수가 있으면: 다 받은 뒤에 살 수 있다.
+ * - 결제 확인 중인 이용권 주문이 있으면: 확인이 끝날 때까지 기다린다. (결제 대기 주문은 새 주문으로 대체되므로 막지 않는다)
+ */
+export function planPurchaseBlock(remaining: number, openPlanStatus: OrderStatus | null): string | null {
+  if (remaining > 0) {
+    return `남은 소개 ${remaining}명을 모두 받은 뒤에 이용권을 다시 구매할 수 있어요.`;
+  }
+
+  return openPlanStatus === ORDER_STATUS.REPORTED ? "운영진이 결제를 확인하고 있어요. 확인이 끝난 뒤에 다시 구매할 수 있어요." : null;
 }

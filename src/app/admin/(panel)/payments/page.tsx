@@ -5,7 +5,7 @@ import { PaymentOrderActions } from "@/components/admin/PaymentOrderActions";
 import { PaymentSettingsForm } from "@/components/admin/PaymentSettingsForm";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { formatPrice, ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderStatus } from "@/domain/payment";
+import { ORDER_KIND, orderPriceLabel, ORDER_KIND_LABEL, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderStatus } from "@/domain/payment";
 import { PAGE_SIZE, buildQuery, parsePage, pick } from "@/lib/pagination";
 import { getPaymentSettings, listOrdersForAdmin, listPlans } from "@/server/repositories/payment";
 import { requireAdminPage } from "@/server/services/admin-session";
@@ -81,10 +81,8 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
               <tbody>
                 {result.items.map((o) => {
                   const product = o.kind === ORDER_KIND.PLAN
-                    ? `이용권 ${o.planName} (소개 ${o.profileCount}명)`
-                    : o.kind === ORDER_KIND.PICK
-                      ? `선호 조건 ${o.pickCount}개 추가`
-                      : `매칭권 (상대: ${o.counterpart ?? "-"})`;
+                    ? `이용권 ${o.planName} (소개 ${o.profileCount}명${o.pickCount > 0 ? `, 선호 조건 ${o.pickCount}개 추가` : ""})`
+                    : `매칭권 (상대: ${o.counterpart ?? "-"})`;
 
                   return (
                     <tr key={o.id}>
@@ -97,12 +95,15 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
                         <span className="badge bg-purple-lt me-1">{ORDER_KIND_LABEL[o.kind]}</span>
                         {product}
                       </td>
-                      <td>{formatPrice(o.amount)}</td>
-                      <td><span className={`badge ${BADGE[o.status]}`}>{ORDER_STATUS_LABEL[o.status]}</span></td>
+                      <td>{orderPriceLabel(o)}</td>
+                      <td>
+                        <span className={`badge ${BADGE[o.status]}`}>{ORDER_STATUS_LABEL[o.status]}</span>
+                        {o.cancelledAt ? <div className="text-secondary small">{o.cancelledAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</div> : null}
+                      </td>
                       <td className="text-secondary">{o.createdAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
                       <td>
                         {o.status === ORDER_STATUS.WAITING || o.status === ORDER_STATUS.REPORTED ? (
-                          <PaymentOrderActions orderId={o.id} summary={`${o.memberName}님 · ${product} · ${formatPrice(o.amount)}`} />
+                          <PaymentOrderActions orderId={o.id} summary={`${o.memberName}님 · ${product} · ${orderPriceLabel(o)}`} />
                         ) : null}
                       </td>
                     </tr>

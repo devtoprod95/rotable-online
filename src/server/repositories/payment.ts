@@ -1,4 +1,5 @@
 import "server-only";
+import { MEMBER_STATUS, WITHDRAWN_NAME } from "@/domain/member-options";
 import { ORDER_KIND, ORDER_STATUS, INTRO_RESPONSE, type OrderKind, type OrderStatus } from "@/domain/payment";
 import type { Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
@@ -6,7 +7,7 @@ import { prisma } from "@/server/prisma";
 
 /**
  * 이용권·결제 저장소(Prisma). 테이블명(ticket_*, payment_*)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다.
- * 회원이 받을 수 있는 소개 수(잔여)는 저장하지 않고 getQuota 가 계산한다: 입금 확인된 이용권 주문의 소개 수 합계 - 소개받은 건수.
+ * 회원이 받을 수 있는 소개 수(잔여)는 저장하지 않고 computeQuota 가 계산한다: 결제 완료된 이용권의 소개 수 합계 + 운영진 조정 - 소개받은 건수.
  */
 
 export interface PlanRow {
@@ -21,7 +22,8 @@ export interface PaymentSettings {
   bankName:         string;
   bankAccount:      string;
   bankHolder:       string;
-  prefPickPrice:    number; // 선호 조건 1개 추가 가격(원)
+  prefPickPrice:    number;  // 선호 조건 1개 추가 가격(원)
+  openEventEnabled: boolean; // 오픈 기념 이벤트: 승인할 때 첫 이용권(Basic)을 무료로 자동 지급
 }
 
 export interface OrderRow {
@@ -33,13 +35,14 @@ export interface OrderRow {
   status:         OrderStatus;
   amount:         number;
   profileCount:   number;
-  pickCount:      number;        // 선호 조건 추가 주문의 추가 개수
+  pickCount:      number;        // 이용권과 함께 산 선호 조건 추가 개수
   planName:       string | null; // 이용권 주문의 이용권 이름
   counterpart:    string | null; // 매칭권 주문의 상대 이름(운영진이 카톡방을 열 때 필요)
   introductionId: number | null;
   createdAt:      Date;
   reportedAt:     Date | null;
   confirmedAt:    Date | null;
+  cancelledAt:    Date | null;
 }
 
 const ORDER_INCLUDE = {
@@ -54,7 +57,7 @@ function toOrderRow(row: OrderWithRelations): OrderRow {
   return {
     id:             Number(row.id),
     memberId:       Number(row.memberId),
-    memberName:     row.member.profile?.name ?? "",
+    memberName:     row.member.profile?.name ?? WITHDRAWN_NAME, // 프로필이 없는 것은 탈퇴한 회원뿐이다
     memberPhone:    row.member.phone,
     kind:           row.kind as OrderKind,
     status:         row.status as OrderStatus,
@@ -62,11 +65,12 @@ function toOrderRow(row: OrderWithRelations): OrderRow {
     profileCount:   row.profileCount,
     pickCount:      row.pickCount,
     planName:       row.plan?.name ?? null,
-    counterpart:    row.introduction?.member.profile?.name ?? null,
+    counterpart:    row.introduction ? (row.introduction.member.profile?.name ?? WITHDRAWN_NAME) : null,
     introductionId: row.introductionId === null ? null : Number(row.introductionId),
     createdAt:      row.createdAt,
     reportedAt:     row.reportedAt,
     confirmedAt:    row.confirmedAt,
+    cancelledAt:    row.cancelledAt,
   };
 }
 
@@ -86,7 +90,7 @@ export async function findPlan(id: number): Promise<PlanRow | null> {
 export async function getPaymentSettings(): Promise<PaymentSettings> {
   const row = await prisma.paymentSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
 
-  return { matchTicketPrice: row.matchTicketPrice, bankName: row.bankName, bankAccount: row.bankAccount, bankHolder: row.bankHolder, prefPickPrice: row.prefPickPrice };
+  return { matchTicketPrice: row.matchTicketPrice, bankName: row.bankName, bankAccount: row.bankAccount, bankHolder: row.bankHolder, prefPickPrice: row.prefPickPrice, openEventEnabled: row.openEventEnabled };
 }
 
 /** 결제 설정과 이용권 가격을 한 번에 저장한다. */
@@ -98,62 +102,130 @@ export async function updatePaymentSettings(settings: PaymentSettings, planPrice
 }
 
 export interface Quota {
-  granted:   number; // 입금 확인된 이용권으로 받을 수 있는 소개 수 합계
+  granted:   number; // 받을 수 있는 소개 수 = 결제 완료된 이용권의 소개 수 합 + 운영진 조정 합
+  adjusted:  number; // 그중 운영진이 직접 조정한 수(합계)
   used:      number; // 지금까지 소개받은 수
   remaining: number;
 }
 
-export async function getQuota(memberId: number): Promise<Quota> {
-  const [sum, used] = await Promise.all([
-    prisma.paymentOrder.aggregate({
-      where: { memberId, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED },
-      _sum:  { profileCount: true },
-    }),
-    prisma.matchIntroduction.count({ where: { memberId } }),
-  ]);
-  const granted = sum._sum.profileCount ?? 0;
+type Db = Pick<typeof prisma, "paymentOrder" | "matchIntroduction" | "matchQuotaAdjustment">;
 
-  return { granted, used, remaining: Math.max(0, granted - used) };
+/**
+ * 소개 수 계산. 판정 규칙은 여기 한 곳이다(회원 화면·관리자 화면·소개 만들기 트랜잭션이 같이 쓴다). db 에 트랜잭션을 넘길 수 있다.
+ * 받을 수 있는 수 = 결제 완료된 이용권 주문의 profile_count 합 + match_quota_adjustments 의 amount 합, 남은 수 = 받을 수 있는 수 - 소개받은 건수.
+ */
+export async function computeQuota(db: Db, memberId: number): Promise<Quota> {
+  const [plans, adjustments, used] = await Promise.all([
+    db.paymentOrder.aggregate({ where: { memberId, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED }, _sum: { profileCount: true } }),
+    db.matchQuotaAdjustment.aggregate({ where: { memberId }, _sum: { amount: true } }),
+    db.matchIntroduction.count({ where: { memberId } }),
+  ]);
+  const adjusted = adjustments._sum.amount ?? 0;
+  const granted  = (plans._sum.profileCount ?? 0) + adjusted;
+
+  return { granted, adjusted, used, remaining: Math.max(0, granted - used) };
 }
 
-/** 지금 이용권 등급: 입금 확인된 가장 최근 이용권 주문의 이용권 이름. 없으면 null. */
-export async function getCurrentPlanName(memberId: number): Promise<string | null> {
+export const getQuota = (memberId: number): Promise<Quota> => computeQuota(prisma, memberId);
+
+export interface QuotaAdjustmentRow {
+  id:        number;
+  amount:    number;
+  reason:    string;
+  adminName: string;
+  createdAt: Date;
+}
+
+export async function listQuotaAdjustments(memberId: number): Promise<QuotaAdjustmentRow[]> {
+  const rows = await prisma.matchQuotaAdjustment.findMany({
+    where:   { memberId },
+    include: { admin: { select: { name: true } } },
+    orderBy: { id: "desc" },
+    take:    20,
+  });
+
+  return rows.map((r) => ({ id: Number(r.id), amount: r.amount, reason: r.reason, adminName: r.admin?.name ?? "-", createdAt: r.createdAt }));
+}
+
+/** 운영진이 소개 수를 조정한다. 줄일 때는 남은 소개 수보다 많이 줄일 수 없다("too_low"). 확인과 기록을 한 트랜잭션에서 한다. */
+export async function adjustQuota(memberId: number, amount: number, reason: string, adminId: number | null): Promise<"ok" | "too_low"> {
+  return prisma.$transaction(async (tx) => {
+    const quota = await computeQuota(tx, memberId);
+    if (amount < 0 && quota.remaining + amount < 0) {
+      return "too_low" as const;
+    }
+
+    await tx.matchQuotaAdjustment.create({ data: { memberId, amount, reason, adminId } });
+
+    return "ok" as const;
+  });
+}
+
+export interface CurrentPlan {
+  name:      string;
+  pickCount: number; // 이 이용권과 함께 산 선호 조건 추가 개수
+}
+
+/** 지금 이용권: 입금 확인된 가장 최근 이용권 주문. 없으면 null. 선호 조건을 고를 수 있는 개수도 이 주문으로 정한다. */
+export async function getCurrentPlan(memberId: number): Promise<CurrentPlan | null> {
   const row = await prisma.paymentOrder.findFirst({
     where:   { memberId, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED },
-    orderBy: { confirmedAt: "desc" },
-    select:  { plan: { select: { name: true } } },
+    orderBy: [{ confirmedAt: "desc" }, { id: "desc" }],
+    select:  { pickCount: true, plan: { select: { name: true } } },
   });
 
-  return row?.plan?.name ?? null;
+  return row ? { name: row.plan?.name ?? "", pickCount: row.pickCount } : null;
 }
 
-export interface PickPurchase {
-  confirmed: number; // 입금 확인된 추가 개수 합계(고를 수 있는 개수에 더해진다)
-  open:      number; // 아직 확인 전(입금 대기·입금 확인 중)인 추가 개수 합계
-}
-
-/** 선호 조건 추가 구매 현황. 고를 수 있는 개수 = 기본 개수 + confirmed (최대 개수 이하). */
-export async function getPickPurchase(memberId: number): Promise<PickPurchase> {
-  const sum = (statuses: OrderStatus[]) => prisma.paymentOrder.aggregate({
-    where: { memberId, kind: ORDER_KIND.PICK, status: { in: statuses } },
-    _sum:  { pickCount: true },
+/** 아직 끝나지 않은(결제 대기·결제 확인 중) 가장 최근 이용권 주문. 없으면 null. 홈의 결제 상태 표시에 쓴다. */
+export async function findOpenPlanOrder(memberId: number): Promise<{ id: number; status: OrderStatus } | null> {
+  const row = await prisma.paymentOrder.findFirst({
+    where:   { memberId, kind: ORDER_KIND.PLAN, status: { in: [ORDER_STATUS.WAITING, ORDER_STATUS.REPORTED] } },
+    orderBy: { id: "desc" },
+    select:  { id: true, status: true },
   });
-  const [confirmed, open] = await Promise.all([sum([ORDER_STATUS.CONFIRMED]), sum([ORDER_STATUS.WAITING, ORDER_STATUS.REPORTED])]);
 
-  return { confirmed: confirmed._sum.pickCount ?? 0, open: open._sum.pickCount ?? 0 };
+  return row ? { id: Number(row.id), status: row.status as OrderStatus } : null;
 }
 
-/** 선호 조건 추가 주문을 만든다. 금액은 이 시점의 개당 가격 × 개수. */
-export async function createPickOrder(memberId: number, count: number, amount: number): Promise<number> {
-  const row = await prisma.paymentOrder.create({ data: { memberId, kind: ORDER_KIND.PICK, pickCount: count, amount }, select: { id: true } });
+/** 결제 대기(아직 입금 완료를 누르지 않은) 이용권 주문을 모두 취소한다. 새 이용권을 주문할 때 예전 주문을 정리한다. 취소한 수를 돌려준다. */
+export async function cancelWaitingPlanOrders(memberId: number): Promise<number> {
+  const { count } = await prisma.paymentOrder.updateMany({
+    where: { memberId, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.WAITING },
+    data:  { status: ORDER_STATUS.CANCELLED, cancelledAt: new Date() },
+  });
 
-  return Number(row.id);
+  return count;
 }
 
-/** 이용권 주문을 만든다. 금액·소개 수는 이 시점 값을 남긴다. */
-export async function createPlanOrder(memberId: number, plan: PlanRow): Promise<number> {
+/**
+ * 오픈 기념 이벤트 지급: 이용권 주문이 한 번도 없는 회원에게 첫 번째 이용권(정렬 순서가 가장 앞, Basic)을 0원·결제 완료 주문으로 넣는다.
+ * 이미 이용권 주문이 있거나(최초 1회) 이용권이 없으면 아무것도 하지 않고 false. 같은 회원에게 두 번 지급되지 않도록 한 트랜잭션에서 확인한다.
+ */
+export async function grantOpenEventPlan(memberId: number): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    if ((await tx.paymentOrder.count({ where: { memberId, kind: ORDER_KIND.PLAN } })) > 0) {
+      return false;
+    }
+
+    const plan = await tx.ticketPlan.findFirst({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
+    if (plan === null) {
+      return false;
+    }
+
+    const now = new Date();
+    await tx.paymentOrder.create({
+      data: { memberId, kind: ORDER_KIND.PLAN, planId: plan.id, profileCount: plan.profileCount, amount: 0, status: ORDER_STATUS.CONFIRMED, confirmedAt: now },
+    });
+
+    return true;
+  });
+}
+
+/** 이용권 주문을 만든다(선호 조건 추가 개수 포함). 금액·소개 수·추가 개수는 이 시점 값을 남긴다. */
+export async function createPlanOrder(memberId: number, plan: PlanRow, pickCount: number, amount: number): Promise<number> {
   const row = await prisma.paymentOrder.create({
-    data:   { memberId, kind: ORDER_KIND.PLAN, planId: plan.id, profileCount: plan.profileCount, amount: plan.price },
+    data:   { memberId, kind: ORDER_KIND.PLAN, planId: plan.id, profileCount: plan.profileCount, pickCount, amount },
     select: { id: true },
   });
 
@@ -165,7 +237,11 @@ export async function createPlanOrder(memberId: number, plan: PlanRow): Promise<
  * 이미 취소되지 않은 주문이 있으면 그 주문 id 를 돌려준다. 내가 살 수 없는 소개면 "invalid".
  */
 export async function createMatchOrder(memberId: number, introductionId: number, amount: number): Promise<number | "invalid"> {
-  const intro = await prisma.matchIntroduction.findFirst({ where: { id: introductionId, targetId: memberId, response: INTRO_RESPONSE.OK }, select: { id: true } });
+  // 탈퇴한 회원과는 이어질 수 없으므로 매칭권을 팔지 않는다.
+  const intro = await prisma.matchIntroduction.findFirst({
+    where:  { id: introductionId, targetId: memberId, response: INTRO_RESPONSE.OK, member: { status: { not: MEMBER_STATUS.WITHDRAWN } } },
+    select: { id: true },
+  });
   if (intro === null) {
     return "invalid";
   }
@@ -209,7 +285,7 @@ export async function reportOrder(orderId: number, memberId: number): Promise<bo
 export async function cancelOrderForMember(orderId: number, memberId: number): Promise<boolean> {
   const { count } = await prisma.paymentOrder.updateMany({
     where: { id: orderId, memberId, status: ORDER_STATUS.WAITING },
-    data:  { status: ORDER_STATUS.CANCELLED },
+    data:  { status: ORDER_STATUS.CANCELLED, cancelledAt: new Date() },
   });
 
   return count > 0;
@@ -249,7 +325,7 @@ export async function confirmOrder(orderId: number): Promise<OrderRow | null> {
 export async function cancelOrder(orderId: number): Promise<boolean> {
   const { count } = await prisma.paymentOrder.updateMany({
     where: { id: orderId, status: { in: [ORDER_STATUS.WAITING, ORDER_STATUS.REPORTED] } },
-    data:  { status: ORDER_STATUS.CANCELLED },
+    data:  { status: ORDER_STATUS.CANCELLED, cancelledAt: new Date() },
   });
 
   return count > 0;

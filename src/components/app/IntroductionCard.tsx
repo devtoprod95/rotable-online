@@ -5,11 +5,15 @@ import { useState } from "react";
 import { IntroProfileView } from "@/components/app/IntroProfileView";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
 import { AlertModal, ConfirmModal } from "@/components/ui/Modal";
+import { WITHDRAWN_NAME } from "@/domain/member-options";
 import { INTRO_RESPONSE, type IntroResponse } from "@/domain/payment";
 import type { IntroProfile } from "@/server/repositories/introduction";
 
-/** 새로 도착한 소개 카드. 프로필을 보고 OK 또는 패스로 답한다. 답은 한 번만 할 수 있어 확인을 한 번 더 받는다. */
-export function IntroductionCard({ id, profile, year }: { id: number; profile: IntroProfile; year: number }) {
+/**
+ * 새로 도착한 소개 카드. 프로필을 보고 OK 또는 패스로 답한다. 답은 한 번만 할 수 있어 확인을 한 번 더 받는다.
+ * 상대가 탈퇴했으면(profile 이 null) "탈퇴 회원"으로 보여 주고, 목록에서 지우기(패스)만 할 수 있다.
+ */
+export function IntroductionCard({ id, profile, year }: { id: number; profile: IntroProfile | null; year: number }) {
   const router                = useRouter();
   const [choice, setChoice]   = useState<IntroResponse | null>(null);
   const [busy, setBusy]       = useState(false);
@@ -33,6 +37,7 @@ export function IntroductionCard({ id, profile, year }: { id: number; profile: I
   }
 
   const isOk = choice === INTRO_RESPONSE.OK;
+  const name = profile?.name ?? WITHDRAWN_NAME;
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,7 +54,7 @@ export function IntroductionCard({ id, profile, year }: { id: number; profile: I
       <ConfirmModal
         open={choice !== null}
         icon={isOk ? "💗" : "🙅"}
-        title={isOk ? `${profile.name}님께 OK 를 보낼까요?` : `${profile.name}님을 패스할까요?`}
+        title={profile === null ? "이 소개를 목록에서 지울까요?" : isOk ? `${name}님께 OK 를 보낼까요?` : `${name}님을 패스할까요?`}
         message={isOk ? "OK 를 보내면 상대에게 '나를 선택한 분이 있어요'라고 알려져요. 답은 바꿀 수 없어요." : "패스하면 이 소개는 다시 볼 수 없어요."}
         confirmText={busy ? "처리 중…" : isOk ? "OK 보내기" : "패스하기"}
         busy={busy}
@@ -57,12 +62,24 @@ export function IntroductionCard({ id, profile, year }: { id: number; profile: I
         onClose={() => setChoice(null)}
       />
 
-      <IntroProfileView profile={profile} year={year} />
+      {profile === null ? (
+        <>
+          <div className="rounded-2xl bg-zinc-50 px-4 py-6 text-center text-sm leading-relaxed text-zinc-500">
+            <p className="font-bold text-zinc-700">{WITHDRAWN_NAME}</p>
+            <p className="mt-1">소개해 드린 분이 탈퇴했어요. 이 소개는 더 진행할 수 없어요. 소개 수는 운영진이 확인해 돌려드려요.</p>
+          </div>
+          <button type="button" onClick={() => setChoice(INTRO_RESPONSE.PASS)} className={secondaryButtonClass}>목록에서 지우기</button>
+        </>
+      ) : (
+        <>
+          <IntroProfileView profile={profile} year={year} />
 
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => setChoice(INTRO_RESPONSE.PASS)} className={secondaryButtonClass}>패스</button>
-        <button type="button" onClick={() => setChoice(INTRO_RESPONSE.OK)} className={primaryButtonClass}>OK</button>
-      </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setChoice(INTRO_RESPONSE.PASS)} className={secondaryButtonClass}>패스</button>
+            <button type="button" onClick={() => setChoice(INTRO_RESPONSE.OK)} className={primaryButtonClass}>OK</button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

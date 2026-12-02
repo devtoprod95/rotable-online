@@ -7,7 +7,7 @@ import { DummyMembersCard } from "@/components/admin/DummyMembersCard";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { SearchForm } from "@/components/admin/SearchForm";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, REGION_OPTIONS, type Gender, type MemberStatus } from "@/domain/member-options";
+import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, REGION_OPTIONS, SELECTABLE_MEMBER_STATUSES, type Gender, type MemberStatus } from "@/domain/member-options";
 import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
 import { listMembersForAdmin } from "@/server/repositories/member";
 import { requireAdminPage } from "@/server/services/admin-session";
@@ -22,7 +22,7 @@ const SEARCH_TYPES = [
 /** 상태 필터. 첫 항목(전체)이 기본값이다. */
 const STATUS_FILTER: { value: string; label: string }[] = [
   { value: "all", label: "전체" },
-  ...Object.values(MEMBER_STATUS).map((status) => ({ value: status, label: MEMBER_STATUS_LABEL[status] })),
+  ...SELECTABLE_MEMBER_STATUSES.map((status) => ({ value: status, label: MEMBER_STATUS_LABEL[status] })),
 ];
 
 const GENDER_FILTER = [{ value: "all", label: "전체" }, ...GENDER_OPTIONS.map((g) => ({ value: g.value, label: g.label }))];

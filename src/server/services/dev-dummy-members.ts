@@ -7,7 +7,7 @@ import {
   HOBBY_OPTIONS,
   INCOME_OPTIONS,
   MBTI_OPTIONS,
-  MEMBER_STATUS,
+  SELECTABLE_MEMBER_STATUSES,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
   type Gender,
@@ -89,7 +89,7 @@ export async function createDummyMembers(count: number, statusChoice: DummyStatu
   let created        = 0;
 
   for (let i = 0; i < count; i++) {
-    const status = statusChoice === "mixed" ? pick(Object.values(MEMBER_STATUS)) : statusChoice;
+    const status = statusChoice === "mixed" ? pick(SELECTABLE_MEMBER_STATUSES) : statusChoice;
     const gender = genderChoice === "mixed" ? pick([GENDER.MALE, GENDER.FEMALE]) : genderChoice;
 
     // 임의 번호가 이미 있으면 다른 번호로 몇 번 더 시도한다.

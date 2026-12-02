@@ -2,10 +2,11 @@ import { MEMBER_STATUS } from "@/domain/member-options";
 import { ORDER_KIND } from "@/domain/payment";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardMember } from "@/lib/member-api";
-import { placeMatchOrder, placePickOrder, placePlanOrder } from "@/server/services/payment";
+import { placeMatchOrder, placePlanOrder } from "@/server/services/payment";
 
 /**
- * 주문 만들기(승인된 회원). body: { kind: "plan", planId } | { kind: "match", introductionId } | { kind: "pick", count }
+ * 주문 만들기(승인된 회원). body: { kind: "plan", planId, extraPicks } | { kind: "match", introductionId }
+ * extraPicks: 이용권과 함께 사는 선호 조건 추가 개수(0 이상, 없으면 0).
  * 만들어진 주문(입금 대기)의 id 를 돌려주고, 화면은 /tickets/[orderId] 의 입금 안내로 보낸다.
  */
 export async function POST(request: Request) {
@@ -19,16 +20,14 @@ export async function POST(request: Request) {
   try {
     let result;
     if (body?.kind === ORDER_KIND.PLAN && Number.isInteger(body.planId)) {
-      result = await placePlanOrder(member.id, body.planId);
+      result = await placePlanOrder(member.id, body.planId, body.extraPicks ?? 0);
     } else if (body?.kind === ORDER_KIND.MATCH && Number.isInteger(body.introductionId)) {
       result = await placeMatchOrder(member.id, body.introductionId);
-    } else if (body?.kind === ORDER_KIND.PICK && Number.isInteger(body.count)) {
-      result = await placePickOrder(member.id, body.count);
     } else {
       return apiFail("잘못된 요청입니다.");
     }
 
-    return result.ok ? apiSuccess({ orderId: result.orderId }, "주문을 만들었어요.") : apiFail(result.message, result.status);
+    return result.ok ? apiSuccess({ orderId: result.orderId, replaced: result.replaced ?? 0 }, "주문을 만들었어요.") : apiFail(result.message, result.status);
   } catch (error) {
     console.error("주문 만들기 실패", error);
 

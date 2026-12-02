@@ -114,6 +114,7 @@ export const MEMBER_STATUS = {
   ACTIVE:    "active",    // 소개 대상
   REJECTED:  "rejected",  // 승인 거절(사유 reject_reason 을 회원도 본다)
   SUSPENDED: "suspended", // 정지
+  WITHDRAWN: "withdrawn", // 탈퇴(개인정보는 지우고, 다른 회원에게 보이는 소개 기록에는 "탈퇴 회원"으로 보인다)
 } as const;
 
 export type MemberStatus = (typeof MEMBER_STATUS)[keyof typeof MEMBER_STATUS];
@@ -124,7 +125,14 @@ export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
   [MEMBER_STATUS.ACTIVE]:    "승인 완료",
   [MEMBER_STATUS.REJECTED]:  "승인 거절",
   [MEMBER_STATUS.SUSPENDED]: "정지",
+  [MEMBER_STATUS.WITHDRAWN]: "탈퇴",
 };
+
+/** 탈퇴한 회원을 다른 회원·관리자 화면에 보여 줄 때의 이름(프로필이 지워져 이름이 없다). */
+export const WITHDRAWN_NAME = "탈퇴 회원";
+
+/** 운영 화면에서 고를 수 있는 상태(탈퇴는 회원 본인만 할 수 있어 목록 필터·더미 생성에서 뺀다). */
+export const SELECTABLE_MEMBER_STATUSES = Object.values(MEMBER_STATUS).filter((s) => s !== MEMBER_STATUS.WITHDRAWN);
 
 export const PHOTO_KIND = {
   FACE:  "face",
@@ -161,9 +169,9 @@ export const LIMITS = {
   PHOTO_MAX_BYTES:   5 * 1024 * 1024,
 } as const;
 
-/** 선호 조건 중요 조건 개수의 범위. 운영진이 승인하면서 기본(무료) 개수를 정하고, 회원이 추가로 구매해 MAX 까지 늘린다. 조건 항목은 11가지(나이~자가)이고 0 은 아직 정하지 않음. */
+/** 선호 조건 중요 조건 개수의 범위. 운영진이 승인하면서 이용권에 포함되는 기본 개수를 정하고, 회원이 이용권을 살 때 함께 추가해 MAX 까지 늘린다. 조건 항목은 11가지(나이~자가)이고 0 은 아직 정하지 않음. */
 export const PREF_PICK_LIMIT = {
   MIN:     1,
   MAX:     6, // 기본 개수 + 구매한 개수의 상한
-  DEFAULT: 2, // 승인 화면 입력칸의 처음 값(운영진이 바꿀 수 있다). 기본 개수는 무료이고, 그 이상은 1개당 payment_settings.pref_pick_price 원이다. DB 의 pref_pick_limit 0 은 "아직 정하지 않음"이라 별개다.
+  DEFAULT: 2, // 승인 화면 입력칸의 처음 값(운영진이 바꿀 수 있다). 기본 개수는 이용권에 포함되고, 그 이상은 이용권을 살 때 1개당 payment_settings.pref_pick_price 원을 더한다. DB 의 pref_pick_limit 0 은 "아직 정하지 않음"이라 별개다.
 } as const;

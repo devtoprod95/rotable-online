@@ -6,7 +6,8 @@ import { GuideFlowButton } from "@/components/app/GuideFlowButton";
 import { HomeMatchSummary } from "@/components/app/HomeMatchSummary";
 import { HOME_PROGRESS_STEP_COUNT, JOURNEY_STEPS, resolveJourneyStep } from "@/domain/member-journey";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
-import { getCurrentPlanName, getQuota } from "@/server/repositories/payment";
+import { ORDER_STATUS } from "@/domain/payment";
+import { findOpenPlanOrder, getCurrentPlan, getQuota } from "@/server/repositories/payment";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
 
@@ -72,14 +73,16 @@ async function MemberStatus() {
     );
   }
 
-  const pick    = member?.status === MEMBER_STATUS.ACTIVE ? await getPrefPickState(member.id) : null;
-  const current = member === null ? 0 : resolveJourneyStep(member.status, pick?.done ?? false);
-  const step    = JOURNEY_STEPS[current];
+  const active   = member?.status === MEMBER_STATUS.ACTIVE;
+  const pick     = active ? await getPrefPickState(member.id) : null;
+  const plan     = active ? await getCurrentPlan(member.id) : null;
+  const openPlan = active ? await findOpenPlanOrder(member.id) : null;
+  const paid     = plan !== null;
+  const current  = member === null ? 0 : resolveJourneyStep(member.status, paid, pick?.done ?? false);
+  const step     = JOURNEY_STEPS[current];
 
   // 승인 완료 회원의 인사 카드에는 지금 이용권 등급과 남은 소개 수를 함께 보여 준다.
-  const ticket = member?.status === MEMBER_STATUS.ACTIVE
-    ? { plan: await getCurrentPlanName(member.id), remaining: (await getQuota(member.id)).remaining }
-    : null;
+  const ticket = active && paid ? { plan: plan.name, remaining: (await getQuota(member.id)).remaining } : null;
 
   return (
     <>
@@ -89,17 +92,40 @@ async function MemberStatus() {
         <p className="mt-3 text-base font-bold">{step.title}</p>
         <p className="mt-1 text-sm leading-relaxed opacity-95">{step.description}</p>
         {ticket ? (
-          <Link href="/tickets" className="mt-4 flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
-            <span>{ticket.plan ? `${ticket.plan} 이용권` : "이용권 없음"} · 남은 소개 {ticket.remaining}명</span>
-            <span aria-hidden="true">›</span>
-          </Link>
+          <div className="mt-4 flex flex-col gap-2">
+            <Link href="/tickets" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
+              <span>{ticket.plan} 이용권 · 남은 소개 {ticket.remaining}명</span>
+              <span aria-hidden="true">›</span>
+            </Link>
+            <Link href="/picks" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
+              <span>선호 조건 고르기</span>
+              <span aria-hidden="true">›</span>
+            </Link>
+          </div>
         ) : null}
       </section>
 
       {/* 승인 완료 회원은 인사 카드 바로 아래: 처음 온 회원이 서비스 흐름을 놓치지 않도록 눈에 띄게 둔다. */}
       {member?.status === MEMBER_STATUS.ACTIVE ? <GuideFlowButton /> : null}
 
-      {pick !== null && !pick.done ? (
+      {/* 승인 완료 뒤 이용권 결제 전: 결제하러 가거나, 이미 주문했다면 그 주문의 입금 안내로 보낸다. */}
+      {active && !paid ? (
+        <section className="card-soft rounded-3xl bg-white p-5">
+          <h2 className="text-base font-bold text-zinc-900">
+            {openPlan?.status === ORDER_STATUS.REPORTED ? "운영진이 결제를 확인하고 있어요" : openPlan ? "결제를 마무리해 주세요" : "이용권을 결제해 주세요"}
+          </h2>
+          <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
+            {openPlan?.status === ORDER_STATUS.REPORTED
+              ? "결제가 확인되면 선호 조건을 고르고 소개를 받을 수 있어요."
+              : "이용권과 함께 고를 선호 조건 수를 정해 결제해 주세요. 결제가 확인되면 소개가 시작돼요."}
+          </p>
+          <Link href={openPlan ? `/tickets/${openPlan.id}` : "/tickets"} className={primaryButtonClass + " block text-center"}>
+            {openPlan?.status === ORDER_STATUS.REPORTED ? "주문 보기" : openPlan ? "입금 안내 보기" : "이용권 보러 가기"}
+          </Link>
+        </section>
+      ) : null}
+
+      {pick !== null && pick.paid && !pick.done ? (
         <section className="card-soft rounded-3xl bg-white p-5">
           <h2 className="text-base font-bold text-zinc-900">중요하게 보는 선호 조건을 골라 주세요</h2>
           <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
@@ -111,7 +137,7 @@ async function MemberStatus() {
         </section>
       ) : null}
 
-      {member?.status === MEMBER_STATUS.ACTIVE ? <HomeMatchSummary memberId={member.id} /> : null}
+      {active && paid ? <HomeMatchSummary memberId={member.id} /> : null}
 
       {member?.reapplied ? (
         <section className="card-soft rounded-3xl bg-white p-5">
@@ -125,28 +151,32 @@ async function MemberStatus() {
         <section className="card-soft rounded-3xl bg-white p-5">
           <h2 className="text-base font-bold text-zinc-900">진행 상황</h2>
           <ol className="mt-4 flex items-start">
-            {JOURNEY_STEPS.slice(0, HOME_PROGRESS_STEP_COUNT).map((item, index) => (
+            {/* step: 원래 단계 번호(current 와 비교), index: 막대에서의 순서(번호 표시·연결선). 결제 단계처럼 hideInProgress 인 단계는 뺀다. */}
+            {JOURNEY_STEPS.slice(0, HOME_PROGRESS_STEP_COUNT)
+              .map((item, step) => ({ item, step }))
+              .filter(({ item }) => !("hideInProgress" in item))
+              .map(({ item, step }, index) => (
               <li key={item.label} className="relative flex flex-1 flex-col items-center gap-2 text-center">
                 {/* 앞 단계와 이어지는 줄. 이미 지난 구간(이 단계 포함 현재까지)은 브랜드색, 아직 안 온 구간은 회색 */}
                 {index > 0 ? (
                   <span
                     aria-hidden="true"
-                    className={"absolute top-3.5 right-1/2 h-0.5 w-full -translate-y-1/2 " + (index <= current ? "bg-brand-500" : "bg-zinc-200")}
+                    className={"absolute top-3.5 right-1/2 h-0.5 w-full -translate-y-1/2 " + (step <= current ? "bg-brand-500" : "bg-zinc-200")}
                   />
                 ) : null}
                 <span
                   className={
                     "relative z-10 flex size-7 items-center justify-center rounded-full text-xs font-bold " +
-                    (index < current
+                    (step < current
                       ? "bg-brand-500 text-white"
-                      : index === current
+                      : step === current
                         ? "border-2 border-brand-500 bg-white text-brand-600"
                         : "bg-zinc-100 text-zinc-400")
                   }
                 >
-                  {index < current ? "✓" : index + 1}
+                  {step < current ? "✓" : index + 1}
                 </span>
-                <span className={"text-[10px] leading-tight font-semibold " + (index === current ? "text-brand-600" : "text-zinc-500")}>
+                <span className={"text-[10px] leading-tight font-semibold " + (step === current ? "text-brand-600" : "text-zinc-500")}>
                   {item.label}
                 </span>
               </li>

@@ -49,24 +49,27 @@ export function MemberDetailForm({
   prefPickLimit,
   canEdit,
   canApprove,
+  openEventDefault,
   year,
 }: {
-  memberId:      number;
-  name:          string;
-  initial:       MemberProfileForm;
-  status:        MemberStatus;
-  rejectReason:  string;
-  reapplyMessage: string;
-  reappliedAt:   string | null; // 재승인을 요청한 시각(표시용 문자열)
-  prefPickLimit: number;
-  canEdit:       boolean;
-  canApprove:    boolean;
-  year:          number; // 선호 나이 ↔ 출생연도 변환에 쓰는 올해(서버가 요청 시점에 계산해 넘긴다)
+  memberId:         number;
+  name:             string;
+  initial:          MemberProfileForm;
+  status:           MemberStatus;
+  rejectReason:     string;
+  reapplyMessage:   string;
+  reappliedAt:      string | null; // 재승인을 요청한 시각(표시용 문자열)
+  prefPickLimit:    number;
+  canEdit:          boolean;
+  canApprove:       boolean;
+  openEventDefault: boolean; // 승인 화면의 "오픈 기념 이벤트 적용" 처음 값(결제 설정의 기본값)
+  year:             number; // 선호 나이 ↔ 출생연도 변환에 쓰는 올해(서버가 요청 시점에 계산해 넘긴다)
 }) {
-  const router              = useRouter();
-  const [form, setForm]     = useState<MemberProfileForm>(initial);
-  const [limit, setLimit]   = useState(String(PREF_PICK_LIMIT.DEFAULT));
-  const [reason, setReason] = useState("");
+  const router                  = useRouter();
+  const [form, setForm]           = useState<MemberProfileForm>(initial);
+  const [limit, setLimit]         = useState(String(PREF_PICK_LIMIT.DEFAULT));
+  const [openEvent, setOpenEvent] = useState(openEventDefault); // 이 회원에게 오픈 기념 이벤트(첫 이용권 무료)를 적용할지
+  const [reason, setReason]       = useState("");
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy]     = useState(false);
   const [notice, setNotice] = useState<{ title: string; message: string; ok: boolean } | null>(null);
@@ -116,9 +119,9 @@ export function MemberDetailForm({
   async function approve() {
     setBusy(true);
 
-    if ((!canEdit || (await saveProfile())) && (await call(`/api/admin/members/${memberId}/approve`, "POST", { limit: Number(limit) }, "승인할 수 없어요"))) {
+    if ((!canEdit || (await saveProfile())) && (await call(`/api/admin/members/${memberId}/approve`, "POST", { limit: Number(limit), openEvent }, "승인할 수 없어요"))) {
       setDialog(null);
-      setNotice({ title: "승인되었습니다.", message: `선호 조건을 최대 ${limit}개까지 고를 수 있어요.`, ok: true });
+      setNotice({ title: "승인되었습니다.", message: openEvent ? `오픈 기념 이벤트로 첫 이용권(선호 조건 기본 ${limit}개 포함)을 무료로 지급했어요. 이미 이용권을 받은 적이 있으면 지급하지 않아요.` : `이용권에 선호 조건 기본 ${limit}개가 포함돼요. 회원이 이용권을 결제하면 소개가 시작돼요.`, ok: true });
       router.refresh();
     } else {
       setDialog(null);
@@ -174,7 +177,7 @@ export function MemberDetailForm({
       <AdminConfirm
         open={dialog === "approve"}
         title={`${name}님을 ${canEdit ? "저장 후 " : ""}승인할까요?`}
-        message={`선호 조건을 최대 ${limit}개까지 고를 수 있게 돼요.`}
+        message={`이용권에 선호 조건 기본 ${limit}개가 포함돼요. 오픈 기념 이벤트: ${openEvent ? "적용(첫 이용권 무료 지급)" : "적용 안 함(회원이 직접 결제)"}`}
         confirmText={busy ? "처리 중…" : "승인"}
         busy={busy}
         onConfirm={approve}
@@ -256,7 +259,7 @@ export function MemberDetailForm({
         ) : null}
 
         {reviewing ? (
-          <FormField label="선호 조건 기본 개수" hint={`승인할 때 정해요. 회원이 무료로 고를 수 있는 개수예요(기본 ${PREF_PICK_LIMIT.DEFAULT}개). 더 고르려면 회원이 개당 추가 결제해요(최대 ${PREF_PICK_LIMIT.MAX}개). ${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX}개`}>
+          <FormField label="선호 조건 기본 개수" hint={`승인할 때 정해요. 이용권에 포함되는 개수예요(기본 ${PREF_PICK_LIMIT.DEFAULT}개). 더 고르려면 회원이 이용권을 살 때 개당 추가 결제해요(최대 ${PREF_PICK_LIMIT.MAX}개).`}>
             <input
               type="number"
               inputMode="numeric"
@@ -266,6 +269,14 @@ export function MemberDetailForm({
               onChange={(e) => setLimit(e.target.value)}
               className="form-control"
             />
+          </FormField>
+        ) : null}
+        {reviewing ? (
+          <FormField label="오픈 기념 이벤트" hint="켜면 승인할 때 첫 이용권(Basic, 선호 조건 기본 개수 포함)을 0원 결제 완료로 지급해요. 이미 이용권을 받은 적이 있는 회원에게는 지급하지 않아요.">
+            <label className="form-check form-switch mb-0">
+              <input type="checkbox" className="form-check-input" checked={openEvent} onChange={(e) => setOpenEvent(e.target.checked)} />
+              <span className="form-check-label">{openEvent ? "이 회원에게 적용" : "적용 안 함"}</span>
+            </label>
           </FormField>
         ) : (
           <p className="mb-0">

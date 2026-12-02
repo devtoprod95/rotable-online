@@ -1,27 +1,46 @@
 import "server-only";
 import { PREF_PICK_LIMIT } from "@/domain/member-options";
-import { formatPrice, ORDER_KIND } from "@/domain/payment";
+import { formatPrice, ORDER_KIND, planPurchaseBlock } from "@/domain/payment";
 import {
   cancelOrderForMember,
+  cancelWaitingPlanOrders,
   createMatchOrder,
-  createPickOrder,
   createPlanOrder,
   findOrderForMember,
+  findOpenPlanOrder,
   findPlan,
   getPaymentSettings,
-  getPickPurchase,
+  getQuota,
   reportOrder,
 } from "@/server/repositories/payment";
 import { findPrefPickBase } from "@/server/repositories/member";
 import { notifyAdmin } from "@/server/telegram";
 
 export type OrderResult =
-  | { ok: true; orderId: number }
+  | { ok: true; orderId: number; replaced?: number } // replaced: 새 주문으로 대체되어 취소된 예전 결제 대기 주문 수
   | { ok: false; message: string; status: number };
 
-/** 이용권 주문. 가격을 운영진이 아직 정하지 않았으면(0원) 주문을 받지 않는다. */
-export async function placePlanOrder(memberId: number, planId: number): Promise<OrderResult> {
-  const plan = await findPlan(planId);
+/**
+ * 이용권 주문(선호 조건 추가 개수를 함께 산다). 기본 개수(승인 때 정한 값)는 이용권에 포함되고,
+ * extraPicks 개를 더하면 기본 + extraPicks 개까지 고를 수 있다(최대 PREF_PICK_LIMIT.MAX).
+ * 금액 = 이용권 가격 + 개당 가격 × extraPicks. 이용권이나 개당 가격이 0원(아직 정하지 않음)이면 받지 않는다.
+ * 아직 입금 완료를 누르지 않은 예전 이용권 주문은 새 주문으로 대체한다(취소하고 그 수를 replaced 로 알린다).
+ * 지금 이용권의 남은 소개 수를 다 쓴 뒤에만 살 수 있다(남은 수가 있는데 또 사면 소개할 때 어느 이용권인지 복잡해진다).
+ * 결제 확인 중인 이용권 주문이 있어도 받지 않는다(확인이 끝나면 그 이용권이 지금 이용권이 된다).
+ */
+export async function placePlanOrder(memberId: number, planId: number, extraPicks: number): Promise<OrderResult> {
+  const [plan, settings, base, quota, openPlan] = await Promise.all([
+    findPlan(planId),
+    getPaymentSettings(),
+    findPrefPickBase(memberId),
+    getQuota(memberId),
+    findOpenPlanOrder(memberId),
+  ]);
+  const blocked = planPurchaseBlock(quota.remaining, openPlan?.status ?? null);
+  if (blocked !== null) {
+    return { ok: false, message: blocked, status: 409 };
+  }
+
   if (plan === null) {
     return { ok: false, message: "이용권을 찾을 수 없어요.", status: 404 };
   }
@@ -30,7 +49,19 @@ export async function placePlanOrder(memberId: number, planId: number): Promise<
     return { ok: false, message: "이용권 가격을 준비하고 있어요. 운영진에게 문의해 주세요.", status: 409 };
   }
 
-  return { ok: true, orderId: await createPlanOrder(memberId, plan) };
+  const room = Math.max(0, PREF_PICK_LIMIT.MAX - base);
+  if (!Number.isInteger(extraPicks) || extraPicks < 0 || extraPicks > room) {
+    return { ok: false, message: `선호 조건 추가는 0~${room}개까지 고를 수 있어요.`, status: 400 };
+  }
+
+  if (extraPicks > 0 && settings.prefPickPrice <= 0) {
+    return { ok: false, message: "선호 조건 추가 가격을 준비하고 있어요. 운영진에게 문의해 주세요.", status: 409 };
+  }
+
+  const replaced = await cancelWaitingPlanOrders(memberId);
+  const amount   = plan.price + settings.prefPickPrice * extraPicks;
+
+  return { ok: true, orderId: await createPlanOrder(memberId, plan, extraPicks, amount), replaced };
 }
 
 /** 매칭권 주문. 나를 먼저 선택한 분의 소개 행(introductionId)에 대해서만 만들 수 있다. */
@@ -47,28 +78,6 @@ export async function placeMatchOrder(memberId: number, introductionId: number):
     : { ok: true, orderId };
 }
 
-/**
- * 선호 조건 추가 주문. 기본 개수 + 이미 산(확인 전 포함) 개수 + 이번 개수가 최대 개수(PREF_PICK_LIMIT.MAX)를 넘으면 받지 않는다.
- * 금액 = 지금 개당 가격 × 개수(주문에는 그 금액이 남는다).
- */
-export async function placePickOrder(memberId: number, count: number): Promise<OrderResult> {
-  const [settings, base, purchase] = await Promise.all([getPaymentSettings(), findPrefPickBase(memberId), getPickPurchase(memberId)]);
-  if (base === 0) {
-    return { ok: false, message: "승인된 뒤에 선호 조건을 추가할 수 있어요.", status: 409 };
-  }
-
-  if (settings.prefPickPrice <= 0) {
-    return { ok: false, message: "선호 조건 추가 가격을 준비하고 있어요. 운영진에게 문의해 주세요.", status: 409 };
-  }
-
-  const room = PREF_PICK_LIMIT.MAX - base - purchase.confirmed - purchase.open;
-  if (!Number.isInteger(count) || count < 1 || count > room) {
-    return { ok: false, message: room > 0 ? `추가는 1~${room}개까지 할 수 있어요.` : `선호 조건은 최대 ${PREF_PICK_LIMIT.MAX}개까지 고를 수 있어요.`, status: 409 };
-  }
-
-  return { ok: true, orderId: await createPickOrder(memberId, count, settings.prefPickPrice * count) };
-}
-
 export type ReportResult = { ok: true } | { ok: false; message: string; status: number };
 
 /** 입금 완료를 누르면 상태를 바꾸고 운영진에게 텔레그램으로 알린다. 알림이 실패해도 입금 완료 처리는 그대로 둔다. */
@@ -83,10 +92,8 @@ export async function reportPayment(memberId: number, orderId: number): Promise<
   }
 
   const target = order.kind === ORDER_KIND.PLAN
-    ? `이용권 ${order.planName ?? ""} (소개 ${order.profileCount}명)`
-    : order.kind === ORDER_KIND.PICK
-      ? `선호 조건 ${order.pickCount}개 추가`
-      : `매칭권 (상대: ${order.counterpart ?? "-"})`;
+    ? `이용권 ${order.planName ?? ""} (소개 ${order.profileCount}명${order.pickCount > 0 ? `, 선호 조건 ${order.pickCount}개 추가` : ""})`
+    : `매칭권 (상대: ${order.counterpart ?? "-"})`;
 
   await notifyAdmin([
     "💰 입금 완료 알림",

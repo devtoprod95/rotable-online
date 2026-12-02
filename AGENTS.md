@@ -19,6 +19,7 @@ rotable-online 은 선호 조건 기반 소개 + 양쪽 OK + 매칭권 구매 �
 | `.kiro/steering/table-naming.md` | DB 테이블 도메인 prefix 규칙 |
 | `.kiro/steering/code-style.md` | `=` · `key:` · `=>` 세로 정렬 |
 | `.kiro/steering/column-rules.md` | 컬럼은 기본 NOT NULL + DEFAULT. NULL 은 사유를 COMMENT 로 남길 때만 |
+| `.kiro/steering/status-label.md` | 상태 표시 통일: 회원 상태(`MEMBER_STATUS_LABEL`)와 주문 상태(`ORDER_STATUS_LABEL`)를 따로 두고, 회원 화면과 관리자 화면이 같은 이름을 쓴다. 상태 화면을 만들거나 고치면 양쪽을 같이 확인 |
 | `.kiro/steering/design.md` | UI 는 `docs/design/concept.md`(온라인 소개팅 느낌, 반응형, brand 토큰) 를 따른다 |
 | `.kiro/steering/verification.md` | 빌드·타입체크·린트·테스트·Docker 실행 등 느린 확인은 하지 않는다(요청받을 때만). DB·의존성 변경은 승인 후 |
 

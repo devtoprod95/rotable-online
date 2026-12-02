@@ -29,7 +29,8 @@ export function OrderButton({ body, label, confirmTitle, confirmMessage }: { bod
         return;
       }
 
-      router.push(`/tickets/${json.data.orderId}`);
+      // 예전 입금 대기 주문이 새 주문으로 대체됐으면 입금 안내 화면에서 알려 준다.
+      router.push(`/tickets/${json.data.orderId}${json.data.replaced > 0 ? `?replaced=${json.data.replaced}` : ""}`);
     } catch {
       setConfirm(false);
       setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");

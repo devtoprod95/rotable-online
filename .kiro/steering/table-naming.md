@@ -14,7 +14,7 @@ inclusion: always
 | 관리자(계정·역할·권한·세션) | `admin_` | `admin_accounts`, `admin_roles` |
 | 이용권 종류 | `ticket_` | `ticket_plans` |
 | 결제(설정·주문) | `payment_` | `payment_settings`, `payment_orders` |
-| 소개·응답 | `match_` | `match_introductions` |
+| 소개·응답·소개 수 조정 | `match_` | `match_introductions`, `match_quota_adjustments` |
 
 - 새 테이블은 도메인을 먼저 정하고 prefix 를 붙인다. 새 prefix 를 만들면 이 표를 갱신한다.
 - `votes`, `logs`, `items` 같은 단수형·도메인 불명확 이름 금지.

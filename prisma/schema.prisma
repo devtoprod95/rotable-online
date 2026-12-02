@@ -29,6 +29,7 @@ model MemberAccount {
   reapplyMessage   String    @default(dbgenerated("''")) @map("reapply_message")
   reappliedAt      DateTime? @map("reapplied_at") @db.Timestamptz(6)
   approvedAt       DateTime? @map("approved_at") @db.Timestamptz(6)
+  withdrawnAt      DateTime? @map("withdrawn_at") @db.Timestamptz(6)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -41,6 +42,7 @@ model MemberAccount {
   introductions MatchIntroduction[] @relation("IntroductionMember")
   introducedTo  MatchIntroduction[] @relation("IntroductionTarget")
   orders        PaymentOrder[]
+  quotaChanges  MatchQuotaAdjustment[]
 
   @@map("member_accounts")
 }
@@ -168,6 +170,7 @@ model PaymentSetting {
   bankAccount      String   @default(dbgenerated("''")) @map("bank_account") @db.VarChar(40)
   bankHolder       String   @default(dbgenerated("''")) @map("bank_holder") @db.VarChar(30)
   prefPickPrice    Int      @default(dbgenerated("5000")) @map("pref_pick_price")
+  openEventEnabled Boolean  @default(dbgenerated("false")) @map("open_event_enabled")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("payment_settings")
@@ -192,6 +195,21 @@ model MatchIntroduction {
   @@map("match_introductions")
 }
 
+model MatchQuotaAdjustment {
+  id        BigInt   @id @default(autoincrement())
+  memberId  BigInt   @map("member_id")
+  amount    Int      @db.SmallInt
+  reason    String   @db.VarChar(200)
+  adminId   BigInt?  @map("admin_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  admin  AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([memberId], map: "match_quota_adjustments_member_idx")
+  @@map("match_quota_adjustments")
+}
+
 model PaymentOrder {
   id             BigInt    @id @default(autoincrement())
   memberId       BigInt    @map("member_id")
@@ -204,6 +222,7 @@ model PaymentOrder {
   status         String    @default(dbgenerated("'waiting'")) @db.VarChar(10)
   reportedAt     DateTime? @map("reported_at") @db.Timestamptz(6)
   confirmedAt    DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(6)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -230,8 +249,9 @@ model AdminAccount {
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  roles    AdminAccountRole[]
-  sessions AdminSession[]
+  roles        AdminAccountRole[]
+  sessions     AdminSession[]
+  quotaChanges MatchQuotaAdjustment[]
 
   @@map("admin_accounts")
 }

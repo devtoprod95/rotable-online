@@ -475,7 +475,7 @@ export async function findPhotoById(photoId: number): Promise<{ fileKey: string;
 /** 관리자 대시보드용. 상태별 회원 수. */
 export async function countMembersByStatus(): Promise<Record<MemberStatus, number>> {
   const rows   = await prisma.memberAccount.groupBy({ by: ["status"], _count: { _all: true } });
-  const counts: Record<MemberStatus, number> = { pending: 0, active: 0, rejected: 0, suspended: 0 };
+  const counts: Record<MemberStatus, number> = { pending: 0, active: 0, rejected: 0, suspended: 0, withdrawn: 0 };
 
   for (const row of rows) {
     counts[row.status as MemberStatus] = row._count._all;
@@ -616,4 +616,54 @@ export async function findPasswordHash(memberId: number): Promise<string | null>
 
 export async function updatePasswordHash(memberId: number, passwordHash: string): Promise<void> {
   await prisma.memberAccount.update({ where: { id: memberId }, data: { passwordHash } });
+}
+
+export type WithdrawResult = { ok: true; fileKeys: string[] } | { ok: false; reason: "paying" };
+
+/**
+ * 회원 탈퇴. 지울 수 있는 것은 모두 지우고, 다른 회원 화면에 보이는 기록만 남겨 "탈퇴 회원"으로 보이게 한다. 한 트랜잭션이다.
+ * - 지움: 프로필, 사진 기록(파일 키를 돌려주면 호출한 쪽이 파일을 지운다), 세션, 약관 동의, 고른 조건, 소개 수 조정, 내 주문,
+ *         내가 받은 소개 중 상대에게 보이지 않는 것(아직 답하지 않음·패스).
+ * - 남김(상대에게 보임): 상대가 받은 소개(나를 소개받음), 내가 OK 해서 상대의 "나를 선택한 분"에 있는 소개, 상대의 매칭권 주문.
+ *   상대의 결제 대기 매칭권 주문은 취소한다(탈퇴한 회원과는 이어질 수 없다). 결제 확인 중·결제 완료 주문은 운영진이 처리하도록 그대로 둔다.
+ * - 계정 행: status=withdrawn, 휴대폰 번호는 w+id(같은 번호로 다시 가입 가능), 비밀번호 해시는 비운다(로그인 불가).
+ * 내 주문 중 결제 확인 중인 것이 있으면 돈이 오가는 중이라 탈퇴를 막는다("paying").
+ */
+export async function withdrawMember(memberId: number): Promise<WithdrawResult> {
+  return prisma.$transaction(async (tx) => {
+    if ((await tx.paymentOrder.count({ where: { memberId, status: "reported" } })) > 0) {
+      return { ok: false as const, reason: "paying" as const };
+    }
+
+    const photos = await tx.memberPhoto.findMany({ where: { memberId }, select: { fileKey: true } });
+    const now    = new Date();
+
+    await tx.paymentOrder.deleteMany({ where: { memberId } });
+    await tx.paymentOrder.updateMany({
+      where: { kind: "match", status: "waiting", introduction: { is: { memberId } } },
+      data:  { status: "cancelled", cancelledAt: now },
+    });
+    await tx.matchIntroduction.deleteMany({ where: { memberId, response: { not: "ok" } } });
+    await tx.memberPhoto.deleteMany({ where: { memberId } });
+    await tx.memberSession.deleteMany({ where: { memberId } });
+    await tx.memberConsent.deleteMany({ where: { memberId } });
+    await tx.memberPrefPick.deleteMany({ where: { memberId } });
+    await tx.matchQuotaAdjustment.deleteMany({ where: { memberId } });
+    await tx.memberProfile.deleteMany({ where: { memberId } });
+    await tx.memberAccount.update({
+      where: { id: memberId },
+      data:  {
+        status:           "withdrawn",
+        withdrawnAt:      now,
+        phone:            `w${memberId}`,
+        passwordHash:     "",
+        failedLoginCount: 0,
+        lockedUntil:      null,
+        rejectReason:     "",
+        reapplyMessage:   "",
+      },
+    });
+
+    return { ok: true as const, fileKeys: photos.map((p) => p.fileKey) };
+  });
 }

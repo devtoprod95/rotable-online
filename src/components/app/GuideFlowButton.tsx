@@ -5,11 +5,12 @@ import { AlertModal } from "@/components/ui/Modal";
 
 /** 승인 이후 이용 순서. 홈의 [이렇게 진행돼요]를 누르면 모달로 보여 준다. tag 는 그 단계에서 알아 둘 키워드. */
 const FLOW = [
-  { title: "이용권 선택", tag: "이용권",       body: "이용권에 따라 운영진이 어울리는 분의 프로필을 정해진 수만큼 직접 소개해 드려요. 소개 수를 모두 받으면 다시 결제해 주세요." },
-  { title: "소개받기",   tag: "OK · 패스",    body: "'새로 도착한 소개'에서 프로필을 확인하고, 마음에 들면 OK 를 보내 주세요." },
-  { title: "서로 OK",   tag: "매칭권 필요",   body: "두 분이 모두 OK 하면 만남을 이어 갈 수 있어요. 상대가 나를 먼저 선택하면 '나를 선택한 분'에 알려 드려요." },
-  { title: "매칭권 결제", tag: "계좌이체",     body: "안내된 계좌로 매칭권 금액을 보내고 '입금 완료'를 눌러 주세요. 운영진이 입금을 확인해요." },
-  { title: "만남",     tag: "카카오톡 연결", body: "입금이 확인되면 운영진이 카카오톡 방을 열어 두 분을 연결해 드려요." },
+  { title: "이용권 결제",    tag: "선호 조건 포함", body: "이용권과 함께 고를 선호 조건 수를 정해 결제해 주세요. 운영진이 결제를 확인하면 다음 단계로 넘어가요. 오픈 기념 이벤트 기간에는 첫 이용권을 무료로 드려요." },
+  { title: "선호 조건 고르기", tag: "중요한 조건",   body: "내가 정한 선호 조건 중에서 가장 중요한 조건을 이용권에 포함된 개수만큼 골라 주세요." },
+  { title: "소개받기",      tag: "OK · 패스",  body: "운영진이 직접 고른 분을 소개해 드려요. '새로 도착한 소개'에서 프로필을 보고 마음에 들면 OK 를 보내 주세요. 소개 수를 모두 받으면 이용권을 다시 결제해 주세요." },
+  { title: "서로 OK",     tag: "매칭권 필요",   body: "두 분이 모두 OK 하면 만남을 이어 갈 수 있어요. 상대가 나를 먼저 선택하면 '나를 선택한 분'에 알려 드려요." },
+  { title: "매칭권 결제",    tag: "계좌이체",     body: "안내된 계좌로 매칭권 금액을 보내고 '입금 완료'를 눌러 주세요. 운영진이 결제를 확인해요." },
+  { title: "만남",        tag: "카카오톡 연결",  body: "결제가 확인되면 운영진이 카카오톡 방을 열어 두 분을 연결해 드려요." },
 ] as const;
 
 /**
@@ -54,7 +55,7 @@ export function GuideFlowButton() {
         <span className="min-w-0 flex-1">
           <span className="block text-[11px] font-extrabold text-brand-600">처음이라면 꼭 확인해 주세요</span>
           <span className="mt-0.5 block text-base font-extrabold text-zinc-900">이렇게 진행돼요</span>
-          <span className="mt-0.5 block text-xs text-zinc-600">소개부터 만남까지, 5단계로 알려 드려요</span>
+          <span className="mt-0.5 block text-xs text-zinc-600">이용권부터 만남까지, 6단계로 알려 드려요</span>
         </span>
         <span className="shrink-0 rounded-full bg-brand-500 px-3 py-1.5 text-xs font-bold text-white">보기</span>
       </button>

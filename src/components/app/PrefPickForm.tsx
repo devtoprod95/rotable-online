@@ -13,15 +13,15 @@ interface Item {
 
 /**
  * 선호 선택: 내가 정한 선호 조건(후보) 중에서 중요한 조건을 고른다.
- * 기본 개수(required)는 반드시 골라야 하고, 추가로 구매한 만큼(max 까지) 더 고를 수 있다. max 만큼 고르면 나머지는 눌러도 선택되지 않는다. 확인 모달을 거쳐 저장한다.
+ * 기본 개수(required)는 반드시 골라야 하고, 이용권과 함께 산 추가 개수만큼(max 까지) 더 고를 수 있다. max 만큼 고르면 나머지는 눌러도 선택되지 않는다. 확인 모달을 거쳐 저장한다.
  */
 export function PrefPickForm({ items, picks, required, max }: { items: Item[]; picks: string[]; required: number; max: number }) {
-  const router                = useRouter();
+  const router                  = useRouter();
   const [selected, setSelected] = useState<string[]>(picks);
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy]       = useState(false);
-  const [error, setError]     = useState<string | null>(null);
-  const [done, setDone]       = useState(false);
+  const [confirm, setConfirm]   = useState(false);
+  const [busy, setBusy]         = useState(false);
+  const [error, setError]       = useState<string | null>(null);
+  const [done, setDone]         = useState(false);
 
   const full = selected.length >= max;
 

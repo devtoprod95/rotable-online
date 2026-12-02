@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WITHDRAWN_NAME } from "@/domain/member-options";
 import { ageBand, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderStatus } from "@/domain/payment";
 import { listChosenMe, listNewIntroductions, type ChosenMe } from "@/server/repositories/introduction";
 
@@ -7,6 +8,10 @@ function mutualStatus(item: ChosenMe): string {
   const status: OrderStatus | null = item.orderStatus;
 
   // 관리자 결제 관리와 같은 이름(ORDER_STATUS_LABEL)을 쓴다.
+  if (item.withdrawn) {
+    return "탈퇴했어요";
+  }
+
   return status === null || status === ORDER_STATUS.CANCELLED ? "매칭권을 구매해 주세요" : ORDER_STATUS_LABEL[status];
 }
 
@@ -55,7 +60,7 @@ export async function HomeMatchSummary({ memberId }: { memberId: number }) {
             {mutual.slice(0, 3).map((item) => (
               <li key={item.id}>
                 <Link href="/matches" className="flex items-center justify-between gap-3 rounded-2xl bg-brand-50/60 px-4 py-3">
-                  <span className="text-sm font-bold text-zinc-900">{item.profile ? item.profile.name : `${ageBand(item.birthYear, year)} · ${item.region}`}</span>
+                  <span className="text-sm font-bold text-zinc-900">{item.withdrawn ? WITHDRAWN_NAME : item.profile ? item.profile.name : `${ageBand(item.birthYear, year)} · ${item.region}`}</span>
                   <span className="text-xs font-semibold text-brand-600">{mutualStatus(item)}</span>
                 </Link>
               </li>

@@ -1,10 +1,10 @@
 import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { GENDER, MEMBER_STATUS } from "@/domain/member-options";
+import { GENDER, SELECTABLE_MEMBER_STATUSES } from "@/domain/member-options";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardAdmin } from "@/lib/admin-api";
 import { createDummyMembers, DUMMY_COUNT_MAX, type DummyGenderChoice, type DummyStatusChoice } from "@/server/services/dev-dummy-members";
 
-const STATUS_CHOICES: string[] = [...Object.values(MEMBER_STATUS), "mixed"];
+const STATUS_CHOICES: string[] = [...SELECTABLE_MEMBER_STATUSES, "mixed"];
 const GENDER_CHOICES: string[] = [...Object.values(GENDER), "mixed"];
 
 /**
