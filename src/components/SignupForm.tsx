@@ -2,47 +2,81 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { ErrorBanner, Field, Section, inputClass, primaryButtonClass } from "@/components/form-ui";
+import { useState, type FormEvent, type MouseEvent } from "react";
+import { ErrorBanner, Field, Section, chipClass, inputClass, primaryButtonClass } from "@/components/form-ui";
+import { MultiChips } from "@/components/MultiChips";
+import { PhoneInput } from "@/components/PhoneInput";
 import { PhotoPicker, type PickedPhoto } from "@/components/PhotoPicker";
-import { PriorityPicker } from "@/components/PriorityPicker";
+import { RangeSlider, type Range } from "@/components/RangeSlider";
+import { fillDummyFields, makeDummyPhoto } from "@/components/signup-dummy";
 import {
   DRINK_FREQUENCY_OPTIONS,
   GENDER_OPTIONS,
-  INNER_PREFERENCE_OPTIONS,
+  HOBBY_OPTIONS,
   LIMITS,
   MBTI_OPTIONS,
-  OUTER_PREFERENCE_OPTIONS,
   PREF_SMOKER_OPTIONS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
 } from "@/domain/member-options";
 
-const radioClass = "flex items-center gap-2 rounded-xl border border-zinc-300 px-4 py-3 text-base dark:border-zinc-700";
+const radioClass = chipClass.replace("rounded-full", "rounded-2xl") + " gap-2 px-4 py-3 text-base";
 
 export function SignupForm() {
-  const router                        = useRouter();
-  const [facePhotos, setFacePhotos]   = useState<PickedPhoto[]>([]);
-  const [stylePhotos, setStylePhotos] = useState<PickedPhoto[]>([]);
-  const [errors, setErrors]           = useState<Record<string, string>>({});
-  const [message, setMessage]         = useState<string | null>(null);
-  const [pending, setPending]         = useState(false);
+  const router                           = useRouter();
+  const [facePhotos, setFacePhotos]         = useState<PickedPhoto[]>([]);
+  const [stylePhotos, setStylePhotos]       = useState<PickedPhoto[]>([]);
+  const [errors, setErrors]                 = useState<Record<string, string>>({});
+  const [message, setMessage]               = useState<string | null>(null);
+  const [pending, setPending]               = useState(false);
+  const [hobbies, setHobbies]               = useState<string[]>([]);
+  const [prefRegions, setPrefRegions]       = useState<string[]>([]);
+  const [prefReligions, setPrefReligions]   = useState<string[]>([]);
+  const [ageRange, setAgeRange]             = useState<Range>([LIMITS.PREF_AGE_MIN, LIMITS.PREF_AGE_MAX]);
+  const [heightRange, setHeightRange]       = useState<Range>([LIMITS.PREF_HEIGHT_MIN, LIMITS.PREF_HEIGHT_MAX]);
+
+  /** 로컬(개발 서버)에서만 쓰는 테스트용 채우기. 운영 빌드에서는 버튼이 나오지 않는다. */
+  const isLocal = process.env.NODE_ENV !== "production";
+
+  async function fillDummy(event: MouseEvent<HTMLButtonElement>) {
+    const form = event.currentTarget.form;
+    if (!form) {
+      return;
+    }
+
+    const values = fillDummyFields(form);
+    setHobbies(values.hobbies);
+    setPrefRegions(values.prefRegions);
+    setPrefReligions(values.prefReligions);
+    setAgeRange(values.ageRange);
+    setHeightRange(values.heightRange);
+    setErrors({});
+    setMessage(null);
+
+    const faces  = await Promise.all([1, 2].map((n) => makeDummyPhoto(`FACE ${n}`)));
+    const styles = await Promise.all([1, 2, 3].map((n) => makeDummyPhoto(`STYLE ${n}`)));
+    setFacePhotos(faces);
+    setStylePhotos(styles);
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
     setErrors({});
 
-    const photoErrors: Record<string, string> = {};
+    const clientErrors: Record<string, string> = {};
+    if (hobbies.length < 1) {
+      clientErrors.hobbies = "취미를 1개 이상 선택해 주세요.";
+    }
     if (facePhotos.length !== LIMITS.FACE_PHOTO_COUNT) {
-      photoErrors.facePhotos = `얼굴이 나오는 사진 ${LIMITS.FACE_PHOTO_COUNT}장을 올려 주세요.`;
+      clientErrors.facePhotos = `얼굴이 나오는 사진 ${LIMITS.FACE_PHOTO_COUNT}장을 올려 주세요.`;
     }
     if (stylePhotos.length < LIMITS.STYLE_PHOTO_MIN) {
-      photoErrors.stylePhotos = `스타일 사진을 ${LIMITS.STYLE_PHOTO_MIN}장 이상 올려 주세요.`;
+      clientErrors.stylePhotos = `스타일 사진을 ${LIMITS.STYLE_PHOTO_MIN}장 이상 올려 주세요.`;
     }
-    if (Object.keys(photoErrors).length > 0) {
-      setErrors(photoErrors);
-      setMessage(Object.values(photoErrors)[0]);
+    if (Object.keys(clientErrors).length > 0) {
+      setErrors(clientErrors);
+      setMessage(Object.values(clientErrors)[0]);
 
       return;
     }
@@ -64,7 +98,7 @@ export function SignupForm() {
         return;
       }
 
-      router.replace("/");
+      router.replace("/home");
       router.refresh();
     } catch {
       setMessage("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
@@ -75,11 +109,20 @@ export function SignupForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
+      {isLocal ? (
+        <button
+          type="button"
+          onClick={fillDummy}
+          className="rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-700"
+        >
+          🧪 테스트 데이터 채우기 (로컬 전용)
+        </button>
+      ) : null}
       <ErrorBanner message={message} />
 
-      <Section title="계정" description="휴대폰 번호가 로그인 ID 입니다.">
-        <Field label="휴대폰 번호" error={errors.phone}>
-          <input name="phone" type="tel" inputMode="numeric" autoComplete="tel" placeholder="010-0000-0000" required className={inputClass} />
+      <Section step={1} title="계정" description="휴대폰 번호가 로그인 ID 입니다.">
+        <Field label="휴대폰 번호" error={errors.phone} hint="숫자만 입력해 주세요. (- 없이)">
+          <PhoneInput />
         </Field>
         <Field label="비밀번호" error={errors.password} hint={`영문과 숫자를 포함해 ${LIMITS.PASSWORD_MIN}자 이상`}>
           <input name="password" type="password" autoComplete="new-password" required className={inputClass} />
@@ -89,8 +132,8 @@ export function SignupForm() {
         </Field>
       </Section>
 
-      <Section title="기본 정보">
-        <Field label="이름" error={errors.name}>
+      <Section step={2} title="기본 정보">
+        <Field label="성함" error={errors.name}>
           <input name="name" autoComplete="name" maxLength={LIMITS.NAME_MAX} required className={inputClass} />
         </Field>
         <Field label="성별" error={errors.gender}>
@@ -113,15 +156,18 @@ export function SignupForm() {
         <Field label="직업" error={errors.job}>
           <input name="job" maxLength={LIMITS.JOB_MAX} required className={inputClass} />
         </Field>
-        <Field label="거주 지역" error={errors.region}>
-          <select name="region" required defaultValue="" className={inputClass}>
-            <option value="" disabled>선택</option>
-            {REGION_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
+        <Field label="거주지" error={errors.region ?? errors.regionDetail}>
+          <div className="grid grid-cols-[7rem_1fr] gap-2">
+            <select name="region" required defaultValue="" aria-label="시·도" className={inputClass}>
+              <option value="" disabled>시·도</option>
+              {REGION_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+            <input name="regionDetail" maxLength={LIMITS.REGION_DETAIL_MAX} placeholder="예) 강남구" aria-label="구·동" required className={inputClass} />
+          </div>
         </Field>
-        <Field label="MBTI (선택)" error={errors.mbti}>
-          <select name="mbti" defaultValue="" className={inputClass}>
-            <option value="">모르겠어요 / 선택 안 함</option>
+        <Field label="MBTI" error={errors.mbti}>
+          <select name="mbti" required defaultValue="" className={inputClass}>
+            <option value="" disabled>선택</option>
             {MBTI_OPTIONS.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </Field>
@@ -143,12 +189,12 @@ export function SignupForm() {
             {RELIGION_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </Field>
-        <Field label="취미 (선택)" error={errors.hobby}>
-          <input name="hobby" maxLength={LIMITS.HOBBY_MAX} className={inputClass} />
+        <Field label={`취미 (1~${LIMITS.HOBBY_MAX_COUNT}개)`} error={errors.hobbies}>
+          <MultiChips name="hobbies" options={HOBBY_OPTIONS} value={hobbies} onChange={setHobbies} max={LIMITS.HOBBY_MAX_COUNT} />
         </Field>
       </Section>
 
-      <Section title="나를 소개해 주세요" description="소개받는 상대에게 보여요. 진솔할수록 좋아요.">
+      <Section step={3} title="나를 소개해 주세요" description="소개받는 상대에게 보여요. 진솔할수록 좋아요.">
         <Field label="자기소개 (장점, 성격, 일상)" error={errors.intro} hint={`${LIMITS.TEXT_MIN}자 이상`}>
           <textarea name="intro" rows={5} maxLength={LIMITS.TEXT_MAX} required className={inputClass} />
         </Field>
@@ -157,29 +203,15 @@ export function SignupForm() {
         </Field>
       </Section>
 
-      <Section title="선호 조건" description="소개해 드릴 때 참고해요. 비워 두면 상관없음으로 봐요.">
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="선호 출생연도 (부터)" error={errors.prefBirthYearMin}>
-            <input name="prefBirthYearMin" type="number" inputMode="numeric" placeholder="1990" className={inputClass} />
-          </Field>
-          <Field label="선호 출생연도 (까지)" error={errors.prefBirthYearMax}>
-            <input name="prefBirthYearMax" type="number" inputMode="numeric" placeholder="1998" className={inputClass} />
-          </Field>
-          <Field label="선호 키 최소(cm)" error={errors.prefHeightMin}>
-            <input name="prefHeightMin" type="number" inputMode="numeric" className={inputClass} />
-          </Field>
-          <Field label="선호 키 최대(cm)" error={errors.prefHeightMax}>
-            <input name="prefHeightMax" type="number" inputMode="numeric" className={inputClass} />
-          </Field>
-        </div>
+      <Section step={4} title="선호 조건" description="이 조건에 맞는 분을 골라 소개해 드려요. 상관없으면 그대로 두세요.">
+        <Field label="상대의 나이 (만)" error={errors.prefAgeMin ?? errors.prefAgeMax}>
+          <RangeSlider name="prefAge" min={LIMITS.PREF_AGE_MIN} max={LIMITS.PREF_AGE_MAX} unit="세" value={ageRange} defaultRange={[25, 35]} onChange={setAgeRange} />
+        </Field>
+        <Field label="상대의 키" error={errors.prefHeightMin ?? errors.prefHeightMax}>
+          <RangeSlider name="prefHeight" min={LIMITS.PREF_HEIGHT_MIN} max={LIMITS.PREF_HEIGHT_MAX} unit="cm" value={heightRange} defaultRange={[160, 180]} onChange={setHeightRange} />
+        </Field>
         <Field label="선호 지역 (여러 개 선택 가능)" error={errors.prefRegions}>
-          <div className="flex flex-wrap gap-2">
-            {REGION_OPTIONS.map((r) => (
-              <label key={r} className="flex items-center gap-1.5 rounded-full border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700">
-                <input type="checkbox" name="prefRegions" value={r} /> {r}
-              </label>
-            ))}
-          </div>
+          <MultiChips name="prefRegions" options={REGION_OPTIONS} value={prefRegions} onChange={setPrefRegions} anyLabel="상관없음" />
         </Field>
         <Field label="상대의 흡연" error={errors.prefSmoker}>
           <div className="grid grid-cols-2 gap-2">
@@ -190,15 +222,18 @@ export function SignupForm() {
             ))}
           </div>
         </Field>
-        <Field label="외적으로 중요한 순서" error={errors.outerPreference} hint="중요한 것부터 차례로 눌러 주세요. 선택하지 않으면 상관없음이에요.">
-          <PriorityPicker name="outerPreference" options={OUTER_PREFERENCE_OPTIONS} />
+        <Field label="상대의 음주" error={errors.prefDrinkMax}>
+          <select name="prefDrinkMax" defaultValue="" className={inputClass}>
+            <option value="">상관없음</option>
+            {DRINK_FREQUENCY_OPTIONS.map((d) => <option key={d} value={d}>{d} 이하</option>)}
+          </select>
         </Field>
-        <Field label="내적으로 중요한 순서" error={errors.innerPreference} hint="중요한 것부터 차례로 눌러 주세요. 선택하지 않으면 상관없음이에요.">
-          <PriorityPicker name="innerPreference" options={INNER_PREFERENCE_OPTIONS} />
+        <Field label="선호 종교 (여러 개 선택 가능)" error={errors.prefReligions}>
+          <MultiChips name="prefReligions" options={RELIGION_OPTIONS} value={prefReligions} onChange={setPrefReligions} anyLabel="상관없음" />
         </Field>
       </Section>
 
-      <Section title="사진" description="소개받는 상대에게만 보여요. 한 장당 5MB 이하로 자동 변환돼요.">
+      <Section step={5} title="사진" description="소개받는 상대에게만 보여요. 한 장당 5MB 이하로 자동 변환돼요.">
         <Field label={`얼굴이 잘 나온 사진 ${LIMITS.FACE_PHOTO_COUNT}장`} error={errors.facePhotos}>
           <PhotoPicker photos={facePhotos} max={LIMITS.FACE_PHOTO_COUNT} onChange={setFacePhotos} />
         </Field>
@@ -212,7 +247,7 @@ export function SignupForm() {
       </button>
       <p className="text-center text-sm text-zinc-500">
         이미 회원이신가요?{" "}
-        <Link href="/login" className="font-medium text-rose-600">
+        <Link href="/login" className="font-semibold text-brand-600">
           로그인
         </Link>
       </p>

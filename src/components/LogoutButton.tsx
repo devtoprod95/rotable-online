@@ -7,11 +7,12 @@ export function LogoutButton() {
 
   async function onClick() {
     await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/");
     router.refresh();
   }
 
   return (
-    <button type="button" onClick={onClick} className="text-sm text-zinc-500 underline">
+    <button type="button" onClick={onClick} className="text-sm font-medium text-zinc-500 underline underline-offset-4">
       로그아웃
     </button>
   );

@@ -1,26 +1,137 @@
 @import "tailwindcss";
 
+@theme {
+  --font-brand:      "Lilita One", "Pretendard Variable", sans-serif;
+  --color-brand-50:  #fff0f6;
+  --color-brand-100: #ffe0ee;
+  --color-brand-200: #ffc2dc;
+  --color-brand-300: #ff93c0;
+  --color-brand-400: #ff5fa3;
+  --color-brand-500: #ff2d8a;
+  --color-brand-600: #e0147a;
+  --color-brand-700: #b30f66;
+  --color-coral:     #ff5a6e;
+  --font-sans:       "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+
 :root {
-  --background: #fafafa;
-  --foreground: #171717;
+  color-scheme: light;
+  --app-header-h: 5rem; /* 상단 헤더 높이 */
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* 상단 헤더 높이. 노치(safe-area) 만큼 더 늘어난다. 헤더는 sticky 라 이 높이만큼 본문이 자동으로 밀려난다. */
+.app-header-bar {
+  height: calc(var(--app-header-h) + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #fff;
+  color: #27272a;
+  font-family: var(--font-sans);
+}
+
+/* 페이지 배경: 연한 핑크에서 흰색으로. 홈·로그인·가입이 같은 배경을 쓴다. */
+.bg-app {
+  background:
+    radial-gradient(60rem 30rem at 100% -10%, var(--color-brand-100), transparent 60%),
+    radial-gradient(40rem 24rem at -10% 10%, #ffe9e3, transparent 60%),
+    linear-gradient(180deg, #fff7fb 0%, #ffffff 60%);
+}
+
+/* 주 버튼: 로고처럼 핑크에서 코랄로 이어지는 젤리 느낌 */
+.btn-jelly {
+  background: linear-gradient(135deg, var(--color-brand-500), var(--color-coral));
+  box-shadow: 0 8px 20px -8px rgb(255 45 138 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.btn-jelly:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--color-brand-600), var(--color-brand-500));
+}
+
+.card-soft {
+  box-shadow: 0 10px 40px -16px rgb(255 45 138 / 0.28);
+}
+
+/* 두 손잡이 범위 슬라이더(RangeSlider). 같은 위치에 겹친 range input 두 개를 쓰고, 손잡이만 클릭을 받는다.
+   트랙 높이와 손잡이 높이를 같게(28px) 둬서 브라우저별 세로 정렬 차이를 없앤다. */
+.dual-range input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.dual-range input[type="range"]::-webkit-slider-runnable-track {
+  background: transparent;
+  height: 28px;
+}
+.dual-range input[type="range"]::-moz-range-track {
+  background: transparent;
+  height: 28px;
+}
+.dual-range input[type="range"]::-webkit-slider-thumb {
+  pointer-events: auto;
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--color-brand-500);
+  box-shadow: 0 2px 8px rgb(255 45 138 / 0.35);
+  cursor: grab;
+}
+.dual-range input[type="range"]::-moz-range-thumb {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--color-brand-500);
+  box-shadow: 0 2px 8px rgb(255 45 138 / 0.35);
+  cursor: grab;
+}
+.dual-range input[type="range"]:focus-visible::-webkit-slider-thumb {
+  outline: 3px solid var(--color-brand-200);
+}
+.dual-range input[type="range"]:disabled::-webkit-slider-thumb {
+  border-color: #d4d4d8;
+  box-shadow: none;
+  cursor: default;
+}
+.dual-range input[type="range"]:disabled::-moz-range-thumb {
+  border-color: #d4d4d8;
+  box-shadow: none;
+  cursor: default;
+}
+
+/* 앱 같은 터치 감각 (rotable 과 동일): 탭 하이라이트·더블탭 지연 제거, 가장자리 당김으로 화면이 튕기는 것을 막는다. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+  scrollbar-gutter: stable;
+}
+a,
+button,
+[role="button"],
+label,
+select,
+summary {
+  touch-action: manipulation;
+}
+
+/* iOS Safari 는 입력 글자가 16px 미만이면 포커스 때 화면을 확대한다. 모바일 폭에서는 16px 를 보장한다. */
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { getPool } from "@/server/db";
-import type { MemberStatus, PhotoKind } from "@/domain/member-options";
+import type { Gender, MemberStatus, PhotoKind } from "@/domain/member-options";
 import type { SignupInput } from "@/server/validators/signup";
 
 /**
@@ -19,9 +19,11 @@ export interface AccountRow {
 }
 
 export interface SessionMember {
-  id:     number;
-  name:   string;
-  status: MemberStatus;
+  id:          number;
+  name:        string;
+  gender:      Gender;
+  status:      MemberStatus;
+  facePhotoId: number | null; // 헤더 아바타용. 얼굴 사진 중 첫 번째
 }
 
 export interface PhotoToSave {
@@ -94,20 +96,46 @@ export async function createMember(
     );
     const memberId = Number(account.rows[0].id);
 
+    // 선호 조건 중 입력하지 않은 값(null)은 컬럼을 빼서 DB 의 DEFAULT(= 제한 없음)가 들어가게 한다.
+    // 기본값의 원본은 DB 한 곳이다. 코드에 같은 숫자를 복사하지 않는다.
+    const columns: Record<string, unknown> = {
+      member_id:       memberId,
+      name:            input.name,
+      gender:          input.gender,
+      birth_year:      input.birthYear,
+      height:          input.height,
+      job:             input.job,
+      region:          input.region,
+      region_detail:   input.regionDetail,
+      mbti:            input.mbti,
+      is_smoker:       input.isSmoker,
+      drink_frequency: input.drinkFrequency,
+      religion:        input.religion,
+      hobbies:         input.hobbies,
+      intro:           input.intro,
+      ideal_type:      input.idealType,
+      pref_regions:    input.prefRegions,
+      pref_smoker:     input.prefSmoker,
+      pref_religions:  input.prefReligions,
+    };
+    const optional: Record<string, number | string | null> = {
+      pref_age_min:    input.prefAgeMin,
+      pref_age_max:    input.prefAgeMax,
+      pref_height_min: input.prefHeightMin,
+      pref_height_max: input.prefHeightMax,
+      pref_drink_max:  input.prefDrinkMax,
+    };
+    for (const [column, value] of Object.entries(optional)) {
+      if (value !== null) {
+        columns[column] = value;
+      }
+    }
+
+    const names = Object.keys(columns);
     await client.query(
-      `INSERT INTO member_profiles (
-         member_id, name, gender, birth_year, height, job, region, mbti, is_smoker,
-         drink_frequency, religion, hobby, intro, ideal_type,
-         pref_birth_year_min, pref_birth_year_max, pref_height_min, pref_height_max,
-         pref_regions, pref_smoker, outer_preference, inner_preference
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
-      [
-        memberId, input.name, input.gender, input.birthYear, input.height, input.job, input.region,
-        input.mbti, input.isSmoker, input.drinkFrequency, input.religion, input.hobby, input.intro,
-        input.idealType, input.prefBirthYearMin, input.prefBirthYearMax, input.prefHeightMin,
-        input.prefHeightMax, input.prefRegions, input.prefSmoker, input.outerPreference,
-        input.innerPreference,
-      ],
+      `INSERT INTO member_profiles (${names.join(", ")})
+       VALUES (${names.map((_, i) => `$${i + 1}`).join(", ")})`,
+      Object.values(columns),
     );
 
     for (const photo of photos) {
@@ -143,7 +171,10 @@ export async function insertSession(memberId: number, tokenHash: string, expires
 
 export async function findMemberBySessionHash(tokenHash: string): Promise<SessionMember | null> {
   const { rows } = await getPool().query(
-    `SELECT a.id, a.status, p.name
+    `SELECT a.id, a.status, p.name, p.gender,
+            (SELECT ph.id FROM member_photos ph
+              WHERE ph.member_id = a.id AND ph.kind = 'face'
+              ORDER BY ph.sort_order LIMIT 1) AS face_photo_id
        FROM member_sessions s
        JOIN member_accounts a ON a.id = s.member_id
        JOIN member_profiles p ON p.member_id = a.id
@@ -152,7 +183,15 @@ export async function findMemberBySessionHash(tokenHash: string): Promise<Sessio
   );
   const row = rows[0];
 
-  return row ? { id: Number(row.id), name: row.name, status: row.status } : null;
+  return row
+    ? {
+        id:          Number(row.id),
+        name:        row.name,
+        gender:      row.gender,
+        status:      row.status,
+        facePhotoId: row.face_photo_id === null ? null : Number(row.face_photo_id),
+      }
+    : null;
 }
 
 export async function deleteSession(tokenHash: string): Promise<void> {

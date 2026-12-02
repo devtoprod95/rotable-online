@@ -1,10 +1,10 @@
 # 로컬 개발용. DB 는 rotable 과 같은 서버(Supabase)를 .env 의 DB_* 로 사용하고 public_online 스키마만 쓴다.
-# 컨테이너 안에서 사진은 /data/uploads 볼륨에 저장한다(PHOTO_STORAGE=local).
+# 사진은 프로젝트 폴더의 storage/uploads 에 저장된다(PHOTO_STORAGE=local, git 에서 제외). 호스트에서 바로 열어 볼 수 있다.
 services:
   app:
     build:
       context: .
-      dockerfile: docker/Dockerfile.dev
+      dockerfile: docker/Dockerfile.local
     container_name: rotable-online-app
     user: "${UID:-1000}:${GID:-1000}"
     working_dir: /app
@@ -16,12 +16,10 @@ services:
     environment:
       - TZ=Asia/Seoul
       - PHOTO_STORAGE=local
-      - UPLOAD_DIR=/data/uploads
+      - UPLOAD_DIR=/app/storage/uploads
     volumes:
       - .:/app
       - node_modules:/app/node_modules
-      - uploads:/data/uploads
 
 volumes:
   node_modules:
-  uploads:

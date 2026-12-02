@@ -1,6 +1,6 @@
 # rotable-online
 
-온라인 소개팅 서비스. 회원이 정한 우선순위에 따라 이성 n명을 소개하고, 양쪽이 OK 하면 매칭권을 구매(계좌이체)해 만남으로 잇는다. 오프라인 로테이션 소개팅 [rotable](../rotable)과 세계관을 공유하며 별개 레포다. 자세한 설명은 `docs/product/overview.md`.
+온라인 소개팅 서비스. 회원이 정한 선호 조건에 따라 이성 n명을 소개하고, 양쪽이 OK 하면 매칭권을 구매(계좌이체)해 만남으로 잇는다. 오프라인 로테이션 소개팅 [rotable](../rotable)과 세계관을 공유하며 별개 레포다. 자세한 설명은 `docs/product/overview.md`.
 
 - Next.js 16 (App Router), React 19, Tailwind CSS 4, TypeScript
 - 백엔드는 Next.js 안에서 구현 (Route Handler / Server Action)

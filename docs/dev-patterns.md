@@ -70,7 +70,7 @@ src/
 
 | 구분 | 위치 |
 |---|---|
-| 화면 | `src/app/login`, `src/app/signup`, `src/components/{LoginForm,SignupForm,PhotoPicker,PriorityPicker}.tsx` |
+| 화면 | `src/app/(app)/{home,matches,inquiry,me}`(로그인 필요, 레이아웃에서 인증), `src/app/login`, `src/app/signup`, `src/components/{LoginForm,SignupForm,PhotoPicker,RangeSlider,MultiChips,PhoneInput,BackButton}.tsx` |
 | API | `POST /api/auth/signup`(multipart), `POST /api/auth/login`(JSON), `POST /api/auth/logout`, `GET /api/photos/[id]`(본인 사진만) |
 | 선택지·제한값 | `src/domain/member-options.ts` — 폼과 서버 검증이 같은 정의를 쓴다 |
 | 휴대폰 번호 정규화 | `src/domain/phone.ts` — 가입·로그인이 같은 규칙 |
@@ -81,7 +81,8 @@ src/
 - **비밀번호**: Node `scrypt` 해시. rotable 의 평문 4자리와 다르게 8자 이상, 영문+숫자. 5회 연속 실패 시 10분 잠금.
 - **세션**: 랜덤 토큰을 httpOnly 쿠키로 보내고 DB 에는 SHA-256 해시만 저장(30일). 로그인 여부는 쿠키가 아니라 DB 로 확인한다.
 - **사진**: 얼굴 2장 + 스타일 2~4장. 브라우저에서 긴 변 1600px JPEG 로 줄여 올리고, 서버는 매직 바이트로 형식(JPG/PNG/WEBP)과 5MB 를 다시 검사한다. 파일 위치는 `member_photos.file_key` 한 곳에만 기록한다.
-- **우선순위**: `outer_preference`, `inner_preference` 배열의 순서가 우선순위다(앞이 높음). 빈 배열 = 상관없음.
+- **선호 조건**: 모두 NOT NULL + DEFAULT 이다(`.kiro/steering/column-rules.md`). `pref_age_min/max`(기본 19~99), `pref_height_min/max`(기본 100~250), `pref_drink_max`(기본 '거의 매일')는 "제한 없음"이 범위 전체 값이고, `pref_regions`·`pref_religions` 는 빈 배열이 상관없음이다. 슬라이더 양 끝값은 서버에 빈 값으로 보내고, 저장 때 그 컬럼을 INSERT 에서 빼서 DB 기본값이 들어간다. 거주지는 `region`(시·도, 선택·매칭용)과 `region_detail`(구·동, 입력·표시용)로 나눠 저장한다.
+- **로컬 전용 더미 채우기**: `SignupForm` 의 '테스트 데이터 채우기' 버튼은 `NODE_ENV !== production` 일 때만 나온다(`signup-dummy.ts`). 번호·비밀번호는 `src/domain/dev-dummy.ts` 의 고정값(01025466499 / 1234)이고, 서버 검증도 개발 환경에서만 이 조합의 비밀번호 규칙을 건너뛴다. 같은 번호로 다시 가입하면 중복 오류가 난다.
 - **계정 상태**: 가입 직후 `pending`(심사대기). 운영자가 `active` 로 바꾸는 화면은 아직 없다.
 - **Cache Components**: `next.config.ts` 에 `cacheComponents` 가 켜져 있다. 세션(`cookies()`)을 읽는 컴포넌트는 `<Suspense>` 안에 두고, 클라이언트 컴포넌트 렌더링 중에 `new Date()` 같은 값을 쓰지 않는다(빌드 에러).
 - **서버 액션 대신 Route Handler** 로 만들었다. 사진 업로드(multipart)와 표준 `apiRes` 응답을 같이 쓰기 위해서다.
@@ -97,7 +98,7 @@ src/
 
 ## 사진 저장소
 
-- `PHOTO_STORAGE=local`: `UPLOAD_DIR` 디스크(개발). `PHOTO_STORAGE=s3`: S3(운영). 구현은 `src/server/storage/photo-storage.ts` 한 곳.
+- `PHOTO_STORAGE=local`: `UPLOAD_DIR` 디스크(개발). 로컬 Docker 에서는 `/app/storage/uploads` = 호스트의 `./storage/uploads`(git 제외)라 파일을 바로 열어 볼 수 있다. `PHOTO_STORAGE=s3`: S3(운영). 구현은 `src/server/storage/photo-storage.ts` 한 곳.
 - Railway 컨테이너 디스크는 배포마다 사라지므로 운영은 반드시 `s3` 로 둔다. `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET` 은 rotable 과 같은 이름이다.
 - 버킷을 다른 서비스와 나눠 쓰면 파일은 `S3_PREFIX`(기본 `rotable-online/members`) 아래에만 둔다. 사진은 항상 `GET /api/photos/[id]` 로 로그인·소유자를 확인한 뒤 내려준다(버킷은 공개하지 않는다).
 
@@ -118,5 +119,5 @@ docker compose down                        # 업로드 사진 볼륨은 유지. 
 
 - `Dockerfile`(standalone 빌드, 2단계) + `railway.toml`(`/api/health` 헬스체크). 빌드에는 DB 접속 정보가 필요 없다. `.env` 는 이미지에 들어가지 않는다(`.dockerignore`).
 - Railway 서비스 변수에 넣을 값: `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SCHEMA`, `DB_SSLMODE=require`, `PHOTO_STORAGE=s3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, (선택) `S3_PREFIX`. `PORT` 는 Railway 가 넣는다.
-- 마이그레이션은 배포 때 자동 실행하지 않는다. 로컬에서 같은 DB 로 `npm run db:migrate` 를 실행한다.
+- 마이그레이션은 배포 때 자동 실행하지 않는다. 운영 이미지에도 `scripts/`, `db/`, `pg` 가 들어 있어서 Railway 컨테이너 셸(`railway ssh` 또는 대시보드 Shell)에서 `npm run db:migrate` 로 실행한다. (rotable 의 `artisan migrate` 와 같은 용도, 환경변수는 Railway 서비스 변수를 쓴다.) 로컬 컨테이너에서는 `docker compose exec app npm run db:migrate`.
 - 도메인이 정해지면 HTTPS 에서 쿠키 `secure` 가 적용된다(`NODE_ENV=production`).

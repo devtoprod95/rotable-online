@@ -1,6 +1,6 @@
 /**
  * 회원 가입 정보의 선택지와 제한값. 가입 폼(클라이언트)과 서버 검증이 같은 정의를 쓴다.
- * 선택지 원본: rotable app/Models/Member.php (주량·종교·우선순위 항목).
+ * 선택지 원본: rotable app/Models/Member.php (주량·종교 항목).
  */
 
 export const GENDER = {
@@ -31,15 +31,20 @@ export const DRINK_FREQUENCY_OPTIONS = [
 
 export const RELIGION_OPTIONS = ["무교", "기독교", "천주교", "불교", "기타"] as const;
 
-/**
- * 우선순위 항목. 회원이 고른 순서가 우선순위(앞이 높음)다. 아무것도 고르지 않으면 상관없음.
- * rotable 의 '상관없음' 항목은 "선택 안 함"으로 대체한다.
- */
-export const OUTER_PREFERENCE_OPTIONS = ["얼굴", "몸매", "스타일", "키"] as const;
-
-export const INNER_PREFERENCE_OPTIONS = [
-  "성격", "가치관", "유머 감각", "배려심", "대화 코드", "생활 습관", "성실함", "경제관념",
+export const HOBBY_OPTIONS = [
+  "영화·드라마", "독서", "음악 감상", "공연·전시", "맛집 탐방", "카페", "요리", "운동·헬스",
+  "러닝", "등산", "여행", "캠핑", "골프", "게임", "사진", "반려동물", "와인·술", "댄스",
 ] as const;
+
+/**
+ * 상대에게 바라는 조건 중 매칭 로직이 그대로 판정할 수 있는 항목들. (판정은 member_profiles 의 pref_* 컬럼)
+ * - 나이: 상대의 만 나이(올해 - 출생연도)가 pref_age_min~pref_age_max 안인가. 제한 없음은 DB 기본값(19~99).
+ * - 키: 상대의 키가 pref_height_min~pref_height_max 안인가. 제한 없음은 DB 기본값(100~250).
+ * - 지역: 상대의 시·도(region)가 pref_regions 안인가. 구·동(region_detail)은 매칭에 쓰지 않는다. 빈 배열은 상관없음.
+ * - 흡연: pref_smoker 가 non_smoker 면 상대가 비흡연자인가.
+ * - 음주: 상대의 음주 빈도가 pref_drink_max 이하인가. 상관없음은 DB 기본값('거의 매일').
+ * - 종교: 상대의 종교가 pref_religions 안인가. 빈 배열은 상관없음.
+ */
 
 export const PREF_SMOKER = {
   ANY:        "any",
@@ -76,7 +81,13 @@ export const LIMITS = {
   HEIGHT_MAX:        220,
   NAME_MAX:          30,
   JOB_MAX:           50,
-  HOBBY_MAX:         200,
+  HOBBY_MAX_COUNT:   5,       // 취미 선택 개수(1~5)
+  REGION_DETAIL_MAX: 50,
+  PHONE_MAX:         11,
+  PREF_AGE_MIN:      19,      // 선호 나이 슬라이더 범위. 끝값은 '제한 없음'을 뜻한다.
+  PREF_AGE_MAX:      60,
+  PREF_HEIGHT_MIN:   150,     // 선호 키 슬라이더 범위. 끝값은 '제한 없음'을 뜻한다.
+  PREF_HEIGHT_MAX:   190,
   TEXT_MIN:          10,      // 자기소개·이상형 최소 글자 수
   TEXT_MAX:          1000,
   PASSWORD_MIN:      8,

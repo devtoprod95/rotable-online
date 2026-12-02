@@ -1,12 +1,20 @@
 import type { ReactNode } from "react";
 
 export const inputClass =
-  "w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-900 outline-none " +
-  "focus:border-rose-500 focus:ring-2 focus:ring-rose-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50";
+  "w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3.5 text-base text-zinc-900 outline-none " +
+  "placeholder:text-zinc-400 focus:border-brand-400 focus:ring-4 focus:ring-brand-100";
 
 export const primaryButtonClass =
-  "w-full rounded-xl bg-rose-500 px-4 py-3.5 text-base font-semibold text-white transition-colors " +
-  "hover:bg-rose-600 disabled:cursor-not-allowed disabled:opacity-50";
+  "btn-jelly w-full rounded-2xl px-4 py-3.5 text-base font-bold text-white transition " +
+  "active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50";
+
+export const secondaryButtonClass =
+  "w-full rounded-2xl border border-brand-300 bg-white px-4 py-3.5 text-center text-base font-bold text-brand-600 transition " +
+  "hover:bg-brand-50 active:scale-[0.99]";
+
+export const chipClass =
+  "flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-2 text-sm " +
+  "has-[:checked]:border-brand-400 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-700";
 
 export function Field({
   label,
@@ -21,7 +29,7 @@ export function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{label}</label>
+      <label className="text-sm font-semibold text-zinc-700">{label}</label>
       {children}
       {hint && !error ? <p className="text-xs text-zinc-500">{hint}</p> : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
@@ -29,12 +37,29 @@ export function Field({
   );
 }
 
-export function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+export function Section({
+  title,
+  description,
+  step,
+  children,
+}: {
+  title:        string;
+  description?: string;
+  step?:        number;
+  children:     ReactNode;
+}) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm dark:bg-zinc-900">
-      <div>
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">{title}</h2>
-        {description ? <p className="mt-1 text-sm text-zinc-500">{description}</p> : null}
+    <section className="card-soft flex flex-col gap-4 rounded-3xl bg-white p-5 sm:p-6">
+      <div className="flex items-start gap-3">
+        {step !== undefined ? (
+          <span className="btn-jelly flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white">
+            {step}
+          </span>
+        ) : null}
+        <div>
+          <h2 className="text-lg font-bold text-zinc-900">{title}</h2>
+          {description ? <p className="mt-0.5 text-sm text-zinc-500">{description}</p> : null}
+        </div>
       </div>
       {children}
     </section>
@@ -47,7 +72,7 @@ export function ErrorBanner({ message }: { message: string | null }) {
   }
 
   return (
-    <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+    <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">
       {message}
     </p>
   );

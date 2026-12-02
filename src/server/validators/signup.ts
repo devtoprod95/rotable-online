@@ -2,16 +2,16 @@ import "server-only";
 import {
   DRINK_FREQUENCY_OPTIONS,
   GENDER_OPTIONS,
-  INNER_PREFERENCE_OPTIONS,
+  HOBBY_OPTIONS,
   LIMITS,
   MBTI_OPTIONS,
-  OUTER_PREFERENCE_OPTIONS,
   PREF_SMOKER_OPTIONS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
   type Gender,
   type PrefSmoker,
 } from "@/domain/member-options";
+import { isDummyAccount } from "@/domain/dev-dummy";
 import { normalizePhone } from "@/domain/phone";
 
 export interface SignupInput {
@@ -23,21 +23,22 @@ export interface SignupInput {
   height:            number;
   job:               string;
   region:            string;
-  mbti:              string | null;
+  regionDetail:      string;
+  mbti:              string;
   isSmoker:          boolean;
   drinkFrequency:    string;
   religion:          string;
-  hobby:             string | null;
+  hobbies:           string[];
   intro:             string;
   idealType:         string;
-  prefBirthYearMin:  number | null;
-  prefBirthYearMax:  number | null;
+  prefAgeMin:        number | null;
+  prefAgeMax:        number | null;
   prefHeightMin:     number | null;
   prefHeightMax:     number | null;
   prefRegions:       string[];
   prefSmoker:        PrefSmoker;
-  outerPreference:   string[];
-  innerPreference:   string[];
+  prefDrinkMax:      string | null;
+  prefReligions:     string[];
   facePhotos:        File[];
   stylePhotos:       File[];
 }
@@ -79,8 +80,9 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
   if (phone === null) {
     errors.phone = "휴대폰 번호를 올바르게 입력해 주세요.";
   }
-  if (password.length < LIMITS.PASSWORD_MIN || password.length > LIMITS.PASSWORD_MAX
-    || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+  // 개발 환경의 고정 테스트 계정만 비밀번호 규칙을 건너뛴다. (운영에서는 항상 규칙 적용)
+  if (!isDummyAccount(phone, password) && (password.length < LIMITS.PASSWORD_MIN || password.length > LIMITS.PASSWORD_MAX
+    || !/[A-Za-z]/.test(password) || !/\d/.test(password))) {
     errors.password = `비밀번호는 영문과 숫자를 포함해 ${LIMITS.PASSWORD_MIN}자 이상이어야 합니다.`;
   }
   if (password !== String(form.get("passwordConfirm") ?? "")) {
@@ -89,7 +91,7 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
 
   const name = text(form, "name");
   if (name === "" || name.length > LIMITS.NAME_MAX) {
-    errors.name = "이름을 입력해 주세요.";
+    errors.name = "성함을 입력해 주세요.";
   }
 
   const gender = text(form, "gender");
@@ -116,12 +118,17 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
 
   const region = text(form, "region");
   if (!(REGION_OPTIONS as readonly string[]).includes(region)) {
-    errors.region = "거주 지역을 선택해 주세요.";
+    errors.region = "시·도를 선택해 주세요.";
+  }
+
+  const regionDetail = text(form, "regionDetail");
+  if (regionDetail === "" || regionDetail.length > LIMITS.REGION_DETAIL_MAX) {
+    errors.regionDetail = "구·동을 입력해 주세요. 예) 강남구";
   }
 
   const mbti = text(form, "mbti");
-  if (mbti !== "" && !(MBTI_OPTIONS as readonly string[]).includes(mbti)) {
-    errors.mbti = "올바른 MBTI 를 선택해 주세요.";
+  if (!(MBTI_OPTIONS as readonly string[]).includes(mbti)) {
+    errors.mbti = "MBTI 를 선택해 주세요.";
   }
 
   const smoker = text(form, "isSmoker");
@@ -139,9 +146,9 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
     errors.religion = "종교를 선택해 주세요.";
   }
 
-  const hobby = text(form, "hobby");
-  if (hobby.length > LIMITS.HOBBY_MAX) {
-    errors.hobby = `취미는 ${LIMITS.HOBBY_MAX}자 이내로 입력해 주세요.`;
+  const hobbies = pickOrdered(form, "hobbies", HOBBY_OPTIONS, errors);
+  if (hobbies.length < 1 || hobbies.length > LIMITS.HOBBY_MAX_COUNT) {
+    errors.hobbies = `취미를 1~${LIMITS.HOBBY_MAX_COUNT}개 선택해 주세요.`;
   }
 
   const intro     = text(form, "intro");
@@ -153,35 +160,39 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
     errors.idealType = `이상형을 ${LIMITS.TEXT_MIN}자 이상 입력해 주세요.`;
   }
 
-  const prefBirthYearMin = optionalInt(form, "prefBirthYearMin");
-  const prefBirthYearMax = optionalInt(form, "prefBirthYearMax");
-  const prefHeightMin    = optionalInt(form, "prefHeightMin");
-  const prefHeightMax    = optionalInt(form, "prefHeightMax");
+  const prefAgeMin    = optionalInt(form, "prefAgeMin");
+  const prefAgeMax    = optionalInt(form, "prefAgeMax");
+  const prefHeightMin = optionalInt(form, "prefHeightMin");
+  const prefHeightMax = optionalInt(form, "prefHeightMax");
 
   for (const [key, value, min, max] of [
-    ["prefBirthYearMin", prefBirthYearMin, LIMITS.MIN_BIRTH_YEAR, year],
-    ["prefBirthYearMax", prefBirthYearMax, LIMITS.MIN_BIRTH_YEAR, year],
-    ["prefHeightMin",    prefHeightMin,    LIMITS.HEIGHT_MIN,     LIMITS.HEIGHT_MAX],
-    ["prefHeightMax",    prefHeightMax,    LIMITS.HEIGHT_MIN,     LIMITS.HEIGHT_MAX],
+    ["prefAgeMin",    prefAgeMin,    LIMITS.ADULT_AGE,  99],
+    ["prefAgeMax",    prefAgeMax,    LIMITS.ADULT_AGE,  99],
+    ["prefHeightMin", prefHeightMin, LIMITS.HEIGHT_MIN, LIMITS.HEIGHT_MAX],
+    ["prefHeightMax", prefHeightMax, LIMITS.HEIGHT_MIN, LIMITS.HEIGHT_MAX],
   ] as const) {
     if (value !== null && (!Number.isInteger(value) || value < min || value > max)) {
       errors[key] = "범위를 확인해 주세요.";
     }
   }
-  if (prefBirthYearMin !== null && prefBirthYearMax !== null && prefBirthYearMin > prefBirthYearMax) {
-    errors.prefBirthYearMin = "선호 출생연도의 시작이 끝보다 클 수 없습니다.";
+  if (prefAgeMin !== null && prefAgeMax !== null && prefAgeMin > prefAgeMax) {
+    errors.prefAgeMin = "선호 나이의 최소가 최대보다 클 수 없습니다.";
   }
   if (prefHeightMin !== null && prefHeightMax !== null && prefHeightMin > prefHeightMax) {
     errors.prefHeightMin = "선호 키의 최소가 최대보다 클 수 없습니다.";
   }
 
-  const prefRegions     = pickOrdered(form, "prefRegions", REGION_OPTIONS, errors);
-  const outerPreference = pickOrdered(form, "outerPreference", OUTER_PREFERENCE_OPTIONS, errors);
-  const innerPreference = pickOrdered(form, "innerPreference", INNER_PREFERENCE_OPTIONS, errors);
+  const prefRegions   = pickOrdered(form, "prefRegions", REGION_OPTIONS, errors);
+  const prefReligions = pickOrdered(form, "prefReligions", RELIGION_OPTIONS, errors);
 
   const prefSmoker = text(form, "prefSmoker") || "any";
   if (!PREF_SMOKER_OPTIONS.some((o) => o.value === prefSmoker)) {
     errors.prefSmoker = "올바르지 않은 선택값입니다.";
+  }
+
+  const prefDrinkMax = text(form, "prefDrinkMax");
+  if (prefDrinkMax !== "" && !(DRINK_FREQUENCY_OPTIONS as readonly string[]).includes(prefDrinkMax)) {
+    errors.prefDrinkMax = "올바르지 않은 선택값입니다.";
   }
 
   const facePhotos  = files(form, "facePhotos");
@@ -211,21 +222,22 @@ export function validateSignup(form: FormData, now: Date = new Date()): SignupRe
       height,
       job,
       region,
-      mbti:             mbti || null,
+      regionDetail,
+      mbti,
       isSmoker:         smoker === "yes",
       drinkFrequency,
       religion,
-      hobby:            hobby || null,
+      hobbies,
       intro,
       idealType,
-      prefBirthYearMin,
-      prefBirthYearMax,
+      prefAgeMin,
+      prefAgeMax,
       prefHeightMin,
       prefHeightMax,
       prefRegions,
       prefSmoker:       prefSmoker as PrefSmoker,
-      outerPreference,
-      innerPreference,
+      prefDrinkMax:     prefDrinkMax || null,
+      prefReligions,
       facePhotos,
       stylePhotos,
     },

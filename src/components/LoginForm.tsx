@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { PhoneInput } from "@/components/PhoneInput";
 import { ErrorBanner, Field, inputClass, primaryButtonClass } from "@/components/form-ui";
 
 export function LoginForm() {
@@ -31,7 +32,7 @@ export function LoginForm() {
         return;
       }
 
-      router.replace("/");
+      router.replace("/home");
       router.refresh();
     } catch {
       setError("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
@@ -41,10 +42,10 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form onSubmit={onSubmit} className="card-soft flex flex-col gap-4 rounded-3xl bg-white p-5 sm:p-6">
       <ErrorBanner message={error} />
       <Field label="휴대폰 번호">
-        <input name="phone" type="tel" inputMode="numeric" autoComplete="tel" placeholder="010-0000-0000" required className={inputClass} />
+        <PhoneInput autoComplete="username" />
       </Field>
       <Field label="비밀번호">
         <input name="password" type="password" autoComplete="current-password" required className={inputClass} />
@@ -54,7 +55,7 @@ export function LoginForm() {
       </button>
       <p className="text-center text-sm text-zinc-500">
         아직 회원이 아니신가요?{" "}
-        <Link href="/signup" className="font-medium text-rose-600">
+        <Link href="/signup" className="font-semibold text-brand-600">
           회원가입
         </Link>
       </p>

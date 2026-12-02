@@ -1,22 +1,64 @@
+import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { LogoutButton } from "@/components/LogoutButton";
-import { MEMBER_STATUS } from "@/domain/member-options";
+import { Brand } from "@/components/Brand";
+import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
 import { getCurrentMember } from "@/server/services/session";
+
+const STEPS = [
+  { title: "프로필 작성",     body: "사진과 선호 조건을 알려 주세요." },
+  { title: "소개 받기",       body: "조건에 맞는 이성을 직접 골라 소개해 드려요." },
+  { title: "서로 OK 면 만남", body: "두 분 모두 마음이 맞으면 만남을 이어 드려요." },
+];
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-8 px-6 py-16">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">ROTABLE ONLINE</h1>
-        <p className="text-zinc-600 dark:text-zinc-400">
-          내가 중요하게 생각하는 순서대로 이성을 소개받고, 서로 마음이 맞으면 만나요.
-        </p>
-      </header>
-      {/* 세션은 요청 시점에 읽으므로 Suspense 안에서 렌더링한다. */}
-      <Suspense fallback={<div className="h-24" />}>
-        <MemberPanel />
-      </Suspense>
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] lg:justify-center lg:gap-14 lg:py-12">
+      <div className="flex flex-col items-center gap-8 lg:flex-row lg:items-center lg:gap-16">
+        <header className="flex flex-1 flex-col items-center gap-5 text-center lg:items-start lg:text-left">
+          <div className="lg:hidden">
+            <Brand />
+          </div>
+          <Image
+            src="/rotable-logo.png"
+            alt="Rotable Online"
+            width={320}
+            height={320}
+            priority
+            className="hidden size-60 drop-shadow-xl lg:block xl:size-72"
+          />
+          <h1 className="text-3xl font-extrabold leading-tight text-zinc-900 sm:text-4xl lg:text-5xl">
+            내가 원하는 순서대로,
+            <br />
+            <span className="text-brand-500">설레는 만남</span>
+          </h1>
+          <p className="max-w-md text-base text-zinc-600 sm:text-lg">
+            중요하게 생각하는 순서에 맞춰 이성을 소개받고, 서로 마음이 맞으면 만나요.
+          </p>
+        </header>
+
+        <div className="w-full max-w-md lg:w-96">
+          {/* 세션은 요청 시점에 읽으므로 Suspense 안에서 렌더링한다. */}
+          <Suspense fallback={<div className="card-soft h-48 rounded-3xl bg-white" />}>
+            <MemberPanel />
+          </Suspense>
+        </div>
+      </div>
+
+      <ol className="grid gap-3 sm:grid-cols-3">
+        {STEPS.map((step, index) => (
+          <li key={step.title} className="card-soft flex items-start gap-3 rounded-3xl bg-white p-5 sm:flex-col">
+            <span className="btn-jelly flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white">
+              {index + 1}
+            </span>
+            <div>
+              <p className="font-bold text-zinc-900">{step.title}</p>
+              <p className="mt-1 text-sm text-zinc-500">{step.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
     </main>
   );
 }
@@ -24,28 +66,20 @@ export default function Home() {
 async function MemberPanel() {
   const member = await getCurrentMember();
 
-  if (member === null) {
-    return (
-      <div className="flex flex-col gap-3">
-        <Link href="/login" className="rounded-xl bg-rose-500 px-4 py-3.5 text-center font-semibold text-white">
-          로그인
-        </Link>
-        <Link href="/signup" className="rounded-xl border border-zinc-300 px-4 py-3.5 text-center font-semibold text-zinc-800 dark:border-zinc-700 dark:text-zinc-100">
-          회원가입
-        </Link>
-      </div>
-    );
+  // 로그인한 회원은 앱 홈으로 보낸다.
+  if (member !== null) {
+    redirect("/home");
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-sm dark:bg-zinc-900">
-      <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">{member.name}님, 환영합니다.</p>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        {member.status === MEMBER_STATUS.PENDING
-          ? "가입 정보를 검토하고 있어요. 확인이 끝나면 소개를 시작해 드릴게요."
-          : "소개가 준비되면 알려 드릴게요."}
-      </p>
-      <LogoutButton />
+    <div className="card-soft flex flex-col gap-3 rounded-3xl bg-white p-5 sm:p-6">
+      <p className="text-center text-sm text-zinc-500">휴대폰 번호로 간단하게 시작해요</p>
+      <Link href="/signup" className={`${primaryButtonClass} text-center`}>
+        회원가입
+      </Link>
+      <Link href="/login" className={secondaryButtonClass}>
+        로그인
+      </Link>
     </div>
   );
 }

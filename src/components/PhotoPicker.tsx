@@ -61,7 +61,7 @@ export function PhotoPicker({
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-3 gap-2">
         {photos.map((photo, index) => (
-          <div key={photo.url} className="relative aspect-[3/4] overflow-hidden rounded-xl bg-zinc-100">
+          <div key={photo.url} className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-brand-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo.url} alt={`선택한 사진 ${index + 1}`} className="h-full w-full object-cover" />
             <button
@@ -79,7 +79,7 @@ export function PhotoPicker({
             type="button"
             disabled={busy}
             onClick={() => inputRef.current?.click()}
-            className="flex aspect-[3/4] items-center justify-center rounded-xl border-2 border-dashed border-zinc-300 text-3xl text-zinc-400 disabled:opacity-50"
+            className="flex aspect-[3/4] items-center justify-center rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/50 text-3xl text-brand-400 disabled:opacity-50"
           >
             {busy ? "…" : "+"}
           </button>

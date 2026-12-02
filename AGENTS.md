@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # 프로젝트 규칙 (MUST — 작업 전에 먼저 읽기)
 
-rotable-online 은 우선순위 기반 소개 + 양쪽 OK + 매칭권 구매 구조의 온라인 소개팅 서비스다. 오프라인 `rotable` 과 세계관을 공유하는 별개 레포다. 규칙 원본은 `.kiro/steering/` 에 있다. Kiro 는 자동으로 읽고, 다른 에이전트는 아래 파일을 직접 읽는다. 내용은 복사하지 않는다.
+rotable-online 은 선호 조건 기반 소개 + 양쪽 OK + 매칭권 구매 구조의 온라인 소개팅 서비스다. 오프라인 `rotable` 과 세계관을 공유하는 별개 레포다. 규칙 원본은 `.kiro/steering/` 에 있다. Kiro 는 자동으로 읽고, 다른 에이전트는 아래 파일을 직접 읽는다. 내용은 복사하지 않는다.
 
 | 파일 | 내용 |
 |---|---|
@@ -18,6 +18,8 @@ rotable-online 은 우선순위 기반 소개 + 양쪽 OK + 매칭권 구매 구
 | `.kiro/steering/single-source-of-truth.md` | 데이터 단일 저장 원칙 |
 | `.kiro/steering/table-naming.md` | DB 테이블 도메인 prefix 규칙 |
 | `.kiro/steering/code-style.md` | `=` · `key:` · `=>` 세로 정렬 |
+| `.kiro/steering/column-rules.md` | 컬럼은 기본 NOT NULL + DEFAULT. NULL 은 사유를 COMMENT 로 남길 때만 |
+| `.kiro/steering/design.md` | UI 는 `docs/design/concept.md`(온라인 소개팅 느낌, 반응형, brand 토큰) 를 따른다 |
 | `.kiro/steering/verification.md` | 빌드·타입체크·린트·테스트·Docker 실행 등 느린 확인은 하지 않는다(요청받을 때만). DB·의존성 변경은 승인 후 |
 
 서비스 설명은 `docs/product/overview.md` 를 가장 먼저 읽는다. 도메인·패턴 문서: `docs/domain/models.md`, `docs/domain/rules.md`, `docs/dev-patterns.md`.

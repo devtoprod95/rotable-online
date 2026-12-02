@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import {
   deleteSession,
   findMemberBySessionHash,
@@ -30,11 +31,11 @@ export async function createSession(memberId: number): Promise<void> {
 }
 
 /** 현재 로그인한 회원. 없거나 만료/정지면 null. 인증이 필요한 모든 곳은 이 함수만 쓴다. */
-export async function getCurrentMember(): Promise<SessionMember | null> {
+export const getCurrentMember = cache(async (): Promise<SessionMember | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
 
   return token ? findMemberBySessionHash(hashToken(token)) : null;
-}
+});
 
 export async function destroySession(): Promise<void> {
   const store = await cookies();
