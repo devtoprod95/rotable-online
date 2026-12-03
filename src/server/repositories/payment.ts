@@ -110,20 +110,48 @@ export interface Quota {
 
 type Db = Pick<typeof prisma, "paymentOrder" | "matchIntroduction" | "matchQuotaAdjustment">;
 
-/**
- * 소개 수 계산. 판정 규칙은 여기 한 곳이다(회원 화면·관리자 화면·소개 만들기 트랜잭션이 같이 쓴다). db 에 트랜잭션을 넘길 수 있다.
- * 받을 수 있는 수 = 결제 완료된 이용권 주문의 profile_count 합 + match_quota_adjustments 의 amount 합, 남은 수 = 받을 수 있는 수 - 소개받은 건수.
- */
-export async function computeQuota(db: Db, memberId: number): Promise<Quota> {
-  const [plans, adjustments, used] = await Promise.all([
-    db.paymentOrder.aggregate({ where: { memberId, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED }, _sum: { profileCount: true } }),
-    db.matchQuotaAdjustment.aggregate({ where: { memberId }, _sum: { amount: true } }),
-    db.matchIntroduction.count({ where: { memberId } }),
-  ]);
-  const adjusted = adjustments._sum.amount ?? 0;
-  const granted  = (plans._sum.profileCount ?? 0) + adjusted;
+/** 소개 수 계산 결과에 마지막으로 소개받은 시각을 더한 것(회원 목록의 "소개 필요" 판정용). NULL = 소개받은 적 없음. */
+export interface MemberQuota extends Quota {
+  lastIntroAt: Date | null;
+}
 
-  return { granted, adjusted, used, remaining: Math.max(0, granted - used) };
+/**
+ * 소개 수 계산. 판정 규칙은 여기 한 곳이다(회원 화면·관리자 화면·소개 만들기 트랜잭션·회원 목록이 같이 쓴다). db 에 트랜잭션을 넘길 수 있다.
+ * 받을 수 있는 수 = 결제 완료된 이용권 주문의 profile_count 합 + match_quota_adjustments 의 amount 합, 남은 수 = 받을 수 있는 수 - 소개받은 건수.
+ * 여러 회원을 한 번에 계산한다(테이블마다 groupBy 한 번). 마지막 소개 시각은 match_introductions 의 가장 최근 created_at 이다.
+ */
+export async function computeQuotas(db: Db, memberIds: number[]): Promise<Map<number, MemberQuota>> {
+  const result = new Map<number, MemberQuota>(memberIds.map((id) => [id, { granted: 0, adjusted: 0, used: 0, remaining: 0, lastIntroAt: null }]));
+  if (memberIds.length === 0) {
+    return result;
+  }
+
+  const [plans, adjustments, used] = await Promise.all([
+    db.paymentOrder.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED }, _sum: { profileCount: true } }),
+    db.matchQuotaAdjustment.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds } }, _sum: { amount: true } }),
+    db.matchIntroduction.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds } }, _count: { _all: true }, _max: { createdAt: true } }),
+  ]);
+
+  const planSum = new Map(plans.map((r) => [Number(r.memberId), r._sum.profileCount ?? 0]));
+  const adjSum  = new Map(adjustments.map((r) => [Number(r.memberId), r._sum.amount ?? 0]));
+  const usedBy  = new Map(used.map((r) => [Number(r.memberId), { count: r._count._all, last: r._max.createdAt }]));
+
+  for (const id of memberIds) {
+    const adjusted = adjSum.get(id) ?? 0;
+    const granted  = (planSum.get(id) ?? 0) + adjusted;
+    const usedRow  = usedBy.get(id);
+    const count    = usedRow?.count ?? 0;
+
+    result.set(id, { granted, adjusted, used: count, remaining: Math.max(0, granted - count), lastIntroAt: usedRow?.last ?? null });
+  }
+
+  return result;
+}
+
+export async function computeQuota(db: Db, memberId: number): Promise<Quota> {
+  const { granted, adjusted, used, remaining } = (await computeQuotas(db, [memberId])).get(memberId)!;
+
+  return { granted, adjusted, used, remaining };
 }
 
 export const getQuota = (memberId: number): Promise<Quota> => computeQuota(prisma, memberId);

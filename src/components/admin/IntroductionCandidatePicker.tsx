@@ -3,8 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/components/admin/AdminModal";
-import { MemberPhotoPreview } from "@/components/admin/MemberPhotoPreview";
+import { IntroCandidateCard } from "@/components/admin/IntroCandidateCard";
+import { MAX_INTRODUCE } from "@/domain/introduction-rules";
 import { adminFetch } from "@/lib/admin-fetch";
+import type { ApiBody } from "@/lib/api-response";
 import type { IntroCandidate, IntroCandidateList } from "@/server/repositories/introduction";
 
 export interface IntroductionCandidateData extends IntroCandidateList {
@@ -17,27 +19,30 @@ type Tab = "chosen" | "others";
 /**
  * 소개 후보 화면(회원 목록의 "소개하기" 모달, 회원 상세의 소개 관리에서 같이 쓴다).
  * - 위: 받는 회원이 고른 중요 조건, 남은 소개 수. 그 아래 탭 [소개할 분 | 다른 후보].
- * - 시스템이 추천한 분이 "소개할 분"에 미리 들어가 있고, 운영진이 카드의 빼기·추가로 정한다. 남은 소개 수보다 많이 고를 수 없다.
- * - 카드에는 얼굴 사진 1장만 불러오고, 누르면 얼굴·스타일 사진을 모두 넘겨 본다.
+ * - 시스템이 추천한 분(최대 5명)이 "소개할 분"에 미리 들어가 있고, 운영진이 카드의 빼기·추가로 정한다. 남은 소개 수와 5명 중 작은 수까지만 고를 수 있다.
+ * - "다른 후보"는 쪽(15명)별로 서버에서 불러온다. 카드(IntroCandidateCard)에서 사진을 넘겨 보고 프로필을 펼친다.
  * - 아래: "선택한 N명 소개하기"(전체 너비). 소개한 분은 다음 목록에서 빠진다.
  */
-export function IntroductionCandidatePicker({ memberId, seekerPicks, candidates, recommendedIds, remaining, year, dialog }: IntroductionCandidateData & {
+export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended: recommendedList, candidates: firstPage, total: firstTotal, page: firstPageNo, pageSize, remaining, year, dialog }: IntroductionCandidateData & {
   memberId: number;
   dialog?:  { memberName: string; onClose: () => void };
 }) {
-  const router                   = useRouter();
-  const [selected, setSelected]  = useState<Set<number>>(() => new Set(recommendedIds));
-  const [tab, setTab]            = useState<Tab>(recommendedIds.length > 0 ? "chosen" : "others");
-  const [onlyMatched, setOnly]   = useState(true); // 다른 후보: 중요 조건을 모두 충족한 분만
-  const [confirming, setConfirm] = useState(false);
-  const [busy, setBusy]          = useState(false);
-  const [notice, setNotice]      = useState<{ message: string; ok: boolean } | null>(null);
+  const router                    = useRouter();
+  const [selected, setSelected]   = useState<Map<number, IntroCandidate>>(() => new Map(recommendedList.map((c) => [c.id, c])));
+  const [tab, setTab]             = useState<Tab>(recommendedList.length > 0 ? "chosen" : "others");
+  const [onlyMatched, setOnly]    = useState(true); // 다른 후보: 중요 조건을 모두 충족한 분만
+  const [list, setList]           = useState({ candidates: firstPage, total: firstTotal, page: firstPageNo });
+  const [loading, setLoading]     = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [confirming, setConfirm]  = useState(false);
+  const [busy, setBusy]           = useState(false);
+  const [notice, setNotice]       = useState<{ message: string; ok: boolean } | null>(null);
 
-  const recommended = new Set(recommendedIds);
-  const full        = selected.size >= remaining;
-  const chosen      = candidates.filter((c) => selected.has(c.id));
-  const others      = candidates.filter((c) => !selected.has(c.id));
-  const shownOthers = onlyMatched ? others.filter((c) => c.unmet.length === 0) : others;
+  const recommended = new Set(recommendedList.map((c) => c.id));
+  const maxPick     = Math.min(remaining, MAX_INTRODUCE);
+  const full        = selected.size >= maxPick;
+  const chosen      = [...selected.values()];
+  const pageCount   = Math.max(1, Math.ceil(list.total / pageSize));
   const showDialog  = dialog !== undefined && !confirming && notice === null;
 
   // 모달이 떠 있는 동안 Escape 로 닫고, 뒤 화면은 스크롤되지 않게 한다.
@@ -56,17 +61,38 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, candidates,
     };
   }, [showDialog, dialog]);
 
-  function toggle(id: number) {
+  function toggle(c: IntroCandidate) {
     setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else if (next.size < remaining) {
-        next.add(id);
+      const next = new Map(prev);
+      if (next.has(c.id)) {
+        next.delete(c.id);
+      } else if (next.size < maxPick) {
+        next.set(c.id, c);
       }
 
       return next;
     });
+  }
+
+  // 다른 후보의 쪽·필터를 바꾸면 서버에서 그 쪽만 다시 불러온다.
+  async function load(page: number, matched: boolean) {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const res  = await adminFetch(`/api/admin/members/${memberId}/introductions?page=${page}&matched=${matched ? 1 : 0}`, { cache: "no-store" });
+      const json = await res.json().catch(() => null) as ApiBody<IntroCandidateList> | null;
+
+      if (res.ok && json?.data) {
+        setList({ candidates: json.data.candidates, total: json.data.total, page: json.data.page });
+        setOnly(matched);
+      } else {
+        setLoadError(json?.message ?? "후보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+      }
+    } catch {
+      setLoadError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function introduce() {
@@ -77,13 +103,13 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, candidates,
       const res  = await adminFetch(`/api/admin/members/${memberId}/introductions`, {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ targetIds: [...selected] }),
+        body:    JSON.stringify({ targetIds: [...selected.keys()] }),
       });
       const json = await res.json().catch(() => null);
 
       setNotice({ message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, ok: res.ok });
       if (res.ok) {
-        setSelected(new Set());
+        setSelected(new Map());
         router.refresh();
       }
     } catch {
@@ -98,33 +124,16 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, candidates,
     const picked = selected.has(c.id);
 
     return (
-      <div key={c.id} className="col-6 col-md-4 col-lg-3">
-        <div className={`card h-100 adm-cand${picked ? " adm-cand-picked" : ""}`}>
-          <div className="position-relative">
-            <MemberPhotoPreview name={c.name} photos={c.photos} variant="cover" />
-            <div className="adm-cand-badges">
-              {recommended.has(c.id) ? <span className="badge bg-blue text-white">추천</span> : null}
-              <span className="badge bg-dark text-white"><i className="ti ti-heart me-1" />{c.okCount}</span>
-            </div>
-          </div>
-          <div className="card-body p-2">
-            <div className="fw-bold text-truncate">{c.name} <span className="text-secondary fw-normal">{year - c.birthYear}세</span></div>
-            <div className="text-secondary small text-truncate">{c.height}cm · {c.region} · {c.job}</div>
-            {c.unmet.length > 0 ? <div className="text-red small">안 맞음: {c.unmet.join(", ")}</div> : null}
-            <a href={`/admin/members/${c.id}`} target="_blank" rel="noreferrer" className="small">프로필 보기</a>
-          </div>
-          <div className="card-footer p-2">
-            <button
-              type="button"
-              className={`btn btn-sm w-100 ${picked ? "btn-outline-danger" : "btn-primary"}`}
-              disabled={busy || (!picked && full)}
-              onClick={() => toggle(c.id)}
-            >
-              <i className={`ti ${picked ? "ti-minus" : "ti-plus"} me-1`} />
-              {picked ? "빼기" : full ? "남은 소개 수 다 찼어요" : "추가"}
-            </button>
-          </div>
-        </div>
+      <div key={c.id} className="col">
+        <IntroCandidateCard
+          c={c}
+          year={year}
+          picked={picked}
+          recommended={recommended.has(c.id)}
+          disabled={busy || (!picked && full)}
+          addLabel={full ? (remaining < MAX_INTRODUCE ? "남은 소개 수 다 찼어요" : `최대 ${MAX_INTRODUCE}명까지예요`) : "추가"}
+          onToggle={() => toggle(c)}
+        />
       </div>
     );
   }
@@ -142,6 +151,11 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, candidates,
           </span>
         ))}
       </div>
+      <div className="text-secondary small">
+        <i className="ti ti-star text-orange me-1" /><b>점수</b>: 운영진이 준 점수 합계(추천 1순위)
+        <span className="mx-2">·</span>
+        <i className="ti ti-heart me-1" /><b>OK</b>: 이 분이 다른 회원에게 소개되어 OK 를 받은 횟수(점수가 같을 때 순서)
+      </div>
       <ul className="nav nav-tabs adm-cand-tabs" role="tablist">
         <li className="nav-item" role="presentation">
           <button type="button" role="tab" aria-selected={tab === "chosen"} className={`nav-link${tab === "chosen" ? " active" : ""}`} onClick={() => setTab("chosen")}>
@@ -150,7 +164,7 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, candidates,
         </li>
         <li className="nav-item" role="presentation">
           <button type="button" role="tab" aria-selected={tab === "others"} className={`nav-link${tab === "others" ? " active" : ""}`} onClick={() => setTab("others")}>
-            다른 후보 <span className="badge bg-secondary-lt ms-1">{others.length}</span>
+            다른 후보 <span className="badge bg-secondary-lt ms-1">{list.total}</span>
           </button>
         </li>
       </ul>
@@ -160,31 +174,43 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, candidates,
   const grid = tab === "chosen" ? (
     chosen.length === 0 ? (
       <div className="text-center text-secondary py-5">
-        <p className="mb-2">{recommendedIds.length === 0 && candidates.length > 0 ? "조건에 맞는 추천 후보가 없어요." : "소개할 분을 아직 고르지 않았어요."}</p>
-        {others.length > 0 ? <button type="button" className="btn btn-outline-primary" onClick={() => setTab("others")}>다른 후보에서 고르기</button> : null}
+        <p className="mb-2">{recommendedList.length === 0 && list.total > 0 ? "조건에 맞는 추천 후보가 없어요." : "소개할 분을 아직 고르지 않았어요."}</p>
+        {list.total > 0 ? <button type="button" className="btn btn-outline-primary" onClick={() => setTab("others")}>다른 후보에서 고르기</button> : null}
       </div>
-    ) : <div className="row g-3">{chosen.map(card)}</div>
+    ) : <div className="row row-cols-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 g-3 align-items-start">{chosen.map(card)}</div>
   ) : (
     <>
       <label className="form-check form-switch mb-3">
-        <input type="checkbox" className="form-check-input" checked={onlyMatched} onChange={(e) => setOnly(e.target.checked)} />
+        <input type="checkbox" className="form-check-input" checked={onlyMatched} disabled={loading} onChange={(e) => load(1, e.target.checked)} />
         <span className="form-check-label">중요 조건을 모두 충족한 분만 보기</span>
       </label>
-      {shownOthers.length === 0 ? (
+      {loadError ? <div className="text-red small mb-2">{loadError}</div> : null}
+      {list.candidates.length === 0 && !loading ? (
         <div className="text-center text-secondary py-5">
-          {candidates.length === 0 ? "소개할 수 있는 분이 없어요." : onlyMatched ? "조건을 모두 충족한 다른 후보가 없어요. 위 스위치를 끄면 모든 후보를 볼 수 있어요." : "다른 후보가 없어요."}
+          {onlyMatched ? "조건을 모두 충족한 후보가 없어요. 위 스위치를 끄면 모든 후보를 볼 수 있어요." : "소개할 수 있는 분이 없어요."}
         </div>
-      ) : <div className="row g-3">{shownOthers.map(card)}</div>}
+      ) : <div className={`row row-cols-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 g-3 align-items-start${loading ? " opacity-50" : ""}`} aria-busy={loading}>{list.candidates.map(card)}</div>}
+      {pageCount > 1 ? (
+        <div className="d-flex justify-content-center align-items-center gap-3 mt-3">
+          <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || list.page <= 1} onClick={() => load(list.page - 1, onlyMatched)}>
+            <i className="ti ti-chevron-left" /> 이전
+          </button>
+          <span className="small text-secondary">{list.page} / {pageCount}쪽 · 총 {list.total}명</span>
+          <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || list.page >= pageCount} onClick={() => load(list.page + 1, onlyMatched)}>
+            다음 <i className="ti ti-chevron-right" />
+          </button>
+        </div>
+      ) : null}
     </>
   );
 
   const action = (
     <div className="w-100">
       <div className="d-flex justify-content-between small text-secondary mb-2">
-        <span>선택 {selected.size}명 / 남은 소개 {remaining}명</span>
-        <span>추천 {recommendedIds.length}명</span>
+        <span>선택 {selected.size}명 / 최대 {maxPick}명 (남은 소개 {remaining}명)</span>
+        <span>추천 {recommendedList.length}명</span>
       </div>
-      <button type="button" className="btn btn-primary w-100" disabled={selected.size === 0 || selected.size > remaining || busy} onClick={() => setConfirm(true)}>
+      <button type="button" className="btn btn-primary w-100" disabled={selected.size === 0 || selected.size > maxPick || busy} onClick={() => setConfirm(true)}>
         선택한 {selected.size}명 소개하기
       </button>
     </div>

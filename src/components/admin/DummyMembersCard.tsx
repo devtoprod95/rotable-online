@@ -8,7 +8,8 @@ import { adminFetch } from "@/lib/admin-fetch";
 
 const COUNTS         = [1, 5, 10, 20, 50];
 const STATUS_CHOICES = SELECTABLE_MEMBER_STATUSES.map((status) => ({ value: status as string, label: MEMBER_STATUS_LABEL[status] }));
-const GENDER_CHOICES = GENDER_OPTIONS.map((g) => ({ value: g.value as string, label: g.label }));
+const GENDER_ALL     = "all"; // 남녀 모두: 성별마다 인원만큼 만든다
+const GENDER_CHOICES = [...GENDER_OPTIONS.map((g) => ({ value: g.value as string, label: g.label })), { value: GENDER_ALL, label: "남녀 모두 (각각 인원만큼)" }];
 
 const countOptions = (min: number, max: number) =>
   Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => <option key={n} value={n}>{n}개</option>);
@@ -114,7 +115,7 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
             </div>
           </div>
         ) : null}
-        <div className="text-secondary small mt-2">비밀번호는 모두 1234예요. 사진은 만들지 않아요. 승인 완료는 고른 이용권(결제 완료)과 선호 선택까지 만들어 바로 소개받을 수 있어요.</div>
+        <div className="text-secondary small mt-2">비밀번호는 모두 1234예요. 점수는 1~10점을 랜덤으로 줘요. 사진은 만들지 않아요. 승인 완료는 고른 이용권(결제 완료)과 선호 선택까지 만들어 바로 소개받을 수 있어요.</div>
       </div>
     </div>
   );

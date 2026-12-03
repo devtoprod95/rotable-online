@@ -6,11 +6,12 @@ import { findPlan } from "@/server/repositories/payment";
 import { createDummyMembers, DUMMY_COUNT_MAX, type DummyGenderChoice, type DummyStatusChoice } from "@/server/services/dev-dummy-members";
 
 const STATUS_CHOICES: string[] = [...SELECTABLE_MEMBER_STATUSES];
-const GENDER_CHOICES: string[] = Object.values(GENDER);
+const GENDER_ALL                = "all"; // 남녀 모두: 성별마다 count 명씩 만든다
+const GENDER_CHOICES: string[]   = [...Object.values(GENDER), GENDER_ALL];
 
 /**
  * 로컬 개발 전용: 더미 회원 만들기. 운영(NODE_ENV=production)에서는 없는 주소처럼 404 로 막는다.
- * body: { count: 1~50, status: pending|active|rejected|suspended, gender: M|F, planId, basePicks, extraPicks }
+ * body: { count: 1~50, status: pending|active|rejected|suspended, gender: M|F|all(남녀 각각 count 명), planId, basePicks, extraPicks }
  * planId·basePicks·extraPicks 는 승인 완료(active)일 때만 쓴다(이용권, 선호 조건 기본 개수, 이용권과 함께 산 추가 개수. 합은 최대 6).
  */
 export async function POST(request: Request) {
@@ -55,7 +56,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const created = await createDummyMembers(count, status as DummyStatusChoice, gender as DummyGenderChoice, { planId, basePicks, extraPicks });
+    const genders = gender === GENDER_ALL ? (Object.values(GENDER) as DummyGenderChoice[]) : [gender as DummyGenderChoice];
+    let created   = 0;
+    for (const g of genders) {
+      created += await createDummyMembers(count, status as DummyStatusChoice, g, { planId, basePicks, extraPicks });
+    }
 
     return apiSuccess({ created }, `더미 회원 ${created}명을 만들었어요.`);
   } catch (error) {

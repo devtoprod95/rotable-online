@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition, type FormEvent } from "react";
+import { HintTip } from "@/components/admin/HintTip";
 
 export interface SearchOption {
   value: string;
@@ -15,6 +16,8 @@ export interface SearchFilter {
   label:   string;
   value:   string;
   options: SearchOption[];
+  hint?:   string;  // 있으면 라벨 옆에 물음표가 붙고, 마우스를 올리면 이 설명이 보인다
+  select?: boolean; // true 면 라디오 대신 드롭다운으로 보여 준다(필터가 많거나 선택지가 많을 때). 같은 줄에 나란히 놓인다
 }
 
 /**
@@ -82,7 +85,16 @@ export function SearchForm({
     >
       {sort !== undefined ? <input type="hidden" name="sort" value={sort} /> : null}
 
-      {filters.map((f) => (
+      {filters.filter((f) => f.select).map((f) => (
+        <div key={f.name} className="col-6 col-md-3 col-xl-2">
+          <label className="form-label">{f.label}{f.hint ? <> <HintTip text={f.hint} /></> : null}</label>
+          <select name={f.name} defaultValue={f.value} className="form-select" onChange={(e) => go(e.currentTarget.form as HTMLFormElement)}>
+            {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
+      ))}
+
+      {filters.filter((f) => !f.select).map((f) => (
         <div key={f.name} className="col-12">
           <label className="form-label">{f.label}</label>
           <div className="form-selectgroup">

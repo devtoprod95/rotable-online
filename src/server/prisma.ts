@@ -34,13 +34,24 @@ function createClient(): PrismaClient {
       user:     DB_USERNAME,
       password: DB_PASSWORD,
       max:      10,
+      // 기본값(10초)이면 잠깐만 쉬어도 연결이 끊겨, 다음 요청이 SSL 연결을 새로 맺느라(약 0.4초 × 동시에 여는 수) 느려진다. 오래 유지한다.
+      idleTimeoutMillis: 300_000,
+      keepAlive:         true,
       // Supabase 는 SSL 이 필요하다. DB_SSLMODE=disable 이면 끈다.
       ssl:      DB_SSLMODE === "disable" ? false : { rejectUnauthorized: false },
     },
     { schema: getSchema() },
   );
 
-  return new PrismaClient({ adapter });
+  // 개발 중에는 쿼리 시간을 서버 로그에 남긴다(느린 쿼리 찾기용). 값(params)은 전화번호·해시가 섞일 수 있어 남기지 않는다. 운영에서는 끈다.
+  if (process.env.NODE_ENV === "production") {
+    return new PrismaClient({ adapter });
+  }
+
+  const client = new PrismaClient({ adapter, log: [{ emit: "event", level: "query" }] });
+  client.$on("query", (e) => console.log(`[prisma] ${String(e.duration).padStart(4)}ms ${e.query.replace(/\s+/g, " ").slice(0, 160)}`));
+
+  return client as unknown as PrismaClient;
 }
 
 export const prisma: PrismaClient = (globalForPrisma.prisma ??= createClient());

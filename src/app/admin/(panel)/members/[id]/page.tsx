@@ -12,9 +12,11 @@ import { MEMBER_STATUS, PHOTO_KIND, type Gender } from "@/domain/member-options"
 import { PREF_ITEMS } from "@/domain/pref-items";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
 import { IntroductionManager } from "@/components/admin/IntroductionManager";
-import { listIntroCandidates, listIntroductionsForAdmin } from "@/server/repositories/introduction";
+import { MemberScoreManager } from "@/components/admin/MemberScoreManager";
+import { INTRO_PAGE_SIZE, listIntroCandidates, listIntroductionsForAdmin } from "@/server/repositories/introduction";
 import { findMemberForAdmin } from "@/server/repositories/member";
 import { getPaymentSettings, getQuota, listQuotaAdjustments } from "@/server/repositories/payment";
+import { getMemberScore } from "@/server/repositories/score";
 import { canAccess, requireAdminPage } from "@/server/services/admin-session";
 
 export const metadata: Metadata = { title: "회원 상세" };
@@ -130,12 +132,14 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           memberId={member.id}
           quota={quota}
           introductions={await listIntroductionsForAdmin(member.id)}
-          candidateList={canAccess(admin, ADMIN_PAGE.INTRODUCE) ? await listIntroCandidates(member.id, p.gender as Gender, quota.remaining) : { seekerPicks: [], candidates: [], recommendedIds: [] }}
+          candidateList={canAccess(admin, ADMIN_PAGE.INTRODUCE) ? await listIntroCandidates(member.id, p.gender as Gender, quota.remaining) : { seekerPicks: [], recommended: [], candidates: [], total: 0, page: 1, pageSize: INTRO_PAGE_SIZE }}
           adjustments={await listQuotaAdjustments(member.id)}
           year={new Date().getFullYear()}
           canIntroduce={canAccess(admin, ADMIN_PAGE.INTRODUCE)}
         />
       ) : null}
+
+      <MemberScoreManager memberId={member.id} score={await getMemberScore(member.id)} canEdit={canAccess(admin, ADMIN_PAGE.INTRODUCE)} />
 
       <MemberDetailForm
         memberId={member.id}

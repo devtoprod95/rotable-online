@@ -1,10 +1,12 @@
 import "server-only";
 import { connection } from "next/server";
 import type { Gender, MemberStatus, PhotoKind } from "@/domain/member-options";
+import { needsIntroduction } from "@/domain/introduction-rules";
 import { CONSENT_VERSION } from "@/domain/consents";
 import type { MemberProfile, Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
 import { getSchema, isUniqueViolation, prisma } from "@/server/prisma";
+import { computeQuotas, type MemberQuota } from "@/server/repositories/payment";
 import type { MemberEditInput } from "@/server/validators/member-edit";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
 import type { ParsedPreferences, ReapplyInput, SignupInput } from "@/server/validators/signup";
@@ -183,6 +185,7 @@ export async function insertDummyMember(
   profile:      ProfileInput,
   active:       DummyActiveData | null,
   photos:       PhotoToSave[],
+  score:        number,
 ): Promise<"ok" | "duplicate_phone"> {
   const now = new Date();
 
@@ -198,6 +201,7 @@ export async function insertDummyMember(
         rejectedAt:    status === "rejected" ? now : undefined,
         profile:       { create: profileData(profile) },
         photos:        { create: photos },
+        scoreEntries:  { create: { points: score, reason: "더미 데이터: 랜덤 점수" } }, // 합계(match_score)는 DB 트리거가 같이 더한다
         ...(active === null
           ? {}
           : {
@@ -343,7 +347,10 @@ const ADMIN_MEMBER_INCLUDE = {
 } satisfies Prisma.MemberAccountInclude;
 
 /** 회원 목록 정렬 (기본 newest). login 은 마지막 로그인이 최근인 순(로그인한 적 없는 회원은 맨 뒤). */
-export type MemberSort = "newest" | "oldest" | "name" | "login";
+export type MemberSort = "newest" | "oldest" | "name" | "login" | "score" | "intro";
+
+/** 연령대 필터(20대=만 20~29 에 해당하는 출생년). 한국식 나이(올해 - 출생년)가 아니라 올해 - 출생년 그대로 쓴다(소개 화면의 나이와 같다). */
+export type MemberAgeGroup = "all" | "20" | "30" | "40" | "50";
 
 export interface MemberListQuery {
   searchType: "name" | "phone"; // q 가 이름인지 휴대폰 번호인지
@@ -352,19 +359,36 @@ export interface MemberListQuery {
   status:     MemberStatus | null;
   gender:     Gender | null;
   region:     string | null;    // 시·도(REGION_OPTIONS)
+  ageGroup:   MemberAgeGroup;
+  reapplied:  boolean;          // 승인 거절 뒤 재승인을 요청한 회원만
+  intro:      "all" | "needed"; // needed = 소개 필요(needsIntroduction: 승인 완료 · 남은 소개 수 있음 · 마지막 소개 후 간격이 지남)
+  quota:      "all" | "has" | "none"; // 남은 소개 수가 있는 회원 / 없는 회원
   page:       number;
   size:       number;
 }
 
-const MEMBER_ORDER: Record<MemberSort, Prisma.MemberAccountOrderByWithRelationInput[]> = {
+/** 목록의 소개 정보. 원본은 computeQuotas(payment.ts)와 match_score_entries 의 합계(member_accounts.match_score)다. */
+export interface AdminMemberListItem extends AdminMemberSummary {
+  score:       number;
+  remaining:   number;       // 남은 소개 수
+  lastIntroAt: Date | null;  // 마지막으로 소개받은 시각. NULL = 소개받은 적 없음
+  needsIntro:  boolean;
+}
+
+/** intro(마지막 소개 오래된순)는 소개 정보를 계산한 뒤 코드에서 정렬하므로 여기에는 없다(같은 시각·소개 없음끼리는 가입 오래된순). */
+const MEMBER_ORDER: Record<Exclude<MemberSort, "intro">, Prisma.MemberAccountOrderByWithRelationInput[]> = {
   newest: [{ createdAt: "desc" }, { id: "desc" }],
   oldest: [{ createdAt: "asc" }, { id: "asc" }],
   name:   [{ profile: { name: "asc" } }, { id: "asc" }],
   login:  [{ lastLoginAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+  score:  [{ matchScore: "desc" }, { id: "desc" }],
 };
 
+const AGE_RANGE: Record<Exclude<MemberAgeGroup, "all">, [number, number]> = { "20": [20, 29], "30": [30, 39], "40": [40, 49], "50": [50, 150] };
+
 /** 가입한 회원 목록(검색·필터·정렬·쪽 나누기). 쪽이 범위를 넘으면 마지막 쪽으로 맞춘다. */
-export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged<AdminMemberSummary>> {
+export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged<AdminMemberListItem>> {
+  const now    = new Date();
   const digits = query.q.replace(/\D/g, "");
   const and: Prisma.MemberAccountWhereInput[] = [{ profile: { isNot: null } }];
 
@@ -388,17 +412,55 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
     and.push({ profile: { is: { region: query.region } } });
   }
 
+  if (query.ageGroup !== "all") {
+    const [from, to] = AGE_RANGE[query.ageGroup];
+    and.push({ profile: { is: { birthYear: { gte: now.getFullYear() - to, lte: now.getFullYear() - from } } } });
+  }
+
+  if (query.reapplied) {
+    and.push({ reappliedAt: { not: null } });
+  }
+
   const where: Prisma.MemberAccountWhereInput = { AND: and };
 
-  const total = await prisma.memberAccount.count({ where });
-  const page  = clampPage(query.page, total, query.size);
-  const rows  = await prisma.memberAccount.findMany({
-    where,
-    include: ADMIN_MEMBER_INCLUDE,
-    orderBy: MEMBER_ORDER[query.sort],
-    skip:    (page - 1) * query.size,
-    take:    query.size,
-  });
+  // 소개 정보(남은 소개 수·마지막 소개)로 거르거나 정렬할 때는 조건에 맞는 회원 전체의 소개 정보를 계산한 뒤 코드에서 거르고 쪽을 자른다.
+  // 그렇지 않으면 DB 에서 바로 쪽을 자르고, 그 쪽의 회원만 소개 정보를 계산한다.
+  const byIntro = query.intro === "needed" || query.quota !== "all" || query.sort === "intro";
+  let total: number;
+  let page:  number;
+  let rows:  Prisma.MemberAccountGetPayload<{ include: typeof ADMIN_MEMBER_INCLUDE }>[];
+  let stats: Map<number, MemberQuota>;
+
+  if (byIntro) {
+    const all     = await prisma.memberAccount.findMany({ where, select: { id: true, status: true }, orderBy: MEMBER_ORDER[query.sort === "intro" ? "oldest" : query.sort] });
+    const allStat = await computeQuotas(prisma, all.map((r) => Number(r.id)));
+    const matched = all
+      .map((r) => ({ id: Number(r.id), status: r.status, q: allStat.get(Number(r.id))! }))
+      .filter((r) => (query.intro !== "needed" || needsIntroduction({ status: r.status, ...r.q }, now)) && (query.quota === "all" || (query.quota === "has") === (r.q.remaining > 0)));
+
+    if (query.sort === "intro") {
+      matched.sort((a, b) => (a.q.lastIntroAt?.getTime() ?? 0) - (b.q.lastIntroAt?.getTime() ?? 0)); // 소개받은 적 없는 회원이 맨 앞. 같으면 위의 가입 오래된순 유지
+    }
+
+    total = matched.length;
+    page  = clampPage(query.page, total, query.size);
+
+    const pageIds = matched.slice((page - 1) * query.size, page * query.size).map((r) => r.id);
+    const found   = await prisma.memberAccount.findMany({ where: { id: { in: pageIds } }, include: ADMIN_MEMBER_INCLUDE });
+    rows          = pageIds.flatMap((id) => found.filter((f) => Number(f.id) === id));
+    stats         = allStat;
+  } else {
+    total = await prisma.memberAccount.count({ where });
+    page  = clampPage(query.page, total, query.size);
+    rows  = await prisma.memberAccount.findMany({
+      where,
+      include: ADMIN_MEMBER_INCLUDE,
+      orderBy: MEMBER_ORDER[query.sort as Exclude<MemberSort, "intro">],
+      skip:    (page - 1) * query.size,
+      take:    query.size,
+    });
+    stats = await computeQuotas(prisma, rows.map((r) => Number(r.id)));
+  }
 
   const items = rows.flatMap((row) =>
     row.profile
@@ -415,6 +477,10 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           lastLoginAt:   row.lastLoginAt,
           photos:        row.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
           reapplied:     row.reappliedAt !== null,
+          score:         row.matchScore,
+          remaining:     stats.get(Number(row.id))?.remaining ?? 0,
+          lastIntroAt:   stats.get(Number(row.id))?.lastIntroAt ?? null,
+          needsIntro:    needsIntroduction({ status: row.status, remaining: stats.get(Number(row.id))?.remaining ?? 0, lastIntroAt: stats.get(Number(row.id))?.lastIntroAt ?? null }, now),
         }]
       : [],
   );

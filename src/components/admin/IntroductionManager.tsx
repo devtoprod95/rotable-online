@@ -5,16 +5,16 @@ import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/components/admin/AdminModal";
 import { IntroductionCandidatePicker } from "@/components/admin/IntroductionCandidatePicker";
 import { Section } from "@/components/admin/ui";
-import { INTRO_RESPONSE, QUOTA_ADJUST, type IntroResponse } from "@/domain/payment";
+import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, QUOTA_ADJUST, type IntroResponse } from "@/domain/payment";
 import { adminFetch } from "@/lib/admin-fetch";
 import { formatDateTime } from "@/lib/format-date";
 import type { AdminIntroduction, IntroCandidateList } from "@/server/repositories/introduction";
 import type { Quota, QuotaAdjustmentRow } from "@/server/repositories/payment";
 
 const RESPONSE_LABEL: Record<IntroResponse, { label: string; color: string }> = {
-  [INTRO_RESPONSE.NONE]: { label: "답 대기", color: "bg-yellow-lt" },
-  [INTRO_RESPONSE.OK]:   { label: "OK",      color: "bg-green-lt" },
-  [INTRO_RESPONSE.PASS]: { label: "패스",    color: "bg-secondary-lt" },
+  [INTRO_RESPONSE.NONE]: { label: INTRO_RESPONSE_LABEL[INTRO_RESPONSE.NONE], color: "bg-yellow-lt" },
+  [INTRO_RESPONSE.OK]:   { label: INTRO_RESPONSE_LABEL[INTRO_RESPONSE.OK],   color: "bg-green-lt" },
+  [INTRO_RESPONSE.PASS]: { label: INTRO_RESPONSE_LABEL[INTRO_RESPONSE.PASS], color: "bg-secondary-lt" },
 };
 
 /**
@@ -150,7 +150,7 @@ export function IntroductionManager({
             </div>
           ) : null}
 
-          <IntroductionCandidatePicker key={`${candidateList.candidates.length}-${candidateList.recommendedIds.join(",")}`} memberId={memberId} {...candidateList} remaining={quota.remaining} year={year} />
+          <IntroductionCandidatePicker key={`${candidateList.total}-${candidateList.recommended.map((c) => c.id).join(",")}`} memberId={memberId} {...candidateList} remaining={quota.remaining} year={year} />
         </>
       ) : null}
     </Section>

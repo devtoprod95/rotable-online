@@ -11,10 +11,12 @@ import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { SearchForm } from "@/components/admin/SearchForm";
 import { SortSelect } from "@/components/admin/SortSelect";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
+import { INTRO_NEEDED_HINT } from "@/domain/introduction-rules";
+import { HintTip } from "@/components/admin/HintTip";
 import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, REGION_OPTIONS, SELECTABLE_MEMBER_STATUSES, type Gender, type MemberStatus } from "@/domain/member-options";
 import { formatDateTime } from "@/lib/format-date";
 import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
-import { listMembersForAdmin, type MemberSort } from "@/server/repositories/member";
+import { listMembersForAdmin, type MemberAgeGroup, type MemberSort } from "@/server/repositories/member";
 import { listPlans } from "@/server/repositories/payment";
 import { canAccess, requireAdminPage } from "@/server/services/admin-session";
 
@@ -37,6 +39,33 @@ const SORT_FILTER: { value: MemberSort; label: string }[] = [
   { value: "oldest", label: "가입 오래된순" },
   { value: "name",   label: "이름순" },
   { value: "login",  label: "최근 로그인순" },
+  { value: "intro",  label: "마지막 소개 오래된순" },
+  { value: "score",  label: "점수 높은순" },
+];
+
+/** 소개 필요: 승인 완료 · 남은 소개 수 있음 · 마지막 소개로부터 이틀(INTRO_INTERVAL_HOURS)이 지남. 소개받은 적 없으면 바로 대상이다. */
+const INTRO_FILTER = [
+  { value: "all",    label: "전체" },
+  { value: "needed", label: "소개 필요" },
+];
+
+const QUOTA_FILTER = [
+  { value: "all",  label: "전체" },
+  { value: "has",  label: "남은 소개 있음" },
+  { value: "none", label: "남은 소개 없음" },
+];
+
+const AGE_FILTER: { value: MemberAgeGroup; label: string }[] = [
+  { value: "all", label: "전체" },
+  { value: "20",  label: "20대" },
+  { value: "30",  label: "30대" },
+  { value: "40",  label: "40대" },
+  { value: "50",  label: "50대 이상" },
+];
+
+const REAPPLY_FILTER = [
+  { value: "all", label: "전체" },
+  { value: "yes", label: "재요청만" },
 ];
 
 /** 대행 로그인은 회원 화면에 들어갈 수 있는 회원(정지·탈퇴 제외)만 된다. */
@@ -54,12 +83,35 @@ function MemberActivity({ createdAt, lastLoginAt }: { createdAt: Date; lastLogin
   );
 }
 
+/** 마지막 소개 표시. 소개받은 적이 없으면 "소개 없음". 승인 완료 회원만 보여 준다. */
+function MemberIntroInfo({ member, now }: { member: { status: MemberStatus; remaining: number; lastIntroAt: Date | null; needsIntro: boolean; score: number }; now: Date }) {
+  if (member.status !== MEMBER_STATUS.ACTIVE) {
+    return <span className="text-secondary">-</span>;
+  }
+
+  const hours = member.lastIntroAt === null ? null : Math.floor((now.getTime() - member.lastIntroAt.getTime()) / 3_600_000);
+  const ago   = hours === null ? "소개 없음" : hours < 24 ? `${hours}시간 전` : `${Math.floor(hours / 24)}일 전`;
+
+  return (
+    <div className="small">
+      <div className="text-secondary">마지막 소개 {ago}</div>
+      <div className="text-secondary">남은 소개 {member.remaining} · 점수 {member.score}</div>
+      {member.needsIntro ? <HintTip text={INTRO_NEEDED_HINT}><span className="badge bg-orange-lt">소개 필요</span></HintTip> : null}
+    </div>
+  );
+}
+
 function MemberActions({ member, canIntroduce }: { member: { id: number; name: string; status: MemberStatus }; canIntroduce: boolean }) {
   if (!canImpersonate(member.status)) return null;
 
   return (
-    <div className="d-flex flex-wrap align-items-center justify-content-end justify-content-md-start gap-2 mt-2 mt-md-0">
+    <div className="adm-btn-grid mt-2 mt-md-0">
       {canIntroduce && member.status === MEMBER_STATUS.ACTIVE ? <MemberIntroductionButton memberId={member.id} memberName={member.name} /> : null}
+      {canIntroduce ? (
+        <Link href={`/admin/members/${member.id}/history`} className="btn btn-outline-secondary btn-sm text-nowrap">
+          <i className="ti ti-history me-1" aria-hidden="true" />소개·매칭 이력
+        </Link>
+      ) : null}
       <ImpersonateButton memberId={member.id} />
     </div>
   );
@@ -86,6 +138,11 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const status  = pick(params.status, STATUS_FILTER.map((f) => f.value), "all");
   const gender  = pick(params.gender, GENDER_FILTER.map((f) => f.value), "all");
   const region  = pick(params.region, REGION_FILTER.map((f) => f.value), "all");
+  const intro   = pick(params.intro, INTRO_FILTER.map((f) => f.value), "all");
+  const quota   = pick(params.quota, QUOTA_FILTER.map((f) => f.value), "all");
+  const age     = pick(params.age, AGE_FILTER.map((f) => f.value), "all");
+  const reapply = pick(params.reapply, REAPPLY_FILTER.map((f) => f.value), "all");
+  const now     = new Date();
   const result  = await listMembersForAdmin({
     searchType: type,
     q,
@@ -93,11 +150,15 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     status:     status === "all" ? null : (status as MemberStatus),
     gender:     gender === "all" ? null : (gender as Gender),
     region:     region === "all" ? null : region,
+    ageGroup:   age,
+    reapplied:  reapply === "yes",
+    intro:      intro as "all" | "needed",
+    quota:      quota as "all" | "has" | "none",
     page:       parsePage(params.page),
     size:       PAGE_SIZE,
   });
   const members = result.items;
-  const filters = { type, q, sort, status, gender, region };
+  const filters = { type, q, sort, status, gender, region, intro, quota, age, reapply };
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -117,9 +178,13 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
             q={q}
             placeholder="검색어를 입력해 주세요"
             filters={[
-              { name: "status", label: "상태", value: status, options: STATUS_FILTER },
-              { name: "gender", label: "성별", value: gender, options: GENDER_FILTER },
-              { name: "region", label: "지역", value: region, options: REGION_FILTER },
+              { name: "status",  label: "상태",        value: status,  options: STATUS_FILTER,  select: true },
+              { name: "gender",  label: "성별",        value: gender,  options: GENDER_FILTER,  select: true },
+              { name: "region",  label: "지역",        value: region,  options: REGION_FILTER,  select: true },
+              { name: "age",     label: "연령대",      value: age,     options: AGE_FILTER,     select: true },
+              { name: "intro",   label: "소개 필요",   value: intro,   options: INTRO_FILTER,   select: true, hint: INTRO_NEEDED_HINT },
+              { name: "quota",   label: "남은 소개",   value: quota,   options: QUOTA_FILTER,   select: true },
+              { name: "reapply", label: "재승인 요청", value: reapply, options: REAPPLY_FILTER, select: true },
             ]}
             sort={sort === "newest" ? undefined : sort}
           />
@@ -148,6 +213,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                 <th>지역</th>
                 <th>휴대폰</th>
                 <th>가입일 · 최근 로그인</th>
+                <th>소개</th>
                 <th>상태</th>
                 <th>작업</th>
                 <th className="w-1" />
@@ -168,6 +234,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                   <td className="text-secondary">{m.region}</td>
                   <td className="text-secondary">{m.phone}</td>
                   <td><MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} /></td>
+                  <td><MemberIntroInfo member={m} now={now} /></td>
                   <td>
                     <MemberStatusBadge status={m.status} />
                     {m.reapplied ? <span className="badge bg-blue-lt ms-1">재요청</span> : null}
@@ -201,6 +268,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                     </div>
                     <div className="text-secondary small">{m.phone}</div>
                     <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} />
+                    {m.status === MEMBER_STATUS.ACTIVE ? <MemberIntroInfo member={m} now={now} /> : null}
                   </div>
                 </Link>
                 <i className="ti ti-chevron-right text-secondary" aria-hidden="true" />

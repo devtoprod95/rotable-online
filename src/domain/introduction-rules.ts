@@ -4,21 +4,40 @@
  * - 인기 점수는 저장하지 않는다. 상대가 소개받아 OK 를 받은 횟수(match_introductions.response = 'ok')를 그때그때 센다.
  * 클라이언트에서도 쓰므로 서버 전용 코드를 넣지 않는다.
  */
-import { DRINK_FREQUENCY_OPTIONS, PREF_SMOKER } from "@/domain/member-options";
+import { DRINK_FREQUENCY_OPTIONS, MEMBER_STATUS, PREF_SMOKER } from "@/domain/member-options";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
 import type { PrefKey } from "@/domain/pref-items";
 
 /** 한 번에 추천하는 최소 인원. 남은 소개 수가 이 수 이하이면 남은 수를 모두 추천한다. */
 export const RECOMMEND_MIN = 3;
 
-/** 추천 인원: 남은 소개 수의 절반(올림). 최소 3명, 남은 수가 3 이하이면 전부. */
+/** 한 번에 소개할 수 있는 최대 인원(추천 인원의 상한이자 운영진이 고를 수 있는 상한). */
+export const MAX_INTRODUCE = 5;
+
+/** 추천 인원: 남은 소개 수의 절반(올림). 최소 3명, 남은 수가 3 이하이면 전부. 최대 MAX_INTRODUCE 명. */
 export function recommendCount(remaining: number): number {
   if (remaining <= RECOMMEND_MIN) {
     return Math.max(remaining, 0);
   }
 
-  return Math.max(RECOMMEND_MIN, Math.ceil(remaining / 2));
+  return Math.min(MAX_INTRODUCE, Math.max(RECOMMEND_MIN, Math.ceil(remaining / 2)));
 }
+
+/** 소개 간격(시간). 운영진은 회원에게 이틀에 한 번 소개한다. */
+export const INTRO_INTERVAL_HOURS = 48;
+
+/**
+ * "소개 필요" 판정(회원 관리 목록의 필터·표시가 같이 쓴다): 승인 완료 회원이고, 남은 소개 수가 있고,
+ * 소개받은 적이 없거나 마지막 소개로부터 INTRO_INTERVAL_HOURS 가 지났다.
+ */
+export function needsIntroduction(member: { status: string; remaining: number; lastIntroAt: Date | null }, now: Date): boolean {
+  return member.status === MEMBER_STATUS.ACTIVE
+    && member.remaining > 0
+    && (member.lastIntroAt === null || now.getTime() - member.lastIntroAt.getTime() >= INTRO_INTERVAL_HOURS * 3_600_000);
+}
+
+/** "소개 필요" 가 무엇인지 설명하는 문구(목록의 필터·배지에서 마우스를 올리면 보여 준다). needsIntroduction 과 같은 조건이다. */
+export const INTRO_NEEDED_HINT = `승인 완료 회원이고, 남은 소개 수가 1 이상이며, 소개받은 적이 없거나 마지막 소개 후 ${INTRO_INTERVAL_HOURS / 24}일(${INTRO_INTERVAL_HOURS}시간)이 지난 회원`;
 
 export type SeekerPrefs = Pick<
   MemberProfileForm,

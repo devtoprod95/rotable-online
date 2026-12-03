@@ -47,6 +47,10 @@ export interface DummyActiveOptions {
 }
 
 /** 성별 선택: 한 가지 성별로 통일한다. */
+/** 더미 회원에게 랜덤으로 주는 점수 범위. */
+const DUMMY_SCORE_MIN = 1;
+const DUMMY_SCORE_MAX = 10;
+
 export type DummyGenderChoice = Gender;
 
 const SURNAMES     = ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권"];
@@ -276,7 +280,7 @@ export async function createDummyMembers(
         throw new Error(stored.message);
       }
 
-      if ((await insertDummyMember(phone, passwordHash, statusChoice, profile, active, stored.saved)) === "ok") {
+      if ((await insertDummyMember(phone, passwordHash, statusChoice, profile, active, stored.saved, int(DUMMY_SCORE_MIN, DUMMY_SCORE_MAX))) === "ok") {
         created++;
 
         break;

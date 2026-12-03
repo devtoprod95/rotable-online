@@ -4,7 +4,8 @@ import { recommendCount, unmetPicks } from "@/domain/introduction-rules";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/domain/pref-items";
 import { INTRO_RESPONSE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type OrderStatus } from "@/domain/payment";
 import type { Prisma } from "@/generated/prisma/client";
-import { prisma } from "@/server/prisma";
+import { clampPage } from "@/lib/pagination";
+import { getSchema, prisma } from "@/server/prisma";
 import { computeQuota } from "@/server/repositories/payment";
 
 /**
@@ -214,15 +215,30 @@ export interface IntroCandidate {
   height:       number;
   region:       string;
   job:          string;
+  regionDetail: string;
+  mbti:         string;
+  isSmoker:     boolean;
+  drink:        string;
+  religion:     string;
+  education:    number;   // 학력 level (표시 이름은 EDUCATION_OPTIONS)
+  hobbies:      string[];
+  intro:        string;
   photos:       { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서
-  okCount:      number;   // 인기 점수: 이 사람이 소개받아 OK 를 받은 횟수(match_introductions 에서 센다. 따로 저장하지 않는다)
+  score:        number;   // 회원 점수 합계(member_accounts.match_score. 운영진에게만 보인다)
+  okCount:      number;   // 받은 OK 수: 이 사람이 소개받아 OK 를 받은 횟수(match_introductions 에서 센다. 따로 저장하지 않는다)
   unmet:        string[]; // 받는 회원이 고른 중요 조건 중 이 사람이 충족하지 못한 항목 이름. 비어 있으면 모두 충족
 }
 
+/** 다른 후보 한 쪽의 크기. */
+export const INTRO_PAGE_SIZE = 15;
+
 export interface IntroCandidateList {
-  seekerPicks:    ActivePrefItem[]; // 받는 회원이 고른 중요 조건과 그 값(소개 화면에 보여 준다)
-  candidates:     IntroCandidate[];
-  recommendedIds: number[]; // 시스템 추천: 중요 조건을 모두 충족한 후보를 인기순으로 recommendCount(남은 소개 수)명
+  seekerPicks: ActivePrefItem[]; // 받는 회원이 고른 중요 조건과 그 값(소개 화면에 보여 준다)
+  recommended: IntroCandidate[]; // 시스템 추천: 중요 조건을 모두 충족한 후보를 인기순으로 recommendCount(최대 MAX_INTRODUCE)명
+  candidates:  IntroCandidate[]; // 다른 후보: 요청한 쪽(page)의 INTRO_PAGE_SIZE명. 추천된 분도 순위대로 포함한다
+  total:       number;           // 다른 후보 전체 수(onlyMatched 필터 적용 후)
+  page:        number;           // 1부터. 범위를 벗어난 요청은 가까운 쪽으로 맞춘다
+  pageSize:    number;
 }
 
 /** 회원에게 소개한 목록(최근순). */
@@ -246,61 +262,99 @@ export async function listIntroductionsForAdmin(memberId: number): Promise<Admin
 
 /**
  * 소개할 수 있는 후보: 승인된 이성 회원 중 아직 소개하지 않은 분(한 번 소개한 분은 다시 나오지 않는다).
- * 정렬: 회원이 고른 중요 조건을 모두 충족한 분 먼저, 그 안에서 인기(받은 OK 수) 많은 순, 같으면 최근 가입순. 최대 limit 명.
+ * 정렬: 회원이 고른 중요 조건을 모두 충족한 분 먼저, 그 안에서 점수 높은 순, 같으면 받은 OK 수 많은 순, 같으면 최근 가입순.
  * 추천은 중요 조건을 모두 충족한 분만 대상이고, 회원이 중요 조건을 아직 고르지 않았으면 추천하지 않는다.
  * 운영진은 조건을 못 맞춘 분도 직접 고를 수 있지만 unmet 으로 이유를 보여 준다.
+ *
+ * 순위는 가벼운 조회(조건 판정에 필요한 컬럼만, 사진·긴 글 제외)로 전체를 매기고, 사진·소개글은 추천과 요청한 쪽의 분만 불러온다.
+ * 조건 판정 규칙은 src/domain/introduction-rules.ts 한 곳이라 SQL 로 옮겨 적지 않고 서버 메모리에서 계산한다.
  */
-export async function listIntroCandidates(memberId: number, gender: Gender, remaining: number, limit = 100): Promise<IntroCandidateList> {
+export async function listIntroCandidates(
+  memberId: number,
+  gender: Gender,
+  remaining: number,
+  { page = 1, onlyMatched = true }: { page?: number; onlyMatched?: boolean } = {},
+): Promise<IntroCandidateList> {
   const seeker = await prisma.memberAccount.findUnique({ where: { id: memberId }, include: { profile: true, prefPicks: true } });
   if (seeker?.profile == null) {
-    return { seekerPicks: [], candidates: [], recommendedIds: [] };
+    return { seekerPicks: [], recommended: [], candidates: [], total: 0, page: 1, pageSize: INTRO_PAGE_SIZE };
   }
 
+  const prefs       = seeker.profile;
   const picks       = seeker.prefPicks.map((p) => p.prefKey);
-  const seekerPicks = activePrefItems(seeker.profile, new Date().getFullYear()).filter((item) => picks.includes(item.key));
-  const rows  = await prisma.memberAccount.findMany({
-    where: {
+  const seekerPicks = activePrefItems(prefs, new Date().getFullYear()).filter((item) => picks.includes(item.key));
+
+  const [pool, oks] = await Promise.all([prisma.memberAccount.findMany({
+    where:  {
       id:           { not: memberId },
       status:       MEMBER_STATUS.ACTIVE,
       profile:      { is: { gender: gender === "M" ? "F" : "M" } },
       introducedTo: { none: { memberId } },
     },
-    include: { profile: true, photos: { where: { kind: { in: [PHOTO_KIND.FACE, PHOTO_KIND.STYLE] } }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] } },
-  });
+    select: {
+      id:         true,
+      matchScore: true,
+      profile:    { select: { birthYear: true, height: true, region: true, isSmoker: true, drinkFrequency: true, religion: true, educationLevel: true, assetLevel: true, incomeLevel: true, hasCar: true, ownsHome: true } },
+    },
+  }), prisma.matchIntroduction.groupBy({ by: ["targetId"], where: { response: INTRO_RESPONSE.OK }, _count: { _all: true } })]);
 
-  const oks = await prisma.matchIntroduction.groupBy({
-    by:     ["targetId"],
-    where:  { targetId: { in: rows.map((r) => r.id) }, response: INTRO_RESPONSE.OK },
-    _count: { _all: true },
-  });
   const okByTarget = new Map(oks.map((o) => [Number(o.targetId), o._count._all]));
 
-  const all = rows.flatMap((r) => {
-    if (r.profile === null) {
+  const ranked = pool
+    .flatMap((r) => r.profile === null ? [] : [{ id: Number(r.id), unmet: unmetPicks(picks, prefs, r.profile), score: r.matchScore, okCount: okByTarget.get(Number(r.id)) ?? 0 }])
+    .sort((a, b) => Number(a.unmet.length > 0) - Number(b.unmet.length > 0) || b.score - a.score || b.okCount - a.okCount || b.id - a.id);
+
+  const recommendedIds = picks.length === 0 ? [] : ranked.filter((c) => c.unmet.length === 0).slice(0, recommendCount(remaining)).map((c) => c.id);
+  const filtered       = onlyMatched ? ranked.filter((c) => c.unmet.length === 0) : ranked;
+  const pageCount      = Math.max(1, Math.ceil(filtered.length / INTRO_PAGE_SIZE));
+  const safePage       = Math.min(Math.max(1, Math.floor(page) || 1), pageCount);
+  const pageRows       = filtered.slice((safePage - 1) * INTRO_PAGE_SIZE, safePage * INTRO_PAGE_SIZE);
+
+  const ids  = [...new Set([...recommendedIds, ...pageRows.map((c) => c.id)])];
+  const full = await prisma.memberAccount.findMany({
+    where:   { id: { in: ids } },
+    include: { profile: true, photos: { where: { kind: { in: [PHOTO_KIND.FACE, PHOTO_KIND.STYLE] } }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] } },
+  });
+  const rankOf = new Map(ranked.map((c) => [c.id, c]));
+  const byId   = new Map(full.map((r) => [Number(r.id), r]));
+
+  const toCandidate = (id: number): IntroCandidate[] => {
+    const r    = byId.get(id);
+    const rank = rankOf.get(id);
+    if (r?.profile == null || rank === undefined) {
       return [];
     }
 
-    const unmet = unmetPicks(picks, seeker.profile!, r.profile).map((key) => PREF_ITEMS.find((item) => item.key === key)!.label);
-
     return [{
-      id:           Number(r.id),
+      id,
       name:         r.profile.name,
       birthYear:    r.profile.birthYear,
       height:       r.profile.height,
       region:       r.profile.region,
       job:          r.profile.job,
+      regionDetail: r.profile.regionDetail,
+      mbti:         r.profile.mbti,
+      isSmoker:     r.profile.isSmoker,
+      drink:        r.profile.drinkFrequency,
+      religion:     r.profile.religion,
+      education:    r.profile.educationLevel,
+      hobbies:      r.profile.hobbies,
+      intro:        r.profile.intro,
       photos:       r.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
-      okCount:      okByTarget.get(Number(r.id)) ?? 0,
-      unmet,
+      score:        rank.score,
+      okCount:      rank.okCount,
+      unmet:        rank.unmet.map((key) => PREF_ITEMS.find((item) => item.key === key)!.label),
     }];
-  });
+  };
 
-  all.sort((a, b) => Number(a.unmet.length > 0) - Number(b.unmet.length > 0) || b.okCount - a.okCount || b.id - a.id);
-
-  const candidates     = all.slice(0, limit);
-  const recommendedIds = picks.length === 0 ? [] : candidates.filter((c) => c.unmet.length === 0).slice(0, recommendCount(remaining)).map((c) => c.id);
-
-  return { seekerPicks, candidates, recommendedIds };
+  return {
+    seekerPicks,
+    recommended: recommendedIds.flatMap(toCandidate),
+    candidates:  pageRows.flatMap((c) => toCandidate(c.id)),
+    total:       filtered.length,
+    page:        safePage,
+    pageSize:    INTRO_PAGE_SIZE,
+  };
 }
 
 export type CreateIntroResult = "ok" | "no_quota" | "invalid" | "duplicate";
@@ -310,7 +364,7 @@ export type CreateIntroResult = "ok" | "no_quota" | "invalid" | "duplicate";
  * 둘 다 승인된 이성 회원이어야 하며, 같은 상대를 두 번 소개하지 않는다. 하나라도 어긋나면 아무도 소개하지 않는다.
  * 소개 수 확인과 생성을 한 트랜잭션에서 한다.
  */
-export async function createIntroductions(memberId: number, targetIds: number[]): Promise<CreateIntroResult> {
+export async function createIntroductions(memberId: number, targetIds: number[], adminId: number): Promise<CreateIntroResult> {
   const ids = [...new Set(targetIds)];
   if (ids.length === 0) {
     return "invalid";
@@ -337,8 +391,147 @@ export async function createIntroductions(memberId: number, targetIds: number[])
       return "no_quota" as const;
     }
 
-    await tx.matchIntroduction.createMany({ data: ids.map((targetId) => ({ memberId, targetId })) });
+    await tx.matchIntroduction.createMany({ data: ids.map((targetId) => ({ memberId, targetId, adminId })) });
 
     return "ok" as const;
   });
+}
+
+export interface IntroHistoryQuery {
+  searchType:  "member" | "target"; // q 가 소개받은 회원 이름인지 소개된 상대 이름인지
+  q:           string;
+  response:    IntroResponse | null; // 소개받은 회원의 응답
+  matchedOnly: boolean;              // 매칭 성사(서로 OK)만
+  memberId?:   number;               // 이 회원이 소개받은 기록만(회원별 이력)
+  targetId?:   number;               // 이 회원이 소개된 기록만(회원별 이력)
+  sort:        "newest" | "oldest";
+  page:        number;
+  size:        number;
+}
+
+export interface IntroHistoryRow {
+  id:              number;
+  createdAt:       Date;
+  memberId:        number;
+  memberName:      string;
+  targetId:        number;
+  targetName:      string;
+  response:        IntroResponse;
+  respondedAt:     Date | null;
+  reverseResponse: IntroResponse | null; // 상대가 이 회원을 소개받은 적이 있으면 그 응답. NULL = 소개받은 적 없음
+  matched:         boolean;              // 서로 OK: 이 소개와 반대 방향 소개가 모두 ok
+  orderStatus:     OrderStatus | null;   // 이 소개로 만든 매칭권 주문의 상태. NULL = 주문 없음
+  adminName:       string | null;        // 소개한 관리자. NULL = 기록 없음(이전 기록·계정 삭제)
+}
+
+/**
+ * 소개·매칭 이력(관리자). 소개 1건 = 1행. 매칭 성사는 저장하지 않고 이 소개와 반대 방향 소개(상대가 회원을 소개받은 기록)의 response 가
+ * 모두 ok 인가로 판정한다. 매칭 성사만 보기는 SQL 한 번으로 해당 소개 id 를 구한 뒤 Prisma 조회에 건다.
+ */
+export async function listIntroductionHistory(query: IntroHistoryQuery): Promise<{ items: IntroHistoryRow[]; total: number; page: number; size: number }> {
+  const and: Prisma.MatchIntroductionWhereInput[] = [];
+
+  if (query.q !== "") {
+    const name = { profile: { is: { name: { contains: query.q, mode: "insensitive" as const } } } };
+    and.push(query.searchType === "member" ? { member: name } : { target: name });
+  }
+
+  if (query.response !== null) {
+    and.push({ response: query.response });
+  }
+
+  if (query.memberId !== undefined) {
+    and.push({ memberId: query.memberId });
+  }
+
+  if (query.targetId !== undefined) {
+    and.push({ targetId: query.targetId });
+  }
+
+  if (query.matchedOnly) {
+    // Raw SQL 은 어댑터의 schema 옵션(search_path)이 적용되지 않으므로 스키마 이름을 직접 붙인다. (getSchema 는 식별자 형식을 검증한다)
+    const table = `"${getSchema()}".match_introductions`;
+    const ids   = await prisma.$queryRawUnsafe<{ id: bigint }[]>(
+      `SELECT a.id FROM ${table} a JOIN ${table} b ON b.member_id = a.target_id AND b.target_id = a.member_id WHERE a.response = 'ok' AND b.response = 'ok'`,
+    );
+    and.push({ id: { in: ids.map((r) => r.id) } });
+  }
+
+  const where: Prisma.MatchIntroductionWhereInput = { AND: and };
+  const total = await prisma.matchIntroduction.count({ where });
+  const page  = clampPage(query.page, total, query.size);
+  const rows  = await prisma.matchIntroduction.findMany({
+    where,
+    include: {
+      member: { select: { profile: { select: { name: true } } } },
+      target: { select: { profile: { select: { name: true } } } },
+      admin:  { select: { name: true } },
+      orders: { select: { status: true }, orderBy: { id: "desc" }, take: 1 },
+    },
+    orderBy: query.sort === "oldest" ? [{ createdAt: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
+    skip:    (page - 1) * query.size,
+    take:    query.size,
+  });
+
+  // 이 쪽 소개의 반대 방향 소개(상대가 회원을 소개받은 기록)를 한 번에 가져온다.
+  const reverse = rows.length === 0 ? [] : await prisma.matchIntroduction.findMany({
+    where:  { OR: rows.map((r) => ({ memberId: r.targetId, targetId: r.memberId })) },
+    select: { memberId: true, targetId: true, response: true },
+  });
+  const reverseOf = new Map(reverse.map((r) => [`${r.memberId}-${r.targetId}`, r.response as IntroResponse]));
+
+  const items = rows.map((r) => {
+    const back = reverseOf.get(`${r.targetId}-${r.memberId}`) ?? null;
+
+    return {
+      id:              Number(r.id),
+      createdAt:       r.createdAt,
+      memberId:        Number(r.memberId),
+      memberName:      r.member.profile?.name ?? WITHDRAWN_NAME,
+      targetId:        Number(r.targetId),
+      targetName:      r.target.profile?.name ?? WITHDRAWN_NAME,
+      response:        r.response as IntroResponse,
+      respondedAt:     r.respondedAt,
+      reverseResponse: back,
+      matched:         r.response === INTRO_RESPONSE.OK && back === INTRO_RESPONSE.OK,
+      orderStatus:     (r.orders[0]?.status ?? null) as OrderStatus | null,
+      adminName:       r.admin?.name ?? null,
+    };
+  });
+
+  return { items, total, page, size: query.size };
+}
+
+export interface MemberIntroSummary {
+  received:   number; // 이 회원이 소개받은 수
+  ok:         number; // 그중 OK 한 수
+  pass:       number; // 그중 패스한 수
+  waiting:    number; // 그중 아직 답하지 않은 수
+  matched:    number; // 매칭 성사(서로 OK) 수
+  introduced: number; // 이 회원이 다른 회원에게 소개된 수
+  gotOk:      number; // 그중 상대에게 OK 를 받은 수
+}
+
+/** 회원별 소개·매칭 이력 요약. 모두 match_introductions 에서 그때그때 센다(저장하지 않는다). */
+export async function getMemberIntroSummary(memberId: number): Promise<MemberIntroSummary> {
+  const table = `"${getSchema()}".match_introductions`; // Raw SQL 은 search_path 가 적용되지 않으므로 스키마 이름을 붙인다.
+  const [mine, theirs, matched] = await Promise.all([
+    prisma.matchIntroduction.groupBy({ by: ["response"], where: { memberId }, _count: { _all: true } }),
+    prisma.matchIntroduction.groupBy({ by: ["response"], where: { targetId: memberId }, _count: { _all: true } }),
+    prisma.$queryRawUnsafe<{ count: bigint }[]>(
+      `SELECT COUNT(*) AS count FROM ${table} a JOIN ${table} b ON b.member_id = a.target_id AND b.target_id = a.member_id WHERE a.member_id = $1 AND a.response = 'ok' AND b.response = 'ok'`,
+      BigInt(memberId),
+    ),
+  ]);
+  const of = (rows: typeof mine, response: IntroResponse): number => rows.find((r) => r.response === response)?._count._all ?? 0;
+
+  return {
+    received:   mine.reduce((sum, r) => sum + r._count._all, 0),
+    ok:         of(mine, INTRO_RESPONSE.OK),
+    pass:       of(mine, INTRO_RESPONSE.PASS),
+    waiting:    of(mine, INTRO_RESPONSE.NONE),
+    matched:    Number(matched[0]?.count ?? 0),
+    introduced: theirs.reduce((sum, r) => sum + r._count._all, 0),
+    gotOk:      of(theirs, INTRO_RESPONSE.OK),
+  };
 }

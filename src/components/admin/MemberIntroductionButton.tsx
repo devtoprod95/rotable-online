@@ -42,6 +42,7 @@ export function MemberIntroductionButton({ memberId, memberName }: { memberId: n
   return (
     <div onClick={(event) => event.stopPropagation()}>
       <button ref={trigger} type="button" className="btn btn-outline-primary btn-sm text-nowrap" disabled={loading} aria-haspopup="dialog" onClick={open}>
+        <i className="ti ti-heart-handshake me-1" aria-hidden="true" />
         {loading ? "불러오는 중…" : "소개하기"}
       </button>
       {data ? createPortal(

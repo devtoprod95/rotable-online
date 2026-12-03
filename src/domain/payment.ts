@@ -39,6 +39,13 @@ export const INTRO_RESPONSE = {
 
 export type IntroResponse = (typeof INTRO_RESPONSE)[keyof typeof INTRO_RESPONSE];
 
+/** 소개 응답 이름. 관리자 화면(소개 관리·소개 이력)이 같이 쓴다. */
+export const INTRO_RESPONSE_LABEL: Record<IntroResponse, string> = {
+  [INTRO_RESPONSE.NONE]: "답 대기",
+  [INTRO_RESPONSE.OK]:   "OK",
+  [INTRO_RESPONSE.PASS]: "패스",
+};
+
 /** 운영진의 소개 수 조정 한도(match_quota_adjustments). */
 export const QUOTA_ADJUST = {
   MAX:        50,

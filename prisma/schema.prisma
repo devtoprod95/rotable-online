@@ -24,6 +24,7 @@ model MemberAccount {
   lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(6)
   lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
   prefPickLimit    Int       @default(dbgenerated("0")) @map("pref_pick_limit") @db.SmallInt
+  matchScore       Int       @default(dbgenerated("0")) @map("match_score") // 점수 합계(복사본). 원본은 match_score_entries, 트리거가 같이 더한다
   rejectReason     String    @default(dbgenerated("''")) @map("reject_reason")
   rejectedAt       DateTime? @map("rejected_at") @db.Timestamptz(6)
   reapplyMessage   String    @default(dbgenerated("''")) @map("reapply_message")
@@ -43,7 +44,9 @@ model MemberAccount {
   introducedTo  MatchIntroduction[] @relation("IntroductionTarget")
   orders        PaymentOrder[]
   quotaChanges  MatchQuotaAdjustment[]
+  scoreEntries  MatchScoreEntry[]
 
+  @@index([matchScore(sort: Desc)], map: "member_accounts_match_score_idx")
   @@map("member_accounts")
 }
 
@@ -180,6 +183,7 @@ model MatchIntroduction {
   id           BigInt    @id @default(autoincrement())
   memberId     BigInt    @map("member_id")
   targetId     BigInt    @map("target_id")
+  adminId      BigInt?   @map("admin_id")
   response     String    @default(dbgenerated("'none'")) @db.VarChar(5)
   respondedAt  DateTime? @map("responded_at") @db.Timestamptz(6)
   seenAt       DateTime? @map("seen_at") @db.Timestamptz(6)
@@ -188,10 +192,12 @@ model MatchIntroduction {
 
   member MemberAccount  @relation("IntroductionMember", fields: [memberId], references: [id], onDelete: Cascade)
   target MemberAccount  @relation("IntroductionTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  admin  AdminAccount?  @relation(fields: [adminId], references: [id], onDelete: SetNull)
   orders PaymentOrder[]
 
   @@unique([memberId, targetId], map: "match_introductions_pair_unique")
   @@index([targetId], map: "match_introductions_target_idx")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "match_introductions_created_idx")
   @@map("match_introductions")
 }
 
@@ -208,6 +214,22 @@ model MatchQuotaAdjustment {
 
   @@index([memberId], map: "match_quota_adjustments_member_idx")
   @@map("match_quota_adjustments")
+}
+
+model MatchScoreEntry {
+  id        BigInt   @id @default(autoincrement())
+  memberId  BigInt   @map("member_id")
+  item      String   @default(dbgenerated("'admin'")) @db.VarChar(20)
+  points    Int      @db.SmallInt
+  reason    String   @db.VarChar(200)
+  adminId   BigInt?  @map("admin_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  admin  AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([memberId, id(sort: Desc)], map: "match_score_entries_member_idx")
+  @@map("match_score_entries")
 }
 
 model PaymentOrder {
@@ -252,6 +274,8 @@ model AdminAccount {
   roles        AdminAccountRole[]
   sessions     AdminSession[]
   quotaChanges MatchQuotaAdjustment[]
+  scoreEntries MatchScoreEntry[]
+  introduced   MatchIntroduction[]
 
   @@map("admin_accounts")
 }
