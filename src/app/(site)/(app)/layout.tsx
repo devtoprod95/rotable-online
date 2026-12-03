@@ -34,7 +34,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <main className="flex flex-1 flex-col gap-5 px-4 pt-5 pb-8">
           {children}
         </main>
-        <AppNav />
+        {/* usePathname() 은 동적 경로(/tickets/[orderId])에서 요청 시점에만 정해지므로 Suspense 로 감싼다. */}
+        <Suspense fallback={null}>
+          <AppNav />
+        </Suspense>
         <Suspense fallback={null}>
           <AuthGuard />
         </Suspense>
