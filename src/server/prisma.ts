@@ -54,7 +54,16 @@ function createClient(): PrismaClient {
   return client as unknown as PrismaClient;
 }
 
-export const prisma: PrismaClient = (globalForPrisma.prisma ??= createClient());
+// `next build` 의 페이지 데이터 수집 단계에서도 이 모듈이 import 된다. 빌드에는 DB_* 환경변수가 없으므로
+// 클라이언트는 처음 쓰는 시점(요청 시)에 만든다.
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop) {
+    const client = (globalForPrisma.prisma ??= createClient());
+    const value  = Reflect.get(client, prop, client);
+
+    return typeof value === "function" ? value.bind(client) : value;
+  },
+});
 
 /** 유니크 제약 위반(P2002)인가. */
 export const isUniqueViolation = (error: unknown): boolean =>
