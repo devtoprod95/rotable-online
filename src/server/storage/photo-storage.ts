@@ -58,6 +58,46 @@ const appEnv         = (): string => process.env.APP_ENV ?? (process.env.NODE_EN
 const firebasePrefix = (): string => process.env.FIREBASE_PREFIX ?? `rotable-online/${appEnv()}`;
 const firebaseKey    = (fileKey: string): string => `${firebasePrefix()}/${fileKey}`;
 
+/**
+ * 더미 회원 사진의 공용 경로(개발·운영이 같이 쓴다). scripts/upload-dummy-photos.mjs 가 한 번 올리고, 더미 회원은 이 파일의 위치만 가리킨다.
+ * 환경별 경로(firebasePrefix) 밖이라 회원 삭제·초기화가 지우지 않는다(deletePhotos 가 이 경로를 건너뛴다).
+ */
+const SHARED_DUMMY_PREFIX = "rotable-online/shared/dummy-photos";
+
+export interface SharedDummyPhoto {
+  kind:      "face" | "style";
+  fileKey:   string; // gs://버킷/rotable-online/shared/dummy-photos/…
+  mime:      PhotoMime;
+  sizeBytes: number;
+}
+
+const sharedDummyCache = new Map<string, SharedDummyPhoto[]>();
+
+/** Firebase 공용 경로의 더미 사진 목록(성별별). Firebase 를 쓰지 않거나 아직 올리지 않았으면 빈 배열. 서버가 켜져 있는 동안 기억해 둔다. */
+export async function listSharedDummyPhotos(gender: "male" | "female"): Promise<SharedDummyPhoto[]> {
+  if (!isFirebaseStorage()) {
+    return [];
+  }
+
+  const cached = sharedDummyCache.get(gender);
+  if (cached !== undefined && cached.length > 0) {
+    return cached;
+  }
+
+  const bucket  = firebaseBucketName();
+  const [files] = await firebaseClient().bucket(bucket).getFiles({ prefix: `${SHARED_DUMMY_PREFIX}/${gender}/` });
+  const photos  = files.flatMap((file): SharedDummyPhoto[] => {
+    const match = /_(face|style)_[0-9a-f-]{36}\.(jpg|png|webp)$/.exec(file.name);
+    const mime  = file.metadata.contentType as PhotoMime | undefined;
+
+    return match && mime && mime in EXTENSIONS ? [{ kind: match[1] as "face" | "style", fileKey: `gs://${bucket}/${file.name}`, mime, sizeBytes: Number(file.metadata.size ?? 0) }] : [];
+  });
+
+  sharedDummyCache.set(gender, photos);
+
+  return photos;
+}
+
 let s3Client: S3Client | undefined;
 
 function s3(): { client: S3Client; bucket: string } {
@@ -179,6 +219,11 @@ export async function deletePhotos(fileKeys: string[]): Promise<void> {
     const location = parseLocation(key);
 
     if (location !== null) {
+      // 더미 회원 공용 사진은 여러 더미 회원·개발과 운영이 같이 쓰므로 지우지 않는다.
+      if (location.object.startsWith(`${SHARED_DUMMY_PREFIX}/`)) {
+        return;
+      }
+
       if (location.scheme === "gs" && isFirebaseStorage() && location.bucket === firebaseBucketName() && location.object.startsWith(`${firebasePrefix()}/`)) {
         await firebaseClient().bucket(location.bucket).file(location.object).delete({ ignoreNotFound: true }).catch(() => undefined);
       } else if (location.scheme === "s3" && isS3Storage() && location.bucket === s3().bucket && location.object.startsWith(`${s3Prefix()}/`)) {

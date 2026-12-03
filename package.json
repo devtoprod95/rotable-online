@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "dummy:upload": "node --env-file-if-exists=.env scripts/upload-dummy-photos.mjs",
     "db:reset-members": "node --env-file-if-exists=.env scripts/reset-members.mjs",
     "postinstall": "prisma generate",
     "prisma": "node --env-file-if-exists=.env node_modules/prisma/build/index.js"

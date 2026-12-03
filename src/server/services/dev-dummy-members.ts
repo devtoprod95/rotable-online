@@ -23,9 +23,9 @@ import { PREF_FULL_RANGE, type MemberProfileForm } from "@/domain/member-profile
 import { DUMMY_PASSWORD } from "@/domain/dev-dummy";
 import { activePrefItems, requiredPickCount } from "@/domain/pref-items";
 import { hashPassword } from "@/server/password";
-import { deletePhotos } from "@/server/storage/photo-storage";
+import { deletePhotos, listSharedDummyPhotos, type SharedDummyPhoto } from "@/server/storage/photo-storage";
 import { storePhotos } from "@/server/services/auth";
-import { insertDummyMember, type DummyActiveData, type ProfileInput } from "@/server/repositories/member";
+import { insertDummyMember, type DummyActiveData, type PhotoToSave, type ProfileInput } from "@/server/repositories/member";
 import { findPlan, getPaymentSettings, type PlanRow } from "@/server/repositories/payment";
 
 /**
@@ -249,6 +249,25 @@ function pickDummyPhotoGroups(files: File[]) {
   ];
 }
 
+/**
+ * Firebase 공용 경로에 올려 둔 더미 사진(listSharedDummyPhotos)에서 얼굴 2장·스타일 2장을 골라, 파일을 새로 올리지 않고 그 위치만 가리킨다.
+ * 공용 사진이 없으면 null(폴더 사진을 올리는 예전 방식으로 만든다).
+ */
+function pickSharedDummyPhotos(shared: SharedDummyPhoto[]): PhotoToSave[] | null {
+  const faces  = shared.filter((p) => p.kind === "face");
+  const styles = shared.filter((p) => p.kind === "style");
+  if (faces.length === 0 || styles.length === 0) {
+    return null;
+  }
+
+  const take = <T,>(list: T[], count: number): T[] => [...list].sort(() => Math.random() - 0.5).concat(list).slice(0, count);
+
+  return [
+    ...take(faces, DUMMY_FACE_COUNT).map((p, i) => ({ kind: PHOTO_KIND.FACE, sortOrder: i, fileKey: p.fileKey, mime: p.mime, sizeBytes: p.sizeBytes })),
+    ...take(styles, DUMMY_STYLE_COUNT).map((p, i) => ({ kind: PHOTO_KIND.STYLE, sortOrder: i, fileKey: p.fileKey, mime: p.mime, sizeBytes: p.sizeBytes })),
+  ];
+}
+
 /** 더미 회원을 count 명 만든다. 만든 인원을 돌려준다. */
 export async function createDummyMembers(
   count:         number,
@@ -257,7 +276,8 @@ export async function createDummyMembers(
   activeOptions: DummyActiveOptions,
 ): Promise<number> {
   const passwordHash = await hashPassword(DUMMY_PASSWORD);
-  const photoFiles   = await loadDummyPhotos(genderChoice);
+  const shared       = await listSharedDummyPhotos(genderChoice === GENDER.MALE ? "male" : "female").catch(() => []); // 공용 사진(개발·운영 같이 씀)
+  const photoFiles   = shared.length > 0 ? [] : await loadDummyPhotos(genderChoice);
   const year         = new Date().getFullYear();
   const isActive     = statusChoice === MEMBER_STATUS.ACTIVE;
   const plan         = isActive ? await findPlan(activeOptions.planId) : null;
@@ -275,7 +295,8 @@ export async function createDummyMembers(
     // 임의 번호가 이미 있으면 다른 번호로 몇 번 더 시도한다.
     for (let attempt = 0; attempt < 5; attempt++) {
       const phone  = `0109${String(int(0, 9_999_999)).padStart(7, "0")}`;
-      const stored = await storePhotos(phone, pickDummyPhotoGroups(photoFiles));
+      const linked = pickSharedDummyPhotos(shared);
+      const stored = linked !== null ? { ok: true as const, saved: linked } : await storePhotos(phone, pickDummyPhotoGroups(photoFiles));
       if (!stored.ok) {
         throw new Error(stored.message);
       }
@@ -286,7 +307,8 @@ export async function createDummyMembers(
         break;
       }
 
-      await deletePhotos(stored.saved.map((p) => p.fileKey)); // 번호가 겹쳤으면 저장한 사진을 지우고 다른 번호로 다시 시도한다.
+      // 번호가 겹쳤으면 저장한 사진을 지우고 다른 번호로 다시 시도한다. 공용 사진은 deletePhotos 가 건너뛴다.
+      await deletePhotos(stored.saved.map((p) => p.fileKey));
     }
   }
 

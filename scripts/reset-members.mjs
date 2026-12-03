@@ -103,6 +103,7 @@ async function deleteFiles(fileKeys) {
     const objects     = fileKeys.flatMap((key) => {
       const full = /^gs:\/\/([^/]+)\/(.+)$/.exec(key);
 
+      // 더미 회원 공용 사진(rotable-online/shared/dummy-photos)은 환경별 경로 밖이라 여기서 걸러진다(지우지 않는다).
       return full === null ? [`${firebasePrefix()}/${key}`] : full[1] === firebaseBucketName() && full[2].startsWith(`${firebasePrefix()}/`) ? [full[2]] : [];
     });
     const results     = await Promise.allSettled(objects.map((object) => bucket.file(object).delete({ ignoreNotFound: true })));
