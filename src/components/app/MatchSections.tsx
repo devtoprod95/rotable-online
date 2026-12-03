@@ -1,17 +1,21 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import type { ReactNode } from "react";
 import { IntroProfileView } from "@/components/app/IntroProfileView";
-import { IntroductionCarousel } from "@/components/app/IntroductionCarousel";
+import { IntroductionCard } from "@/components/app/IntroductionCard";
+import { IntroductionCarousel, ProfileCarousel } from "@/components/app/IntroductionCarousel";
 import { OrderButton } from "@/components/app/OrderButton";
 import { primaryButtonClass } from "@/components/form-ui";
+import { MATCH_HOLD_NOTICE, mutualProgressText, type MatchTicketHold } from "@/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/domain/member-options";
-import { ageBand, ORDER_KIND, ORDER_STATUS, ORDER_STATUS_LABEL } from "@/domain/payment";
-import { listChosenMe, listMyChoices, listNewIntroductions, type ChosenMe } from "@/server/repositories/introduction";
+import { MUTUAL_LABEL, ORDER_KIND, ORDER_STATUS, type OrderStatus } from "@/domain/payment";
+import { getMatchTicketHold, listChosenMe, listMyChoices, listNewIntroductions, type ChosenMe } from "@/server/repositories/introduction";
 import { getQuota } from "@/server/repositories/payment";
 
 /**
  * 매칭 탭(/matches/mutual · received · chosen · mine)마다 하나씩 쓰는 내용. 한 사람은 한 탭에만 나온다.
- * 서로 OK 가 되면 "나를 선택한 분"·"내가 선택한 분"에서는 빠지고 "서로 OK" 에만 보인다(서로 OK 여부는 listChosenMe 의 mutual 로 판정).
+ * 네 탭 모두 한 분씩 넘겨 보는 같은 카드(ProfileCarousel)를 쓰고, 프로필 아래에 그 탭에서 할 일을 둔다.
+ * 매칭권은 서로 매칭 희망 탭에서만 산다. 매칭권 미구매로 묶였으면(src/domain/match-ticket.ts) 받은 소개·나를 선택한 분에 답할 수 없다.
  */
 
 /** 아직 확인하지 않은 항목이 있다는 표시(홈의 N 과 같다). */
@@ -19,145 +23,194 @@ function NewMark() {
   return <span className="ml-1 rounded-full bg-brand-500 px-1.5 py-0.5 align-middle text-[10px] font-extrabold text-white">N</span>;
 }
 
-/** 나를 선택한 분 카드 목록. 서로 OK 탭과 나를 선택한 분 탭이 같은 카드를 쓴다(결제 전에는 나이대·지역만, 결제 확인 뒤 프로필 전체). */
-function ChosenList({ chosen, title, description, empty }: { chosen: ChosenMe[]; title: string; description: string; empty: string }) {
-  const year = new Date().getFullYear();
-
+function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
     <section className="card-soft rounded-3xl bg-white p-5">
       <h2 className="text-base font-bold text-zinc-900">{title}</h2>
       <p className="mt-1 text-sm text-zinc-500">{description}</p>
-      {chosen.length === 0 ? (
-        <p className="mt-4 rounded-2xl bg-zinc-50 px-4 py-6 text-center leading-relaxed text-sm text-zinc-400">{empty}</p>
-      ) : (
-        <div className="mt-4 flex flex-col gap-4">
-            {chosen.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-brand-100 p-4">
-                {item.withdrawn ? (
-                  <div className="flex flex-col gap-1 text-sm">
-                    <p className="font-bold text-zinc-500">
-                      {item.isNew ? <NewMark /> : null} {WITHDRAWN_NAME}
-                      {item.mutual ? <span className="ml-1 text-zinc-400">(서로 OK)</span> : null}
-                    </p>
-                    <p className="text-zinc-500">
-                      나를 선택했던 분이 탈퇴했어요.
-                      {item.orderStatus === ORDER_STATUS.CONFIRMED || item.orderStatus === ORDER_STATUS.REPORTED ? " 매칭권 결제는 운영진이 확인해 안내해 드릴게요. 문의하기로 알려 주셔도 돼요." : ""}
-                    </p>
-                  </div>
-                ) : item.profile ? (
-                  <div className="flex flex-col gap-3">
-                    <IntroProfileView profile={item.profile} year={year} />
-                    <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">운영진이 카카오톡 방을 열어 두 분을 연결해 드려요.</p>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    <p className="text-sm font-bold text-zinc-900">
-                      {item.isNew ? <NewMark /> : null} 💗 {ageBand(item.birthYear, year)} · {item.region}에 사는 분이 나를 선택했어요
-                      {item.mutual ? <span className="ml-1 text-brand-600">(서로 OK)</span> : null}
-                    </p>
-                    {item.orderId !== null && item.orderStatus !== ORDER_STATUS.CANCELLED ? (
-                      <Link href={`/tickets/${item.orderId}`} className={primaryButtonClass + " block text-center"}>
-                        {item.orderStatus === ORDER_STATUS.WAITING ? "입금 안내 보기" : ORDER_STATUS_LABEL[ORDER_STATUS.REPORTED]}
-                      </Link>
-                    ) : (
-                      <OrderButton
-                        body={{ kind: ORDER_KIND.MATCH, introductionId: item.id }}
-                        label="매칭권 구매하기"
-                        confirmTitle="매칭권을 구매할까요?"
-                        confirmMessage="결제가 확인되면 프로필을 보고 만남을 이어 갈 수 있어요."
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-      )}
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
 
-/** 서로 OK: 내가 OK 한 분도 나를 OK 한 분. 매칭권 결제와 만남 안내가 여기서 이뤄진다. */
-export async function MutualSection({ memberId }: { memberId: number }) {
-  await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
-  const mutual = (await listChosenMe(memberId)).filter((c) => c.mutual);
-
-  return <ChosenList chosen={mutual} title="서로 OK" description="두 분이 서로 OK 했어요. 매칭권을 결제하면 프로필을 보고 만남을 이어 갈 수 있어요." empty="아직 없어요. 서로 OK 가 되면 가장 먼저 알려 드릴게요." />;
+function Empty({ children }: { children: ReactNode }) {
+  return <div className="rounded-2xl bg-zinc-50 px-4 py-6 text-center text-sm leading-relaxed text-zinc-400">{children}</div>;
 }
 
-/** 나를 선택한 분: 나를 먼저 OK 했고 나는 아직 답하지 않은 분(서로 OK 가 된 분은 제외). */
+function Withdrawn({ message }: { message: string }) {
+  return (
+    <div className="rounded-2xl bg-zinc-50 px-4 py-6 text-center text-sm">
+      <p className="font-bold text-zinc-500">{WITHDRAWN_NAME}</p>
+      <p className="mt-1 text-zinc-500">{message}</p>
+    </div>
+  );
+}
+
+/** 매칭권 미구매로 묶였을 때 탭 맨 위에 보여 주는 안내. */
+function HoldNotice({ hold }: { hold: MatchTicketHold }) {
+  return (
+    <div className="mb-4 rounded-2xl border-2 border-brand-300 bg-brand-50 px-4 py-3">
+      <p className="text-sm font-extrabold text-brand-700">🔒 {MATCH_HOLD_NOTICE[hold].title}</p>
+      <p className="mt-1 text-xs leading-relaxed text-zinc-600">{MATCH_HOLD_NOTICE[hold].body}</p>
+    </div>
+  );
+}
+
+/** 서로 매칭 희망 카드 아래: 내 매칭권 상태에 따라 구매·입금 안내·확인 중·상대 결제 대기·연결 안내 중 하나. */
+function MutualAction({ item }: { item: ChosenMe }) {
+  const status: OrderStatus | null = item.orderStatus;
+  const progress                   = mutualProgressText(status, item.partnerPaid);
+
+  if (status === null) {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">
+          서로 매칭 희망이 되었어요. 매칭권을 구매해야 서비스를 계속 이용할 수 있어요. 두 분 모두 매칭권을 구매하면 운영진이 카카오톡 방을 열어 연결해 드려요.
+        </p>
+        <OrderButton
+          body={{ kind: ORDER_KIND.MATCH, introductionId: item.id }}
+          label="매칭권 구매하기"
+          confirmTitle="매칭권을 구매할까요?"
+          confirmMessage="두 분 모두 매칭권 결제가 확인되면 운영진이 카카오톡 방을 열어 연결해 드려요."
+        />
+      </div>
+    );
+  }
+
+  if (status === ORDER_STATUS.WAITING || status === ORDER_STATUS.REPORTED) {
+    return (
+      <Link href={`/tickets/${item.orderId}`} className={primaryButtonClass + " block text-center"}>
+        {status === ORDER_STATUS.WAITING ? "입금 안내 보기" : progress}
+      </Link>
+    );
+  }
+
+  const message = status === ORDER_STATUS.REFUNDED
+    ? "상대가 매칭권을 구매하지 않아 매칭권을 환불해 드렸어요."
+    : item.partnerPaid
+      ? "두 분 모두 매칭권을 구매했어요. 운영진이 카카오톡 방을 열어 두 분을 연결해 드려요."
+      : "매칭권 결제가 확인됐어요. 상대의 매칭권 결제를 기다리고 있어요. 그동안 다른 소개도 계속 받을 수 있어요.";
+
+  return <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">{message}</p>;
+}
+
+/** 서로 매칭 희망: 두 분이 서로 매칭 희망한 분. 매칭권 구매와 만남 안내가 여기서만 이뤄진다. */
+export async function MutualSection({ memberId }: { memberId: number }) {
+  await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
+  const [chosen, hold] = await Promise.all([listChosenMe(memberId), getMatchTicketHold(memberId)]);
+  const mutual         = chosen.filter((c) => c.mutual);
+  const year           = new Date().getFullYear();
+
+  return (
+    <Section title={MUTUAL_LABEL} description="두 분이 서로 매칭 희망했어요. 두 분 모두 매칭권을 구매하면 운영진이 만남을 이어 드려요.">
+      {hold !== null ? <HoldNotice hold={hold} /> : null}
+      {mutual.length === 0 ? (
+        <Empty>아직 없어요. 서로 매칭 희망이 되면 가장 먼저 알려 드릴게요.</Empty>
+      ) : (
+        <ProfileCarousel
+          slides={mutual.map((item) => ({
+            key:     item.id,
+            content: item.withdrawn || item.profile === null ? (
+              <Withdrawn message={`서로 매칭 희망했던 분이 탈퇴했어요.${item.paid ? " 매칭권은 운영진이 확인해 환불해 드릴게요." : ""}`} />
+            ) : (
+              <div className="flex flex-col gap-3">
+                {item.isNew ? <p className="text-sm font-bold text-zinc-900"><NewMark /> 💞 {MUTUAL_LABEL}이 되었어요</p> : null}
+                <IntroProfileView profile={item.profile} year={year} />
+                <MutualAction item={item} />
+              </div>
+            ),
+          }))}
+        />
+      )}
+    </Section>
+  );
+}
+
+/** 나를 선택한 분: 나를 먼저 매칭 희망했고 나는 아직 답하지 않은 분. 매칭 희망하면 바로 서로 매칭 희망 탭으로 옮겨진다(소개 수를 쓰지 않는다). */
 export async function ChosenMeSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
-  const onlyChosen = (await listChosenMe(memberId)).filter((c) => !c.mutual);
+  const [chosen, hold] = await Promise.all([listChosenMe(memberId), getMatchTicketHold(memberId)]);
+  const onlyChosen     = chosen.filter((c) => !c.mutual);
+  const year           = new Date().getFullYear();
 
-  return <ChosenList chosen={onlyChosen} title="나를 선택한 분" description="나를 먼저 선택한 분이에요. 매칭권을 결제하면 프로필을 보고 만남을 이어 갈 수 있어요." empty="아직 없어요. 나를 선택한 분이 생기면 알려 드릴게요." />;
+  return (
+    <Section title="나를 선택한 분" description="나에게 먼저 매칭 희망을 보낸 분이에요. 프로필을 보고 마음에 들면 매칭 희망을 보내 주세요.">
+      {hold !== null ? <HoldNotice hold={hold} /> : null}
+      {onlyChosen.length === 0 ? (
+        <Empty>아직 없어요. 나를 선택한 분이 생기면 알려 드릴게요.</Empty>
+      ) : (
+        <ProfileCarousel
+          slides={onlyChosen.map((item) => ({
+            key:     item.id,
+            content: item.withdrawn || item.profile === null ? (
+              <Withdrawn message="나를 선택했던 분이 탈퇴했어요." />
+            ) : (
+              <IntroductionCard
+                id={item.id}
+                profile={item.profile}
+                year={year}
+                endpoint={`/api/member/chosen/${item.id}/respond`}
+                locked={hold !== null}
+                header={item.isNew ? <p className="text-sm font-bold text-zinc-900"><NewMark /> 💗 나를 선택했어요</p> : null}
+              />
+            ),
+          }))}
+        />
+      )}
+    </Section>
+  );
 }
 
 /** 받은 소개: 아직 답하지 않은 소개. */
 export async function ReceivedSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
-  const [introductions, quota] = await Promise.all([listNewIntroductions(memberId), getQuota(memberId)]);
-  const year                   = new Date().getFullYear();
+  const [introductions, quota, hold] = await Promise.all([listNewIntroductions(memberId), getQuota(memberId), getMatchTicketHold(memberId)]);
+  const year                         = new Date().getFullYear();
 
   return (
-    <section className="card-soft rounded-3xl bg-white p-5">
-      <h2 className="text-base font-bold text-zinc-900">받은 소개</h2>
-      <p className="mt-1 text-sm text-zinc-500">운영진이 직접 고른 분이에요. 옆으로 넘겨 프로필을 보고 OK 여부를 알려 주세요.</p>
+    <Section title="받은 소개" description="운영진이 직접 고른 분이에요. 옆으로 넘겨 프로필을 보고 매칭 희망 여부를 알려 주세요.">
+      {hold !== null ? <HoldNotice hold={hold} /> : null}
       {introductions.length === 0 ? (
-        <div className="mt-4 rounded-2xl bg-zinc-50 px-4 py-6 text-center text-sm text-zinc-400">
+        <Empty>
           <p>아직 새로 도착한 소개가 없어요. 소개가 도착하면 알려 드릴게요.</p>
-          {quota.granted === 0 ? (
+          {hold !== null ? null : quota.granted === 0 ? (
             <Link href="/tickets" className="mt-2 inline-block font-semibold text-brand-600">이용권 보러 가기 →</Link>
           ) : quota.remaining === 0 ? (
             <Link href="/tickets" className="mt-2 inline-block font-semibold text-brand-600">소개를 모두 받았어요. 이용권 다시 결제하기 →</Link>
           ) : null}
-        </div>
+        </Empty>
       ) : (
-        <div className="mt-4">
-          <IntroductionCarousel items={introductions.map((intro) => ({ id: intro.id, profile: intro.profile }))} year={year} />
-        </div>
+        <IntroductionCarousel items={introductions.map((intro) => ({ id: intro.id, profile: intro.profile }))} year={year} locked={hold !== null} />
       )}
-    </section>
+    </Section>
   );
 }
 
-/** 내가 선택한 분: 내가 OK 했고 상대의 답을 기다리는 분(서로 OK 가 된 분은 제외). */
+/** 내가 선택한 분: 내가 매칭 희망했고 상대의 답을 기다리는 분(서로 매칭 희망이 된 분은 제외). */
 export async function MyChoicesSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
   const mine = (await listMyChoices(memberId)).filter((c) => !c.mutual);
   const year = new Date().getFullYear();
 
   return (
-    <section className="card-soft rounded-3xl bg-white p-5">
-      <h2 className="text-base font-bold text-zinc-900">내가 선택한 분</h2>
-      <p className="mt-1 text-sm text-zinc-500">내가 OK 를 보낸 분이에요. 상대도 나를 선택하면 서로 OK 탭으로 옮겨 알려 드려요.</p>
+    <Section title="내가 선택한 분" description="내가 매칭 희망을 보낸 분이에요. 상대도 매칭 희망을 보내면 서로 매칭 희망 탭으로 옮겨 알려 드려요.">
       {mine.length === 0 ? (
-        <p className="mt-4 rounded-2xl bg-zinc-50 px-4 py-6 text-center leading-relaxed text-sm text-zinc-400">아직 OK 를 보낸 분이 없어요. 받은 소개에서 마음에 드는 분께 OK 를 보내 보세요.</p>
+        <Empty>아직 매칭 희망을 보낸 분이 없어요. 받은 소개에서 마음에 드는 분께 매칭 희망을 보내 보세요.</Empty>
       ) : (
-        <ul className="mt-4 flex flex-col gap-3">
-          {mine.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 rounded-2xl border border-brand-100 p-3">
-              {c.photoId !== null ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/photos/${c.photoId}`} alt={`${c.name}님 사진`} className="h-16 w-16 shrink-0 rounded-xl bg-brand-50 object-cover object-[center_25%]" />
-              ) : (
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-2xl" aria-hidden="true">💌</span>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-extrabold text-zinc-900">
-                  {c.name} {c.withdrawn ? null : <span className="font-semibold text-zinc-500">{year - c.birthYear}세</span>}
-                </p>
-                {c.withdrawn ? null : <p className="truncate text-xs text-zinc-500">{c.region} · {c.job}</p>}
-                {c.withdrawn ? (
-                  <p className="mt-1 text-xs font-semibold text-zinc-400">탈퇴한 회원이에요</p>
-                ) : (
-                  <p className="mt-1 text-xs font-semibold text-zinc-500">상대의 답을 기다리고 있어요</p>
-                )}
+        <ProfileCarousel
+          slides={mine.map((c) => ({
+            key:     c.id,
+            content: c.profile === null ? (
+              <Withdrawn message="내가 매칭 희망을 보냈던 분이 탈퇴했어요." />
+            ) : (
+              <div className="flex flex-col gap-3">
+                <IntroProfileView profile={c.profile} year={year} />
+                <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-center text-sm font-semibold text-zinc-500">매칭 희망을 보냈어요. 상대의 답을 기다리고 있어요</p>
               </div>
-            </li>
-          ))}
-        </ul>
+            ),
+          }))}
+        />
       )}
-    </section>
+    </Section>
   );
 }

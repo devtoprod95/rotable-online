@@ -19,6 +19,7 @@ export const ORDER_STATUS = {
   REPORTED:  "reported",  // 결제 확인 중(회원이 입금 완료를 누름, 운영진 확인 대기)
   CONFIRMED: "confirmed", // 운영진이 입금 확인
   CANCELLED: "cancelled", // 취소
+  REFUNDED:  "refunded",  // 환불 완료(매칭권. 사유는 payment_refunds)
 } as const;
 
 export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
@@ -28,6 +29,7 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   [ORDER_STATUS.REPORTED]:  "결제 확인 중",
   [ORDER_STATUS.CONFIRMED]: "결제 완료",
   [ORDER_STATUS.CANCELLED]: "취소",
+  [ORDER_STATUS.REFUNDED]:  "환불 완료",
 };
 
 /** 소개에 대한 응답 (match_introductions.response) */
@@ -39,12 +41,21 @@ export const INTRO_RESPONSE = {
 
 export type IntroResponse = (typeof INTRO_RESPONSE)[keyof typeof INTRO_RESPONSE];
 
-/** 소개 응답 이름. 관리자 화면(소개 관리·소개 이력)이 같이 쓴다. */
+/** 소개 응답 이름. 회원 화면과 관리자 화면(소개 관리·소개 이력)이 같이 쓴다. ok 는 화면에서 "매칭 희망"이라고 부른다. */
 export const INTRO_RESPONSE_LABEL: Record<IntroResponse, string> = {
   [INTRO_RESPONSE.NONE]: "답 대기",
-  [INTRO_RESPONSE.OK]:   "OK",
+  [INTRO_RESPONSE.OK]:   "매칭 희망",
   [INTRO_RESPONSE.PASS]: "패스",
 };
+
+/** 소개 행의 출처 (match_introductions.source) */
+export const INTRO_SOURCE = {
+  ADMIN: "admin", // 운영진이 소개함. 소개 수(이용권)에서 뺀다
+  REPLY: "reply", // 나를 선택한 분에게 회원이 직접 답함. 소개 수에서 빼지 않는다
+} as const;
+
+/** 서로 매칭 희망(양쪽 행이 모두 ok)을 부르는 이름. 회원·관리자 화면이 같이 쓴다. */
+export const MUTUAL_LABEL = "서로 매칭 희망";
 
 /** 운영진의 소개 수 조정 한도(match_quota_adjustments). */
 export const QUOTA_ADJUST = {
@@ -53,10 +64,11 @@ export const QUOTA_ADJUST = {
 } as const;
 
 export const PAYMENT_LIMITS = {
-  PRICE_MAX:        10_000_000,
-  BANK_NAME_MAX:    30,
-  BANK_ACCOUNT_MAX: 40,
-  BANK_HOLDER_MAX:  30,
+  PRICE_MAX:         10_000_000,
+  BANK_NAME_MAX:     30,
+  BANK_ACCOUNT_MAX:  40,
+  BANK_HOLDER_MAX:   30,
+  REFUND_REASON_MAX: 500, // payment_refunds.reason VARCHAR(500)
 } as const;
 
 /** 금액 표시. 예) 29,000원. 0 은 아직 정하지 않은 가격이다. */

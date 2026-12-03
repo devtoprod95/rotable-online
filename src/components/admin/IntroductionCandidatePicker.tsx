@@ -154,7 +154,7 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended
       <div className="text-secondary small">
         <i className="ti ti-star text-orange me-1" /><b>점수</b>: 운영진이 준 점수 합계(추천 1순위)
         <span className="mx-2">·</span>
-        <i className="ti ti-heart me-1" /><b>OK</b>: 이 분이 다른 회원에게 소개되어 OK 를 받은 횟수(점수가 같을 때 순서)
+        <i className="ti ti-heart me-1" /><b>매칭 희망</b>: 이 분이 다른 회원에게 소개되어 매칭 희망을 받은 횟수(점수가 같을 때 순서)
       </div>
       <ul className="nav nav-tabs adm-cand-tabs" role="tablist">
         <li className="nav-item" role="presentation">

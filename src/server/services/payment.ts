@@ -64,7 +64,7 @@ export async function placePlanOrder(memberId: number, planId: number, extraPick
   return { ok: true, orderId: await createPlanOrder(memberId, plan, extraPicks, amount), replaced };
 }
 
-/** 매칭권 주문. 나를 먼저 선택한 분의 소개 행(introductionId)에 대해서만 만들 수 있다. */
+/** 매칭권 주문. 서로 매칭 희망인 분의 소개 행(상대가 나를 매칭 희망한 행, introductionId)에 대해서만 만들 수 있다. */
 export async function placeMatchOrder(memberId: number, introductionId: number): Promise<OrderResult> {
   const settings = await getPaymentSettings();
   if (settings.matchTicketPrice <= 0) {
@@ -74,7 +74,7 @@ export async function placeMatchOrder(memberId: number, introductionId: number):
   const orderId = await createMatchOrder(memberId, introductionId, settings.matchTicketPrice);
 
   return orderId === "invalid"
-    ? { ok: false, message: "구매할 수 없는 소개예요.", status: 404 }
+    ? { ok: false, message: "서로 매칭 희망인 분의 매칭권만 구매할 수 있어요.", status: 404 }
     : { ok: true, orderId };
 }
 

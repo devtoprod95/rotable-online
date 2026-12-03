@@ -2,6 +2,7 @@ import { MEMBER_STATUS } from "@/domain/member-options";
 import { ORDER_KIND } from "@/domain/payment";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardMember } from "@/lib/member-api";
+import { getMatchTicketHold } from "@/server/repositories/introduction";
 import { placeMatchOrder, placePlanOrder } from "@/server/services/payment";
 
 /**
@@ -20,6 +21,10 @@ export async function POST(request: Request) {
   try {
     let result;
     if (body?.kind === ORDER_KIND.PLAN && Number.isInteger(body.planId)) {
+      // 매칭권 미구매로 묶였으면 소개를 받을 수 없으니 이용권도 팔지 않는다. 매칭권부터 산다.
+      if ((await getMatchTicketHold(member.id)) !== null) {
+        return apiFail("서로 매칭 희망이 된 분이 있어요. 매칭권을 먼저 구매해 주세요.", 409);
+      }
       result = await placePlanOrder(member.id, body.planId, body.extraPicks ?? 0);
     } else if (body?.kind === ORDER_KIND.MATCH && Number.isInteger(body.introductionId)) {
       result = await placeMatchOrder(member.id, body.introductionId);

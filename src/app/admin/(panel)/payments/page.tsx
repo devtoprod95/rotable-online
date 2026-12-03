@@ -31,6 +31,7 @@ const BADGE: Record<OrderStatus, string> = {
   [ORDER_STATUS.REPORTED]:  "bg-blue-lt",
   [ORDER_STATUS.CONFIRMED]: "bg-green-lt",
   [ORDER_STATUS.CANCELLED]: "bg-secondary-lt",
+  [ORDER_STATUS.REFUNDED]:  "bg-orange-lt",
 };
 
 export default function AdminPaymentsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

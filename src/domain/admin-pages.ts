@@ -25,7 +25,7 @@ export const GRANTABLE_PAGES: { key: AdminPageKey; label: string; description: s
   { key: ADMIN_PAGE.MEMBER_APPROVE, label: "승인 · 승인 거절", description: "심사 대기 회원을 승인하고 선호 조건 기본 개수를 정하거나, 사유를 적어 거절해요. 회원 관리와 함께 허용해야 해요." },
   { key: ADMIN_PAGE.MEMBER_EDIT,    label: "회원 정보 수정", description: "회원의 프로필과 선호 조건을 고쳐 저장해요. 회원 관리와 함께 허용해야 해요." },
   { key: ADMIN_PAGE.INTRODUCE,      label: "소개 관리", description: "회원 상세에서 이용권의 남은 소개 수만큼 상대를 소개하고, 소개·매칭 이력을 봐요. 회원 관리와 함께 허용해야 해요." },
-  { key: ADMIN_PAGE.PAYMENTS,       label: "결제 관리 · 설정", description: "이용권·매칭권 주문의 입금을 확인하고, 이용권·매칭권 가격과 입금 계좌를 설정해요." },
+  { key: ADMIN_PAGE.PAYMENTS,       label: "결제 관리 · 설정", description: "이용권·매칭권 주문의 입금을 확인하고, 매칭권을 환불 처리하며, 이용권·매칭권 가격과 입금 계좌를 설정해요." },
 ];
 
 export const isGrantablePage = (value: string): value is AdminPageKey =>
@@ -48,9 +48,10 @@ export interface AdminMenuItem {
 export const ADMIN_MENU: AdminMenuItem[] = [
   // section 이 없는 항목은 사이드바에서 대시보드 바로 아래에 제목 없이 붙는다.
   { label: "서버 대시보드", icon: "server-2", href: "/admin/server", superOnly: true },
-  { section: "회원 · 소개", label: "회원 관리", icon: "users",           href: "/admin/members",       page: ADMIN_PAGE.MEMBERS },
-  { section: "회원 · 소개", label: "소개 이력", icon: "heart-handshake", href: "/admin/introductions", page: ADMIN_PAGE.INTRODUCE },
-  { section: "결제",        label: "결제 관리", icon: "credit-card",     href: "/admin/payments",      page: ADMIN_PAGE.PAYMENTS },
+  { section: "회원 · 소개", label: "회원 관리",   icon: "users",           href: "/admin/members",       page: ADMIN_PAGE.MEMBERS },
+  { section: "회원 · 소개", label: "소개 이력",   icon: "heart-handshake", href: "/admin/introductions", page: ADMIN_PAGE.INTRODUCE },
+  { section: "결제",        label: "결제 관리",   icon: "credit-card",     href: "/admin/payments",      page: ADMIN_PAGE.PAYMENTS },
+  { section: "결제",        label: "매칭권 환불", icon: "receipt-refund",  href: "/admin/refunds",       page: ADMIN_PAGE.PAYMENTS },
   {
     section:   "시스템",
     label:     "관리자",

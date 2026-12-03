@@ -95,9 +95,9 @@ async function MemberHistory({ params, searchParams }: { params: Promise<{ id: s
         <Stat label="OK" value={summary.ok} icon="heart" hint="이 회원이 OK 한 소개" />
         <Stat label="패스" value={summary.pass} icon="x" hint="이 회원이 패스한 소개" />
         <Stat label="답 대기" value={summary.waiting} icon="clock" hint="아직 답하지 않은 소개" />
-        <Stat label="매칭 성사" value={summary.matched} icon="heart-handshake" hint="서로 OK 한 수" />
+        <Stat label="매칭 성사" value={summary.matched} icon="heart-handshake" hint="서로 매칭 희망한 수" />
         <Stat label="소개된 횟수" value={summary.introduced} icon="send" hint="다른 회원에게 소개된 수" />
-        <Stat label="받은 OK" value={summary.gotOk} icon="thumb-up" hint="소개된 회원 중 OK 를 받은 수" />
+        <Stat label="받은 매칭 희망" value={summary.gotOk} icon="thumb-up" hint="소개된 회원 중 매칭 희망을 받은 수" />
       </div>
 
       <div className="card">

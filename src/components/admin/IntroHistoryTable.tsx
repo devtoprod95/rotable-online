@@ -5,7 +5,7 @@ import { formatDateTime } from "@/lib/format-date";
 import type { IntroHistoryRow } from "@/server/repositories/introduction";
 
 /** 매칭 성사의 기준 설명(소개 이력의 필터·열 제목·회원별 이력이 같이 쓴다). */
-export const MATCH_HINT = "소개받은 회원과 소개된 상대가 서로에게 OK 한 경우예요. 두 사람의 소개 기록(회원 → 상대, 상대 → 회원)이 모두 OK 일 때 성사로 봐요.";
+export const MATCH_HINT = "소개받은 회원과 소개된 상대가 서로 매칭 희망한 경우예요. 두 사람의 소개 기록(회원 → 상대, 상대 → 회원)이 모두 매칭 희망일 때 성사로 봐요.";
 
 const RESPONSE_COLOR: Record<IntroResponse, string> = {
   [INTRO_RESPONSE.NONE]: "bg-yellow-lt",

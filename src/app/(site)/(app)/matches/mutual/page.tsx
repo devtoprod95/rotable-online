@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { MutualSection } from "@/components/app/MatchSections";
 import { getCurrentMember } from "@/server/services/session";
 
-export const metadata: Metadata = { title: "서로 OK" };
+export const metadata: Metadata = { title: "서로 매칭 희망" };
 
 /**
  * 매칭 탭 내용. 자체 Suspense 를 두지 않는다: 처음 들어오면 탭 막대와 함께 한 번에 그려지고(matches/layout 의 Suspense),

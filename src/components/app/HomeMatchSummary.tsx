@@ -1,19 +1,13 @@
 import Link from "next/link";
 import { WITHDRAWN_NAME } from "@/domain/member-options";
-import { ageBand, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderStatus } from "@/domain/payment";
+import { mutualProgressText } from "@/domain/match-ticket";
+import { ageBand, MUTUAL_LABEL } from "@/domain/payment";
 import { MATCH_TAB_PATH } from "@/domain/match-tabs";
 import { getMatchCounts, listChosenMe, type ChosenMe } from "@/server/repositories/introduction";
 
-/** 서로 OK 한 분의 진행 상태 문구. 매칭권 주문 상태에 따라 지금 할 일을 알려 준다. */
+/** 서로 매칭 희망 한 분의 진행 문구. 매칭 탭과 같은 규칙(mutualProgressText)을 쓴다. */
 function mutualStatus(item: ChosenMe): string {
-  const status: OrderStatus | null = item.orderStatus;
-
-  // 관리자 결제 관리와 같은 이름(ORDER_STATUS_LABEL)을 쓴다.
-  if (item.withdrawn) {
-    return "탈퇴했어요";
-  }
-
-  return status === null || status === ORDER_STATUS.CANCELLED ? "매칭권을 구매해 주세요" : ORDER_STATUS_LABEL[status];
+  return item.withdrawn ? "탈퇴했어요" : mutualProgressText(item.orderStatus, item.partnerPaid);
 }
 
 /** 숫자 칸. 누르면 그 매칭 탭으로 이동한다. 확인하지 않은 것이 있으면 N 표시를 붙인다. */
@@ -30,10 +24,9 @@ function CountTile({ href, icon, title, count, hasNew }: { href: string; icon: s
 
 /**
  * 승인 완료 회원의 홈 맨 위 현황. 한눈에 들어오도록 위에서 아래로 중요한 순서다.
- * 1) 서로 OK(내가 OK 한 분도 OK 한 경우): 브랜드색 큰 카드. 상대 이름과 지금 할 일을 줄마다 보여 준다. 새로 서로 OK 가 된 분은 NEW.
+ * 1) 서로 매칭 희망(두 분이 서로 매칭 희망한 경우): 브랜드색 큰 카드. 상대 이름과 매칭권 진행(미구매·확인 중·상대 결제 대기 등)을 줄마다 보여 준다.
  * 2) 받은 소개 · 나를 선택한 분 · 내가 선택한 분: 같은 크기의 숫자 칸 3개. 누르면 각 탭(/matches/...)으로 간다(확인하지 않은 것이 있으면 N).
- * 한 사람은 한 칸에만 센다: 서로 OK 가 되면 나머지 칸에서는 빠진다. 자세한 내용은 매칭 탭.
- * 사진·이름은 소개받은 분만 보이고, 나를 선택한 분은 매칭권 결제가 확인되기 전까지 나이대·지역만 보인다.
+ * 한 사람은 한 칸에만 센다: 서로 매칭 희망이 되면 나머지 칸에서는 빠진다. 자세한 내용은 매칭 탭.
  */
 export async function HomeMatchSummary({ memberId }: { memberId: number }) {
   const [counts, chosen] = await Promise.all([getMatchCounts(memberId), listChosenMe(memberId)]);
@@ -44,12 +37,12 @@ export async function HomeMatchSummary({ memberId }: { memberId: number }) {
     <>
       <section className="btn-jelly rounded-3xl p-5 text-white">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold">💞 서로 OK <span className="ml-1 rounded-full bg-white px-2.5 py-0.5 text-sm font-extrabold text-brand-600">{mutual.length}</span></h2>
+          <h2 className="text-lg font-extrabold">💞 {MUTUAL_LABEL} <span className="ml-1 rounded-full bg-white px-2.5 py-0.5 text-sm font-extrabold text-brand-600">{mutual.length}</span></h2>
           <Link href={MATCH_TAB_PATH.MUTUAL} className="text-xs font-bold opacity-95">전체 보기 ›</Link>
         </div>
 
         {mutual.length === 0 ? (
-          <p className="mt-3 rounded-2xl bg-white/20 px-4 py-4 text-center text-sm font-semibold">서로 OK 가 되면 여기서 가장 먼저 알려 드려요</p>
+          <p className="mt-3 rounded-2xl bg-white/20 px-4 py-4 text-center text-sm font-semibold">서로 매칭 희망이 되면 여기서 가장 먼저 알려 드려요</p>
         ) : (
           <ul className="mt-3 flex flex-col gap-2">
             {mutual.slice(0, 3).map((item) => (

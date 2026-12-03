@@ -189,6 +189,7 @@ model MatchIntroduction {
   respondedAt  DateTime? @map("responded_at") @db.Timestamptz(6)
   seenAt       DateTime? @map("seen_at") @db.Timestamptz(6)
   chosenSeenAt DateTime? @map("chosen_seen_at") @db.Timestamptz(6)
+  source       String    @default(dbgenerated("'admin'")) @db.VarChar(10) // admin=운영진 소개(소개 수 차감), reply=나를 선택한 분에게 직접 답함
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   member MemberAccount  @relation("IntroductionMember", fields: [memberId], references: [id], onDelete: Cascade)
@@ -252,10 +253,26 @@ model PaymentOrder {
   member       MemberAccount      @relation(fields: [memberId], references: [id], onDelete: Cascade)
   plan         TicketPlan?        @relation(fields: [planId], references: [id], onDelete: Restrict)
   introduction MatchIntroduction? @relation(fields: [introductionId], references: [id], onDelete: Restrict)
+  refund       PaymentRefund?
 
   @@index([memberId], map: "payment_orders_member_idx")
   @@index([status], map: "payment_orders_status_idx")
   @@map("payment_orders")
+}
+
+model PaymentRefund {
+  id        BigInt   @id @default(autoincrement())
+  orderId   BigInt   @unique @map("order_id")
+  amount    Int
+  reason    String   @db.VarChar(500)
+  adminId   BigInt?  @map("admin_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  order PaymentOrder  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  admin AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "payment_refunds_created_idx")
+  @@map("payment_refunds")
 }
 
 // ───────────── 관리자(admin_) ─────────────
@@ -277,6 +294,7 @@ model AdminAccount {
   quotaChanges MatchQuotaAdjustment[]
   scoreEntries MatchScoreEntry[]
   introduced   MatchIntroduction[]
+  refunds      PaymentRefund[]
 
   @@map("admin_accounts")
 }

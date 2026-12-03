@@ -6,6 +6,8 @@ import { CONSENT_VERSION } from "@/domain/consents";
 import type { MemberProfile, Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
 import { getSchema, isUniqueViolation, prisma } from "@/server/prisma";
+import type { MatchTicketHold } from "@/domain/match-ticket";
+import { findMatchTicketHolds } from "@/server/repositories/introduction";
 import { computeQuotas, type MemberQuota } from "@/server/repositories/payment";
 import type { MemberEditInput } from "@/server/validators/member-edit";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
@@ -376,6 +378,9 @@ export interface MemberListQuery {
   reapplied:  boolean;          // 승인 거절 뒤 재승인을 요청한 회원만
   intro:      "all" | "needed"; // needed = 소개 필요(needsIntroduction: 승인 완료 · 남은 소개 수 있음 · 마지막 소개 후 간격이 지남)
   quota:      "all" | "has" | "none"; // 남은 소개 수가 있는 회원 / 없는 회원
+  picked:     "all" | "yes" | "no"; // 중요 선호 조건을 고른 회원 / 아직 하나도 고르지 않은 회원(member_pref_picks 에 행이 있는가)
+  prefKey:    string | null;        // 이 항목(PREF_ITEMS 의 key)을 중요 선호 조건으로 고른 회원만
+  ticketHold: boolean;              // 매칭권 미구매·확인 중으로 묶인 회원만(src/domain/match-ticket.ts)
   page:       number;
   size:       number;
 }
@@ -383,9 +388,10 @@ export interface MemberListQuery {
 /** 목록의 소개 정보. 원본은 computeQuotas(payment.ts)와 match_score_entries 의 합계(member_accounts.match_score)다. */
 export interface AdminMemberListItem extends AdminMemberSummary {
   score:       number;
-  remaining:   number;       // 남은 소개 수
-  lastIntroAt: Date | null;  // 마지막으로 소개받은 시각. NULL = 소개받은 적 없음
-  needsIntro:  boolean;
+  remaining:   number;                 // 남은 소개 수
+  lastIntroAt: Date | null;            // 마지막으로 소개받은 시각. NULL = 소개받은 적 없음
+  needsIntro:  boolean;                // 매칭권 미구매로 묶였으면 false(소개할 수 없다)
+  ticketHold:  MatchTicketHold | null; // 매칭권 미구매·확인 중. 묶이지 않았으면 null
 }
 
 /** intro(마지막 소개 오래된순)는 소개 정보를 계산한 뒤 코드에서 정렬하므로 여기에는 없다(같은 시각·소개 없음끼리는 가입 오래된순). */
@@ -434,6 +440,18 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
     and.push({ reappliedAt: { not: null } });
   }
 
+  if (query.picked !== "all") {
+    and.push(query.picked === "yes" ? { prefPicks: { some: {} } } : { prefPicks: { none: {} } });
+  }
+
+  if (query.prefKey !== null) {
+    and.push({ prefPicks: { some: { prefKey: query.prefKey } } });
+  }
+
+  if (query.ticketHold) {
+    and.push({ id: { in: [...(await findMatchTicketHolds(null)).keys()].map(BigInt) } });
+  }
+
   const where: Prisma.MemberAccountWhereInput = { AND: and };
 
   // 소개 정보(남은 소개 수·마지막 소개)로 거르거나 정렬할 때는 조건에 맞는 회원 전체의 소개 정보를 계산한 뒤 코드에서 거르고 쪽을 자른다.
@@ -447,9 +465,10 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
   if (byIntro) {
     const all     = await prisma.memberAccount.findMany({ where, select: { id: true, status: true }, orderBy: MEMBER_ORDER[query.sort === "intro" ? "oldest" : query.sort] });
     const allStat = await computeQuotas(prisma, all.map((r) => Number(r.id)));
+    const allHeld = query.intro === "needed" ? await findMatchTicketHolds(null) : new Map<number, MatchTicketHold>();
     const matched = all
       .map((r) => ({ id: Number(r.id), status: r.status, q: allStat.get(Number(r.id))! }))
-      .filter((r) => (query.intro !== "needed" || needsIntroduction({ status: r.status, ...r.q }, now)) && (query.quota === "all" || (query.quota === "has") === (r.q.remaining > 0)));
+      .filter((r) => (query.intro !== "needed" || (!allHeld.has(r.id) && needsIntroduction({ status: r.status, ...r.q }, now))) && (query.quota === "all" || (query.quota === "has") === (r.q.remaining > 0)));
 
     if (query.sort === "intro") {
       matched.sort((a, b) => (a.q.lastIntroAt?.getTime() ?? 0) - (b.q.lastIntroAt?.getTime() ?? 0)); // 소개받은 적 없는 회원이 맨 앞. 같으면 위의 가입 오래된순 유지
@@ -475,6 +494,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
     stats = await computeQuotas(prisma, rows.map((r) => Number(r.id)));
   }
 
+  const holds = await findMatchTicketHolds(rows.map((r) => Number(r.id)));
   const items = rows.flatMap((row) =>
     row.profile
       ? [{
@@ -494,7 +514,8 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           score:         row.matchScore,
           remaining:     stats.get(Number(row.id))?.remaining ?? 0,
           lastIntroAt:   stats.get(Number(row.id))?.lastIntroAt ?? null,
-          needsIntro:    needsIntroduction({ status: row.status, remaining: stats.get(Number(row.id))?.remaining ?? 0, lastIntroAt: stats.get(Number(row.id))?.lastIntroAt ?? null }, now),
+          needsIntro:    !holds.has(Number(row.id)) && needsIntroduction({ status: row.status, remaining: stats.get(Number(row.id))?.remaining ?? 0, lastIntroAt: stats.get(Number(row.id))?.lastIntroAt ?? null }, now),
+          ticketHold:    holds.get(Number(row.id)) ?? null,
         }]
       : [],
   );

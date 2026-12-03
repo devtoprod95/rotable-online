@@ -6,16 +6,19 @@ import { primaryButtonClass } from "@/components/form-ui";
 import { GuideFlowButton } from "@/components/app/GuideFlowButton";
 import { HomeMatchSummary } from "@/components/app/HomeMatchSummary";
 import { HOME_PROGRESS_STEP_COUNT, JOURNEY_STEPS, resolveJourneyStep } from "@/domain/member-journey";
+import { MATCH_TAB_PATH } from "@/domain/match-tabs";
+import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL } from "@/domain/match-ticket";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
 import { ORDER_STATUS } from "@/domain/payment";
 import { findOpenPlanOrder, getCurrentPlan, getQuota } from "@/server/repositories/payment";
+import { getMatchTicketHold } from "@/server/repositories/introduction";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
 
 export const metadata: Metadata = { title: "홈" };
 
 /**
- * 홈. 가입 → 심사 대기 → 선호 선택 → 소개 → 서로 OK → 결제 → 만남 순서(`src/domain/member-journey.ts`)에서
+ * 홈. 가입 → 심사 대기 → 선호 선택 → 소개 → 서로 매칭 희망 → 결제 → 만남 순서(`src/domain/member-journey.ts`)에서
  * 회원이 지금 어디에 있는지 보여 준다.
  *
  * 회원 정보가 필요한 부분(인사 카드·진행 상황)만 페이지 안의 Suspense 로 감싸고, 나머지는 바로 그린다.
@@ -70,6 +73,7 @@ async function MemberStatus() {
   const plan     = active ? await getCurrentPlan(member.id) : null;
   const openPlan = active ? await findOpenPlanOrder(member.id) : null;
   const paid     = plan !== null;
+  const hold     = active ? await getMatchTicketHold(member.id) : null; // 매칭권 미구매·확인 중
   const picked   = pick?.done ? pick.items.filter((item) => pick.picks.includes(item.key)) : []; // 고른 선호 조건(이름과 정한 값)
   const full     = active && paid; // 승인 완료 + 결제 완료: 매칭 현황을 맨 위에 두는 홈
   const current  = member === null ? 0 : resolveJourneyStep(member.status, paid, pick?.done ?? false);
@@ -80,10 +84,20 @@ async function MemberStatus() {
 
   return (
     <>
+      {/* 매칭권 미구매로 묶였으면 무엇보다 먼저 알린다: 매칭권을 사야만 서비스를 계속 이용할 수 있다(src/domain/match-ticket.ts). */}
+      {hold !== null ? (
+        <Link href={MATCH_TAB_PATH.MUTUAL} className="block rounded-3xl border-2 border-brand-400 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(255,45,138,0.45)]">
+          <span className="inline-block rounded-full bg-brand-500 px-3 py-1 text-xs font-extrabold text-white">🔒 {MATCH_TICKET_HOLD_LABEL[hold]}</span>
+          <p className="mt-2 text-base font-extrabold text-zinc-900">{MATCH_HOLD_NOTICE[hold].title}</p>
+          <p className="mt-1 text-sm leading-relaxed text-zinc-600">{MATCH_HOLD_NOTICE[hold].body}</p>
+          <span className={primaryButtonClass + " mt-4 block text-center"}>{hold === MATCH_TICKET_HOLD.UNPAID ? "매칭권 구매하러 가기" : "매칭권 결제 보기"}</span>
+        </Link>
+      ) : null}
+
       {/* 승인 완료 회원은 헤더(로고) 바로 아래에 알약 배너로 둔다: 처음 온 회원이 서비스 흐름을 놓치지 않도록 눈에 띄게. */}
       {active ? <GuideFlowButton compact /> : null}
 
-      {/* 승인 완료 + 결제 완료 회원의 우선순위: 서로 OK > 새로 도착한 소개 = 나를 선택한 분 > 인삿말 = 진행 안내. 선호 조건을 아직 못 골랐다면 그 안내가 먼저다. */}
+      {/* 승인 완료 + 결제 완료 회원의 우선순위: (매칭권 미구매 안내) > 서로 매칭 희망 > 새로 도착한 소개 = 나를 선택한 분 > 인삿말 = 진행 안내. 선호 조건을 아직 못 골랐다면 그 안내가 먼저다. */}
       {pick !== null && pick.paid && !pick.done && pick.picks.length === 0 ? (
         <section className="card-soft rounded-3xl bg-white p-5">
           <h2 className="text-base font-bold text-zinc-900">중요하게 보는 선호 조건을 골라 주세요</h2>

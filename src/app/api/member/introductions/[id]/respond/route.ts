@@ -3,10 +3,11 @@ import { INTRO_RESPONSE } from "@/domain/payment";
 import { MEMBER_EVENT } from "@/domain/realtime";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardMember } from "@/lib/member-api";
-import { respondToIntroduction } from "@/server/repositories/introduction";
+import { MATCH_TICKET_HOLD_LABEL } from "@/domain/match-ticket";
+import { getMatchTicketHold, respondToIntroduction } from "@/server/repositories/introduction";
 import { publishToMember } from "@/server/realtime";
 
-/** 새로 도착한 소개에 답하기. body: { response: "ok" | "pass" }. 이미 답한 소개는 바꿀 수 없다. */
+/** 새로 도착한 소개에 답하기. body: { response: "ok"(매칭 희망) | "pass" }. 이미 답한 소개는 바꿀 수 없다. 매칭권 미구매로 묶였으면 답할 수 없다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const member = await guardMember([MEMBER_STATUS.ACTIVE]);
   if (member instanceof Response) {
@@ -22,7 +23,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   if (response !== INTRO_RESPONSE.OK && response !== INTRO_RESPONSE.PASS) {
-    return apiFail("OK 또는 패스로 답해 주세요.");
+    return apiFail("매칭 희망 또는 패스로 답해 주세요.");
+  }
+
+  const hold = await getMatchTicketHold(member.id);
+  if (hold !== null) {
+    return apiFail(`${MATCH_TICKET_HOLD_LABEL[hold]} 상태예요. 서로 매칭 희망 탭에서 매칭권을 먼저 구매해 주세요.`, 409);
   }
 
   const targetId = await respondToIntroduction(id, member.id, response);
@@ -30,10 +36,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return apiFail("이미 답했거나 없는 소개예요.", 409);
   }
 
-  // OK 는 상대의 "나를 선택한 분"·"내가 선택한 분(서로 OK)"에 바로 반영돼야 한다.
+  // 매칭 희망은 상대의 "나를 선택한 분"·"서로 매칭 희망"에 바로 반영돼야 한다.
   if (response === INTRO_RESPONSE.OK) {
     await publishToMember(targetId, MEMBER_EVENT.MATCH);
   }
 
-  return apiSuccess(null, response === INTRO_RESPONSE.OK ? "OK 를 보냈어요." : "패스했어요.");
+  return apiSuccess(null, response === INTRO_RESPONSE.OK ? "매칭 희망을 보냈어요." : "패스했어요.");
 }

@@ -6,13 +6,14 @@ import { MatchesTabs } from "@/components/app/MatchesTabs";
 import { primaryButtonClass } from "@/components/form-ui";
 import { MATCH_TAB_PATH } from "@/domain/match-tabs";
 import { MEMBER_STATUS } from "@/domain/member-options";
+import { MUTUAL_LABEL } from "@/domain/payment";
 import { getMatchCounts } from "@/server/repositories/introduction";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
 
 /**
  * 매칭 공통 틀. 소개를 받으려면 승인과 선호 선택이 끝나야 해서, 아직이면 지금 무엇을 하면 되는지 먼저 안내한다.
- * 준비가 끝난 회원에게는 탭(서로 OK / 받은 소개 / 나를 선택한 분 / 내가 선택한 분)을 보여 주고, 내용은 탭마다 주소가 따로 있는 페이지가 그린다.
+ * 준비가 끝난 회원에게는 탭(서로 매칭 희망 / 받은 소개 / 나를 선택한 분 / 내가 선택한 분)을 보여 주고, 내용은 탭마다 주소가 따로 있는 페이지가 그린다.
  */
 export default function MatchesLayout({ children }: { children: ReactNode }) {
   return (
@@ -71,7 +72,7 @@ async function MatchesShell({ children }: { children: ReactNode }) {
       <MatchesSeenMarker />
       <MatchesTabs
         tabs={[
-          { href: MATCH_TAB_PATH.MUTUAL,   label: "서로 OK",        ...counts.mutual },
+          { href: MATCH_TAB_PATH.MUTUAL,   label: MUTUAL_LABEL,     ...counts.mutual },
           { href: MATCH_TAB_PATH.RECEIVED, label: "받은 소개",      ...counts.received },
           { href: MATCH_TAB_PATH.CHOSEN,   label: "나를 선택한 분", ...counts.chosenMe },
           { href: MATCH_TAB_PATH.MINE,     label: "내가 선택한 분", ...counts.mine },

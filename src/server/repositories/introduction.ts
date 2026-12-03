@@ -2,15 +2,16 @@ import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind } from "@/domain/member-options";
 import { recommendCount, unmetPicks } from "@/domain/introduction-rules";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/domain/pref-items";
-import { INTRO_RESPONSE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type OrderStatus } from "@/domain/payment";
-import type { Prisma } from "@/generated/prisma/client";
+import { holdOf, MATCH_TICKET_HOLD, PAID_MATCH_STATUSES, type MatchTicketHold } from "@/domain/match-ticket";
+import { INTRO_RESPONSE, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type OrderStatus } from "@/domain/payment";
+import { Prisma } from "@/generated/prisma/client";
 import { clampPage } from "@/lib/pagination";
 import { getSchema, prisma } from "@/server/prisma";
 import { computeQuota } from "@/server/repositories/payment";
 
 /**
  * 소개 저장소(Prisma). 테이블명(match_*)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다.
- * 소개 1행 = member 에게 target 을 소개한 것. 서로 OK 는 저장하지 않고 양쪽 행의 response 가 모두 ok 인가로 판정한다.
+ * 소개 1행 = member 에게 target 을 소개한 것(source=reply 는 나를 선택한 분에게 회원이 직접 답한 행). 서로 매칭 희망은 저장하지 않고 양쪽 행의 response 가 모두 ok 인가로 판정한다.
  * 회원에게 내보내는 프로필에는 연락처(휴대폰)와 신분증·직업 증명 사진을 넣지 않는다.
  */
 
@@ -47,7 +48,8 @@ export interface NewIntroduction {
 }
 
 /**
- * 나를 선택한 분. profile 은 매칭권을 구매해 결제가 확인된 뒤에만 채운다(그 전에는 나이대·지역만 알려 준다).
+ * 나를 선택한 분. 매칭권을 살지 정할 수 있도록 결제 전에도 받은 소개와 같은 프로필(사진 포함)을 보여 준다.
+ * 매칭권 결제가 확인되면(paid) 운영진이 카카오톡 방을 열어 연결한다.
  * 상대가 탈퇴했으면 withdrawn 이 true 이고 나이·지역·프로필은 없다(화면에 "탈퇴 회원"). 매칭권도 살 수 없다.
  */
 export interface ChosenMe {
@@ -58,8 +60,11 @@ export interface ChosenMe {
   region:      string;                // 탈퇴했으면 빈 문자열
   mutual:      boolean;               // 나도 상대에게 OK 했는가(서로 OK)
   orderId:     number | null;         // 취소되지 않은 매칭권 주문
-  orderStatus: OrderStatus | null;
-  profile:     IntroProfile | null;
+  orderStatus: OrderStatus | null;   // 내 매칭권 주문(취소 제외)의 상태
+  paid:        boolean;               // 내 매칭권 결제가 확인됨
+  partnerPaid: boolean;               // 상대도 매칭권 결제가 확인됨(둘 다 사야 연결된다)
+  hold:        MatchTicketHold | null; // 서로 매칭 희망인데 내가 아직 사지 않음(매칭권 미구매·확인 중)
+  profile:     IntroProfile | null;   // 탈퇴했으면 null
 }
 
 const PROFILE_INCLUDE = {
@@ -100,10 +105,10 @@ function toIntroProfile(account: AccountWithProfile): IntroProfile | null {
   };
 }
 
-/** 새로 도착한 소개: 내가 아직 답하지 않은 소개. 최근에 받은 순. */
+/** 새로 도착한 소개: 내가 아직 답하지 않은 소개. 최근에 받은 순. 한 사람은 한 탭에만 나오도록, 나를 먼저 매칭 희망한 분은 뺀다(나를 선택한 분 탭). */
 export async function listNewIntroductions(memberId: number): Promise<NewIntroduction[]> {
   const rows = await prisma.matchIntroduction.findMany({
-    where:   { memberId, response: INTRO_RESPONSE.NONE },
+    where:   { memberId, response: INTRO_RESPONSE.NONE, target: { introductions: { none: { targetId: memberId, response: INTRO_RESPONSE.OK } } } }, // 나를 먼저 매칭 희망한 분은 나를 선택한 분 탭에서 답한다
     include: { target: { include: PROFILE_INCLUDE } },
     orderBy: { id: "desc" },
   });
@@ -117,8 +122,8 @@ export async function listNewIntroductions(memberId: number): Promise<NewIntrodu
 }
 
 /**
- * 나를 선택한 분: 나를 OK 한 소개 행들. 내가 매칭권을 사서 결제가 확인된 분만 프로필 전체를 돌려주고,
- * 그 전에는 나이(출생연도)·지역만 돌려준다.
+ * 나를 선택한 분: 나를 매칭 희망한 소개 행들(내가 패스한 분은 뺀다). 매칭권 구매 여부와 관계없이 프로필 전체를 돌려준다.
+ * mutual 이면 서로 매칭 희망 탭, 아니면 나를 선택한 분 탭에 나온다.
  */
 export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
   const rows = await prisma.matchIntroduction.findMany({
@@ -130,20 +135,24 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
     orderBy: { id: "desc" },
   });
 
+  // 내가 상대에게 보낸 행: ok 면 서로 매칭 희망, pass 면 목록에서 뺀다. 상대의 매칭권은 내 행을 가리킨다.
   const mine = await prisma.matchIntroduction.findMany({
-    where:  { memberId, response: INTRO_RESPONSE.OK, targetId: { in: rows.map((r) => r.memberId) } },
-    select: { targetId: true },
+    where:  { memberId, targetId: { in: rows.map((r) => r.memberId) }, response: { not: INTRO_RESPONSE.NONE } },
+    select: { id: true, targetId: true, response: true, orders: { where: { kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } }, select: { id: true } } },
   });
-  const mutualIds = new Set(mine.map((m) => Number(m.targetId)));
+  const myRow = new Map(mine.map((m) => [Number(m.targetId), m]));
 
   return rows.flatMap((row) => {
     const profile   = toIntroProfile(row.member);
     const withdrawn = row.member.status === MEMBER_STATUS.WITHDRAWN;
-    if (profile === null && !withdrawn) {
+    const back      = myRow.get(Number(row.memberId));
+    if ((profile === null && !withdrawn) || back?.response === INTRO_RESPONSE.PASS) {
       return [];
     }
 
-    const order = row.orders[0];
+    const order       = row.orders[0];
+    const orderStatus = order ? (order.status as OrderStatus) : null;
+    const mutual      = back?.response === INTRO_RESPONSE.OK;
 
     return [{
       id:          Number(row.id),
@@ -151,12 +160,53 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
       withdrawn,
       birthYear:   profile?.birthYear ?? 0,
       region:      profile?.region ?? "",
-      mutual:      mutualIds.has(Number(row.memberId)),
+      mutual,
       orderId:     order ? Number(order.id) : null,
-      orderStatus: order ? (order.status as OrderStatus) : null,
-      profile:     order?.status === ORDER_STATUS.CONFIRMED ? profile : null, // 탈퇴했으면 null
+      orderStatus,
+      paid:        orderStatus === ORDER_STATUS.CONFIRMED,
+      partnerPaid: (back?.orders.length ?? 0) > 0,
+      hold:        mutual && !withdrawn ? holdOf(orderStatus) : null,
+      profile,
     }];
   });
+}
+
+/**
+ * 매칭권 미구매로 묶인 회원(서로 매칭 희망인데 내 매칭권을 사지 않음). memberIds 가 null 이면 전체에서 찾는다.
+ * 저장하지 않고 계산한다(규칙은 src/domain/match-ticket.ts). 회원 → 묶임(미구매가 하나라도 있으면 미구매, 아니면 확인 중).
+ */
+export async function findMatchTicketHolds(memberIds: number[] | null): Promise<Map<number, MatchTicketHold>> {
+  if (memberIds !== null && memberIds.length === 0) {
+    return new Map();
+  }
+
+  // Raw SQL 은 어댑터의 schema 옵션(search_path)이 적용되지 않으므로 스키마 이름을 직접 붙인다. (getSchema 는 식별자 형식을 검증한다)
+  const schema = Prisma.raw(`"${getSchema()}"`);
+  const only   = memberIds === null ? Prisma.empty : Prisma.sql`AND a.member_id = ANY(${memberIds}::bigint[])`;
+  const rows   = await prisma.$queryRaw<{ member_id: bigint; unpaid: boolean }[]>`
+    SELECT a.member_id,
+           bool_or(NOT EXISTS (
+             SELECT 1 FROM ${schema}.payment_orders o
+              WHERE o.member_id = a.member_id AND o.kind = ${ORDER_KIND.MATCH} AND o.introduction_id = b.id AND o.status = ${ORDER_STATUS.REPORTED}
+           )) AS unpaid
+      FROM ${schema}.match_introductions a
+      JOIN ${schema}.match_introductions b ON b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK}
+      JOIN ${schema}.member_accounts t     ON t.id = a.target_id AND t.status <> ${MEMBER_STATUS.WITHDRAWN}
+     WHERE a.response = ${INTRO_RESPONSE.OK}
+       ${only}
+       AND NOT EXISTS (
+         SELECT 1 FROM ${schema}.payment_orders o
+          WHERE o.member_id = a.member_id AND o.kind = ${ORDER_KIND.MATCH} AND o.introduction_id = b.id AND o.status IN (${Prisma.join([...PAID_MATCH_STATUSES])})
+       )
+     GROUP BY a.member_id
+  `;
+
+  return new Map(rows.map((r) => [Number(r.member_id), r.unpaid ? MATCH_TICKET_HOLD.UNPAID : MATCH_TICKET_HOLD.CHECKING]));
+}
+
+/** 한 회원의 매칭권 묶임. 묶이지 않았으면 null. */
+export async function getMatchTicketHold(memberId: number): Promise<MatchTicketHold | null> {
+  return (await findMatchTicketHolds([memberId])).get(memberId) ?? null;
 }
 
 /** 내가 선택한(OK 한) 분. mutual 이 true 이면 상대도 나를 OK 한 것(서로 OK)이다. 상대가 패스했거나 아직 답하지 않은 것은 구분해 알려 주지 않는다. */
@@ -170,6 +220,7 @@ export interface MyChoice {
   photoId:   number | null; // 첫 사진(얼굴 사진)
   mutual:    boolean;
   chosenAt:  Date | null;   // 내가 OK 한 시각
+  profile:   IntroProfile | null; // 받은 소개와 같은 프로필. 탈퇴했으면 null
 }
 
 /** 내가 선택한 분: 내가 OK 한 소개. 최근에 고른 순. 서로 OK 인지는 상대가 나를 OK 한 소개가 있는가로 판정한다(저장하지 않는다). */
@@ -195,6 +246,7 @@ export async function listMyChoices(memberId: number): Promise<MyChoice[]> {
     photoId:   row.target.photos[0] ? Number(row.target.photos[0].id) : null,
     mutual:    mutualIds.has(Number(row.targetId)),
     chosenAt:  row.respondedAt,
+    profile:   toIntroProfile(row.target),
   }));
 }
 
@@ -209,31 +261,33 @@ export async function markMatchesSeen(memberId: number): Promise<void> {
 }
 
 export interface MatchCounts {
-  mutual:   { count: number; hasNew: boolean }; // 서로 OK
-  received: { count: number; hasNew: boolean }; // 받은 소개(아직 답하지 않음)
-  chosenMe: { count: number; hasNew: boolean }; // 나를 선택한 분(서로 OK 제외)
-  mine:     { count: number; hasNew: boolean }; // 내가 선택한 분(서로 OK 제외, 상대의 답을 기다림). 확인 상태를 따로 두지 않아 hasNew 는 항상 false
+  mutual:   { count: number; hasNew: boolean }; // 서로 매칭 희망
+  received: { count: number; hasNew: boolean }; // 받은 소개(아직 답하지 않음, 나를 먼저 매칭 희망한 분 제외)
+  chosenMe: { count: number; hasNew: boolean }; // 나를 선택한 분(서로 매칭 희망·내가 패스한 분 제외)
+  mine:     { count: number; hasNew: boolean }; // 내가 선택한 분(서로 매칭 희망 제외, 상대의 답을 기다림). 확인 상태를 따로 두지 않아 hasNew 는 항상 false
 }
 
 /**
- * 매칭 탭 4개의 개수와 새 항목 여부. 한 사람은 한 탭에만 들어간다: 나를 OK 한 분 중 나도 OK 한 분은 서로 OK, 아니면 나를 선택한 분.
- * 서로 OK 여부는 저장하지 않고 양쪽 행의 response 로 판정한다. 새 항목은 seenAt·chosenSeenAt 으로 판정한다.
+ * 매칭 탭 4개의 개수와 새 항목 여부. 한 사람은 한 탭에만 들어간다. 목록 함수(listNewIntroductions·listChosenMe·listMyChoices)와 같은 규칙이다.
+ * 서로 매칭 희망 여부는 저장하지 않고 양쪽 행의 response 로 판정한다. 새 항목은 seenAt·chosenSeenAt 으로 판정한다.
  */
 export async function getMatchCounts(memberId: number): Promise<MatchCounts> {
-  const [received, chosenRows, mineRows] = await Promise.all([
-    prisma.matchIntroduction.findMany({ where: { memberId, response: INTRO_RESPONSE.NONE }, select: { seenAt: true } }),
+  const [mineRows, chosenRows] = await Promise.all([
+    prisma.matchIntroduction.findMany({ where: { memberId }, select: { targetId: true, response: true, seenAt: true } }),
     prisma.matchIntroduction.findMany({ where: { targetId: memberId, response: INTRO_RESPONSE.OK }, select: { memberId: true, chosenSeenAt: true } }),
-    prisma.matchIntroduction.findMany({ where: { memberId, response: INTRO_RESPONSE.OK }, select: { targetId: true } }),
   ]);
-  const mineIds    = new Set(mineRows.map((r) => Number(r.targetId)));
-  const mutualRows = chosenRows.filter((r) => mineIds.has(Number(r.memberId)));
-  const onlyRows   = chosenRows.filter((r) => !mineIds.has(Number(r.memberId)));
+  const myResponse = new Map(mineRows.map((r) => [Number(r.targetId), r.response]));
+  const choseMe    = new Set(chosenRows.map((r) => Number(r.memberId)));
+  const mutualRows = chosenRows.filter((r) => myResponse.get(Number(r.memberId)) === INTRO_RESPONSE.OK);
+  const onlyRows   = chosenRows.filter((r) => { const res = myResponse.get(Number(r.memberId)); return res === undefined || res === INTRO_RESPONSE.NONE; });
+  const received   = mineRows.filter((r) => r.response === INTRO_RESPONSE.NONE && !choseMe.has(Number(r.targetId)));
+  const waiting    = mineRows.filter((r) => r.response === INTRO_RESPONSE.OK && !choseMe.has(Number(r.targetId)));
 
   return {
-    mutual:   { count: mutualRows.length,                      hasNew: mutualRows.some((r) => r.chosenSeenAt === null) },
-    received: { count: received.length,                        hasNew: received.some((r) => r.seenAt === null) },
-    chosenMe: { count: onlyRows.length,                        hasNew: onlyRows.some((r) => r.chosenSeenAt === null) },
-    mine:     { count: mineRows.length - mutualRows.length,    hasNew: false },
+    mutual:   { count: mutualRows.length, hasNew: mutualRows.some((r) => r.chosenSeenAt === null) },
+    received: { count: received.length,   hasNew: received.some((r) => r.seenAt === null) },
+    chosenMe: { count: onlyRows.length,   hasNew: onlyRows.some((r) => r.chosenSeenAt === null) },
+    mine:     { count: waiting.length,    hasNew: false },
   };
 }
 
@@ -274,7 +328,56 @@ export async function respondToIntroduction(id: number, memberId: number, respon
   return Number(row.targetId);
 }
 
-/** 회원이 소개 대상(owner)의 사진을 볼 수 있는가: 내가 소개받은 상대이거나, 나를 선택한 분을 매칭권으로 결제 확인받은 경우. */
+export type ChosenRespondResult = { ok: true; partnerId: number } | { ok: false; reason: "not_found" | "answered" | "withdrawn" };
+
+/**
+ * 나를 선택한 분에게 매칭 희망 또는 패스로 답한다. chosenId 는 상대가 나를 매칭 희망한 행이다.
+ * 운영진이 그분을 나에게도 소개했다면(아직 답하지 않은 행) 그 행에 답하고, 없으면 source=reply 행을 새로 만든다(소개 수를 쓰지 않는다).
+ * 답은 한 번만 할 수 있다. 답하면 그 행을 확인한 것으로 표시한다.
+ */
+export async function respondToChosen(chosenId: number, memberId: number, response: IntroResponse): Promise<ChosenRespondResult> {
+  const chosen = await prisma.matchIntroduction.findFirst({
+    where:  { id: chosenId, targetId: memberId, response: INTRO_RESPONSE.OK },
+    select: { memberId: true, member: { select: { status: true } } },
+  });
+  if (chosen === null) {
+    return { ok: false, reason: "not_found" };
+  }
+  if (response === INTRO_RESPONSE.OK && chosen.member.status === MEMBER_STATUS.WITHDRAWN) {
+    return { ok: false, reason: "withdrawn" };
+  }
+
+  const partnerId = chosen.memberId;
+  const now       = new Date();
+
+  try {
+    const done = await prisma.$transaction(async (tx) => {
+      const existing = await tx.matchIntroduction.findUnique({ where: { memberId_targetId: { memberId: BigInt(memberId), targetId: partnerId } }, select: { id: true, response: true } });
+      if (existing !== null && existing.response !== INTRO_RESPONSE.NONE) {
+        return false;
+      }
+
+      if (existing === null) {
+        await tx.matchIntroduction.create({ data: { memberId, targetId: partnerId, response, respondedAt: now, seenAt: now, source: INTRO_SOURCE.REPLY } });
+      } else {
+        await tx.matchIntroduction.update({ where: { id: existing.id }, data: { response, respondedAt: now, seenAt: now } });
+      }
+      await tx.matchIntroduction.update({ where: { id: chosenId }, data: { chosenSeenAt: now } });
+
+      return true;
+    });
+
+    return done ? { ok: true, partnerId: Number(partnerId) } : { ok: false, reason: "answered" };
+  } catch (error) {
+    // 같은 순간에 두 번 눌러 행이 이미 생긴 경우
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return { ok: false, reason: "answered" };
+    }
+    throw error;
+  }
+}
+
+/** 회원이 소개 대상(owner)의 사진을 볼 수 있는가: 내가 소개받은 상대이거나, 나를 선택한(OK 한) 분인 경우. */
 export async function canViewMemberPhotos(viewerId: number, ownerId: number): Promise<boolean> {
   const intro = await prisma.matchIntroduction.findFirst({
     where: {
@@ -284,7 +387,6 @@ export async function canViewMemberPhotos(viewerId: number, ownerId: number): Pr
           memberId: ownerId,
           targetId: viewerId,
           response: INTRO_RESPONSE.OK,
-          orders:   { some: { memberId: viewerId, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED } },
         },
       ],
     },
@@ -396,10 +498,12 @@ export async function listIntroCandidates(
     },
   }), prisma.matchIntroduction.groupBy({ by: ["targetId"], where: { response: INTRO_RESPONSE.OK }, _count: { _all: true } })]);
 
+  // 매칭권 미구매로 묶인 회원은 후보에서 뺀다(src/domain/match-ticket.ts).
+  const held       = await findMatchTicketHolds(pool.map((r) => Number(r.id)));
   const okByTarget = new Map(oks.map((o) => [Number(o.targetId), o._count._all]));
 
   const ranked = pool
-    .flatMap((r) => r.profile === null ? [] : [{ id: Number(r.id), unmet: unmetPicks(picks, prefs, r.profile), score: r.matchScore, okCount: okByTarget.get(Number(r.id)) ?? 0 }])
+    .flatMap((r) => r.profile === null || held.has(Number(r.id)) ? [] : [{ id: Number(r.id), unmet: unmetPicks(picks, prefs, r.profile), score: r.matchScore, okCount: okByTarget.get(Number(r.id)) ?? 0 }])
     .sort((a, b) => Number(a.unmet.length > 0) - Number(b.unmet.length > 0) || b.score - a.score || b.okCount - a.okCount || b.id - a.id);
 
   const recommendedIds = picks.length === 0 ? [] : ranked.filter((c) => c.unmet.length === 0).slice(0, recommendCount(remaining)).map((c) => c.id);
@@ -455,7 +559,7 @@ export async function listIntroCandidates(
   };
 }
 
-export type CreateIntroResult = "ok" | "no_quota" | "invalid" | "duplicate";
+export type CreateIntroResult = "ok" | "no_quota" | "invalid" | "duplicate" | "ticket_hold";
 
 /**
  * 운영진이 회원에게 상대 여러 명을 한 번에 소개한다. 이용권의 남은 소개 수가 상대 수 이상이어야 하고,
@@ -483,6 +587,11 @@ export async function createIntroductions(memberId: number, targetIds: number[],
 
     if ((await tx.matchIntroduction.count({ where: { memberId, targetId: { in: ids } } })) > 0) {
       return "duplicate" as const;
+    }
+
+    // 매칭권 미구매로 묶인 회원은 소개받지도, 소개되지도 않는다(src/domain/match-ticket.ts).
+    if ((await findMatchTicketHolds([memberId, ...ids])).size > 0) {
+      return "ticket_hold" as const;
     }
 
     if ((await computeQuota(tx, memberId)).remaining < ids.length) {

@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
-import { IMPERSONATION_COOKIE, IMPERSONATION_HEADER, IMPERSONATION_SESSION_PREFIX, IMPERSONATION_SWITCH_PATH, SESSION_COOKIE } from "@/lib/session-cookie";
+import { IMPERSONATION_COOKIE, IMPERSONATION_HEADER, IMPERSONATION_SESSION_PREFIX, SESSION_COOKIE } from "@/lib/session-cookie";
 import {
   deleteSession,
   findMemberBySessionHash,
@@ -34,8 +34,8 @@ export async function createSession(memberId: number, options: { impersonated?: 
 
   if (impersonated) {
     store.set(IMPERSONATION_COOKIE, "1", cookie);
-    // 다른 탭에서 다른 회원으로 대행 로그인해도 이 회원으로 되돌아올 수 있게 회원별로 보관한다(전환 주소로만 전송된다).
-    store.set(`${IMPERSONATION_SESSION_PREFIX}${memberId}`, `${token}.${expiresAt.getTime()}`, { ...cookie, path: IMPERSONATION_SWITCH_PATH });
+    // 다른 탭에서 다른 회원으로 대행 로그인해도 이 탭은 이 회원으로 남도록 회원별로 보관한다. 탭이 보낸 회원 번호(IMPERSONATION_HEADER)로 이 쿠키를 골라 쓴다.
+    store.set(`${IMPERSONATION_SESSION_PREFIX}${memberId}`, `${token}.${expiresAt.getTime()}`, cookie);
   } else {
     store.delete(IMPERSONATION_COOKIE);
   }
@@ -48,15 +48,28 @@ export async function isImpersonating(): Promise<boolean> {
 
 /** 현재 로그인한 회원. 없거나 만료/정지면 null. 인증이 필요한 모든 곳은 이 함수만 쓴다. */
 export const getCurrentMember = cache(async (): Promise<SessionMember | null> => {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const store   = await cookies();
+  const claimed = (await headers()).get(IMPERSONATION_HEADER);
+
+  // 대행 로그인 멀티 탭: 탭이 자기 회원 번호를 실어 보냈으면, session 쿠키(마지막에 전환한 탭의 회원) 대신 그 회원의 보관 쿠키로 확인한다.
+  // 그래서 다른 탭이 session 쿠키를 바꿔 놓아도 이 탭은 로그인이 풀리지 않는다.
+  if (claimed !== null) {
+    const memberId = Number(claimed);
+    const token    = store.get(`${IMPERSONATION_SESSION_PREFIX}${memberId}`)?.value.split(".")[0];
+    const member   = token ? await findMemberBySessionHash(hashToken(token)) : null;
+    if (member !== null && member.id === memberId) {
+      return member; // 대행 로그인이라 최근 활동은 기록하지 않는다
+    }
+  }
+
+  const token = store.get(SESSION_COOKIE)?.value;
   if (!token) {
     return null;
   }
 
   const member = await findMemberBySessionHash(hashToken(token));
 
-  // 대행 로그인 멀티 탭: 탭이 자기 회원 번호를 실어 보냈는데 쿠키의 회원과 다르면(다른 탭이 쿠키를 바꿔 둔 상태) 잘못된 회원으로 처리하지 않는다.
-  const claimed = (await headers()).get(IMPERSONATION_HEADER);
+  // 탭이 실어 보낸 회원 번호와 쿠키의 회원이 다르면(그 회원의 대행 세션이 만료됨) 잘못된 회원으로 처리하지 않는다.
   if (member !== null && claimed !== null && Number(claimed) !== member.id) {
     return null;
   }
@@ -102,7 +115,8 @@ export async function leaveImpersonation(): Promise<void> {
   await destroySession();
 
   if (member !== null) {
-    (await cookies()).delete({ name: `${IMPERSONATION_SESSION_PREFIX}${member.id}`, path: IMPERSONATION_SWITCH_PATH });
+    const store = await cookies();
+    store.delete(`${IMPERSONATION_SESSION_PREFIX}${member.id}`);
   }
 }
 

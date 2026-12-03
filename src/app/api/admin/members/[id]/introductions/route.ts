@@ -4,7 +4,7 @@ import { MAX_INTRODUCE } from "@/domain/introduction-rules";
 import { MEMBER_EVENT } from "@/domain/realtime";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardAdmin } from "@/lib/admin-api";
-import { createIntroductions, listIntroCandidates } from "@/server/repositories/introduction";
+import { createIntroductions, getMatchTicketHold, listIntroCandidates } from "@/server/repositories/introduction";
 import { findMemberForAdmin } from "@/server/repositories/member";
 import { getQuota } from "@/server/repositories/payment";
 import { canAccess } from "@/server/services/admin-session";
@@ -23,6 +23,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const member = Number.isSafeInteger(id) && id > 0 ? await findMemberForAdmin(id) : null;
   if (member === null || member.status !== MEMBER_STATUS.ACTIVE) {
     return apiFail("승인 완료 회원에게만 소개할 수 있어요.", 404);
+  }
+
+  if ((await getMatchTicketHold(member.id)) !== null) {
+    return apiFail("매칭권 미구매 회원이에요. 매칭권 결제가 확인될 때까지 소개할 수 없어요.", 409);
   }
 
   const quota  = await getQuota(member.id);
@@ -55,9 +59,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const result = await createIntroductions(id, targetIds, admin.adminId);
   const fails  = {
-    invalid:   ["승인된 이성 회원끼리만 소개할 수 있어요.", 409],
-    duplicate: ["이미 소개한 분이 있어요. 목록을 새로 불러와 주세요.", 409],
-    no_quota:  ["이용권의 남은 소개 수가 모자라요. 소개할 인원을 줄이거나 회원이 이용권을 결제해야 해요.", 409],
+    invalid:     ["승인된 이성 회원끼리만 소개할 수 있어요.", 409],
+    duplicate:   ["이미 소개한 분이 있어요. 목록을 새로 불러와 주세요.", 409],
+    no_quota:    ["이용권의 남은 소개 수가 모자라요. 소개할 인원을 줄이거나 회원이 이용권을 결제해야 해요.", 409],
+    ticket_hold: ["매칭권 미구매 회원이 있어요. 서로 매칭 희망 뒤 매칭권을 사지 않은 회원은 소개받거나 소개될 수 없어요.", 409],
   } as const;
 
   if (result === "ok") {

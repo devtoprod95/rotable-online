@@ -13,6 +13,9 @@ import { ADMIN_PAGE } from "@/domain/admin-pages";
 import { INTRO_NEEDED_HINT } from "@/domain/introduction-rules";
 import { HintTip } from "@/components/admin/HintTip";
 import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, REGION_OPTIONS, SELECTABLE_MEMBER_STATUSES, type Gender, type MemberStatus } from "@/domain/member-options";
+import { MatchTicketHoldBadge } from "@/components/admin/MatchTicketHoldBadge";
+import type { MatchTicketHold } from "@/domain/match-ticket";
+import { PREF_ITEMS } from "@/domain/pref-items";
 import { formatDateTime } from "@/lib/format-date";
 import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
 import { listMembersForAdmin, type MemberAgeGroup, type MemberSort } from "@/server/repositories/member";
@@ -62,6 +65,22 @@ const AGE_FILTER: { value: MemberAgeGroup; label: string }[] = [
   { value: "50",  label: "50대 이상" },
 ];
 
+/** 중요 선호 조건을 골랐는가. 결제는 했는데 고르지 않아 소개를 못 받는 회원을 찾을 때 쓴다. */
+const PICKED_FILTER = [
+  { value: "all", label: "전체" },
+  { value: "yes", label: "고름" },
+  { value: "no",  label: "아직 안 고름" },
+];
+
+/** 매칭권 미구매·확인 중으로 묶인 회원만. */
+const HOLD_FILTER = [
+  { value: "all",  label: "전체" },
+  { value: "held", label: "매칭권 미구매 · 확인 중" },
+];
+
+/** 이 항목을 중요 선호 조건으로 고른 회원. 항목 목록의 원본은 PREF_ITEMS. */
+const PREF_KEY_FILTER = [{ value: "all", label: "전체" }, ...PREF_ITEMS.map((item) => ({ value: item.key, label: item.label }))];
+
 const REAPPLY_FILTER = [
   { value: "all", label: "전체" },
   { value: "yes", label: "재요청만" },
@@ -89,7 +108,7 @@ function GenderBadge({ gender }: { gender: Gender }) {
 }
 
 /** 마지막 소개 표시. 소개받은 적이 없으면 "소개 없음". 승인 완료 회원만 보여 준다. */
-function MemberIntroInfo({ member, now }: { member: { status: MemberStatus; remaining: number; lastIntroAt: Date | null; needsIntro: boolean; score: number }; now: Date }) {
+function MemberIntroInfo({ member, now }: { member: { status: MemberStatus; remaining: number; lastIntroAt: Date | null; needsIntro: boolean; score: number; ticketHold: MatchTicketHold | null }; now: Date }) {
   if (member.status !== MEMBER_STATUS.ACTIVE) {
     return <span className="text-secondary">-</span>;
   }
@@ -102,11 +121,12 @@ function MemberIntroInfo({ member, now }: { member: { status: MemberStatus; rema
       <div className="text-secondary">마지막 소개 {ago}</div>
       <div className="text-secondary">남은 소개 {member.remaining} · 점수 {member.score}</div>
       {member.needsIntro ? <HintTip text={INTRO_NEEDED_HINT}><span className="badge bg-orange-lt">소개 필요</span></HintTip> : null}
+      <MatchTicketHoldBadge hold={member.ticketHold} />
     </div>
   );
 }
 
-function MemberActions({ member, canIntroduce }: { member: { id: number; name: string; status: MemberStatus }; canIntroduce: boolean }) {
+function MemberActions({ member, canIntroduce }: { member: { id: number; name: string; status: MemberStatus; ticketHold: MatchTicketHold | null }; canIntroduce: boolean }) {
   const manage = canImpersonate(member.status);
 
   return (
@@ -114,7 +134,7 @@ function MemberActions({ member, canIntroduce }: { member: { id: number; name: s
       <Link href={`/admin/members/${member.id}`} className="btn btn-primary btn-sm text-nowrap">
         <i className="ti ti-edit me-1" aria-hidden="true" />수정
       </Link>
-      {manage && canIntroduce && member.status === MEMBER_STATUS.ACTIVE ? <MemberIntroductionButton memberId={member.id} memberName={member.name} /> : null}
+      {manage && canIntroduce && member.status === MEMBER_STATUS.ACTIVE && member.ticketHold === null ? <MemberIntroductionButton memberId={member.id} memberName={member.name} /> : null}
       {manage && canIntroduce ? (
         <Link href={`/admin/members/${member.id}/history`} className="btn btn-outline-secondary btn-sm text-nowrap">
           <i className="ti ti-history me-1" aria-hidden="true" />소개·매칭 이력
@@ -150,6 +170,9 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const quota   = pick(params.quota, QUOTA_FILTER.map((f) => f.value), "all");
   const age     = pick(params.age, AGE_FILTER.map((f) => f.value), "all");
   const reapply = pick(params.reapply, REAPPLY_FILTER.map((f) => f.value), "all");
+  const picked  = pick(params.picked, PICKED_FILTER.map((f) => f.value), "all");
+  const prefKey = pick(params.pref, PREF_KEY_FILTER.map((f) => f.value), "all");
+  const hold    = pick(params.hold, HOLD_FILTER.map((f) => f.value), "all");
   const now     = new Date();
   const result  = await listMembersForAdmin({
     searchType: type,
@@ -162,15 +185,18 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     reapplied:  reapply === "yes",
     intro:      intro as "all" | "needed",
     quota:      quota as "all" | "has" | "none",
+    picked:     picked as "all" | "yes" | "no",
+    prefKey:    prefKey === "all" ? null : prefKey,
+    ticketHold: hold === "held",
     page:       parsePage(params.page),
     size:       PAGE_SIZE,
   });
   const members = result.items;
-  const filters = { type, q, sort, status, gender, region, intro, quota, age, reapply };
+  const filters = { type, q, sort, status, gender, region, intro, quota, age, reapply, picked, pref: prefKey, hold };
 
   return (
     <div className="d-flex flex-column gap-3">
-      {process.env.NODE_ENV !== "production" ? <DummyMembersCard plans={await listPlans()} /> : null}
+      {process.env.NODE_ENV !== "production" || admin.isSuper ? <DummyMembersCard plans={await listPlans()} /> : null}
       <div className="card">
         <div className="card-header">
           <h3 className="card-title">
@@ -186,13 +212,16 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
             q={q}
             placeholder="검색어를 입력해 주세요"
             filters={[
-              { name: "status",  label: "상태",        value: status,  options: STATUS_FILTER,  select: true },
-              { name: "gender",  label: "성별",        value: gender,  options: GENDER_FILTER,  select: true },
-              { name: "region",  label: "지역",        value: region,  options: REGION_FILTER,  select: true },
-              { name: "age",     label: "연령대",      value: age,     options: AGE_FILTER,     select: true },
-              { name: "intro",   label: "소개 필요",   value: intro,   options: INTRO_FILTER,   select: true, hint: INTRO_NEEDED_HINT },
-              { name: "quota",   label: "남은 소개",   value: quota,   options: QUOTA_FILTER,   select: true },
-              { name: "reapply", label: "재승인 요청", value: reapply, options: REAPPLY_FILTER, select: true },
+              { name: "status",  label: "상태",        value: status,  options: STATUS_FILTER,   select: true },
+              { name: "gender",  label: "성별",        value: gender,  options: GENDER_FILTER,   select: true },
+              { name: "region",  label: "지역",        value: region,  options: REGION_FILTER,   select: true },
+              { name: "age",     label: "연령대",      value: age,     options: AGE_FILTER,      select: true },
+              { name: "intro",   label: "소개 필요",   value: intro,   options: INTRO_FILTER,    select: true, hint: INTRO_NEEDED_HINT },
+              { name: "quota",   label: "남은 소개",   value: quota,   options: QUOTA_FILTER,    select: true },
+              { name: "picked",  label: "선호 선택",   value: picked,  options: PICKED_FILTER,   select: true },
+              { name: "pref",    label: "중요 조건",   value: prefKey, options: PREF_KEY_FILTER, select: true },
+              { name: "hold",    label: "매칭권",      value: hold,    options: HOLD_FILTER,     select: true },
+              { name: "reapply", label: "재승인 요청", value: reapply, options: REAPPLY_FILTER,  select: true },
             ]}
             sort={sort === "newest" ? undefined : sort}
           />

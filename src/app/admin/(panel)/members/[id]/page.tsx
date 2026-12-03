@@ -5,6 +5,8 @@ import { formatDateTime } from "@/lib/format-date";
 import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
 import { MemberDetailForm } from "@/components/admin/MemberEditor";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
+import { MatchTicketHoldBadge } from "@/components/admin/MatchTicketHoldBadge";
+import { getMatchTicketHold } from "@/server/repositories/introduction";
 import { PhotoGallery } from "@/components/admin/PhotoGallery";
 import { AdminPage, Section, TableSkeleton } from "@/components/admin/ui";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
@@ -87,12 +89,14 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
   const jobProofs = member.photos.filter((ph) => ph.kind === PHOTO_KIND.JOB);
 
   const quota = member.status === MEMBER_STATUS.ACTIVE ? await getQuota(member.id) : null;
+  const hold  = await getMatchTicketHold(member.id);
 
   return (
     <div className="d-flex flex-column gap-3">
       <Section title={`${member.name} (#${member.id})`} icon="user">
         <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
           <MemberStatusBadge status={member.status} />
+          <MatchTicketHoldBadge hold={hold} />
           <span className="text-secondary">
             {member.gender === "M" ? "남자" : "여자"} · {member.birthYear}년생 · {member.region} · {member.phone}
           </span>

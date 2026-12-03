@@ -1,0 +1,47 @@
+import { MATCH_TICKET_HOLD_LABEL } from "@/domain/match-ticket";
+import { MEMBER_STATUS } from "@/domain/member-options";
+import { INTRO_RESPONSE } from "@/domain/payment";
+import { MEMBER_EVENT } from "@/domain/realtime";
+import { apiFail, apiSuccess } from "@/lib/api-response";
+import { guardMember } from "@/lib/member-api";
+import { getMatchTicketHold, respondToChosen } from "@/server/repositories/introduction";
+import { publishToMember } from "@/server/realtime";
+
+/** 나를 선택한 분에게 답하기. id 는 상대가 나를 매칭 희망한 소개 행. body: { response: "ok" | "pass" }. 소개 수를 쓰지 않는다. */
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const member = await guardMember([MEMBER_STATUS.ACTIVE]);
+  if (member instanceof Response) {
+    return member;
+  }
+
+  const id       = Number((await params).id);
+  const body     = await request.json().catch(() => null);
+  const response = body?.response;
+
+  if (!Number.isInteger(id) || id < 1) {
+    return apiFail("찾을 수 없어요.", 404);
+  }
+
+  if (response !== INTRO_RESPONSE.OK && response !== INTRO_RESPONSE.PASS) {
+    return apiFail("매칭 희망 또는 패스로 답해 주세요.");
+  }
+
+  const hold = await getMatchTicketHold(member.id);
+  if (hold !== null) {
+    return apiFail(`${MATCH_TICKET_HOLD_LABEL[hold]} 상태예요. 서로 매칭 희망 탭에서 매칭권을 먼저 구매해 주세요.`, 409);
+  }
+
+  const result = await respondToChosen(id, member.id, response);
+  if (!result.ok) {
+    const messages = { not_found: "찾을 수 없어요.", answered: "이미 답한 분이에요.", withdrawn: "탈퇴한 회원이라 매칭 희망을 보낼 수 없어요." } as const;
+
+    return apiFail(messages[result.reason], result.reason === "not_found" ? 404 : 409);
+  }
+
+  // 매칭 희망은 바로 서로 매칭 희망이 된다(상대가 이미 나를 매칭 희망했다). 상대 화면도 바로 바뀌어야 한다.
+  if (response === INTRO_RESPONSE.OK) {
+    await publishToMember(result.partnerId, MEMBER_EVENT.MATCH);
+  }
+
+  return apiSuccess(null, response === INTRO_RESPONSE.OK ? "서로 매칭 희망이 되었어요. 서로 매칭 희망 탭에서 매칭권을 구매해 주세요." : "패스했어요.");
+}

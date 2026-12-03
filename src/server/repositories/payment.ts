@@ -1,13 +1,14 @@
 import "server-only";
 import { MEMBER_STATUS, WITHDRAWN_NAME } from "@/domain/member-options";
-import { ORDER_KIND, ORDER_STATUS, INTRO_RESPONSE, type OrderKind, type OrderStatus } from "@/domain/payment";
+import { PAID_MATCH_STATUSES } from "@/domain/match-ticket";
+import { ORDER_KIND, ORDER_STATUS, INTRO_RESPONSE, INTRO_SOURCE, type OrderKind, type OrderStatus } from "@/domain/payment";
 import type { Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
 import { prisma } from "@/server/prisma";
 
 /**
  * 이용권·결제 저장소(Prisma). 테이블명(ticket_*, payment_*)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다.
- * 회원이 받을 수 있는 소개 수(잔여)는 저장하지 않고 computeQuota 가 계산한다: 결제 완료된 이용권의 소개 수 합계 + 운영진 조정 - 소개받은 건수.
+ * 회원이 받을 수 있는 소개 수(잔여)는 저장하지 않고 computeQuota 가 계산한다: 결제 완료된 이용권의 소개 수 합계 + 운영진 조정 - 운영진이 소개한 건수(source=admin).
  */
 
 export interface PlanRow {
@@ -38,6 +39,7 @@ export interface OrderRow {
   pickCount:      number;        // 이용권과 함께 산 선호 조건 추가 개수
   planName:       string | null; // 이용권 주문의 이용권 이름
   counterpart:    string | null; // 매칭권 주문의 상대 이름(운영진이 카톡방을 열 때 필요)
+  counterpartId:  number | null; // 매칭권 주문의 상대 회원
   introductionId: number | null;
   createdAt:      Date;
   reportedAt:     Date | null;
@@ -48,7 +50,7 @@ export interface OrderRow {
 const ORDER_INCLUDE = {
   member:       { select: { phone: true, profile: { select: { name: true } } } },
   plan:         { select: { name: true } },
-  introduction: { select: { member: { select: { profile: { select: { name: true } } } } } },
+  introduction: { select: { memberId: true, member: { select: { profile: { select: { name: true } } } } } },
 } satisfies Prisma.PaymentOrderInclude;
 
 type OrderWithRelations = Prisma.PaymentOrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
@@ -66,6 +68,7 @@ function toOrderRow(row: OrderWithRelations): OrderRow {
     pickCount:      row.pickCount,
     planName:       row.plan?.name ?? null,
     counterpart:    row.introduction ? (row.introduction.member.profile?.name ?? WITHDRAWN_NAME) : null,
+    counterpartId:  row.introduction ? Number(row.introduction.memberId) : null,
     introductionId: row.introductionId === null ? null : Number(row.introductionId),
     createdAt:      row.createdAt,
     reportedAt:     row.reportedAt,
@@ -129,7 +132,8 @@ export async function computeQuotas(db: Db, memberIds: number[]): Promise<Map<nu
   const [plans, adjustments, used] = await Promise.all([
     db.paymentOrder.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED }, _sum: { profileCount: true } }),
     db.matchQuotaAdjustment.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds } }, _sum: { amount: true } }),
-    db.matchIntroduction.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds } }, _count: { _all: true }, _max: { createdAt: true } }),
+    // 나를 선택한 분에게 직접 답한 행(source=reply)은 운영진 소개가 아니라서 세지 않는다.
+    db.matchIntroduction.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, source: INTRO_SOURCE.ADMIN }, _count: { _all: true }, _max: { createdAt: true } }),
   ]);
 
   const planSum = new Map(plans.map((r) => [Number(r.memberId), r._sum.profileCount ?? 0]));
@@ -261,13 +265,18 @@ export async function createPlanOrder(memberId: number, plan: PlanRow, pickCount
 }
 
 /**
- * 매칭권 주문을 만든다. introductionId 는 "나를 먼저 선택한 분"의 소개 행(상대가 나를 OK 한 행)이어야 한다.
+ * 매칭권 주문을 만든다. 서로 매칭 희망일 때만 살 수 있다: introductionId 는 상대가 나를 매칭 희망한 행이고, 나도 상대를 매칭 희망했어야 한다.
  * 이미 취소되지 않은 주문이 있으면 그 주문 id 를 돌려준다. 내가 살 수 없는 소개면 "invalid".
  */
 export async function createMatchOrder(memberId: number, introductionId: number, amount: number): Promise<number | "invalid"> {
   // 탈퇴한 회원과는 이어질 수 없으므로 매칭권을 팔지 않는다.
   const intro = await prisma.matchIntroduction.findFirst({
-    where:  { id: introductionId, targetId: memberId, response: INTRO_RESPONSE.OK, member: { status: { not: MEMBER_STATUS.WITHDRAWN } } },
+    where:  {
+      id:       introductionId,
+      targetId: memberId,
+      response: INTRO_RESPONSE.OK,
+      member:   { status: { not: MEMBER_STATUS.WITHDRAWN }, introducedTo: { some: { memberId, response: INTRO_RESPONSE.OK } } }, // 나도 매칭 희망함(서로 매칭 희망)
+    },
     select: { id: true },
   });
   if (intro === null) {
@@ -372,4 +381,127 @@ export async function findOrderById(orderId: number): Promise<OrderRow | null> {
   const row = await prisma.paymentOrder.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
 
   return row ? toOrderRow(row) : null;
+}
+
+// ───────────── 매칭권 환불 ─────────────
+
+/** 환불 대상 후보: 결제가 확인된 매칭권 중 상대가 아직 매칭권을 사지 않은 것. confirmedAt 이 오래된 순(오래 기다린 분이 먼저). */
+export interface RefundCandidate {
+  order:          OrderRow;
+  partnerId:      number;
+  partnerName:    string;
+  partnerStatus:  string;             // 상대의 회원 상태(탈퇴 등)
+  partnerOrder:   OrderStatus | null; // 상대 매칭권 주문 상태(없으면 null)
+}
+
+export async function listRefundCandidates(): Promise<RefundCandidate[]> {
+  const orders = await prisma.paymentOrder.findMany({
+    where:   { kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED },
+    include: { ...ORDER_INCLUDE, introduction: { select: { memberId: true, member: { select: { status: true, profile: { select: { name: true } } } } } } },
+    orderBy: [{ confirmedAt: "asc" }, { id: "asc" }],
+  });
+  if (orders.length === 0) {
+    return [];
+  }
+
+  // 상대의 매칭권은 "내가 상대를 매칭 희망한 행"(member_id = 나, target_id = 상대)을 가리킨다.
+  const pairs = orders.flatMap((o) => (o.introduction ? [{ me: o.memberId, partner: o.introduction.memberId }] : []));
+  const rows  = await prisma.matchIntroduction.findMany({
+    where:  { OR: pairs.map((p) => ({ memberId: p.me, targetId: p.partner })) },
+    select: { memberId: true, targetId: true, orders: { where: { kind: ORDER_KIND.MATCH, status: { not: ORDER_STATUS.CANCELLED } }, orderBy: { id: "desc" }, take: 1, select: { status: true } } },
+  });
+  const partnerOrder = new Map(rows.map((r) => [`${r.memberId}-${r.targetId}`, r.orders[0] ? (r.orders[0].status as OrderStatus) : null]));
+
+  return orders.flatMap((o) => {
+    if (o.introduction === null) {
+      return [];
+    }
+
+    const status = partnerOrder.get(`${o.memberId}-${o.introduction.memberId}`) ?? null;
+    if (status !== null && PAID_MATCH_STATUSES.includes(status)) {
+      return []; // 상대도 샀으면 연결 대상이지 환불 대상이 아니다
+    }
+
+    return [{
+      order:         toOrderRow({ ...o, introduction: { memberId: o.introduction.memberId, member: { profile: o.introduction.member.profile } } }),
+      partnerId:     Number(o.introduction.memberId),
+      partnerName:   o.introduction.member.profile?.name ?? WITHDRAWN_NAME,
+      partnerStatus: o.introduction.member.status,
+      partnerOrder:  status,
+    }];
+  });
+}
+
+export interface RefundRow {
+  id:          number;
+  orderId:     number;
+  memberId:    number;
+  memberName:  string;
+  counterpart: string | null;
+  amount:      number;
+  reason:      string;
+  adminName:   string | null; // 처리한 관리자. 계정이 지워졌으면 null
+  createdAt:   Date;
+}
+
+/** 환불 이력 정렬 (기본 newest). */
+export type RefundSort = "newest" | "oldest" | "amount";
+
+const REFUND_ORDER: Record<RefundSort, Prisma.PaymentRefundOrderByWithRelationInput[]> = {
+  newest: [{ createdAt: "desc" }, { id: "desc" }],
+  oldest: [{ createdAt: "asc" }, { id: "asc" }],
+  amount: [{ amount: "desc" }, { id: "desc" }],
+};
+
+export async function listRefunds(query: { sort: RefundSort; page: number; size: number }): Promise<Paged<RefundRow>> {
+  const total = await prisma.paymentRefund.count();
+  const page  = clampPage(query.page, total, query.size);
+  const rows  = await prisma.paymentRefund.findMany({
+    include: { admin: { select: { name: true } }, order: { include: ORDER_INCLUDE } },
+    orderBy: REFUND_ORDER[query.sort],
+    skip:    (page - 1) * query.size,
+    take:    query.size,
+  });
+
+  return {
+    items: rows.map((r) => {
+      const order = toOrderRow(r.order);
+
+      return {
+        id:          Number(r.id),
+        orderId:     order.id,
+        memberId:    order.memberId,
+        memberName:  order.memberName,
+        counterpart: order.counterpart,
+        amount:      r.amount,
+        reason:      r.reason,
+        adminName:   r.admin?.name ?? null,
+        createdAt:   r.createdAt,
+      };
+    }),
+    total,
+    page,
+    size: query.size,
+  };
+}
+
+/** 매칭권을 환불 처리한다: 결제 완료(confirmed) 매칭권만 refunded 로 바꾸고 사유를 남긴다. 이미 환불했거나 대상이 아니면 null. */
+export async function refundMatchOrder(orderId: number, reason: string, adminId: number): Promise<OrderRow | null> {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.paymentOrder.findFirst({ where: { id: orderId, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED }, select: { amount: true } });
+    if (order === null) {
+      return null;
+    }
+
+    const { count } = await tx.paymentOrder.updateMany({ where: { id: orderId, status: ORDER_STATUS.CONFIRMED }, data: { status: ORDER_STATUS.REFUNDED } });
+    if (count === 0) {
+      return null;
+    }
+
+    await tx.paymentRefund.create({ data: { orderId, amount: order.amount, reason, adminId } });
+
+    const row = await tx.paymentOrder.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
+
+    return row ? toOrderRow(row) : null;
+  });
 }

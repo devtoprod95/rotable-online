@@ -71,14 +71,14 @@ export function IntroCandidateCard({ c, year, picked, recommended, disabled, add
         <div className="adm-cand-badges">
           {recommended ? <span className="badge bg-blue text-white">추천</span> : null}
           <span className="badge bg-dark text-white" title="운영진이 준 점수 합계"><i className="ti ti-star me-1" />점수 {c.score}</span>
-          <span className="badge bg-dark text-white" title="이 분이 다른 회원에게 소개되어 OK 를 받은 횟수"><i className="ti ti-heart me-1" />OK {c.okCount}</span>
+          <span className="badge bg-dark text-white" title="이 분이 다른 회원에게 소개되어 매칭 희망을 받은 횟수"><i className="ti ti-heart me-1" />매칭 희망 {c.okCount}</span>
         </div>
       </div>
 
       <div className="card-body p-2">
         <div className="fw-bold text-truncate">{c.name} <span className="text-secondary fw-normal">{year - c.birthYear}세</span></div>
         <div className="text-secondary small text-truncate">{c.height}cm · {c.region} · {c.job}</div>
-        <div className="small fw-bold"><i className="ti ti-star text-orange me-1" />점수 {c.score} <span className="text-secondary fw-normal" title="이 분이 다른 회원에게 소개되어 OK 를 받은 횟수">· OK {c.okCount}</span></div>
+        <div className="small fw-bold"><i className="ti ti-star text-orange me-1" />점수 {c.score} <span className="text-secondary fw-normal" title="이 분이 다른 회원에게 소개되어 매칭 희망을 받은 횟수">· 매칭 희망 {c.okCount}</span></div>
         {c.unmet.length > 0 ? <div className="text-red small">안 맞음: {c.unmet.join(", ")}</div> : null}
         <button type="button" className="btn btn-link btn-sm p-0 mt-1" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           프로필 {open ? "접기" : "보기"} <i className={`ti ${open ? "ti-chevron-up" : "ti-chevron-down"}`} />

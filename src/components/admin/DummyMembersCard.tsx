@@ -16,7 +16,7 @@ const countOptions = (min: number, max: number) =>
 
 /**
  * 로컬 개발 전용 "더미 회원 추가". 인원·상태·성별을 골라 만든다. (사진은 만들지 않는다)
- * 회원 관리 화면이 NODE_ENV 가 production 이 아닐 때만 그리고, API 도 운영에서는 404 로 막는다.
+ * 회원 관리 화면이 로컬 개발에서는 항상, 운영에서는 최고관리자에게만 그린다. API 도 같은 조건으로 막는다.
  */
 export function DummyMembersCard({ plans }: { plans: { id: number; name: string; profileCount: number }[] }) {
   const router              = useRouter();

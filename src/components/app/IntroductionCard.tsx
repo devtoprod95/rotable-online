@@ -1,19 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { IntroProfileView } from "@/components/app/IntroProfileView";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
 import { AlertModal, ConfirmModal } from "@/components/ui/Modal";
 import { WITHDRAWN_NAME } from "@/domain/member-options";
-import { INTRO_RESPONSE, type IntroResponse } from "@/domain/payment";
+import { MATCH_WISH_WARNING } from "@/domain/match-ticket";
+import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, type IntroResponse } from "@/domain/payment";
 import type { IntroProfile } from "@/server/repositories/introduction";
 
 /**
- * 새로 도착한 소개 카드. 프로필을 보고 OK 또는 패스로 답한다. 답은 한 번만 할 수 있어 확인을 한 번 더 받는다.
+ * 답할 수 있는 프로필 카드(받은 소개·나를 선택한 분). 프로필을 보고 매칭 희망 또는 패스로 답한다. 답은 한 번만 할 수 있어 확인을 한 번 더 받고,
+ * 매칭 희망을 누를 때는 서로 매칭 희망이 되면 매칭권을 사야만 계속 이용할 수 있다는 것을 분명히 알린다(MATCH_WISH_WARNING).
+ * endpoint: 답을 보낼 주소(받은 소개 / 나를 선택한 분). locked: 매칭권 미구매로 묶여 답할 수 없음(버튼 대신 안내).
  * 상대가 탈퇴했으면(profile 이 null) "탈퇴 회원"으로 보여 주고, 목록에서 지우기(패스)만 할 수 있다.
  */
-export function IntroductionCard({ id, profile, year }: { id: number; profile: IntroProfile | null; year: number }) {
+export function IntroductionCard({ id, profile, year, endpoint, locked = false, header }: { id: number; profile: IntroProfile | null; year: number; endpoint?: string; locked?: boolean; header?: ReactNode }) {
   const router                = useRouter();
   const [choice, setChoice]   = useState<IntroResponse | null>(null);
   const [busy, setBusy]       = useState(false);
@@ -23,7 +26,7 @@ export function IntroductionCard({ id, profile, year }: { id: number; profile: I
     setBusy(true);
 
     try {
-      const res  = await fetch(`/api/member/introductions/${id}/respond`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response }) });
+      const res  = await fetch(endpoint ?? `/api/member/introductions/${id}/respond`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response }) });
       const json = await res.json().catch(() => null);
 
       setChoice(null);
@@ -54,9 +57,9 @@ export function IntroductionCard({ id, profile, year }: { id: number; profile: I
       <ConfirmModal
         open={choice !== null}
         icon={isOk ? "💗" : "🙅"}
-        title={profile === null ? "이 소개를 목록에서 지울까요?" : isOk ? `${name}님께 OK 를 보낼까요?` : `${name}님을 패스할까요?`}
-        message={isOk ? "OK 를 보내면 상대에게 '나를 선택한 분이 있어요'라고 알려져요. 답은 바꿀 수 없어요." : "패스하면 이 소개는 다시 볼 수 없어요."}
-        confirmText={busy ? "처리 중…" : isOk ? "OK 보내기" : "패스하기"}
+        title={profile === null ? "이 소개를 목록에서 지울까요?" : isOk ? `${name}님께 매칭 희망을 보낼까요?` : `${name}님을 패스할까요?`}
+        message={isOk ? MATCH_WISH_WARNING : "패스하면 이 분은 다시 볼 수 없어요."}
+        confirmText={busy ? "처리 중…" : isOk ? "확인했어요, 매칭 희망 보내기" : "패스하기"}
         busy={busy}
         onConfirm={() => choice && void send(choice)}
         onClose={() => setChoice(null)}
@@ -72,12 +75,17 @@ export function IntroductionCard({ id, profile, year }: { id: number; profile: I
         </>
       ) : (
         <>
+          {header}
           <IntroProfileView profile={profile} year={year} />
 
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setChoice(INTRO_RESPONSE.PASS)} className={secondaryButtonClass}>패스</button>
-            <button type="button" onClick={() => setChoice(INTRO_RESPONSE.OK)} className={primaryButtonClass}>OK</button>
-          </div>
+          {locked ? (
+            <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-center text-sm font-semibold text-zinc-500">매칭권을 구매해야 답할 수 있어요</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setChoice(INTRO_RESPONSE.PASS)} className={secondaryButtonClass}>{INTRO_RESPONSE_LABEL[INTRO_RESPONSE.PASS]}</button>
+              <button type="button" onClick={() => setChoice(INTRO_RESPONSE.OK)} className={primaryButtonClass}>💗 {INTRO_RESPONSE_LABEL[INTRO_RESPONSE.OK]}</button>
+            </div>
+          )}
         </>
       )}
     </div>
