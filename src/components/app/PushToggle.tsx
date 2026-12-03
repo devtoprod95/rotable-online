@@ -57,7 +57,7 @@ async function readState(): Promise<PushState> {
 const NOTE: Partial<Record<PushState, string>> = {
   "unsupported": "이 브라우저는 알림을 지원하지 않아요. 아래 조건을 확인해 주세요.",
   "ios-install": "아이폰은 홈 화면에 추가한 앱에서만 알림을 켤 수 있어요.",
-  "not-ready":   "알림 준비 중이에요. 잠시 뒤 화면을 새로 고쳐 주세요.",
+  "not-ready":   "알림 준비 중이에요. 잠시 뒤 화면을 새로 고쳐 주세요. (HTTPS 또는 localhost 주소에서만 켤 수 있어요)",
   "disabled":    "지금은 알림을 보낼 수 없어요. 운영진이 준비하고 있어요.",
   "denied":      "알림이 차단되어 있어요. 휴대폰(브라우저) 설정에서 이 사이트의 알림을 허용해 주세요.",
   "on":          "이 기기에서 알림을 받고 있어요.",

@@ -4,16 +4,13 @@ import { useEffect } from "react";
 
 /**
  * 서비스 워커(public/sw.js)를 등록한다. 화면에는 아무것도 그리지 않는다.
- * 개발 모드에서는 등록하지 않는다(HMR·새로고침과 섞이지 않게). 예전에 개발 중 등록된 것이 있으면 지운다.
+ * 개발 모드에서도 등록한다(알림·설치를 로컬에서 시험할 수 있게). sw.js 는 화면 이동만 그대로 네트워크로 넘기고(끊겼을 때만 오프라인 안내),
+ * 개발 서버의 HMR(웹소켓)·스크립트 요청은 건드리지 않는다.
+ * 서비스 워커는 HTTPS 또는 localhost 에서만 동작한다. 휴대폰에서 PC 의 IP 주소(http://192.168.…)로 열면 등록되지 않는다.
  */
 export function ServiceWorkerRegister() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) {
-      return;
-    }
-
-    if (process.env.NODE_ENV !== "production") {
-      void navigator.serviceWorker.getRegistrations().then((list) => list.forEach((r) => void r.unregister()));
       return;
     }
 

@@ -3,7 +3,6 @@ import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardMember } from "@/lib/member-api";
 import { getVapidPublicKey } from "@/server/push";
 import { deletePushSubscription, savePushSubscription } from "@/server/repositories/push";
-import { isImpersonating } from "@/server/services/session";
 
 /** 알림을 켤 수 있는 회원: 심사 대기(승인 결과 알림)·승인 완료·승인 거절. 정지·탈퇴는 로그인할 수 없다. */
 const ALLOWED = [MEMBER_STATUS.PENDING, MEMBER_STATUS.ACTIVE, MEMBER_STATUS.REJECTED];
@@ -18,16 +17,11 @@ export async function GET() {
   return apiSuccess({ publicKey: getVapidPublicKey() });
 }
 
-/** 이 기기에서 알림 켜기. body: 브라우저 PushSubscription.toJSON() = { endpoint, keys: { p256dh, auth } } */
+/** 이 기기에서 알림 켜기. 관리자 대행 로그인 중에도 켤 수 있다(시험용. 그 기기로 회원의 알림이 간다). body: 브라우저 PushSubscription.toJSON() = { endpoint, keys: { p256dh, auth } } */
 export async function POST(request: Request) {
   const member = await guardMember(ALLOWED);
   if (member instanceof Response) {
     return member;
-  }
-
-  // 관리자 대행 로그인 중에 켜면 관리자 기기로 회원의 알림이 가게 된다.
-  if (await isImpersonating()) {
-    return apiFail("대행 로그인 중에는 알림을 켤 수 없어요.", 403);
   }
 
   const body     = await request.json().catch(() => null);

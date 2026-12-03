@@ -1,11 +1,11 @@
 /*
- * Rotable Online 서비스 워커. 등록은 src/components/app/ServiceWorkerRegister.tsx(운영 빌드에서만).
+ * Rotable Online 서비스 워커. 등록은 src/components/app/ServiceWorkerRegister.tsx(개발·운영 모두).
  * 회원마다 내용이 다른 화면·API·사진은 저장(캐시)하지 않는다. 공용 기기에서 다른 사람의 화면이 보이지 않게 하기 위해서다.
  * 인터넷이 끊겨 화면 이동이 실패할 때만 미리 받아 둔 오프라인 안내(/offline.html)를 보여 준다.
  * 웹 푸시: 서버(src/server/push.ts)가 보낸 { title, body, url, tag } 를 알림으로 띄우고, 누르면 url 을 연다(이미 열린 창이 있으면 그 창으로).
  * 이 파일을 바꾸면 CACHE 이름의 숫자를 올린다(예전 저장분을 지운다).
  */
-const CACHE       = "rotable-offline-v2";
+const CACHE       = "rotable-offline-v3";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE    = [OFFLINE_URL, "/icon-192.png"];
 
@@ -46,11 +46,12 @@ self.addEventListener("push", (event) => {
 
   event.waitUntil(
     self.registration.showNotification(data.title || "Rotable Online", {
-      body:  data.body || "",
-      icon:  "/icon-192.png",
-      badge: "/icon-192.png",
-      tag:   data.tag,            // 같은 종류의 알림은 하나로 묶는다
-      data:  { url: data.url || "/home" },
+      body:     data.body || "",
+      icon:     "/icon-192.png",
+      badge:    "/icon-192.png",
+      tag:      data.tag,         // 같은 종류의 알림은 하나로 묶는다
+      renotify: Boolean(data.tag), // 묶여도 새 알림이 오면 다시 소리·진동으로 알린다(안 하면 두 번째부터 조용히 바뀐다)
+      data:     { url: data.url || "/home" },
     }),
   );
 });
