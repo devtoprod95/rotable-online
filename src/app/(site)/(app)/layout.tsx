@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AppNav } from "@/components/app/AppNav";
+import { LiveRefresh } from "@/components/app/LiveRefresh";
 import { HeaderActions } from "@/components/app/HeaderActions";
 import { Brand } from "@/components/Brand";
 import { ImpersonationBanner } from "@/components/app/ImpersonationBanner";
@@ -38,6 +39,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <Suspense fallback={null}>
           <AppNav />
         </Suspense>
+        <LiveRefresh />
         <Suspense fallback={null}>
           <AuthGuard />
         </Suspense>

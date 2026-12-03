@@ -1,0 +1,54 @@
+/**
+ * 서버 대시보드(/admin/server)가 쓰는 이름·기준값. 단일 저장소.
+ * 예약 작업의 목록·주기는 여기서만 정하고, DB(system_job_runs)에는 실행 결과만 쌓는다.
+ * 새 예약 작업을 만들면 SYSTEM_JOBS 에 항목을 넣고 src/server/jobs.ts 에 같은 key 의 실행 함수를 만든다.
+ */
+
+export const SCHEDULER_TIMEZONE = "Asia/Seoul";
+
+export const SYSTEM_JOBS = [
+  {
+    key:         "purge-system-logs",
+    label:       "모니터링 기록 정리",
+    cron:        "0 3 * * *",
+    when:        "매일 새벽 3시",
+    description: "보관 기간(14일)이 지난 느린 쿼리·오류 기록과 작업 실행 기록을 지워요.",
+  },
+] as const;
+
+export type SystemJobKey = (typeof SYSTEM_JOBS)[number]["key"];
+
+export const isSystemJobKey = (value: string): value is SystemJobKey => SYSTEM_JOBS.some((job) => job.key === value);
+
+export const JOB_RUN_STATUS = { RUNNING: "running", SUCCESS: "success", FAILED: "failed" } as const;
+export type JobRunStatus = (typeof JOB_RUN_STATUS)[keyof typeof JOB_RUN_STATUS];
+
+export const JOB_RUN_STATUS_LABEL: Record<JobRunStatus, string> = {
+  running: "실행 중",
+  success: "성공",
+  failed:  "실패",
+};
+
+export const JOB_TRIGGER_LABEL: Record<string, string> = {
+  schedule: "예약",
+  manual:   "수동",
+};
+
+export const SYSTEM_LOG_KIND = { SLOW_QUERY: "slow_query", ERROR: "error" } as const;
+export type SystemLogKind = (typeof SYSTEM_LOG_KIND)[keyof typeof SYSTEM_LOG_KIND];
+
+export const SLOW_QUERY_MS       = 500; // 이 시간 이상 걸린 쿼리를 기록한다
+export const LOG_KEEP_DAYS       = 14;
+export const JOB_STALE_MINUTES   = 10;  // 이 시간이 지나도 끝나지 않은 "실행 중" 기록은 멈춘 것으로 보고 다시 실행을 허용한다
+export const SERVER_REFRESH_SECS = 15;
+
+/** 작업 큐(BullMQ, Redis). 큐에 넣는 작업의 이름·표시 이름은 여기서만 정하고, 실행 함수는 src/server/queue-handlers.ts 에 같은 이름으로 만든다. */
+export const QUEUE_NAME = "default";
+
+export const QUEUE_JOBS = {
+  "test-job": { label: "테스트 작업" },
+} as const;
+
+export type QueueJobName = keyof typeof QUEUE_JOBS;
+
+export const isQueueJobName = (value: string): value is QueueJobName => value in QUEUE_JOBS;

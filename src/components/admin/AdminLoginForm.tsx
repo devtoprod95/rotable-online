@@ -2,32 +2,98 @@
 
 import { adminFetch } from "@/lib/admin-fetch";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { AdminAlert } from "@/components/admin/AdminModal";
-import { FormField } from "@/components/admin/ui";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+
+/** 로그인 실패 안내. 응답 상태(HTTP)에 따라 제목·아이콘·색을 달리해 무엇이 문제인지 바로 알아보게 한다. */
+interface Failure {
+  tone:    "danger" | "warning";
+  icon:    string;
+  title:   string;
+  message: string;
+  field:   "both" | "id" | "password" | null; // 빨갛게 표시할 입력칸
+}
+
+const NETWORK_FAILURE: Failure = {
+  tone:    "danger",
+  icon:    "wifi-off",
+  title:   "서버에 연결하지 못했어요",
+  message: "네트워크가 잠시 불안정해요. 잠시 후 다시 시도해 주세요.",
+  field:   null,
+};
+
+function failureOf(status: number, message: string | undefined): Failure {
+  if (status === 429) {
+    return { tone: "warning", icon: "lock", title: "잠시 로그인이 막혔어요", message: message ?? "로그인 시도가 많아 잠시 막아 두었어요. 잠시 뒤에 다시 시도해 주세요.", field: null };
+  }
+
+  if (status === 403) {
+    return { tone: "warning", icon: "ban", title: "사용할 수 없는 계정이에요", message: message ?? "정지된 관리자 계정이에요. 최고관리자에게 문의해 주세요.", field: null };
+  }
+
+  if (status === 401) {
+    return { tone: "danger", icon: "alert-circle", title: "로그인하지 못했어요", message: message ?? "아이디 또는 비밀번호를 다시 확인해 주세요.", field: "both" };
+  }
+
+  if (status >= 500) {
+    return { tone: "danger", icon: "server-off", title: "서버에 문제가 생겼어요", message: "잠시 후 다시 시도해 주세요. 계속되면 개발 담당자에게 알려 주세요.", field: null };
+  }
+
+  return { tone: "danger", icon: "alert-circle", title: "확인해 주세요", message: message ?? "입력한 내용을 다시 확인해 주세요.", field: null };
+}
 
 export function AdminLoginForm() {
-  const router                = useRouter();
-  const [error, setError]     = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const router                  = useRouter();
+  const passwordRef             = useRef<HTMLInputElement>(null);
+  const idRef                   = useRef<HTMLInputElement>(null);
+  const [failure, setFailure]   = useState<Failure | null>(null);
+  const [attempt, setAttempt]   = useState(0); // 실패할 때마다 올려서 안내 상자의 흔들림 효과를 다시 보여 준다
+  const [pending, setPending]   = useState(false);
+  const [showPw, setShowPw]     = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+
+  function fail(next: Failure) {
+    setFailure(next);
+    setAttempt((n) => n + 1);
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setPending(true);
 
-    const form = new FormData(event.currentTarget);
+    const form     = new FormData(event.currentTarget);
+    const id       = String(form.get("id") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+
+    if (id === "" || password === "") {
+      fail({
+        tone:    "warning",
+        icon:    "info-circle",
+        title:   id === "" ? "아이디를 입력해 주세요" : "비밀번호를 입력해 주세요",
+        message: "아이디와 비밀번호를 모두 입력해야 로그인할 수 있어요.",
+        field:   id === "" ? "id" : "password",
+      });
+      (id === "" ? idRef : passwordRef).current?.focus();
+
+      return;
+    }
+
+    setFailure(null);
+    setPending(true);
 
     try {
       const res  = await adminFetch("/api/admin/login", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ id: form.get("id"), password: form.get("password") }),
+        body:    JSON.stringify({ id, password }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
 
       if (!res.ok) {
-        setError(json.message ?? "로그인하지 못했어요. 다시 시도해 주세요.");
+        fail(failureOf(res.status, json?.message));
+        // 틀린 비밀번호는 지우고 다시 입력할 수 있게 비밀번호 칸으로 돌아간다.
+        if (passwordRef.current) {
+          passwordRef.current.value = "";
+          passwordRef.current.focus();
+        }
 
         return;
       }
@@ -35,28 +101,100 @@ export function AdminLoginForm() {
       router.replace("/admin");
       router.refresh();
     } catch {
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
+      fail(NETWORK_FAILURE);
     } finally {
       setPending(false);
     }
   }
 
+  const onKey = (event: KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState("CapsLock"));
+
+  const idInvalid = failure?.field === "both" || failure?.field === "id";
+  const pwInvalid = failure?.field === "both" || failure?.field === "password";
+
   return (
-    <form onSubmit={onSubmit} className="card card-md" autoComplete="off">
-      <AdminAlert open={error !== null} title="로그인할 수 없어요" message={error ?? ""} onClose={() => setError(null)} />
-      <div className="card-body">
-        <h2 className="card-title text-center mb-4">관리자 로그인</h2>
-        <FormField label="아이디">
-          <input name="id" type="text" autoComplete="username" required className="form-control" />
-        </FormField>
-        <FormField label="비밀번호">
-          <input name="password" type="password" autoComplete="current-password" required className="form-control" />
-        </FormField>
-        <div className="form-footer">
-          <button type="submit" disabled={pending} className="btn btn-primary w-100">
-            {pending ? "로그인 중…" : "로그인"}
-          </button>
+    <form onSubmit={onSubmit} className="adm-login-card card" autoComplete="off" noValidate>
+      <div className="card-body p-4 p-md-5">
+        <h1 className="adm-login-title">운영진 로그인</h1>
+        <p className="text-secondary text-center mb-4">허가된 관리자만 들어올 수 있어요.</p>
+
+        {failure ? (
+          <div key={attempt} className={`alert alert-${failure.tone} adm-login-alert d-flex align-items-start gap-2`} role="alert">
+            <i className={`ti ti-${failure.icon} fs-2 flex-none`} />
+            <div>
+              <div className="fw-bold">{failure.title}</div>
+              <div>{failure.message}</div>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mb-3">
+          <label htmlFor="admin-id" className="form-label">아이디</label>
+          <div className="input-icon">
+            <span className="input-icon-addon"><i className="ti ti-user" /></span>
+            <input
+              ref={idRef}
+              id="admin-id"
+              name="id"
+              type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoFocus
+              disabled={pending}
+              placeholder="아이디"
+              aria-invalid={idInvalid}
+              className={"form-control" + (idInvalid ? " is-invalid" : "")}
+              onChange={() => failure?.field && setFailure(null)}
+            />
+          </div>
         </div>
+
+        <div className="mb-2">
+          <label htmlFor="admin-password" className="form-label">비밀번호</label>
+          <div className="input-group input-group-flat">
+            <span className="input-group-text"><i className="ti ti-lock" /></span>
+            <input
+              ref={passwordRef}
+              id="admin-password"
+              name="password"
+              type={showPw ? "text" : "password"}
+              autoComplete="current-password"
+              disabled={pending}
+              placeholder="비밀번호"
+              aria-invalid={pwInvalid}
+              className={"form-control" + (pwInvalid ? " is-invalid" : "")}
+              onKeyUp={onKey}
+              onKeyDown={onKey}
+              onBlur={() => setCapsLock(false)}
+              onChange={() => failure?.field && setFailure(null)}
+            />
+            <span className="input-group-text">
+              <button type="button" className="link-secondary border-0 bg-transparent p-0" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "비밀번호 숨기기" : "비밀번호 보기"} title={showPw ? "비밀번호 숨기기" : "비밀번호 보기"}>
+                <i className={`ti ti-${showPw ? "eye-off" : "eye"}`} />
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <div className="adm-login-hint text-warning-emphasis" aria-live="polite">
+          {capsLock ? (
+            <>
+              <i className="ti ti-letter-case-upper me-1" />
+              Caps Lock 이 켜져 있어요.
+            </>
+          ) : null}
+        </div>
+
+        <button type="submit" disabled={pending} className="btn btn-primary btn-lg w-100 mt-2">
+          {pending ? (
+            <>
+              <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+              확인하는 중…
+            </>
+          ) : (
+            "로그인"
+          )}
+        </button>
       </div>
     </form>
   );

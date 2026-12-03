@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   // 검색에는 노출하지 않는다. 링크 공유 미리보기(og)는 이 설정과 상관없이 읽힌다.
   robots:       { index: false, follow: false },
   icons:        {
-    icon:  [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+    icon:  [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph:    {
