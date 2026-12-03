@@ -340,7 +340,7 @@ export interface AdminMemberSummary {
 const ADMIN_MEMBER_INCLUDE = {
   profile: true,
   photos:  { where: { kind: { in: ["face", "style"] } }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] },
-} as const;
+} satisfies Prisma.MemberAccountInclude;
 
 /** 회원 목록 정렬 (기본 newest). login 은 마지막 로그인이 최근인 순(로그인한 적 없는 회원은 맨 뒤). */
 export type MemberSort = "newest" | "oldest" | "name" | "login";

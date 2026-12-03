@@ -16,8 +16,10 @@ import {
   REGION_OPTIONS,
   RELIGION_OPTIONS,
   type Gender,
+  type LevelOption,
   type MemberStatus,
 } from "@/domain/member-options";
+import { PREF_FULL_RANGE, type MemberProfileForm } from "@/domain/member-profile-form";
 import { DUMMY_PASSWORD } from "@/domain/dev-dummy";
 import { activePrefItems, requiredPickCount } from "@/domain/pref-items";
 import { hashPassword } from "@/server/password";
@@ -101,12 +103,32 @@ function dummyProfile(gender: Gender, year: number): ProfileInput {
   };
 }
 
+/** null(= DB 기본값을 쓰는 "제한 없음") 선호 범위를 판정용 값으로 채운다. 값은 PREF_FULL_RANGE·선택지 전체 범위(DB 기본값과 같다). 저장에는 쓰지 않는다. */
+function withPrefDefaults(p: ProfileInput): MemberProfileForm {
+  const full = (options: LevelOption[]) => ({ min: options[0].level, max: options[options.length - 1].level });
+
+  return {
+    ...p,
+    prefBirthYearMin: p.prefBirthYearMin ?? PREF_FULL_RANGE.BIRTH_YEAR.min,
+    prefBirthYearMax: p.prefBirthYearMax ?? PREF_FULL_RANGE.BIRTH_YEAR.max,
+    prefHeightMin:    p.prefHeightMin ?? PREF_FULL_RANGE.HEIGHT.min,
+    prefHeightMax:    p.prefHeightMax ?? PREF_FULL_RANGE.HEIGHT.max,
+    prefDrinkMax:     p.prefDrinkMax ?? DRINK_FREQUENCY_OPTIONS[DRINK_FREQUENCY_OPTIONS.length - 1],
+    prefEducationMin: p.prefEducationMin ?? full(EDUCATION_OPTIONS).min,
+    prefEducationMax: p.prefEducationMax ?? full(EDUCATION_OPTIONS).max,
+    prefAssetMin:     p.prefAssetMin ?? full(ASSET_OPTIONS).min,
+    prefAssetMax:     p.prefAssetMax ?? full(ASSET_OPTIONS).max,
+    prefIncomeMin:    p.prefIncomeMin ?? full(INCOME_OPTIONS).min,
+    prefIncomeMax:    p.prefIncomeMax ?? full(INCOME_OPTIONS).max,
+  };
+}
+
 /**
  * 승인 완료 더미의 이용권 주문·선호 선택. 고를 수 있는 수(기본 + 추가, 최대 MAX)와 후보 수 중 작은 쪽만큼 후보 중에서 고른다.
  * 금액은 실제 주문과 같게 이용권 가격 + 선호 조건 추가 가격 × 추가 개수다.
  */
 function dummyActiveData(plan: PlanRow, options: DummyActiveOptions, prefPickPrice: number, profile: ProfileInput, year: number): DummyActiveData {
-  const items = activePrefItems(profile, year);
+  const items = activePrefItems(withPrefDefaults(profile), year);
   const limit = Math.min(PREF_PICK_LIMIT.MAX, options.basePicks + options.extraPicks);
   const count = requiredPickCount(limit, items.length);
   const picks = some(items.map((item) => item.key), count, count);

@@ -21,7 +21,8 @@ rotable-online 은 선호 조건 기반 소개 + 양쪽 OK + 매칭권 구매 �
 | `.kiro/steering/column-rules.md` | 컬럼은 기본 NOT NULL + DEFAULT. NULL 은 사유를 COMMENT 로 남길 때만 |
 | `.kiro/steering/status-label.md` | 상태 표시 통일: 회원 상태(`MEMBER_STATUS_LABEL`)와 주문 상태(`ORDER_STATUS_LABEL`)를 따로 두고, 회원 화면과 관리자 화면이 같은 이름을 쓴다. 상태 화면을 만들거나 고치면 양쪽을 같이 확인 |
 | `.kiro/steering/design.md` | UI 는 `docs/design/concept.md`(온라인 소개팅 느낌, 반응형, brand 토큰) 를 따른다 |
-| `.kiro/steering/verification.md` | 빌드·타입체크·린트·테스트·Docker 실행 등 느린 확인은 하지 않는다(요청받을 때만). DB·의존성 변경은 승인 후 |
+| `.kiro/steering/reading-scope.md` | 읽는 범위: 오프라인 rotable·참고 문서·node_modules 는 읽지 않고, 필요한 문서의 해당 절만 읽는다 |
+| `.kiro/steering/verification.md` | 작업 순서(grep → 큰 UI는 구조 먼저 확인 → 한 번에 수정 → `tsc --noEmit` 한 번). 빌드·전체 린트·테스트·Docker 는 요청받을 때만. DB·의존성 변경은 승인 후 |
 
-서비스 설명은 `docs/product/overview.md` 를 가장 먼저 읽는다. 도메인·패턴 문서: `docs/domain/models.md`, `docs/domain/rules.md`, `docs/dev-patterns.md`.
+서비스 설명은 `docs/product/overview.md`, 개발 패턴은 `docs/dev-patterns.md` 에서 필요한 절만 읽는다(`reading-scope.md`).
 전역 규칙 `~/.kiro/steering/*.md` 도 함께 따른다. 충돌하면 이 프로젝트 규칙이 우선한다.

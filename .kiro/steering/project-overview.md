@@ -13,14 +13,12 @@ inclusion: always
 - **`public` 스키마(rotable)의 테이블을 읽거나 쓰지 않는다.** 마이그레이션·SQL 은 `public_online` 안에서만 실행한다.
 - 푸시/실시간 수단·자동 소개 알고리즘·매칭권 상세는 **미정**이다. 임의로 고르거나 의존성을 추가하지 말고 사용자에게 먼저 묻는다. `overview.md` 의 **[가정]** 표시 항목도 확인 전에는 구현하지 않는다.
 
-## 작업 전에 읽을 문서
+## 참고 문서
+
+필요할 때 해당 절만 읽는다. 무엇을 언제 읽는지는 `reading-scope.md` 를 따른다.
 
 | 문서 | 내용 |
 |---|---|
-| `docs/product/overview.md` | **서비스 개념, 핵심 흐름, 확정/가정 구분, 미정 질문 (가장 먼저 읽기)** |
-| `docs/domain/models.md` | 오프라인 도메인 모델 참고 자료 (재사용/변형/미정 구분) |
-| `docs/domain/rules.md` | 오프라인 상태 전이·로테이션·투표 규칙, 단일 저장소 목록 |
-| `docs/dev-patterns.md` | rotable → Next.js 대응표, 디렉터리·레이어 규칙, Next 16 주의점, 가입·로그인 구현, Docker 개발환경 |
-
-- Next.js 코드를 쓰기 전에 `node_modules/next/dist/docs/` 의 관련 가이드를 읽는다.
-- 원본 참고: `~/project/rotable/app/Models`, `app/Services/Rotation`, `README.md`.
+| `docs/product/overview.md` | 서비스 개념, 핵심 흐름, 확정/가정 구분, 미정 질문 |
+| `docs/product/introduction-logic.md` | 소개 추천 로직 |
+| `docs/dev-patterns.md` | 디렉터리·레이어 규칙, Next 16 주의점, 가입·로그인 구현, Docker 개발환경 |
