@@ -64,6 +64,9 @@ const firebaseKey    = (fileKey: string): string => `${firebasePrefix()}/${fileK
  */
 const SHARED_DUMMY_PREFIX = "rotable-online/shared/dummy-photos";
 
+/** 공용 더미 사진의 경로 형식: rotable-online/shared/dummy-photos/{male|female}/{face|style}_번호.확장자 (날짜 폴더 없이 성별까지만). */
+const SHARED_DUMMY_PATH = /^rotable-online\/shared\/dummy-photos\/(male|female)\/(face|style)_\d{1,4}\.(jpg|png|webp)$/;
+
 export interface SharedDummyPhoto {
   kind:      "face" | "style";
   fileKey:   string; // gs://버킷/rotable-online/shared/dummy-photos/…
@@ -87,10 +90,10 @@ export async function listSharedDummyPhotos(gender: "male" | "female"): Promise<
   const bucket  = firebaseBucketName();
   const [files] = await firebaseClient().bucket(bucket).getFiles({ prefix: `${SHARED_DUMMY_PREFIX}/${gender}/` });
   const photos  = files.flatMap((file): SharedDummyPhoto[] => {
-    const match = /_(face|style)_[0-9a-f-]{36}\.(jpg|png|webp)$/.exec(file.name);
+    const match = SHARED_DUMMY_PATH.exec(file.name);
     const mime  = file.metadata.contentType as PhotoMime | undefined;
 
-    return match && mime && mime in EXTENSIONS ? [{ kind: match[1] as "face" | "style", fileKey: `gs://${bucket}/${file.name}`, mime, sizeBytes: Number(file.metadata.size ?? 0) }] : [];
+    return match && mime && mime in EXTENSIONS ? [{ kind: match[2] as "face" | "style", fileKey: `gs://${bucket}/${file.name}`, mime, sizeBytes: Number(file.metadata.size ?? 0) }] : [];
   });
 
   sharedDummyCache.set(gender, photos);
@@ -261,7 +264,7 @@ function parseLocation(fileKey: string): { scheme: "gs" | "s3"; bucket: string; 
   }
 
   const object = match[3];
-  if (object.includes("..") || object.startsWith("/") || !TAIL.test(object)) {
+  if (object.includes("..") || object.startsWith("/") || !(TAIL.test(object) || SHARED_DUMMY_PATH.test(object))) {
     throw new Error("잘못된 file_key");
   }
 
