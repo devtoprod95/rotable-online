@@ -106,7 +106,7 @@ model MemberPhoto {
   memberId  BigInt   @map("member_id")
   kind      String   @db.VarChar(5)
   sortOrder Int      @map("sort_order") @db.SmallInt
-  fileKey   String   @unique @map("file_key")
+  fileKey   String   @map("file_key") // 더미 회원 공용 사진은 여러 행이 같은 위치를 가리킨다(030 에서 UNIQUE 를 뺐다)
   mime      String   @db.VarChar(20)
   sizeBytes Int      @map("size_bytes")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -114,6 +114,7 @@ model MemberPhoto {
   member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@unique([memberId, kind, sortOrder], map: "member_photos_order_unique")
+  @@index([fileKey], map: "member_photos_file_key_idx")
   @@map("member_photos")
 }
 

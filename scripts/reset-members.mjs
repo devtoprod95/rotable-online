@@ -1,6 +1,7 @@
 // 회원 데이터를 모두 지운다. (rotable 의 artisan 명령처럼 쓰는 개발·테스트용 초기화)
 // 실행: npm run db:reset-members          -> 지울 건수를 보여주고, 스키마 이름을 직접 입력해야 진행한다.
 //       npm run db:reset-members -- --yes -> 확인 없이 진행 (자동화용)
+//       npm run db:reset-members -- --yes --force-production
 //
 // 지우는 것: member_accounts 와 여기에 연결된 member_profiles·member_photos·member_sessions·member_consents (FK CASCADE),
 //            그리고 업로드된 사진 파일(PHOTO_STORAGE=local 이면 UPLOAD_DIR, s3 이면 S3_PREFIX, firebase 이면 rotable-online/dev|prod 아래).

@@ -263,18 +263,25 @@ function pickSharedDummyPhotos(shared: SharedDummyPhoto[]): PhotoToSave[] | null
   const take = <T,>(list: T[], count: number): T[] => [...list].sort(() => Math.random() - 0.5).concat(list).slice(0, count);
 
   return [
-    ...take(faces, DUMMY_FACE_COUNT).map((p, i) => ({ kind: PHOTO_KIND.FACE, sortOrder: i, fileKey: p.fileKey, mime: p.mime, sizeBytes: p.sizeBytes })),
-    ...take(styles, DUMMY_STYLE_COUNT).map((p, i) => ({ kind: PHOTO_KIND.STYLE, sortOrder: i, fileKey: p.fileKey, mime: p.mime, sizeBytes: p.sizeBytes })),
+    ...take(faces, DUMMY_FACE_COUNT).map((p, i) => ({ kind: PHOTO_KIND.FACE, sortOrder: i + 1, fileKey: p.fileKey, mime: p.mime, sizeBytes: p.sizeBytes })),
+    ...take(styles, DUMMY_STYLE_COUNT).map((p, i) => ({ kind: PHOTO_KIND.STYLE, sortOrder: i + 1, fileKey: p.fileKey, mime: p.mime, sizeBytes: p.sizeBytes })),
   ];
 }
 
-/** 더미 회원을 count 명 만든다. 만든 인원을 돌려준다. */
+/** 더미 회원 만들기 결과. 못 만든 인원은 이유별로 센다(관리자 화면에 그대로 알린다). */
+export interface DummyCreateResult {
+  created:        number;
+  duplicatePhone: number; // 임의 휴대폰 번호가 5번 연속 이미 있는 번호와 겹침
+  duplicatePhoto: number; // 고른 사진의 위치(member_photos.file_key)를 다른 회원이 이미 씀
+}
+
+/** 더미 회원을 count 명 만든다. 만든 인원과 못 만든 이유를 돌려준다. */
 export async function createDummyMembers(
   count:         number,
   statusChoice:  DummyStatusChoice,
   genderChoice:  DummyGenderChoice,
   activeOptions: DummyActiveOptions,
-): Promise<number> {
+): Promise<DummyCreateResult> {
   const passwordHash = await hashPassword(DUMMY_PASSWORD);
   const shared       = await listSharedDummyPhotos(genderChoice === GENDER.MALE ? "male" : "female").catch(() => []); // 공용 사진(개발·운영 같이 씀)
   const photoFiles   = shared.length > 0 ? [] : await loadDummyPhotos(genderChoice);
@@ -282,7 +289,7 @@ export async function createDummyMembers(
   const isActive     = statusChoice === MEMBER_STATUS.ACTIVE;
   const plan         = isActive ? await findPlan(activeOptions.planId) : null;
   const pickPrice    = isActive ? (await getPaymentSettings()).prefPickPrice : 0;
-  let created        = 0;
+  const result: DummyCreateResult = { created: 0, duplicatePhone: 0, duplicatePhoto: 0 };
 
   if (isActive && plan === null) {
     throw new Error("선택한 이용권을 찾을 수 없어요.");
@@ -292,7 +299,9 @@ export async function createDummyMembers(
     const profile = dummyProfile(genderChoice, year);
     const active  = plan === null ? null : dummyActiveData(plan, activeOptions, pickPrice, profile, year);
 
-    // 임의 번호가 이미 있으면 다른 번호로 몇 번 더 시도한다.
+    // 임의 번호가 이미 있으면 다른 번호로 몇 번 더 시도한다. 사진 위치가 겹치면 번호를 바꿔도 소용없으니 그 회원은 건너뛴다.
+    let reason: "duplicate_phone" | "duplicate_photo" = "duplicate_phone";
+    let made   = false;
     for (let attempt = 0; attempt < 5; attempt++) {
       const phone  = `0109${String(int(0, 9_999_999)).padStart(7, "0")}`;
       const linked = pickSharedDummyPhotos(shared);
@@ -301,16 +310,29 @@ export async function createDummyMembers(
         throw new Error(stored.message);
       }
 
-      if ((await insertDummyMember(phone, passwordHash, statusChoice, profile, active, stored.saved, int(DUMMY_SCORE_MIN, DUMMY_SCORE_MAX))) === "ok") {
-        created++;
+      const inserted = await insertDummyMember(phone, passwordHash, statusChoice, profile, active, stored.saved, int(DUMMY_SCORE_MIN, DUMMY_SCORE_MAX));
+      if (inserted === "ok") {
+        made = true;
 
         break;
       }
 
-      // 번호가 겹쳤으면 저장한 사진을 지우고 다른 번호로 다시 시도한다. 공용 사진은 deletePhotos 가 건너뛴다.
+      // 저장한 사진을 지우고(공용 사진은 deletePhotos 가 건너뛴다) 다른 번호로 다시 시도한다.
       await deletePhotos(stored.saved.map((p) => p.fileKey));
+      reason = inserted;
+      if (inserted === "duplicate_photo") {
+        break;
+      }
+    }
+
+    if (made) {
+      result.created++;
+    } else if (reason === "duplicate_photo") {
+      result.duplicatePhoto++;
+    } else {
+      result.duplicatePhone++;
     }
   }
 
-  return created;
+  return result;
 }

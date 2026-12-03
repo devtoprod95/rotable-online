@@ -57,12 +57,23 @@ export async function POST(request: Request) {
 
   try {
     const genders = gender === GENDER_ALL ? (Object.values(GENDER) as DummyGenderChoice[]) : [gender as DummyGenderChoice];
-    let created   = 0;
+    const total   = { created: 0, duplicatePhone: 0, duplicatePhoto: 0 };
     for (const g of genders) {
-      created += await createDummyMembers(count, status as DummyStatusChoice, g, { planId, basePicks, extraPicks });
+      const r = await createDummyMembers(count, status as DummyStatusChoice, g, { planId, basePicks, extraPicks });
+      total.created        += r.created;
+      total.duplicatePhone += r.duplicatePhone;
+      total.duplicatePhoto += r.duplicatePhoto;
     }
 
-    return apiSuccess({ created }, `더미 회원 ${created}명을 만들었어요.`);
+    // 요청보다 적게 만들었으면 못 만든 이유를 인원과 함께 알린다.
+    const requested = count * genders.length;
+    const reasons   = [
+      total.duplicatePhoto > 0 ? `${total.duplicatePhoto}명은 고른 사진을 다른 회원이 이미 쓰고 있어 만들지 못했어요(사진 한 장은 한 회원에게만 연결할 수 있어요).` : "",
+      total.duplicatePhone > 0 ? `${total.duplicatePhone}명은 임의 휴대폰 번호가 5번 연속 기존 번호와 겹쳐 만들지 못했어요. 다시 시도해 주세요.` : "",
+    ].filter(Boolean);
+    const message   = total.created === requested ? `더미 회원 ${total.created}명을 만들었어요.` : `요청한 ${requested}명 중 ${total.created}명을 만들었어요. ${reasons.join(" ")}`;
+
+    return apiSuccess(total, message);
   } catch (error) {
     console.error("더미 회원 만들기 실패", error);
 

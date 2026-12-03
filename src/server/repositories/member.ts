@@ -202,7 +202,7 @@ export async function insertDummyMember(
   active:       DummyActiveData | null,
   photos:       PhotoToSave[],
   score:        number,
-): Promise<"ok" | "duplicate_phone"> {
+): Promise<"ok" | "duplicate_phone" | "duplicate_photo"> {
   const now = new Date();
 
   try {
@@ -229,8 +229,9 @@ export async function insertDummyMember(
 
     return "ok";
   } catch (error) {
+    // 어느 값이 겹쳤는지 구분한다: 사진 위치(member_photos.file_key UNIQUE)인지 휴대폰 번호인지.
     if (isUniqueViolation(error)) {
-      return "duplicate_phone";
+      return /file_key/.test(`${JSON.stringify((error as { meta?: unknown }).meta ?? {})} ${(error as Error).message}`) ? "duplicate_photo" : "duplicate_phone";
     }
 
     throw error;
