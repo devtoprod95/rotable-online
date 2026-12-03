@@ -10,7 +10,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # 프로젝트 규칙 (MUST — 작업 전에 먼저 읽기)
 
-rotable-online 은 선호 조건 기반 소개 + 양쪽 OK + 매칭권 구매 구조의 온라인 소개팅 서비스다. 오프라인 `rotable` 과 세계관을 공유하는 별개 레포다. 규칙 원본은 `.kiro/steering/` 에 있다. Kiro 는 자동으로 읽고, 다른 에이전트는 아래 파일을 직접 읽는다. 내용은 복사하지 않는다.
+rotable-online 은 선호 조건 기반 소개 + 양쪽 OK + 매칭권 구매 구조의 온라인 소개팅 서비스다. 오프라인 `rotable` 과 세계관을 공유하는 별개 레포다. 규칙 원본은 `.kiro/steering/` 에 있다. 어떤 AI(Kiro·Codex·Claude·Gemini·Copilot·Cursor 등)든 같은 규칙을 따른다.
+Kiro 는 자동으로 읽는다. **다른 AI 는 작업을 시작하기 전에 아래 표의 파일을 모두 직접 읽는다(MUST).** `CLAUDE.md`·`GEMINI.md`·`.github/copilot-instructions.md` 는 이 파일을 가리키기만 한다. 규칙 내용은 `.kiro/steering/` 에만 쓰고 다른 파일에 복사하지 않는다.
 
 | 파일 | 내용 |
 |---|---|
