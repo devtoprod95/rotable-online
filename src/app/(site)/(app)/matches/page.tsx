@@ -103,7 +103,7 @@ async function MatchesBody() {
       <h2 className="text-base font-bold text-zinc-900">나를 선택한 분</h2>
       <p className="mt-1 text-sm text-zinc-500">나를 먼저 선택한 분이에요. 매칭권을 결제하면 프로필을 보고 만남을 이어 갈 수 있어요.</p>
       {chosen.length === 0 ? (
-        <p className="mt-4 rounded-2xl bg-zinc-50 py-6 text-center text-sm text-zinc-400">아직 없어요. 나를 선택한 분이 생기면 알려 드릴게요.</p>
+        <p className="mt-4 rounded-2xl bg-zinc-50 px-4 py-6 text-center leading-relaxed text-sm text-zinc-400">아직 없어요. 나를 선택한 분이 생기면 알려 드릴게요.</p>
       ) : (
         <div className="mt-4 flex flex-col gap-4">
             {chosen.map((item) => (
@@ -156,7 +156,7 @@ async function MatchesBody() {
       <h2 className="text-base font-bold text-zinc-900">내가 선택한 분</h2>
       <p className="mt-1 text-sm text-zinc-500">내가 OK 를 보낸 분이에요. 상대도 나를 선택하면 서로 OK 로 알려 드려요.</p>
       {mine.length === 0 ? (
-        <p className="mt-4 rounded-2xl bg-zinc-50 py-6 text-center text-sm text-zinc-400">아직 OK 를 보낸 분이 없어요. 받은 소개에서 마음에 드는 분께 OK 를 보내 보세요.</p>
+        <p className="mt-4 rounded-2xl bg-zinc-50 px-4 py-6 text-center leading-relaxed text-sm text-zinc-400">아직 OK 를 보낸 분이 없어요. 받은 소개에서 마음에 드는 분께 OK 를 보내 보세요.</p>
       ) : (
         <ul className="mt-4 flex flex-col gap-3">
           {mine.map((c) => (

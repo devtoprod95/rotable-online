@@ -6,6 +6,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperInstance } from "swiper";
 import "swiper/css";
 import { IntroductionCard } from "@/components/app/IntroductionCard";
+import { PHOTO_ZONE_CLASS } from "@/components/app/IntroPhotoSwiper";
 import type { IntroProfile } from "@/server/repositories/introduction";
 
 /**
@@ -21,7 +22,10 @@ export function IntroductionCarousel({ items, year }: { items: { id: number; pro
     <div className="flex flex-col gap-3">
       {items.length > 1 ? (
         <div className="flex items-center justify-between">
-          <p className="text-sm font-bold text-zinc-700">{index + 1} <span className="text-zinc-400">/ {items.length}</span></p>
+          <div>
+            <p className="text-sm font-bold text-zinc-700">{index + 1} <span className="text-zinc-400">/ {items.length}</span></p>
+            <p className="text-[11px] text-zinc-400">사진은 옆으로 넘기고, 사진 아래를 밀면 다음 분이에요</p>
+          </div>
           <div className="flex gap-2">
             <button type="button" aria-label="이전 소개" disabled={index === 0} onClick={() => swiper?.slidePrev()} className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-200 bg-white text-brand-600 disabled:opacity-30">‹</button>
             <button type="button" aria-label="다음 소개" disabled={index === items.length - 1} onClick={() => swiper?.slideNext()} className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-200 bg-white text-brand-600 disabled:opacity-30">›</button>
@@ -34,6 +38,8 @@ export function IntroductionCarousel({ items, year }: { items: { id: number; pro
         onSwiper={setSwiper}
         onSlideChange={(s) => setIndex(s.activeIndex)}
         spaceBetween={16}
+        threshold={10}
+        noSwipingSelector={`.${PHOTO_ZONE_CLASS}`}
         className="w-full"
       >
         {items.map((item) => (

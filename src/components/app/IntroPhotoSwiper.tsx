@@ -8,6 +8,9 @@ import "swiper/css";
 import "swiper/css/pagination";
 
 // Swiper 옵션은 렌더마다 새로 만들지 않는다(바뀐 것으로 보고 다시 설정하면 넘기는 중에 끊긴다).
+/** 사진 영역을 가리키는 클래스. 바깥 소개 목록의 noSwipingSelector 가 같은 값을 쓴다. */
+export const PHOTO_ZONE_CLASS = "intro-photo-zone";
+
 const MODULES    = [Pagination, A11y];
 const PAGINATION = { clickable: true };
 const DOTS       = {
@@ -22,7 +25,9 @@ const DOTS       = {
  * 소개받은 분의 사진을 좌우로 넘겨 보는 영역(Swiper). 터치로 밀거나 마우스로 끌어 넘기고, 마우스를 올리면 좌우 버튼도 나온다.
  * 높이를 고정해 사진이 화면을 다 차지하지 않게 하고(모바일 18rem, 큰 화면 20rem), 지금 사진 번호와 점(pagination)을 보여 준다.
  * children 은 사진 위에 겹쳐 보여 줄 내용(이름·나이)이다.
- * 소개 카드 목록(IntroductionCarousel) 안에서도 쓰므로 nested 로 두어, 사진 위에서 밀면 사진이 넘어가고 사진 밖에서 밀면 카드가 넘어간다.
+ * 소개 카드 목록(IntroductionCarousel) 안에서도 쓴다. 두 스와이프가 섞이지 않게, 바깥 목록이 이 영역(PHOTO_ZONE_CLASS)의 터치를 무시하게 한다(바깥 목록의 noSwipingSelector).
+ * 주의: swiper-no-swiping 클래스를 이 안쪽 Swiper 의 조상에 달면 안쪽 Swiper 도 터치를 무시해서 모바일에서 사진이 안 넘어간다.
+ * 즉 사진 위에서 밀면 사진만 넘어가고(끝 사진에서도 다음 분으로 넘어가지 않는다), 다음 분은 사진 아래나 위쪽 이전·다음 버튼으로 넘긴다.
  * 사진은 지금 장과 다음 장까지만 불러온다.
  */
 export function IntroPhotoSwiper({ name, photoIds, children }: { name: string; photoIds: number[]; children?: ReactNode }) {
@@ -42,10 +47,9 @@ export function IntroPhotoSwiper({ name, photoIds, children }: { name: string; p
   const navClass = "absolute top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-lg text-white group-hover:flex";
 
   return (
-    <div className="group relative h-72 overflow-hidden rounded-2xl bg-brand-50 sm:h-80">
+    <div className={`${PHOTO_ZONE_CLASS} group relative h-72 overflow-hidden rounded-2xl bg-brand-50 sm:h-80`}>
       <Swiper
         modules={MODULES}
-        nested
         grabCursor
         pagination={PAGINATION}
         onSwiper={setSwiper}

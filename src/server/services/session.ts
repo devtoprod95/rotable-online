@@ -1,8 +1,8 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
-import { IMPERSONATION_COOKIE, SESSION_COOKIE } from "@/lib/session-cookie";
+import { IMPERSONATION_COOKIE, IMPERSONATION_HEADER, IMPERSONATION_SESSION_PREFIX, IMPERSONATION_SWITCH_PATH, SESSION_COOKIE } from "@/lib/session-cookie";
 import {
   deleteSession,
   findMemberBySessionHash,
@@ -33,6 +33,8 @@ export async function createSession(memberId: number, options: { impersonated?: 
 
   if (impersonated) {
     store.set(IMPERSONATION_COOKIE, "1", cookie);
+    // 다른 탭에서 다른 회원으로 대행 로그인해도 이 회원으로 되돌아올 수 있게 회원별로 보관한다(전환 주소로만 전송된다).
+    store.set(`${IMPERSONATION_SESSION_PREFIX}${memberId}`, `${token}.${expiresAt.getTime()}`, { ...cookie, path: IMPERSONATION_SWITCH_PATH });
   } else {
     store.delete(IMPERSONATION_COOKIE);
   }
@@ -46,9 +48,57 @@ export async function isImpersonating(): Promise<boolean> {
 /** 현재 로그인한 회원. 없거나 만료/정지면 null. 인증이 필요한 모든 곳은 이 함수만 쓴다. */
 export const getCurrentMember = cache(async (): Promise<SessionMember | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) {
+    return null;
+  }
 
-  return token ? findMemberBySessionHash(hashToken(token)) : null;
+  const member = await findMemberBySessionHash(hashToken(token));
+
+  // 대행 로그인 멀티 탭: 탭이 자기 회원 번호를 실어 보냈는데 쿠키의 회원과 다르면(다른 탭이 쿠키를 바꿔 둔 상태) 잘못된 회원으로 처리하지 않는다.
+  const claimed = (await headers()).get(IMPERSONATION_HEADER);
+  if (member !== null && claimed !== null && Number(claimed) !== member.id) {
+    return null;
+  }
+
+  return member;
 });
+
+/**
+ * 이 탭의 회원(대행 로그인)으로 session 쿠키를 되돌린다. 그 회원으로 대행 로그인할 때 보관해 둔 쿠키가 있고 세션이 아직 유효할 때만 된다.
+ * 돌려주는 값: ok(바뀌었거나 이미 그 회원) / missing(보관한 쿠키 없음) / expired(만료·정지·삭제됨)
+ */
+export async function switchImpersonation(memberId: number): Promise<"ok" | "missing" | "expired"> {
+  const store = await cookies();
+  const saved = store.get(`${IMPERSONATION_SESSION_PREFIX}${memberId}`)?.value;
+  if (!saved) {
+    return "missing";
+  }
+
+  const [token, expires] = saved.split(".");
+  const expiresAt         = new Date(Number(expires));
+  const member            = token && Number.isFinite(expiresAt.getTime()) && expiresAt.getTime() > Date.now() ? await findMemberBySessionHash(hashToken(token)) : null;
+  if (member === null || member.id !== memberId) {
+    return "expired";
+  }
+
+  const cookie = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", expires: expiresAt };
+
+  store.set(SESSION_COOKIE, token, cookie);
+  store.set(IMPERSONATION_COOKIE, "1", cookie);
+
+  return "ok";
+}
+
+/** 대행 로그인을 끝낸다: 지금 회원의 세션과 보관해 둔 쿠키를 지운다. 다른 탭의 다른 회원 대행 세션은 그대로 둔다. */
+export async function leaveImpersonation(): Promise<void> {
+  const member = await getCurrentMember();
+
+  await destroySession();
+
+  if (member !== null) {
+    (await cookies()).delete({ name: `${IMPERSONATION_SESSION_PREFIX}${member.id}`, path: IMPERSONATION_SWITCH_PATH });
+  }
+}
 
 export async function destroySession(): Promise<void> {
   const store = await cookies();

@@ -1,3 +1,4 @@
+import { ImpersonationTabGuard } from "@/components/app/ImpersonationTabGuard";
 import { ImpersonationLeaveButton } from "@/components/app/ImpersonationLeaveButton";
 import { getCurrentMember, isImpersonating } from "@/server/services/session";
 
@@ -13,6 +14,7 @@ export async function ImpersonationBanner() {
     <div className="flex items-center justify-between gap-3 bg-zinc-800 px-4 py-2 text-xs font-bold text-white">
       <span className="min-w-0 truncate">관리자 대행 로그인 중{member ? ` · ${member.name}님` : ""}</span>
       {member ? <ImpersonationLeaveButton memberId={member.id} /> : null}
+      {member ? <ImpersonationTabGuard memberId={member.id} /> : null}
     </div>
   );
 }

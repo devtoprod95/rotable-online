@@ -2,13 +2,8 @@
 
 import Link from "next/link";
 import { LogoutConfirm } from "@/components/app/LogoutConfirm";
+import { GENDER_TONE } from "@/components/app/gender-tone";
 import type { Gender } from "@/domain/member-options";
-
-/** 남/여에 따라 색을 달리한다. (rotable 앱 헤더의 이름 버튼과 같은 색) */
-const TONE: Record<Gender, string> = {
-  F: "border-rose-200 bg-rose-50 text-rose-600",
-  M: "border-sky-200 bg-sky-50 text-sky-600",
-};
 
 /** 헤더 오른쪽. [사진 + 이름] 을 누르면 내 정보, 옆의 문 아이콘을 누르면 로그아웃 확인 모달. 메뉴를 열 필요 없이 둘 다 바로 보인다. */
 export function HeaderActions({
@@ -25,7 +20,7 @@ export function HeaderActions({
       <Link
         href="/me"
         aria-label="내 정보"
-        className={`flex max-w-32 items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-xs font-bold ${TONE[gender]}`}
+        className={`flex max-w-32 items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-xs font-bold ${GENDER_TONE[gender].pill}`}
       >
         <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/80 text-[13px] font-extrabold">
           {facePhotoId !== null ? (

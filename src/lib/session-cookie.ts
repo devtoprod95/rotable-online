@@ -6,3 +6,14 @@ export const SESSION_COOKIE = "session";
  * 대행 세션을 만들 때 함께 만들고, 회원이 직접 로그인하거나 로그아웃하면 지운다.
  */
 export const IMPERSONATION_COOKIE = "impersonation";
+
+/**
+ * 관리자 대행 로그인 멀티 로그인. 브라우저의 쿠키는 모든 탭이 같이 쓰므로, 회원 세션 쿠키(session) 하나로는 탭마다 다른 회원이 될 수 없다.
+ * 그래서 대행 세션을 만들 때 회원별 쿠키(imp_{회원id}, 값은 "토큰.만료시각")도 따로 보관한다. 이 쿠키는 httpOnly 이고 전환 주소로만 전송된다.
+ * 각 탭은 자기 회원 번호를 sessionStorage 에 들고 있다가, 탭이 다시 보일 때 전환 주소를 불러 session 쿠키를 자기 회원의 것으로 되돌린다.
+ * 탭이 보내는 모든 요청에는 IMPERSONATION_HEADER 로 자기 회원 번호를 실어 보내고, 서버는 쿠키의 회원과 다르면 로그인하지 않은 것으로 본다(다른 회원으로 잘못 처리되는 것 방지).
+ */
+export const IMPERSONATION_SESSION_PREFIX = "imp_";
+export const IMPERSONATION_SWITCH_PATH    = "/api/auth/impersonate-switch";
+export const IMPERSONATION_HEADER         = "x-impersonation-member";
+export const IMPERSONATION_STORAGE_KEY    = "impersonation.member";

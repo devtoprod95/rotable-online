@@ -29,9 +29,9 @@ export function ImpersonateButton({ memberId }: { memberId: number }) {
 
       if (res.ok) {
         if (tab) {
-          tab.location.href = "/home";
+          tab.location.href = `/home?as=${memberId}`; // 새 탭이 어느 회원인지 알려 준다(멀티 대행 로그인)
         } else {
-          window.open("/home", "_blank");
+          window.open(`/home?as=${memberId}`, "_blank");
         }
       } else {
         tab?.close();
