@@ -49,3 +49,6 @@ next-env.d.ts
 
 # 더미 회원용 샘플 사진 (storage/dummy-photos/male, female)
 /storage/dummy-photos/
+
+# Firebase 서비스 계정 키 파일(비공개 키). 저장소에 올리지 않는다.
+*-firebase-adminsdk-*.json

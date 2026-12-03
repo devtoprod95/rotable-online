@@ -1,5 +1,5 @@
 # 로컬 개발용. DB 는 rotable 과 같은 서버(Supabase)를 .env 의 DB_* 로 사용하고 public_online 스키마만 쓴다.
-# 사진은 프로젝트 폴더의 storage/uploads 에 저장된다(PHOTO_STORAGE=local, git 에서 제외). 호스트에서 바로 열어 볼 수 있다.
+# 사진 저장소는 .env 의 PHOTO_STORAGE 를 따른다. local 이면 프로젝트 폴더의 storage/uploads(git 에서 제외, 호스트에서 바로 열어 볼 수 있음), firebase 면 Cloud Storage for Firebase.
 services:
   app:
     build:
@@ -15,7 +15,6 @@ services:
       - .env
     environment:
       - TZ=Asia/Seoul
-      - PHOTO_STORAGE=local
       - UPLOAD_DIR=/app/storage/uploads
     volumes:
       - .:/app

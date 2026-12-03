@@ -3,7 +3,7 @@
 //       npm run db:reset-members -- --yes -> 확인 없이 진행 (자동화용)
 //
 // 지우는 것: member_accounts 와 여기에 연결된 member_profiles·member_photos·member_sessions·member_consents (FK CASCADE),
-//            그리고 업로드된 사진 파일(PHOTO_STORAGE=local 이면 UPLOAD_DIR, s3 이면 S3_PREFIX 아래).
+//            그리고 업로드된 사진 파일(PHOTO_STORAGE=local 이면 UPLOAD_DIR, s3 이면 S3_PREFIX, firebase 이면 rotable-online/dev|prod 아래).
 // 지우지 않는 것: 테이블 구조, schema_migrations(마이그레이션 기록), public 스키마(rotable).
 // 운영(NODE_ENV=production)에서는 --force-production 없이는 실행되지 않는다. 되돌릴 수 없다.
 import { unlink }               from "node:fs/promises";
@@ -29,7 +29,7 @@ try {
 
   console.log(`DB ${env.DB_HOST} / 스키마 "${schema}"`);
   console.log(`  회원 ${counts.accounts}명, 사진 ${counts.photos}장, 로그인 세션 ${counts.sessions}개를 지웁니다.`);
-  console.log(`  사진 파일 저장소: ${env.PHOTO_STORAGE === "s3" ? `S3 ${env.AWS_BUCKET}` : `local ${resolve(env.UPLOAD_DIR ?? "./storage/uploads")}`}`);
+  console.log(`  사진 파일 저장소: ${env.PHOTO_STORAGE === "s3" ? `S3 ${env.AWS_BUCKET}` : env.PHOTO_STORAGE === "firebase" ? `Firebase ${firebaseBucketName()} / ${firebasePrefix()}` : `local ${resolve(env.UPLOAD_DIR ?? "./storage/uploads")}`}`);
 
   if (!args.has("--yes")) {
     const rl     = createInterface({ input: process.stdin, output: process.stdout });
@@ -59,25 +59,55 @@ try {
   await client.end();
 }
 
+/** Firebase 버킷 이름(gs:// 는 뗀다)과 경로. 경로 규칙은 src/server/storage/photo-storage.ts 와 같다(환경별 dev|prod). */
+function firebaseBucketName() {
+  return (env.FIREBASE_STORAGE_BUCKET ?? "").replace(/^gs:\/\//, "").replace(/\/$/, "");
+}
+
+function firebasePrefix() {
+  return env.FIREBASE_PREFIX ?? `rotable-online/${env.APP_ENV ?? (env.NODE_ENV === "production" ? "prod" : "dev")}`;
+}
+
 /** 사진 파일을 지우고, 지우지 못한 개수를 돌려준다. DB 는 이미 비웠으므로 파일 삭제 실패는 경고만 한다. */
 async function deleteFiles(fileKeys) {
   if (fileKeys.length === 0) {
     return 0;
   }
 
+  // file_key 는 전체 위치(gs://버킷/경로, s3://버킷/경로)이거나 예전 상대 경로다. 지금 환경의 저장 위치에 있는 파일만 지운다(다른 환경 파일은 건너뛴다).
   if (env.PHOTO_STORAGE === "s3") {
     const { DeleteObjectsCommand, S3Client } = await import("@aws-sdk/client-s3");
     const s3     = new S3Client({ region: env.AWS_DEFAULT_REGION ?? "ap-northeast-2" });
     const prefix = env.S3_PREFIX ?? "rotable-online/members";
+    const mine   = fileKeys.flatMap((key) => {
+      const full = /^s3:\/\/([^/]+)\/(.+)$/.exec(key);
+
+      return full === null ? [`${prefix}/${key}`] : full[1] === env.AWS_BUCKET && full[2].startsWith(`${prefix}/`) ? [full[2]] : [];
+    });
     let failed   = 0;
 
-    for (let i = 0; i < fileKeys.length; i += 1000) {
-      const objects = fileKeys.slice(i, i + 1000).map((key) => ({ Key: `${prefix}/${key}` }));
+    for (let i = 0; i < mine.length; i += 1000) {
+      const objects = mine.slice(i, i + 1000).map((key) => ({ Key: key }));
       const result  = await s3.send(new DeleteObjectsCommand({ Bucket: env.AWS_BUCKET, Delete: { Objects: objects } }));
       failed += result.Errors?.length ?? 0;
     }
 
     return failed;
+  }
+
+  if (env.PHOTO_STORAGE === "firebase") {
+    const { Storage } = await import("@google-cloud/storage");
+    const raw         = env.FIREBASE_SERVICE_ACCOUNT ?? "";
+    const key         = JSON.parse(raw.trim().startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8"));
+    const bucket      = new Storage({ projectId: key.project_id, credentials: { client_email: key.client_email, private_key: key.private_key } }).bucket(firebaseBucketName());
+    const objects     = fileKeys.flatMap((key) => {
+      const full = /^gs:\/\/([^/]+)\/(.+)$/.exec(key);
+
+      return full === null ? [`${firebasePrefix()}/${key}`] : full[1] === firebaseBucketName() && full[2].startsWith(`${firebasePrefix()}/`) ? [full[2]] : [];
+    });
+    const results     = await Promise.allSettled(objects.map((object) => bucket.file(object).delete({ ignoreNotFound: true })));
+
+    return results.filter((r) => r.status === "rejected").length;
   }
 
   const dir     = resolve(env.UPLOAD_DIR ?? "./storage/uploads");

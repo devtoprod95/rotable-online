@@ -126,7 +126,8 @@ src/
 
 ## 사진 저장소
 
-- `PHOTO_STORAGE=local`: `UPLOAD_DIR` 디스크(개발). 로컬 Docker 에서는 `/app/storage/uploads` = 호스트의 `./storage/uploads`(git 제외)라 파일을 바로 열어 볼 수 있다. `PHOTO_STORAGE=s3`: S3(운영). 구현은 `src/server/storage/photo-storage.ts` 한 곳.
+- `PHOTO_STORAGE=local`: `UPLOAD_DIR` 디스크(개발). 로컬 Docker 에서는 `/app/storage/uploads` = 호스트의 `./storage/uploads`(git 제외)라 파일을 바로 열어 볼 수 있다. `PHOTO_STORAGE=s3`: S3(운영). `PHOTO_STORAGE=firebase`: Cloud Storage for Firebase(운영). 환경변수 `FIREBASE_STORAGE_BUCKET`, `FIREBASE_SERVICE_ACCOUNT`(서비스 계정 키 JSON 또는 base64), 저장 경로는 환경별로 자동이다(개발 `rotable-online/dev`, 운영 `rotable-online/prod`, `APP_ENV` 로 바꾸고 `FIREBASE_PREFIX` 로 고정 가능). 서버에서만 접근하므로 Storage 보안 규칙은 모두 거부(`allow read, write: if false`)로 둔다. 구현은 `src/server/storage/photo-storage.ts` 한 곳.
+- **`member_photos.file_key` 에는 전체 위치를 저장한다**(Firebase `gs://버킷/rotable-online/dev|prod/년/월/파일`, S3 `s3://버킷/경로`. 로컬은 상대 경로). 개발과 운영이 같은 DB 를 쓰므로 개발에서도 운영 사진을 그 위치에서 읽을 수 있다. 쓰기·삭제는 지금 환경의 버킷과 prefix 안의 파일만 하고, 다른 환경 파일은 읽기만 한다. 예전 상대 경로 값도 그대로 읽는다.
 - **저장 경로**: `년도/월/휴대폰번호_사진타입_고유값.확장자`(예: `2026/12/01012345678_face_<uuid>.jpg`). 로컬은 `UPLOAD_DIR` 아래, S3 는 `S3_PREFIX` 아래에 같은 경로로 둔다. 예전에 저장한 `<uuid>.확장자` 형식도 읽을 수 있다.
 - Railway 컨테이너 디스크는 배포마다 사라지므로 운영은 반드시 `s3` 로 둔다. `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET` 은 rotable 과 같은 이름이다.
 - 버킷을 다른 서비스와 나눠 쓰면 파일은 `S3_PREFIX`(기본 `rotable-online/members`) 아래에만 둔다. 사진은 항상 `GET /api/photos/[id]` 로 로그인·소유자를 확인한 뒤 내려준다(버킷은 공개하지 않는다).
