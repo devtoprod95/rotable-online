@@ -52,3 +52,7 @@ export const QUEUE_JOBS = {
 export type QueueJobName = keyof typeof QUEUE_JOBS;
 
 export const isQueueJobName = (value: string): value is QueueJobName => value in QUEUE_JOBS;
+
+/** 접속 중인 관리자: 화면을 연 채로 이 간격마다 활동을 알리고, 마지막 활동이 ONLINE_WINDOW_MIN 분 안이면 접속 중으로 본다. */
+export const ADMIN_PRESENCE_PING_SECS = 60;
+export const ADMIN_ONLINE_WINDOW_MIN  = 5;

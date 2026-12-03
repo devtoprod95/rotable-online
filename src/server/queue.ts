@@ -3,7 +3,7 @@ import { Queue, Worker } from "bullmq";
 import { QUEUE_JOBS, QUEUE_NAME, isQueueJobName, type QueueJobName } from "@/domain/system";
 import { addLog } from "@/server/repositories/system";
 import { QUEUE_HANDLERS } from "@/server/queue-handlers";
-import { createRedis, getRedis, isRedisEnabled, queueMode } from "@/server/redis";
+import { createRedis, getRedis, isRedisConfigured, isRedisEnabled, queueMode } from "@/server/redis";
 
 /**
  * 작업 큐(BullMQ + Redis). 라라벨의 QUEUE_CONNECTION 처럼 환경변수로 고른다.
@@ -120,9 +120,9 @@ export async function getQueueStatus(): Promise<QueueStatus | null> {
   }
 }
 
-/** Redis 왕복 시간(ms). sync 모드면 undefined, 실패하면 null. */
+/** Redis 왕복 시간(ms). 접속 정보가 없으면 undefined, 실패하면 null. */
 export async function pingRedis(): Promise<number | null | undefined> {
-  if (queueMode() === "sync") {
+  if (!isRedisConfigured()) {
     return undefined;
   }
 

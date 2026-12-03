@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/admin/AutoRefresh";
 import { JobRunButton } from "@/components/admin/JobRunButton";
+import { LogClearButton } from "@/components/admin/LogClearButton";
 import { QueueTestButton } from "@/components/admin/QueueTestButton";
 import { AdminPage, EmptyState, Section, TableSkeleton } from "@/components/admin/ui";
 import {
+  ADMIN_ONLINE_WINDOW_MIN,
   JOB_RUN_STATUS_LABEL,
   JOB_TRIGGER_LABEL,
   LOG_KEEP_DAYS,
@@ -16,7 +18,9 @@ import {
   type JobRunStatus,
   type QueueJobName,
 } from "@/domain/system";
+import { ADMIN_MENU, menuLeaves } from "@/domain/admin-pages";
 import { formatDateTime } from "@/lib/format-date";
+import { listOnlineAdmins } from "@/server/presence";
 import {
   countLogsSince,
   lastRunOf,
@@ -61,6 +65,25 @@ const uptime = (sec: number): string => {
   return d > 0 ? `${d}일 ${h}시간` : h > 0 ? `${h}시간 ${m}분` : `${m}분`;
 };
 
+const msAgo = (ms: number): Date => new Date(Date.now() - ms);
+
+const MENU_LABELS = menuLeaves(ADMIN_MENU);
+
+/** 경로 → 화면 이름. 메뉴에 없는 화면(상세 등)은 가장 가깝게 맞는 메뉴 이름 아래로 묶고, 없으면 경로를 그대로 보여 준다. */
+const pageLabel = (path: string): string => {
+  if (path === "" || path === "/admin") return path === "" ? "-" : "대시보드";
+
+  const menu = MENU_LABELS.filter((m) => m.href && path.startsWith(m.href)).sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0];
+
+  return menu ? `${menu.label}${path === menu.href ? "" : " (상세)"}` : path;
+};
+
+const ago = (date: Date): string => {
+  const sec = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+
+  return sec < 60 ? "방금 전" : `${Math.floor(sec / 60)}분 전`;
+};
+
 const tone = (percent: number): string => (percent >= 90 ? "danger" : percent >= 70 ? "warning" : "success");
 
 /** 기록 테이블(마이그레이션 024 전)이 없어도 화면이 죽지 않게, 읽기에 실패하면 null 을 돌려준다. */
@@ -75,8 +98,8 @@ async function safe<T>(job: Promise<T>): Promise<T | null> {
 async function ServerDashboard() {
   await requireAdminPage("super");
 
-  const since24h = new Date(Date.now() - 86_400_000);
-  const [status, checks, queue, tables, migrations, runs, slow, errors, errorCount, slowCount, lastRuns] = await Promise.all([
+  const since24h = msAgo(86_400_000);
+  const [status, checks, queue, tables, migrations, runs, slow, errors, errorCount, slowCount, lastRuns, onlineAdmins] = await Promise.all([
     getServerStatus(),
     checkConnections(),
     getQueueStatus(),
@@ -88,6 +111,7 @@ async function ServerDashboard() {
     safe(countLogsSince(SYSTEM_LOG_KIND.ERROR, since24h)),
     safe(countLogsSince(SYSTEM_LOG_KIND.SLOW_QUERY, since24h)),
     Promise.all(SYSTEM_JOBS.map((job) => safe(lastRunOf(job.key)))),
+    listOnlineAdmins(),
   ]);
 
   const mode        = queueMode();
@@ -161,6 +185,38 @@ async function ServerDashboard() {
           </Section>
         </div>
       </div>
+
+      <Section title="접속 중인 관리자" icon="user-check">
+        {onlineAdmins === null ? (
+          <div className="text-secondary">Redis 에 연결하지 못해 접속 중인 관리자를 읽지 못했어요.</div>
+        ) : onlineAdmins.length === 0 ? (
+          <div className="text-secondary">최근 {ADMIN_ONLINE_WINDOW_MIN}분 안에 활동한 관리자가 없어요.</div>
+        ) : (
+          <div className="table-responsive">
+            <table className="table table-vcenter mb-0">
+              <thead>
+                <tr>
+                  <th>관리자</th>
+                  <th>지금 보는 화면</th>
+                  <th>마지막 활동</th>
+                </tr>
+              </thead>
+              <tbody>
+                {onlineAdmins.map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      <span className="status-dot status-dot-animated bg-green me-2" />
+                      <span className="fw-bold">{a.name}</span> <span className="text-secondary">({a.username})</span>
+                    </td>
+                    <td>{pageLabel(a.page)}</td>
+                    <td className="text-nowrap">{ago(a.seenAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
 
       <Section title="예약 작업 (스케줄)" icon="clock-play">
         <div className="table-responsive">
@@ -280,12 +336,12 @@ async function ServerDashboard() {
 
       <div className="row row-cards">
         <div className="col-lg-6">
-          <Section title={`느린 쿼리 (${SLOW_QUERY_MS}ms 이상)`} icon="database-exclamation">
+          <Section title={`느린 쿼리 (${SLOW_QUERY_MS}ms 이상)`} icon="database-exclamation" action={slow && slow.length > 0 ? <LogClearButton kind="slow_query" label="느린 쿼리" /> : undefined}>
             <LogList rows={slow} empty="느린 쿼리가 없어요." showDuration />
           </Section>
         </div>
         <div className="col-lg-6">
-          <Section title="서버 오류" icon="bug">
+          <Section title="서버 오류" icon="bug" action={errors && errors.length > 0 ? <LogClearButton kind="error" label="서버 오류" /> : undefined}>
             <LogList rows={errors} empty="기록된 오류가 없어요." />
           </Section>
         </div>

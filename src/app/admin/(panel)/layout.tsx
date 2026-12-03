@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { AdminBrand } from "@/components/admin/AdminBrand";
+import { AdminPresence } from "@/components/admin/AdminPresence";
 import { AdminFooter } from "@/components/admin/AdminShell";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { ADMIN_MENU, visibleMenu } from "@/domain/admin-pages";
@@ -19,6 +20,9 @@ export default function AdminPanelLayout({ children }: { children: ReactNode }) 
       <div className="page-wrapper">
         {children}
         <AdminFooter />
+        <Suspense fallback={null}>
+          <AdminPresence />
+        </Suspense>
       </div>
     </div>
   );

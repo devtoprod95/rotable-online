@@ -38,7 +38,7 @@ export function AdminPage({ title, breadcrumb, children }: { title: string; brea
 }
 
 /** 상세·폼 화면의 구역 카드. 구역마다 아이콘과 제목을 붙여 위에서 아래로 내용이 구분되어 보이게 한다. */
-export function Section({ title, icon, children, footer, fill = false }: { title: string; icon: string; children: ReactNode; footer?: ReactNode; fill?: boolean }) {
+export function Section({ title, icon, children, footer, fill = false, action }: { title: string; icon: string; children: ReactNode; footer?: ReactNode; fill?: boolean; action?: ReactNode }) {
   return (
     <section className={fill ? "card h-100" : "card"}>
       <div className="card-header">
@@ -46,6 +46,7 @@ export function Section({ title, icon, children, footer, fill = false }: { title
           <i className={`ti ti-${icon} me-2 text-primary`} />
           {title}
         </h3>
+        {action ? <div className="card-actions">{action}</div> : null}
       </div>
       <div className="card-body">{children}</div>
       {footer ? <div className="card-footer">{footer}</div> : null}

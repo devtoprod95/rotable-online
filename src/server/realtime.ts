@@ -2,12 +2,12 @@ import "server-only";
 import { EventEmitter } from "node:events";
 import type { Redis } from "ioredis";
 import type { MemberEventType } from "@/domain/realtime";
-import { createRedis, getRedis, isRedisEnabled } from "@/server/redis";
+import { createRedis, getRedis, isRedisConfigured } from "@/server/redis";
 
 /**
  * 회원별 실시간 알림 버스.
- * - sync(로컬): 이 서버 안의 EventEmitter 로만 전달한다.
- * - redis(운영): Redis pub/sub 으로 전달한다. 서버가 여러 대여도 회원이 연결된 서버가 받는다.
+ * - Redis 접속 정보가 없으면(로컬): 이 서버 안의 EventEmitter 로만 전달한다.
+ * - 있으면(운영): Redis pub/sub 으로 전달한다. 서버가 여러 대여도 회원이 연결된 서버가 받는다.
  * 보내는 쪽은 publishToMember, 받는 쪽(SSE 연결)은 subscribeMember 를 쓴다.
  */
 const CHANNEL_PREFIX = "rotable-online:member:";
@@ -22,7 +22,7 @@ const bus = (): EventEmitter => {
 
 /** redis 모드에서 서버당 한 번만 구독 연결을 만들고, 받은 메시지를 이 서버의 버스로 넘긴다. */
 function ensureSubscriber(): void {
-  if (!isRedisEnabled() || globalForRealtime.subscriber) {
+  if (!isRedisConfigured() || globalForRealtime.subscriber) {
     return;
   }
 

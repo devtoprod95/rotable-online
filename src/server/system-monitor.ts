@@ -67,9 +67,14 @@ export async function checkConnections(): Promise<ConnectionCheck[]> {
   return [
     { label: "데이터베이스", ok: ping !== null, detail: ping === null ? "연결하지 못했어요" : `응답 ${ping}ms (스키마 ${env.DB_SCHEMA ?? "public_online"})` },
     {
-      label:  "작업 큐",
+      label:  "Redis",
       ok:     redis !== null,
-      detail: queueMode() === "sync" ? "sync 모드(큐에 넣는 즉시 바로 실행, Redis 안 씀)" : redis === null ? "Redis 에 연결하지 못했어요(REDIS_URL 확인)" : `redis 모드 · 응답 ${redis}ms`,
+      detail: redis === undefined ? "설정 안 됨(알림·접속 중 관리자는 서버 메모리로 대신해요)" : redis === null ? "연결하지 못했어요(REDIS_HOST, REDIS_PASSWORD 확인)" : `응답 ${redis}ms`,
+    },
+    {
+      label:  "작업 큐",
+      ok:     queueMode() === "sync" || redis !== null,
+      detail: queueMode() === "sync" ? "sync 모드(큐에 넣는 즉시 바로 실행)" : redis === null ? "redis 모드인데 Redis 에 연결하지 못했어요" : "redis 모드(워커가 비동기로 처리)",
     },
     { label: "사진 저장소", ok: missing.length === 0, detail: missing.length === 0 ? `${storage} 설정됨` : `${storage}: ${missing.join(", ")} 이(가) 없어요` },
     { label: "텔레그램 알림", ok: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_ADMIN_CHAT_ID), detail: env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_ADMIN_CHAT_ID ? "설정됨" : "TELEGRAM_BOT_TOKEN, TELEGRAM_ADMIN_CHAT_ID 가 없어요" },

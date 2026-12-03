@@ -142,3 +142,8 @@ export async function migrationSummary(): Promise<{ count: number; latest: strin
 
   return { count: rows.length, latest: rows[0]?.name ?? null, latestAt: rows[0]?.executed_at ?? null };
 }
+
+/** 한 종류의 기록을 모두 지운다. 지운 건수를 돌려준다. */
+export async function clearLogs(kind: SystemLogKind): Promise<number> {
+  return (await prisma.systemLog.deleteMany({ where: { kind } })).count;
+}
