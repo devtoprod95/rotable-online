@@ -219,6 +219,10 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 /* ───────── 목록 검색 줄 ───────── */
 .adm-search            { width: 100%; }
 .adm-search .input-icon { flex: 1 1 12rem; }
+[data-admin-card] { --adm-card-open-display: initial; --adm-card-closed-display: none; }
+[data-admin-card][data-expanded="false"] { --adm-card-open-display: none; --adm-card-closed-display: initial; }
+[data-when-expanded="true"] { display: var(--adm-card-open-display, revert); }
+[data-when-expanded="false"] { display: var(--adm-card-closed-display, revert); }
 .card-header .card-actions { margin-inline-start: auto; }
 @media (max-width: 767.98px) { .card-header .card-actions { width: 100%; margin-inline-start: 0; } }
 

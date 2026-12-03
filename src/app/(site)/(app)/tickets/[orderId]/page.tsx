@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { KakaoSupportButton } from "@/components/KakaoSupportButton";
 import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { MatchTicketPolicy } from "@/components/app/MatchTicketPolicy";
@@ -86,7 +87,10 @@ async function OrderBody({ params, searchParams }: { params: Promise<{ orderId: 
                 <div className="flex justify-between"><dt className="text-zinc-500">입금자명</dt><dd className="font-bold text-zinc-900">{member.name}</dd></div>
               </dl>
             ) : (
-              <p className="mt-3 rounded-2xl bg-zinc-50 py-4 text-center text-sm text-zinc-500">입금 계좌를 준비하고 있어요. 운영진에게 문의해 주세요.</p>
+              <div className="mt-3 rounded-2xl bg-zinc-50 p-4 text-center text-sm text-zinc-500">
+                <p>입금 계좌를 준비하고 있어요.</p>
+                <KakaoSupportButton className="mt-3" />
+              </div>
             )}
             <p className="mt-3 text-xs leading-relaxed text-zinc-500">입금자명은 가입한 성함으로 보내 주세요. 입금 후 아래 [입금 완료]를 눌러 주시면 운영진이 확인해요.</p>
           </section>

@@ -38,6 +38,27 @@ export default function AdminRootLayout({ children }: { children: ReactNode }) {
       <head>
         {/* 접어 둔 사이드바를 첫 화면부터 접힌 채로 그린다(깜빡임 방지). 키는 AdminSidebar 의 FOLD_KEY */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("admin.sidebar")==="folded")document.documentElement.setAttribute("data-bs-sidebar","folded")}catch(e){}` }} />
+        {/* React 가 연결되기 전에도 저장한 카드 상태로 그린다. */}
+        <script dangerouslySetInnerHTML={{ __html: `
+          try {
+            const rules = [];
+            for (const key of Object.keys(localStorage)) {
+              if (!key.startsWith("admin.card.")) continue;
+              const saved = localStorage.getItem(key);
+              if (saved !== "true" && saved !== "false") continue;
+
+              const selector = '[data-admin-card="' + CSS.escape(key) + '"][data-expanded]:not([data-restored])';
+              const hidden = saved === "true" ? "closed" : "open";
+              const shown = saved === "true" ? "open" : "closed";
+              rules.push(selector + ' { --adm-card-' + hidden + '-display: none; --adm-card-' + shown + '-display: initial; }');
+            }
+            if (rules.length) {
+              const style = document.createElement("style");
+              style.textContent = rules.join("\\n");
+              document.head.appendChild(style);
+            }
+          } catch {}
+        ` }} />
         <link
           rel="stylesheet"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css"

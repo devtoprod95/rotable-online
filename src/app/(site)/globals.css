@@ -17,6 +17,16 @@
 :root {
   color-scheme: light;
   --app-header-h: 5rem; /* 상단 헤더 높이 */
+  --public-header-row-h: 4.5rem;
+}
+
+@media (width >= 48rem) {
+  :root { --public-header-row-h: 5.5rem; }
+}
+
+.login-viewport-center {
+  /* 헤더가 차지한 높이만큼 아래에도 여백을 두어 화면의 중심을 맞춘다. */
+  padding-bottom: max(calc(1.5rem + var(--public-header-row-h) + env(safe-area-inset-top) + 1px), env(safe-area-inset-bottom));
 }
 
 /* 상단 헤더 높이. 노치(safe-area) 만큼 더 늘어난다. 헤더는 sticky 라 이 높이만큼 본문이 자동으로 밀려난다. */

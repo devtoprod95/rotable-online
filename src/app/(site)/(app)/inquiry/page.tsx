@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BackLink } from "@/components/app/BackLink";
+import { KakaoSupportButton } from "@/components/KakaoSupportButton";
 
 export const metadata: Metadata = { title: "문의" };
 
@@ -32,7 +33,8 @@ export default function InquiryPage() {
 
       <section className="card-soft rounded-3xl bg-white p-5">
         <h2 className="text-base font-bold text-zinc-900">1:1 문의</h2>
-        <p className="mt-1 text-sm text-zinc-500">문의 접수 방법은 준비 중이에요. 곧 이곳에서 안내해 드릴게요.</p>
+        <p className="mt-1 text-sm text-zinc-500">가입, 소개, 결제에 궁금한 점이 있으면 운영진에게 물어보세요.</p>
+        <KakaoSupportButton className="mt-3" />
       </section>
 
       <BackLink fallbackHref="/me" />

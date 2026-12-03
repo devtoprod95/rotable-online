@@ -197,36 +197,26 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   return (
     <div className="d-flex flex-column gap-3">
       {process.env.NODE_ENV !== "production" || admin.isSuper ? <DummyMembersCard plans={await listPlans()} /> : null}
-      <div className="card">
-        <div className="card-header">
-          <h3 className="card-title">
-            <i className="ti ti-search me-2 text-primary" />
-            검색
-          </h3>
-        </div>
-        <div className="card-body">
-          <SearchForm
-            action="/admin/members"
-            searchTypes={[...SEARCH_TYPES]}
-            type={type}
-            q={q}
-            placeholder="검색어 (여러 명은 쉼표·띄어쓰기로 구분)"
-            filters={[
-              { name: "status",  label: "상태",        value: status,  options: STATUS_FILTER,   select: true },
-              { name: "gender",  label: "성별",        value: gender,  options: GENDER_FILTER,   select: true },
-              { name: "region",  label: "지역",        value: region,  options: REGION_FILTER,   select: true },
-              { name: "age",     label: "연령대",      value: age,     options: AGE_FILTER,      select: true },
-              { name: "intro",   label: "소개 필요",   value: intro,   options: INTRO_FILTER,    select: true, hint: INTRO_NEEDED_HINT },
-              { name: "quota",   label: "남은 소개",   value: quota,   options: QUOTA_FILTER,    select: true },
-              { name: "picked",  label: "선호 선택",   value: picked,  options: PICKED_FILTER,   select: true },
-              { name: "pref",    label: "중요 조건",   value: prefKey, options: PREF_KEY_FILTER, select: true },
-              { name: "hold",    label: "매칭권",      value: hold,    options: HOLD_FILTER,     select: true },
-              { name: "reapply", label: "재승인 요청", value: reapply, options: REAPPLY_FILTER,  select: true },
-            ]}
-            sort={sort === "newest" ? undefined : sort}
-          />
-        </div>
-      </div>
+      <SearchForm
+        action="/admin/members"
+        searchTypes={[...SEARCH_TYPES]}
+        type={type}
+        q={q}
+        placeholder="검색어 (여러 명은 쉼표·띄어쓰기로 구분)"
+        filters={[
+          { name: "status",  label: "상태",        value: status,  options: STATUS_FILTER,   select: true },
+          { name: "gender",  label: "성별",        value: gender,  options: GENDER_FILTER,   select: true },
+          { name: "region",  label: "지역",        value: region,  options: REGION_FILTER,   select: true },
+          { name: "age",     label: "연령대",      value: age,     options: AGE_FILTER,      select: true },
+          { name: "intro",   label: "소개 필요",   value: intro,   options: INTRO_FILTER,    select: true, hint: INTRO_NEEDED_HINT },
+          { name: "quota",   label: "남은 소개",   value: quota,   options: QUOTA_FILTER,    select: true },
+          { name: "picked",  label: "선호 선택",   value: picked,  options: PICKED_FILTER,   select: true },
+          { name: "pref",    label: "중요 조건",   value: prefKey, options: PREF_KEY_FILTER, select: true },
+          { name: "hold",    label: "매칭권",      value: hold,    options: HOLD_FILTER,     select: true },
+          { name: "reapply", label: "재승인 요청", value: reapply, options: REAPPLY_FILTER,  select: true },
+        ]}
+        sort={sort === "newest" ? undefined : sort}
+      />
 
       <div className="card">
         <div className="card-header">

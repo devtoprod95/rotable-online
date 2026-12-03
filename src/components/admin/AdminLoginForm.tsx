@@ -41,15 +41,26 @@ function failureOf(status: number, message: string | undefined): Failure {
   return { tone: "danger", icon: "alert-circle", title: "확인해 주세요", message: message ?? "입력한 내용을 다시 확인해 주세요.", field: null };
 }
 
+async function saveLoginCredentials(id: string, password: string) {
+  const PasswordCredential = (window as Window & {
+    PasswordCredential?: new (data: { id: string; password: string }) => Credential;
+  }).PasswordCredential;
+
+  if (PasswordCredential && navigator.credentials) {
+    await navigator.credentials.store(new PasswordCredential({ id, password }));
+  }
+}
+
 export function AdminLoginForm() {
-  const router                  = useRouter();
-  const passwordRef             = useRef<HTMLInputElement>(null);
-  const idRef                   = useRef<HTMLInputElement>(null);
-  const [failure, setFailure]   = useState<Failure | null>(null);
-  const [attempt, setAttempt]   = useState(0); // 실패할 때마다 올려서 안내 상자의 흔들림 효과를 다시 보여 준다
-  const [pending, setPending]   = useState(false);
-  const [showPw, setShowPw]     = useState(false);
-  const [capsLock, setCapsLock] = useState(false);
+  const router                    = useRouter();
+  const passwordRef               = useRef<HTMLInputElement>(null);
+  const idRef                     = useRef<HTMLInputElement>(null);
+  const [failure, setFailure]     = useState<Failure | null>(null);
+  const [attempt, setAttempt]     = useState(0); // 실패할 때마다 올려서 안내 상자의 흔들림 효과를 다시 보여 준다
+  const [pending, setPending]     = useState(false);
+  const [showPw, setShowPw]       = useState(false);
+  const [capsLock, setCapsLock]   = useState(false);
+  const [saveLogin, setSaveLogin] = useState(false);
 
   function fail(next: Failure) {
     setFailure(next);
@@ -98,6 +109,11 @@ export function AdminLoginForm() {
         return;
       }
 
+      if (saveLogin) {
+        // 브라우저가 저장을 거부해도 로그인은 완료한다.
+        await saveLoginCredentials(id, password).catch(() => {});
+      }
+
       router.replace("/admin");
       router.refresh();
     } catch {
@@ -113,7 +129,7 @@ export function AdminLoginForm() {
   const pwInvalid = failure?.field === "both" || failure?.field === "password";
 
   return (
-    <form onSubmit={onSubmit} className="adm-login-card card" autoComplete="off" noValidate>
+    <form method="post" onSubmit={onSubmit} className="adm-login-card card" autoComplete={saveLogin ? "on" : "off"} noValidate>
       <div className="card-body p-4 p-md-5">
         <h1 className="adm-login-title">운영진 로그인</h1>
         <p className="text-secondary text-center mb-4">허가된 관리자만 들어올 수 있어요.</p>
@@ -183,6 +199,21 @@ export function AdminLoginForm() {
               Caps Lock 이 켜져 있어요.
             </>
           ) : null}
+        </div>
+
+        <div className="mb-3">
+          <label className="form-check mb-1">
+            <input
+              type="checkbox"
+              className="form-check-input"
+              checked={saveLogin}
+              disabled={pending}
+              aria-describedby="admin-save-login-help"
+              onChange={(event) => setSaveLogin(event.target.checked)}
+            />
+            <span className="form-check-label">아이디와 비밀번호 저장</span>
+          </label>
+          <div id="admin-save-login-help" className="text-secondary small">저장과 자동 입력은 브라우저의 비밀번호 관리자 설정을 따라요.</div>
         </div>
 
         <button type="submit" disabled={pending} className="btn btn-primary btn-lg w-100 mt-2">

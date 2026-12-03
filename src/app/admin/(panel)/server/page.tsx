@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AutoRefresh } from "@/components/admin/AutoRefresh";
 import { JobRunButton } from "@/components/admin/JobRunButton";
 import { LogClearButton } from "@/components/admin/LogClearButton";
@@ -120,8 +120,8 @@ async function ServerDashboard() {
 
   return (
     <div className="d-flex flex-column gap-3">
-      <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <span className="text-secondary">{formatDateTime(status.checkedAt)} 기준</span>
+      <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2">
+        <span className="text-secondary small">{formatDateTime(status.checkedAt)} 기준</span>
         <AutoRefresh seconds={SERVER_REFRESH_SECS} />
       </div>
 
@@ -131,7 +131,7 @@ async function ServerDashboard() {
         </div>
       )}
 
-      <div className="row row-cards">
+      <div className="row row-cards g-2 g-md-3">
         <Meter label="CPU" value={`${status.cpuPercent}%`} percent={status.cpuPercent} sub={`${status.cpuCores}코어 · 부하 ${status.loadAvg.join(" / ")}`} />
         <Meter label="메모리" value={`${memPercent}%`} percent={memPercent} sub={`${bytes(status.memUsed)} / ${bytes(status.memTotal)} · 앱 ${bytes(status.processRss)}`} />
         {status.disk ? (
@@ -139,11 +139,11 @@ async function ServerDashboard() {
         ) : (
           <Meter label="디스크" value="-" percent={0} sub="읽을 수 없어요" />
         )}
-        <div className="col-sm-6 col-lg-3">
+        <div className="col-6 col-xl-3">
           <div className="card h-100">
-            <div className="card-body">
+            <div className="card-body p-2 p-md-3">
               <div className="text-secondary">가동 시간</div>
-              <div className="adm-stat">{uptime(status.uptimeSec)}</div>
+              <div className="adm-stat text-break">{uptime(status.uptimeSec)}</div>
               <div className="text-secondary small mt-1">
                 오류 {errorCount ?? "-"}건 · 느린 쿼리 {slowCount ?? "-"}건 (24시간)
               </div>
@@ -167,21 +167,17 @@ async function ServerDashboard() {
         </div>
         <div className="col-lg-6">
           <Section title="연결 점검" icon="plug-connected" fill>
-            <div className="table-responsive">
-              <table className="table table-vcenter mb-0">
-                <tbody>
-                  {checks.map((c) => (
-                    <tr key={c.label}>
-                      <td className="fw-bold text-nowrap">{c.label}</td>
-                      <td>
-                        <span className={`badge bg-${c.ok ? "green" : "red"}-lt me-2`}>{c.ok ? "정상" : "확인 필요"}</span>
-                        <span className="text-secondary">{c.detail}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="list-group list-group-flush">
+              {checks.map((check) => (
+                <li key={check.label} className="list-group-item px-0">
+                  <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <span className="fw-bold">{check.label}</span>
+                    <span className={`badge bg-${check.ok ? "green" : "red"}-lt`}>{check.ok ? "정상" : "확인 필요"}</span>
+                  </div>
+                  <div className="text-secondary small text-break mt-1">{check.detail}</div>
+                </li>
+              ))}
+            </ul>
           </Section>
         </div>
       </div>
@@ -192,108 +188,73 @@ async function ServerDashboard() {
         ) : onlineAdmins.length === 0 ? (
           <div className="text-secondary">최근 {ADMIN_ONLINE_WINDOW_MIN}분 안에 활동한 관리자가 없어요.</div>
         ) : (
-          <div className="table-responsive">
-            <table className="table table-vcenter mb-0">
-              <thead>
-                <tr>
-                  <th>관리자</th>
-                  <th>지금 보는 화면</th>
-                  <th>마지막 활동</th>
-                </tr>
-              </thead>
-              <tbody>
-                {onlineAdmins.map((a) => (
-                  <tr key={a.id}>
-                    <td>
-                      <span className="status-dot status-dot-animated bg-green me-2" />
-                      <span className="fw-bold">{a.name}</span> <span className="text-secondary">({a.username})</span>
-                    </td>
-                    <td>{pageLabel(a.page)}</td>
-                    <td className="text-nowrap">{ago(a.seenAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveRecords
+            columns={["관리자", "지금 보는 화면", "마지막 활동"]}
+            rows={onlineAdmins.map((admin) => ({
+              key:   admin.id,
+              cells: [
+                <>
+                  <span className="status-dot status-dot-animated bg-green me-2" aria-hidden="true" />
+                  <span className="fw-bold">{admin.name}</span> <span className="text-secondary">({admin.username})</span>
+                </>,
+                pageLabel(admin.page),
+                ago(admin.seenAt),
+              ],
+            }))}
+          />
         )}
       </Section>
 
       <Section title="예약 작업 (스케줄)" icon="clock-play">
-        <div className="table-responsive">
-          <table className="table table-vcenter mb-0">
-            <thead>
-              <tr>
-                <th>작업</th>
-                <th>주기</th>
-                <th>다음 실행</th>
-                <th>마지막 실행</th>
-                <th className="text-end" />
-              </tr>
-            </thead>
-            <tbody>
-              {SYSTEM_JOBS.map((job, i) => {
-                const last = lastRuns[i];
-                const next = nextRunOf(job.cron);
+        <ResponsiveRecords
+          columns={["작업", "주기", "다음 실행", "마지막 실행"]}
+          rows={SYSTEM_JOBS.map((job, index) => {
+            const last = lastRuns[index];
+            const next = nextRunOf(job.cron);
 
-                return (
-                  <tr key={job.key}>
-                    <td>
-                      <div className="fw-bold">{job.label}</div>
-                      <div className="text-secondary small">{job.description}</div>
-                    </td>
-                    <td className="text-nowrap">{job.when}</td>
-                    <td className="text-nowrap">{next ? formatDateTime(next) : "-"}</td>
-                    <td>
-                      {last ? (
-                        <>
-                          <RunBadge run={last} />
-                          <div className="text-secondary small">{formatDateTime(last.startedAt)}</div>
-                        </>
-                      ) : (
-                        <span className="text-secondary">기록 없음</span>
-                      )}
-                    </td>
-                    <td className="text-end">
-                      <JobRunButton jobKey={job.key} label={job.label} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+            return {
+              key:    job.key,
+              action: <JobRunButton jobKey={job.key} label={job.label} />,
+              cells:  [
+                <>
+                  <div className="fw-bold">{job.label}</div>
+                  <div className="text-secondary small fw-normal">{job.description}</div>
+                </>,
+                job.when,
+                next ? formatDateTime(next) : "-",
+                last ? (
+                  <>
+                    <RunBadge run={last} />
+                    <div className="text-secondary small">{formatDateTime(last.startedAt)}</div>
+                  </>
+                ) : (
+                  <span className="text-secondary">기록 없음</span>
+                ),
+              ],
+            };
+          })}
+        />
       </Section>
 
       <Section title="최근 실행 기록" icon="history">
         {runs === null || runs.length === 0 ? (
           <EmptyState title="아직 실행 기록이 없어요" message="예약 시각이 되거나 [지금 실행]을 누르면 쌓여요." />
         ) : (
-          <div className="table-responsive">
-            <table className="table table-vcenter mb-0">
-              <thead>
-                <tr>
-                  <th>시작</th>
-                  <th>작업</th>
-                  <th>방식</th>
-                  <th>결과</th>
-                  <th>걸린 시간</th>
-                  <th>내용</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((run) => (
-                  <tr key={run.id}>
-                    <td className="text-nowrap">{formatDateTime(run.startedAt)}</td>
-                    <td className="text-nowrap">{SYSTEM_JOBS.find((j) => j.key === run.jobKey)?.label ?? run.jobKey}</td>
-                    <td className="text-nowrap">{JOB_TRIGGER_LABEL[run.trigger] ?? run.trigger}</td>
-                    <td><RunBadge run={run} /></td>
-                    <td className="text-nowrap">{run.finishedAt ? `${run.durationMs}ms` : "-"}</td>
-                    <td className="text-secondary">{run.message || "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveRecords
+            columns={["시작", "작업", "방식", "결과", "걸린 시간", "내용"]}
+            titleIndex={1}
+            rows={runs.map((run) => ({
+              key:   run.id,
+              cells: [
+                formatDateTime(run.startedAt),
+                SYSTEM_JOBS.find((job) => job.key === run.jobKey)?.label ?? run.jobKey,
+                JOB_TRIGGER_LABEL[run.trigger] ?? run.trigger,
+                <RunBadge run={run} />,
+                run.finishedAt ? `${run.durationMs}ms` : "-",
+                <span className="text-secondary">{run.message || "-"}</span>,
+              ],
+            }))}
+          />
         )}
       </Section>
 
@@ -319,11 +280,11 @@ async function ServerDashboard() {
             ) : (
               <div className="list-group list-group-flush">
                 {queue.failed.map((j) => (
-                  <div key={j.id} className="list-group-item px-0 d-flex justify-content-between gap-2">
+                  <div key={j.id} className="list-group-item px-0 d-flex flex-column flex-md-row justify-content-between gap-1 gap-md-2">
                     <span className="text-break">
                       <span className="fw-bold">{QUEUE_JOBS[j.name as QueueJobName]?.label ?? j.name}</span> · {j.reason}
                     </span>
-                    <span className="text-secondary small text-nowrap">
+                    <span className="text-secondary small">
                       {j.attempts}회 시도{j.at ? ` · ${formatDateTime(j.at)}` : ""}
                     </span>
                   </div>
@@ -353,30 +314,18 @@ async function ServerDashboard() {
           <EmptyState title="데이터베이스를 읽지 못했어요" />
         ) : (
           <>
-            <div className="text-secondary mb-3">
+            <div className="text-secondary text-break mb-3">
               적용된 마이그레이션 {migrations?.count ?? "-"}개{migrations?.latest ? ` · 마지막 ${migrations.latest}` : ""}
               {migrations?.latestAt ? ` (${formatDateTime(migrations.latestAt)})` : ""}
             </div>
-            <div className="table-responsive">
-              <table className="table table-vcenter mb-0">
-                <thead>
-                  <tr>
-                    <th>테이블</th>
-                    <th className="text-end">행 수(추정)</th>
-                    <th className="text-end">크기</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tables.map((t) => (
-                    <tr key={t.name}>
-                      <td><code>{t.name}</code></td>
-                      <td className="text-end">{t.rows.toLocaleString("ko-KR")}</td>
-                      <td className="text-end">{bytes(t.bytes)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ResponsiveRecords
+              columns={["테이블", "행 수(추정)", "크기"]}
+              numericColumns={[1, 2]}
+              rows={tables.map((table) => ({
+                key:   table.name,
+                cells: [<code>{table.name}</code>, table.rows.toLocaleString("ko-KR"), bytes(table.bytes)],
+              }))}
+            />
           </>
         )}
       </Section>
@@ -384,9 +333,65 @@ async function ServerDashboard() {
   );
 }
 
+function ResponsiveRecords({ columns, rows, titleIndex = 0, numericColumns = [] }: {
+  columns:         string[];
+  rows:            { key: string | number; cells: ReactNode[]; action?: ReactNode }[];
+  titleIndex?:     number;
+  numericColumns?: number[];
+}) {
+  const hasActions = rows.some((row) => row.action);
+
+  return (
+    <>
+      <div className="table-responsive d-none d-md-block">
+        <table className="table table-vcenter mb-0">
+          <thead>
+            <tr>
+              {columns.map((column, index) => (
+                <th key={column} scope="col" className={numericColumns.includes(index) ? "text-end" : undefined}>
+                  {column}
+                </th>
+              ))}
+              {hasActions ? <th scope="col"><span className="visually-hidden">동작</span></th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.key}>
+                {columns.map((column, index) => (
+                  <td key={column} className={numericColumns.includes(index) ? "text-end text-nowrap" : "text-break"}>
+                    {row.cells[index]}
+                  </td>
+                ))}
+                {hasActions ? <td className="text-end text-nowrap">{row.action}</td> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="list-group list-group-flush d-md-none">
+        {rows.map((row) => (
+          <li key={row.key} className="list-group-item px-0 py-3">
+            <div className="fw-bold text-break mb-2">{row.cells[titleIndex]}</div>
+            <dl className="d-flex flex-column gap-1 mb-0">
+              {columns.map((column, index) => index !== titleIndex ? (
+                <div key={column} className="row g-2">
+                  <dt className="col-5 text-secondary small fw-normal">{column}</dt>
+                  <dd className="col-7 text-break mb-0">{row.cells[index]}</dd>
+                </div>
+              ) : null)}
+            </dl>
+            {row.action ? <div className="d-grid mt-3">{row.action}</div> : null}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function QueueFooter() {
   return (
-    <div className="d-flex justify-content-end">
+    <div className="d-grid d-md-flex justify-content-md-end">
       <QueueTestButton />
     </div>
   );
@@ -403,15 +408,15 @@ function QueueCount({ label, value, danger = false }: { label: string; value: nu
 
 function Meter({ label, value, percent, sub }: { label: string; value: string; percent: number; sub: string }) {
   return (
-    <div className="col-sm-6 col-lg-3">
+    <div className="col-6 col-xl-3">
       <div className="card h-100">
-        <div className="card-body">
+        <div className="card-body p-2 p-md-3">
           <div className="text-secondary">{label}</div>
-          <div className="adm-stat">{value}</div>
+          <div className="adm-stat text-break">{value}</div>
           <div className="progress progress-sm my-2">
             <div className={`progress-bar bg-${tone(percent)}`} style={{ width: `${Math.min(100, percent)}%` }} role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} />
           </div>
-          <div className="text-secondary small">{sub}</div>
+          <div className="text-secondary small text-break">{sub}</div>
         </div>
       </div>
     </div>
@@ -442,11 +447,14 @@ function LogList({ rows, empty, showDuration = false }: { rows: LogRow[] | null;
     <div className="list-group list-group-flush">
       {rows.map((row) => (
         <details key={row.id} className="list-group-item px-0">
-          <summary className="d-flex justify-content-between gap-2" style={{ cursor: "pointer" }}>
-            <span className="text-break">{row.title}</span>
-            <span className="text-secondary small text-nowrap">
-              {showDuration ? `${row.durationMs}ms · ` : ""}
-              {formatDateTime(row.createdAt)}
+          <summary className="d-flex align-items-start gap-2 py-1" style={{ cursor: "pointer" }}>
+            <i className="ti ti-chevron-down text-secondary flex-shrink-0" aria-hidden="true" />
+            <span className="d-flex flex-column flex-xl-row justify-content-between gap-1 gap-xl-2 flex-grow-1">
+              <span className="text-break">{row.title}</span>
+              <span className="text-secondary small flex-shrink-0">
+                {showDuration ? `${row.durationMs}ms · ` : ""}
+                {formatDateTime(row.createdAt)}
+              </span>
             </span>
           </summary>
           <pre className="mt-2 mb-0 small text-break" style={{ whiteSpace: "pre-wrap" }}>{row.detail || row.title}</pre>

@@ -61,28 +61,18 @@ async function AdminList({ searchParams }: { searchParams: Search }) {
 
   return (
     <div className="d-flex flex-column gap-3">
-      <div className="card">
-        <div className="card-header">
-          <h3 className="card-title">
-            <i className="ti ti-search me-2 text-primary" />
-            검색
-          </h3>
-        </div>
-        <div className="card-body">
-          <SearchForm
-            action="/admin/admins"
-            searchTypes={[...SEARCH_TYPES]}
-            type={type}
-            q={q}
-            placeholder="검색어를 입력해 주세요"
-            filters={[
-              { name: "active", label: "상태", value: active, options: [...ACTIVE_FILTER] },
-              { name: "role",   label: "권한", value: role,   options: roleOptions },
-            ]}
-            sort={sort === "newest" ? undefined : sort}
-          />
-        </div>
-      </div>
+      <SearchForm
+        action="/admin/admins"
+        searchTypes={[...SEARCH_TYPES]}
+        type={type}
+        q={q}
+        placeholder="검색어를 입력해 주세요"
+        filters={[
+          { name: "active", label: "상태", value: active, options: [...ACTIVE_FILTER] },
+          { name: "role",   label: "권한", value: role,   options: roleOptions },
+        ]}
+        sort={sort === "newest" ? undefined : sort}
+      />
 
     <div className="card">
       <div className="card-header">

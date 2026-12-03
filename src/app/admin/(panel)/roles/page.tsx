@@ -47,24 +47,14 @@ async function RoleList({ searchParams }: { searchParams: Search }) {
 
   return (
     <div className="d-flex flex-column gap-3">
-      <div className="card">
-        <div className="card-header">
-          <h3 className="card-title">
-            <i className="ti ti-search me-2 text-primary" />
-            검색
-          </h3>
-        </div>
-        <div className="card-body">
-          <SearchForm
-            action="/admin/roles"
-            searchTypes={[...SEARCH_TYPES]}
-            type={type}
-            q={q}
-            placeholder="검색어를 입력해 주세요"
-            sort={sort === "system" ? undefined : sort}
-          />
-        </div>
-      </div>
+      <SearchForm
+        action="/admin/roles"
+        searchTypes={[...SEARCH_TYPES]}
+        type={type}
+        q={q}
+        placeholder="검색어를 입력해 주세요"
+        sort={sort === "system" ? undefined : sort}
+      />
 
     <div className="card">
       <div className="card-header">

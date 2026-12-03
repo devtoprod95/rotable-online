@@ -64,28 +64,18 @@ async function IntroductionHistory({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <div className="d-flex flex-column gap-3">
-      <div className="card">
-        <div className="card-header">
-          <h3 className="card-title">
-            <i className="ti ti-search me-2 text-primary" />
-            검색
-          </h3>
-        </div>
-        <div className="card-body">
-          <SearchForm
-            action="/admin/introductions"
-            searchTypes={[...SEARCH_TYPES]}
-            type={type}
-            q={q}
-            placeholder="이름을 입력해 주세요"
-            filters={[
-              { name: "response", label: "회원의 응답", value: response, options: RESPONSE_FILTER, select: true },
-              { name: "match",    label: "매칭",        value: match,    options: MATCH_FILTER,    select: true, hint: MATCH_HINT },
-            ]}
-            sort={sort === "newest" ? undefined : sort}
-          />
-        </div>
-      </div>
+      <SearchForm
+        action="/admin/introductions"
+        searchTypes={[...SEARCH_TYPES]}
+        type={type}
+        q={q}
+        placeholder="이름을 입력해 주세요"
+        filters={[
+          { name: "response", label: "회원의 응답", value: response, options: RESPONSE_FILTER, select: true },
+          { name: "match",    label: "매칭",        value: match,    options: MATCH_FILTER,    select: true, hint: MATCH_HINT },
+        ]}
+        sort={sort === "newest" ? undefined : sort}
+      />
 
       <div className="card">
         <div className="card-header">

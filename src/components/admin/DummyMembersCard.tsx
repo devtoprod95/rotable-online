@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert } from "@/components/admin/AdminModal";
+import { CollapsibleCard } from "@/components/admin/CollapsibleCard";
 import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, PREF_PICK_LIMIT, SELECTABLE_MEMBER_STATUSES } from "@/domain/member-options";
 import { adminFetch } from "@/lib/admin-fetch";
 
@@ -58,15 +59,14 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
   }
 
   return (
-    <div className="card border-warning">
+    <>
       <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? "만들었어요" : "만들 수 없어요"} message={notice?.message} onClose={() => setNotice(null)} />
-      <div className="card-header">
-        <h3 className="card-title">
-          <i className="ti ti-flask me-2 text-warning" />
-          더미 회원 추가 (로컬 전용)
-        </h3>
-      </div>
-      <div className="card-body">
+      <CollapsibleCard
+        title="더미 회원 추가 (로컬 전용)"
+        icon={<i className="ti ti-flask me-2 text-warning" aria-hidden="true" />}
+        storageKey="admin.card.dummy-members"
+        className="border-warning"
+      >
         <div className="row g-2 align-items-end">
           <div className="col-6 col-md-2">
             <label className="form-label">인원</label>
@@ -116,7 +116,7 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
           </div>
         ) : null}
         <div className="text-secondary small mt-2">비밀번호는 모두 1234예요. 점수는 1~10점을 랜덤으로 줘요. 사진은 만들지 않아요. 승인 완료는 고른 이용권(결제 완료)과 선호 선택까지 만들어 바로 소개받을 수 있어요.</div>
-      </div>
-    </div>
+      </CollapsibleCard>
+    </>
   );
 }
