@@ -1,0 +1,55 @@
+"use client";
+
+import { useState } from "react";
+import { A11y } from "swiper/modules";
+import { Swiper, SwiperSlide } from "swiper/react";
+import type { Swiper as SwiperInstance } from "swiper";
+import "swiper/css";
+import { IntroductionCard } from "@/components/app/IntroductionCard";
+import type { IntroProfile } from "@/server/repositories/introduction";
+
+/**
+ * 새로 도착한 소개를 한 분씩 좌우로 넘겨 보는 목록(Swiper). 위에 "2 / 5"와 이전·다음 버튼, 아래에 점을 보여 준다.
+ * 카드 안의 사진을 밀면 사진이 넘어가고, 사진 밖(이름·소개글)을 밀면 다음 분으로 넘어간다. OK·패스는 스와이프로 정하지 않고 버튼과 확인으로만 한다.
+ * 높이는 자바스크립트로 재지 않는다(autoHeight 없음). 가장 긴 카드에 맞춰 자연스럽게 정해지고, 자기소개를 펼쳐도 아래 점·버튼과 겹치지 않는다.
+ */
+export function IntroductionCarousel({ items, year }: { items: { id: number; profile: IntroProfile | null }[]; year: number }) {
+  const [swiper, setSwiper] = useState<SwiperInstance | null>(null);
+  const [index, setIndex]   = useState(0);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {items.length > 1 ? (
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-bold text-zinc-700">{index + 1} <span className="text-zinc-400">/ {items.length}</span></p>
+          <div className="flex gap-2">
+            <button type="button" aria-label="이전 소개" disabled={index === 0} onClick={() => swiper?.slidePrev()} className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-200 bg-white text-brand-600 disabled:opacity-30">‹</button>
+            <button type="button" aria-label="다음 소개" disabled={index === items.length - 1} onClick={() => swiper?.slideNext()} className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-200 bg-white text-brand-600 disabled:opacity-30">›</button>
+          </div>
+        </div>
+      ) : null}
+
+      <Swiper
+        modules={[A11y]}
+        onSwiper={setSwiper}
+        onSlideChange={(s) => setIndex(s.activeIndex)}
+        spaceBetween={16}
+        className="w-full"
+      >
+        {items.map((item) => (
+          <SwiperSlide key={item.id}>
+            <IntroductionCard id={item.id} profile={item.profile} year={year} />
+          </SwiperSlide>
+        ))}
+      </Swiper>
+
+      {items.length > 1 ? (
+        <div className="flex justify-center gap-1.5" aria-hidden="true">
+          {items.map((item, i) => (
+            <span key={item.id} className={"h-1.5 rounded-full transition-all " + (i === index ? "w-4 bg-brand-500" : "w-1.5 bg-brand-100")} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -30,6 +30,10 @@ export interface IntroProfile {
   religion:       string;
   hobbies:        string[];
   educationLevel: number;
+  assetLevel:     number;   // 표시 이름은 ASSET_OPTIONS (제공 항목에 동의한 정보: consents.ts)
+  incomeLevel:    number;   // 표시 이름은 INCOME_OPTIONS
+  hasCar:         boolean;
+  ownsHome:       boolean;
   intro:          string;
   idealType:      string;
   photoIds:       number[]; // 얼굴 사진 → 스타일 사진 순서
@@ -86,6 +90,10 @@ function toIntroProfile(account: AccountWithProfile): IntroProfile | null {
     religion:       p.religion,
     hobbies:        p.hobbies,
     educationLevel: p.educationLevel,
+    assetLevel:     p.assetLevel,
+    incomeLevel:    p.incomeLevel,
+    hasCar:         p.hasCar,
+    ownsHome:       p.ownsHome,
     intro:          p.intro,
     idealType:      p.idealType,
     photoIds:       account.photos.map((ph) => Number(ph.id)),
@@ -149,6 +157,45 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
       profile:     order?.status === ORDER_STATUS.CONFIRMED ? profile : null, // 탈퇴했으면 null
     }];
   });
+}
+
+/** 내가 선택한(OK 한) 분. mutual 이 true 이면 상대도 나를 OK 한 것(서로 OK)이다. 상대가 패스했거나 아직 답하지 않은 것은 구분해 알려 주지 않는다. */
+export interface MyChoice {
+  id:        number;
+  withdrawn: boolean;
+  name:      string;
+  birthYear: number;
+  region:    string;
+  job:       string;
+  photoId:   number | null; // 첫 사진(얼굴 사진)
+  mutual:    boolean;
+  chosenAt:  Date | null;   // 내가 OK 한 시각
+}
+
+/** 내가 선택한 분: 내가 OK 한 소개. 최근에 고른 순. 서로 OK 인지는 상대가 나를 OK 한 소개가 있는가로 판정한다(저장하지 않는다). */
+export async function listMyChoices(memberId: number): Promise<MyChoice[]> {
+  const rows = await prisma.matchIntroduction.findMany({
+    where:   { memberId, response: INTRO_RESPONSE.OK },
+    include: { target: { include: PROFILE_INCLUDE } },
+    orderBy: { id: "desc" },
+  });
+  const back = rows.length === 0 ? [] : await prisma.matchIntroduction.findMany({
+    where:  { memberId: { in: rows.map((r) => r.targetId) }, targetId: memberId, response: INTRO_RESPONSE.OK },
+    select: { memberId: true },
+  });
+  const mutualIds = new Set(back.map((b) => Number(b.memberId)));
+
+  return rows.map((row) => ({
+    id:        Number(row.id),
+    withdrawn: row.target.profile === null,
+    name:      row.target.profile?.name ?? WITHDRAWN_NAME,
+    birthYear: row.target.profile?.birthYear ?? 0,
+    region:    row.target.profile?.region ?? "",
+    job:       row.target.profile?.job ?? "",
+    photoId:   row.target.photos[0] ? Number(row.target.photos[0].id) : null,
+    mutual:    mutualIds.has(Number(row.targetId)),
+    chosenAt:  row.respondedAt,
+  }));
 }
 
 /** 매칭 탭을 열었을 때 새 소개·나를 선택한 분을 "확인함"으로 바꾼다. 홈의 N 표시가 이 값으로 정해진다. */

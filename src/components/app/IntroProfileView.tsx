@@ -1,47 +1,97 @@
-import { EDUCATION_OPTIONS, levelLabel } from "@/domain/member-options";
+"use client";
+
+import { useState } from "react";
+import { IntroPhotoSwiper } from "@/components/app/IntroPhotoSwiper";
+import { ASSET_OPTIONS, EDUCATION_OPTIONS, INCOME_OPTIONS, levelLabel } from "@/domain/member-options";
 import type { IntroProfile } from "@/server/repositories/introduction";
 
-/** 소개받은 분의 프로필 보기(사진·기본 정보·자기소개·이상형). 소개 카드와 결제가 확인된 "나를 선택한 분"이 같이 쓴다. */
+/** 이 글자 수를 넘는 값은 한 줄 전체를 쓴다. */
+const WIDE_LENGTH = 8;
+
+/**
+ * 소개받은 분의 프로필 보기. 소개 카드와 결제가 확인된 "나를 선택한 분"이 같이 쓴다.
+ * 위: 사진(좌우로 넘김, 이름·나이·키는 사진 위). 아래: 프로필 정보를 이름표(작은 글씨)와 값으로 나눠 격자로 보여 주고,
+ * 취미, 자기소개(길면 더 보기), 이상형을 따로 묶어 보여 준다. 제공에 동의한 항목(consents.ts)만 보여 준다. 휴대폰 번호는 없다.
+ */
 export function IntroProfileView({ profile, year }: { profile: IntroProfile; year: number }) {
-  const [main, ...rest] = profile.photoIds;
+  const [more, setMore] = useState(false);
+
+  const age   = year - profile.birthYear;
+  const facts: [string, string][] = [
+    ["출생",   `${profile.birthYear}년생 (${age}세)`],
+    ["키",     `${profile.height}cm`],
+    ["직업",   profile.job],
+    ["사는 곳", `${profile.region} ${profile.regionDetail}`.trim()],
+    ["학력",   levelLabel(EDUCATION_OPTIONS, profile.educationLevel)],
+    ["MBTI",   profile.mbti],
+    ["종교",   profile.religion],
+    ["흡연",   profile.isSmoker ? "흡연" : "비흡연"],
+    ["음주",   profile.drinkFrequency],
+    ["연봉",   levelLabel(INCOME_OPTIONS, profile.incomeLevel)],
+    ["자산",   levelLabel(ASSET_OPTIONS, profile.assetLevel)],
+    ["자차",   profile.hasCar ? "있음" : "없음"],
+    ["자가",   profile.ownsHome ? "있음" : "없음"],
+  ];
+  // 출생은 항상 맨 위 한 줄. 나머지는 짧은 값을 2열로 짝지어 앞에 두고(홀수면 마지막 하나는 한 줄 전체), 글자가 긴 값은 한 줄 전체로 뒤에 둬서 빈 칸이 생기지 않게 한다.
+  const [first, ...others] = facts;
+  const shorts             = others.filter(([, value]) => value.length <= WIDE_LENGTH);
+  const wides              = others.filter(([, value]) => value.length > WIDE_LENGTH);
+  const cells              = [
+    { label: first[0], value: first[1], full: true },
+    ...shorts.map(([label, value], i) => ({ label, value, full: shorts.length % 2 === 1 && i === shorts.length - 1 })),
+    ...wides.map(([label, value]) => ({ label, value, full: true })),
+  ];
+  const longIntro = profile.intro.length > 90 || profile.intro.split("\n").length > 3;
 
   return (
-    <div className="flex flex-col gap-3">
-      {main !== undefined ? (
-        <div className="overflow-hidden rounded-2xl bg-brand-50">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/api/photos/${main}`} alt={`${profile.name}님 사진`} className="aspect-[3/4] w-full object-cover" />
-        </div>
-      ) : null}
-      {rest.length > 0 ? (
-        <div className="grid grid-cols-4 gap-2">
-          {rest.map((id) => (
-            <div key={id} className="overflow-hidden rounded-xl bg-brand-50">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/photos/${id}`} alt={`${profile.name}님 사진`} className="aspect-[3/4] w-full object-cover" />
+    <div className="flex flex-col gap-4">
+      <IntroPhotoSwiper name={profile.name} photoIds={profile.photoIds}>
+        <p className="text-xl font-extrabold drop-shadow">
+          {profile.name} <span className="text-sm font-semibold">{profile.birthYear}년생 · {age}세 · {profile.height}cm</span>
+        </p>
+      </IntroPhotoSwiper>
+
+      <section>
+        <h3 className="mb-2 text-xs font-bold text-zinc-500">프로필</h3>
+        <dl className="grid grid-cols-2 gap-2">
+          {cells.map(({ label, value, full }) => (
+            <div key={label} className={"rounded-xl bg-brand-50 px-3 py-2" + (full ? " col-span-2" : "")}>
+              <dt className="text-[11px] font-semibold text-brand-700/70">{label}</dt>
+              <dd className="break-words text-sm font-bold text-zinc-800">{value}</dd>
             </div>
           ))}
-        </div>
+        </dl>
+      </section>
+
+      {profile.hobbies.length > 0 ? (
+        <section>
+          <h3 className="mb-2 text-xs font-bold text-zinc-500">취미</h3>
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            {profile.hobbies.map((tag) => (
+              <span key={tag} className="rounded-full bg-brand-50 px-2.5 py-1 font-semibold text-brand-700">{tag}</span>
+            ))}
+          </div>
+        </section>
       ) : null}
 
-      <div>
-        <p className="text-lg font-extrabold text-zinc-900">
-          {profile.name} <span className="text-sm font-semibold text-zinc-500">{year - profile.birthYear}세 · {profile.height}cm</span>
-        </p>
-        <p className="text-sm text-zinc-600">{profile.job} · {profile.region} {profile.regionDetail}</p>
-      </div>
+      <section>
+        <h3 className="mb-2 text-xs font-bold text-zinc-500">자기소개</h3>
+        <div className="rounded-2xl bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700">
+          <p className={"whitespace-pre-wrap break-words" + (more || !longIntro ? "" : " line-clamp-3")}>{profile.intro}</p>
+          {longIntro ? (
+            <button type="button" onClick={() => setMore((v) => !v)} className="mt-2 text-xs font-bold text-brand-600" aria-expanded={more}>
+              {more ? "접기" : "더 보기"}
+            </button>
+          ) : null}
+        </div>
+      </section>
 
-      <div className="flex flex-wrap gap-1.5 text-xs">
-        {[profile.mbti, profile.isSmoker ? "흡연" : "비흡연", `음주 ${profile.drinkFrequency}`, profile.religion, levelLabel(EDUCATION_OPTIONS, profile.educationLevel), ...profile.hobbies].map((tag) => (
-          <span key={tag} className="rounded-full bg-brand-50 px-2.5 py-1 font-semibold text-brand-700">{tag}</span>
-        ))}
-      </div>
-
-      <div className="rounded-2xl bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700">
-        <p className="whitespace-pre-wrap break-words">{profile.intro}</p>
-        <p className="mt-3 text-xs font-bold text-zinc-500">이런 사람을 만나고 싶어요</p>
-        <p className="mt-1 whitespace-pre-wrap break-words">{profile.idealType}</p>
-      </div>
+      {profile.idealType !== "" ? (
+        <section>
+          <h3 className="mb-2 text-xs font-bold text-zinc-500">이런 사람을 만나고 싶어요</h3>
+          <p className="whitespace-pre-wrap break-words rounded-2xl bg-brand-50 p-4 text-sm leading-relaxed text-zinc-700">{profile.idealType}</p>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -21,7 +21,20 @@ export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]
   const [busy, setBusy]       = useState(false);
   const [opened, setOpened]   = useState<Record<string, boolean>>({}); // 묶음 메뉴를 직접 열고 닫은 기록. 없으면 현재 페이지가 안에 있을 때 열린다.
 
-  const all: AdminMenuItem[] = [{ label: "대시보드", icon: "dashboard", href: "/admin" }, ...menus];
+  const home: AdminMenuItem  = { label: "대시보드", icon: "dashboard", href: "/admin" };
+  // 구분 제목(section)이 같은 항목끼리 한 묶음으로 보여 준다. 대시보드는 제목 없이 맨 위.
+  const sections             = menus.reduce<{ title: string; items: AdminMenuItem[] }[]>((acc, item) => {
+    const title = item.section ?? "";
+    const last  = acc[acc.length - 1];
+
+    if (last !== undefined && last.title === title) {
+      last.items.push(item);
+    } else {
+      acc.push({ title, items: [item] });
+    }
+
+    return acc;
+  }, []);
   const active               = (href: string | undefined): boolean => href !== undefined && (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
 
   /** html 의 data-bs-sidebar 를 바꾸면 Tabler CSS 가 폭과 글씨 숨김을 처리한다. */
@@ -93,8 +106,15 @@ export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]
         </div>
 
         <div className={"collapse navbar-collapse" + (open ? " show" : "")}>
-          <div className="adm-nav-label">메뉴</div>
-          <ul className="navbar-nav">{all.map(renderItem)}</ul>
+          <div className="adm-nav-body">
+            <ul className="navbar-nav">{renderItem(home)}</ul>
+            {sections.map((s) => (
+              <div key={s.title}>
+                {s.title !== "" ? <div className="adm-nav-label">{s.title}</div> : null}
+                <ul className="navbar-nav">{s.items.map(renderItem)}</ul>
+              </div>
+            ))}
+          </div>
 
           <div className="adm-sidebar-footer">
             <div className="adm-me">

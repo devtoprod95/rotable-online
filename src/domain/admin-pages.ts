@@ -41,14 +41,16 @@ export interface AdminMenuItem {
   href?:      string;
   page?:      AdminPageKey;
   superOnly?: true;
+  section?:   string; // 최상위 항목만. 사이드바에서 이 이름의 구분 제목 아래에 묶어 보여 준다(같은 이름이 이어지면 한 묶음)
   children?:  AdminMenuItem[];
 }
 
 export const ADMIN_MENU: AdminMenuItem[] = [
-  { label: "회원 관리", icon: "users", href: "/admin/members", page: ADMIN_PAGE.MEMBERS },
-  { label: "소개 이력", icon: "heart-handshake", href: "/admin/introductions", page: ADMIN_PAGE.INTRODUCE },
-  { label: "결제 관리", icon: "credit-card", href: "/admin/payments", page: ADMIN_PAGE.PAYMENTS },
+  { section: "회원 · 소개", label: "회원 관리", icon: "users",           href: "/admin/members",       page: ADMIN_PAGE.MEMBERS },
+  { section: "회원 · 소개", label: "소개 이력", icon: "heart-handshake", href: "/admin/introductions", page: ADMIN_PAGE.INTRODUCE },
+  { section: "결제",        label: "결제 관리", icon: "credit-card",     href: "/admin/payments",      page: ADMIN_PAGE.PAYMENTS },
   {
+    section:   "시스템",
     label:     "관리자",
     icon:      "user-cog",
     superOnly: true,

@@ -102,6 +102,8 @@ h1, h2, h3, h4, h5, h6 { color: var(--adm-ink); letter-spacing: -0.01em; }
   box-shadow: inset -1px 0 0 0 var(--adm-line);
 }
 .navbar-vertical .navbar-brand { padding: 1.25rem 1rem 0.75rem; }
+.adm-nav-body { flex: 1 1 auto; width: 100%; }
+.adm-nav-body .navbar-nav { flex-grow: 0; } /* 묶음마다 남는 높이를 나눠 갖지 않게 한다(간격이 벌어짐). 남는 높이는 아래 내 정보 위에서 쓴다 */
 .adm-nav-label {
   padding: 0.75rem 1rem 0.25rem;
   font-size: var(--adm-fs-xs);
