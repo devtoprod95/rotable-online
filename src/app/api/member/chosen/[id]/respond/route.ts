@@ -1,10 +1,12 @@
 import { MATCH_TICKET_HOLD_LABEL } from "@/domain/match-ticket";
 import { MEMBER_STATUS } from "@/domain/member-options";
 import { INTRO_RESPONSE } from "@/domain/payment";
+import { PUSH_KIND } from "@/domain/push";
 import { MEMBER_EVENT } from "@/domain/realtime";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardMember } from "@/lib/member-api";
 import { getMatchTicketHold, respondToChosen } from "@/server/repositories/introduction";
+import { pushAfterResponse } from "@/server/push";
 import { publishToMember } from "@/server/realtime";
 
 /** 나를 선택한 분에게 답하기. id 는 상대가 나를 매칭 희망한 소개 행. body: { response: "ok" | "pass" }. 소개 수를 쓰지 않는다. */
@@ -41,6 +43,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 매칭 희망은 바로 서로 매칭 희망이 된다(상대가 이미 나를 매칭 희망했다). 상대 화면도 바로 바뀌어야 한다.
   if (response === INTRO_RESPONSE.OK) {
     await publishToMember(result.partnerId, MEMBER_EVENT.MATCH);
+    pushAfterResponse(result.partnerId, PUSH_KIND.MUTUAL); // 나는 화면에서 바로 안내받는다
   }
 
   return apiSuccess(null, response === INTRO_RESPONSE.OK ? "서로 매칭 희망이 되었어요. 서로 매칭 희망 탭에서 매칭권을 구매해 주세요." : "패스했어요.");

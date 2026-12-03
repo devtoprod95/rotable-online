@@ -21,6 +21,13 @@ export const SYSTEM_JOBS = [
     when:        "매시 정각",
     description: "서로 매칭 희망이 된 뒤 7일 안에 매칭권을 구매하지 않은(입금 대기·주문 없음) 회원을 정지하고 사유를 남겨요.",
   },
+  {
+    key:         "remind-unpaid-match",
+    label:       "매칭권 결제 기한 알림",
+    cron:        "30 * * * *",
+    when:        "매시 30분",
+    description: "매칭권 결제 기한(서로 매칭 희망 후 7일)까지 24시간이 남지 않은 회원에게 한 번 푸시 알림을 보내요.",
+  },
 ] as const;
 
 export type SystemJobKey = (typeof SYSTEM_JOBS)[number]["key"];

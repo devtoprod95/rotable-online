@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { LogoutButton } from "@/components/LogoutButton";
 import { WithdrawButton } from "@/components/app/WithdrawButton";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
+import { APP_SETUP_PATH } from "@/domain/push";
 import { getCurrentMember } from "@/server/services/session";
 
 export const metadata: Metadata = { title: "내 정보" };
@@ -15,6 +16,7 @@ const MENUS = [
   { href: "/me/preferences", label: "선호 조건 수정",                 onlyOpen: true,  onlyActive: false },
   { href: "/me/photos",      label: "프로필 사진 수정",               onlyOpen: true,  onlyActive: false },
   { href: "/me/password",    label: "비밀번호 변경",                  onlyOpen: false, onlyActive: false },
+  { href: APP_SETUP_PATH,    label: "앱 설치 · 알림 설정",             onlyOpen: false, onlyActive: false },
   { href: "/inquiry",        label: "문의하기",                       onlyOpen: false, onlyActive: false },
 ];
 

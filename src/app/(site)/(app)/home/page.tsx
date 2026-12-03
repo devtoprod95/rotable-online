@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { InstallAppCard } from "@/components/app/InstallAppCard";
 import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { primaryButtonClass } from "@/components/form-ui";
@@ -98,6 +99,7 @@ async function MemberStatus() {
 
       {/* 승인 완료 회원은 헤더(로고) 바로 아래에 알약 배너로 둔다: 처음 온 회원이 서비스 흐름을 놓치지 않도록 눈에 띄게. */}
       {active ? <GuideFlowButton compact /> : null}
+      <InstallAppCard />
 
       {/* 승인 완료 + 결제 완료 회원의 우선순위: (매칭권 미구매 안내) > 서로 매칭 희망 > 새로 도착한 소개 = 나를 선택한 분 > 인삿말 = 진행 안내. 선호 조건을 아직 못 골랐다면 그 안내가 먼저다. */}
       {pick !== null && pick.paid && !pick.done && pick.picks.length === 0 ? (

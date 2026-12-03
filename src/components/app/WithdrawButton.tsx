@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { inputClass } from "@/components/form-ui";
 import { AlertModal, ConfirmModal } from "@/components/ui/Modal";
+import { unsubscribeThisDevice } from "@/lib/push-client";
 
 /**
  * 회원 탈퇴(내 정보 > 로그아웃 옆). 모든 정보가 지워져 되돌릴 수 없으므로 비밀번호를 다시 받고 한 번 더 확인한다.
@@ -34,6 +35,7 @@ export function WithdrawButton() {
         return;
       }
 
+      await unsubscribeThisDevice({ removeOnServer: false }); // 서버는 탈퇴할 때 모든 기기의 구독을 지웠다. 이 기기의 브라우저 구독만 끊는다
       setOpen(false);
       setDone(true);
     } catch {

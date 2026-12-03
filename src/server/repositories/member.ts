@@ -793,6 +793,7 @@ export async function withdrawMember(memberId: number): Promise<WithdrawResult> 
     await tx.matchIntroduction.deleteMany({ where: { memberId, response: { not: "ok" } } });
     await tx.memberPhoto.deleteMany({ where: { memberId } });
     await tx.memberSession.deleteMany({ where: { memberId } });
+    await tx.memberPushSubscription.deleteMany({ where: { memberId } }); // 탈퇴하면 모든 기기의 알림을 끊는다
     await tx.memberConsent.deleteMany({ where: { memberId } });
     await tx.memberPrefPick.deleteMany({ where: { memberId } });
     await tx.matchQuotaAdjustment.deleteMany({ where: { memberId } });

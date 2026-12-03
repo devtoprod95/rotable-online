@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { ConfirmModal } from "@/components/ui/Modal";
+import { unsubscribeThisDevice } from "@/lib/push-client";
 
 /**
  * 로그아웃 확인 모달 + 실행. 헤더 버튼과 내 정보 화면이 같은 흐름을 쓴다.
@@ -15,6 +16,7 @@ export function LogoutConfirm({ children }: { children: (open: () => void) => Re
 
   async function logout() {
     setBusy(true);
+    await unsubscribeThisDevice(); // 로그아웃한 기기로 이 회원의 알림이 계속 가지 않게 한다(세션이 있을 때 먼저 지운다)
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/");
     router.refresh();

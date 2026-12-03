@@ -12,6 +12,19 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
   },
   partialPrefetching: true,
+  // PWA 서비스 워커는 브라우저·CDN 이 저장해 두지 않게 해서, 고친 내용이 바로 적용되게 한다.
+  async headers() {
+    return [
+      {
+        source:  "/sw.js",
+        headers: [
+          { key: "Content-Type",            value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control",           value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
+  },
   // 브라우저 콘솔을 개발 서버 로그로 보내지 않는다.
   logging: {
     browserToTerminal: false,

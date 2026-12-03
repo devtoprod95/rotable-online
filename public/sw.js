@@ -1,0 +1,72 @@
+/*
+ * Rotable Online 서비스 워커. 등록은 src/components/app/ServiceWorkerRegister.tsx(운영 빌드에서만).
+ * 회원마다 내용이 다른 화면·API·사진은 저장(캐시)하지 않는다. 공용 기기에서 다른 사람의 화면이 보이지 않게 하기 위해서다.
+ * 인터넷이 끊겨 화면 이동이 실패할 때만 미리 받아 둔 오프라인 안내(/offline.html)를 보여 준다.
+ * 웹 푸시: 서버(src/server/push.ts)가 보낸 { title, body, url, tag } 를 알림으로 띄우고, 누르면 url 을 연다(이미 열린 창이 있으면 그 창으로).
+ * 이 파일을 바꾸면 CACHE 이름의 숫자를 올린다(예전 저장분을 지운다).
+ */
+const CACHE       = "rotable-offline-v2";
+const OFFLINE_URL = "/offline.html";
+const PRECACHE    = [OFFLINE_URL, "/icon-192.png"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
+    return;
+  }
+
+  // 오프라인 안내 화면이 쓰는 로고만 저장분에서 꺼낸다. 나머지는 그대로 네트워크로 보낸다.
+  if (request.method === "GET" && PRECACHE.includes(new URL(request.url).pathname)) {
+    event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
+  }
+});
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "Rotable Online", body: event.data ? event.data.text() : "" };
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Rotable Online", {
+      body:  data.body || "",
+      icon:  "/icon-192.png",
+      badge: "/icon-192.png",
+      tag:   data.tag,            // 같은 종류의 알림은 하나로 묶는다
+      data:  { url: data.url || "/home" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/home", self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) {
+        return open.focus().then(() => open.navigate(url));
+      }
+
+      return self.clients.openWindow(url);
+    }),
+  );
+});

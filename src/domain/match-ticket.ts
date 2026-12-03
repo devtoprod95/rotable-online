@@ -84,10 +84,10 @@ export const MATCH_WISH_WARNING =
 export const MATCH_HOLD_NOTICE: Record<MatchTicketHold, { title: string; body: string }> = {
   [MATCH_TICKET_HOLD.UNPAID]: {
     title: "서로 매칭 희망이 되었어요. 매칭권부터 구매해 주세요",
-    body:  "매칭권을 구매해야 서비스를 계속 이용할 수 있어요. 구매하기 전까지는 새 소개를 받을 수 없고, 다른 소개에도 답할 수 없어요.",
+    body:  "매칭권을 구매해야 서비스를 계속 이용할 수 있어요. 구매하기 전까지는 새로운 소개를 받을 수 없고, 다른 소개에도 답할 수 없어요.",
   },
   [MATCH_TICKET_HOLD.CHECKING]: {
     title: "매칭권 결제를 확인하고 있어요",
-    body:  "운영진이 입금을 확인하면 서비스를 다시 이용할 수 있어요. 확인될 때까지는 새 소개를 받을 수 없고, 다른 소개에도 답할 수 없어요.",
+    body:  "운영진이 입금을 확인하면 서비스를 다시 이용할 수 있어요. 확인될 때까지는 새로운 소개를 받을 수 없고, 다른 소개에도 답할 수 없어요.",
   },
 };

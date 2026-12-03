@@ -1,6 +1,8 @@
 import { PREF_PICK_LIMIT } from "@/domain/member-options";
 import { apiFail, apiSuccess } from "@/lib/api-response";
+import { PUSH_KIND } from "@/domain/push";
 import { approveMember } from "@/server/repositories/member";
+import { pushAfterResponse } from "@/server/push";
 import { grantOpenEventPlan } from "@/server/repositories/payment";
 import { guardAdmin } from "@/lib/admin-api";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
@@ -31,6 +33,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   // 승인 화면에서 오픈 기념 이벤트를 켰으면 첫 이용권을 무료로 지급한다(최초 1회). 지급하면 회원은 결제 없이 바로 선호 조건을 고를 수 있다.
   const granted = event && (await grantOpenEventPlan(id));
+  pushAfterResponse(id, PUSH_KIND.APPROVED);
 
   return apiSuccess({ granted }, granted ? "승인했어요. 오픈 기념 이벤트로 이용권을 지급했어요." : "승인했어요.");
 }

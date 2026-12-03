@@ -1,6 +1,7 @@
 import { ADMIN_PAGE } from "@/domain/admin-pages";
 import { MEMBER_STATUS } from "@/domain/member-options";
 import { MAX_INTRODUCE } from "@/domain/introduction-rules";
+import { PUSH_KIND } from "@/domain/push";
 import { MEMBER_EVENT } from "@/domain/realtime";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardAdmin } from "@/lib/admin-api";
@@ -8,6 +9,7 @@ import { createIntroductions, getMatchTicketHold, listIntroCandidates } from "@/
 import { findMemberForAdmin } from "@/server/repositories/member";
 import { getQuota } from "@/server/repositories/payment";
 import { canAccess } from "@/server/services/admin-session";
+import { pushAfterResponse } from "@/server/push";
 import { publishToMember } from "@/server/realtime";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -67,6 +69,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (result === "ok") {
     await publishToMember(id, MEMBER_EVENT.INTRODUCTION);
+    pushAfterResponse(id, PUSH_KIND.INTRODUCTION);
   }
 
   return result === "ok" ? apiSuccess(null, `${new Set(targetIds).size}명을 소개했어요.`) : apiFail(fails[result][0], fails[result][1]);

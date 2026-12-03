@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { formatDateTime } from "@/lib/format-date";
 import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
+import { PushTestButton } from "@/components/admin/PushTestButton";
+import { countPushSubscriptions } from "@/server/repositories/push";
 import { MemberDetailForm } from "@/components/admin/MemberEditor";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { MatchTicketHoldBadge } from "@/components/admin/MatchTicketHoldBadge";
@@ -90,6 +92,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
 
   const quota = member.status === MEMBER_STATUS.ACTIVE ? await getQuota(member.id) : null;
   const hold  = await getMatchTicketHold(member.id);
+  const push  = await countPushSubscriptions(member.id); // 알림을 켠 기기 수(테스트 알림)
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -101,7 +104,8 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
             {member.gender === "M" ? "남자" : "여자"} · {member.birthYear}년생 · {member.region} · {member.phone}
           </span>
           {member.status === MEMBER_STATUS.SUSPENDED || member.status === MEMBER_STATUS.WITHDRAWN ? null : (
-            <span className="ms-auto">
+            <span className="ms-auto d-flex gap-2">
+              <PushTestButton memberId={member.id} devices={push} />
               <ImpersonateButton memberId={member.id} />
             </span>
           )}

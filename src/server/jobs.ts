@@ -1,6 +1,8 @@
 import "server-only";
 import type { SystemJobKey } from "@/domain/system";
-import { suspendUnpaidMatchMembers } from "@/server/repositories/introduction";
+import { PUSH_KIND } from "@/domain/push";
+import { findMembersNearMatchDeadline, suspendUnpaidMatchMembers } from "@/server/repositories/introduction";
+import { sendPushToMember } from "@/server/push";
 import { purgeOldRecords } from "@/server/repositories/system";
 
 /** 예약 작업의 실행 함수. key 는 src/domain/system.ts 의 SYSTEM_JOBS 와 같다. 결과 요약 문장을 돌려준다. */
@@ -14,5 +16,13 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
     const count = await suspendUnpaidMatchMembers();
 
     return `매칭권 미구매 회원 ${count}명을 정지했어요.`;
+  },
+  "remind-unpaid-match": async () => {
+    const ids = await findMembersNearMatchDeadline();
+    for (const id of ids) {
+      await sendPushToMember(id, PUSH_KIND.DEADLINE_SOON);
+    }
+
+    return `매칭권 결제 기한이 하루 남은 회원 ${ids.length}명에게 알림을 보냈어요.`;
   },
 };

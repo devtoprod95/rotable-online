@@ -273,6 +273,22 @@ export async function suspendUnpaidMatchMembers(): Promise<number> {
   return count;
 }
 
+/**
+ * 매칭권 결제 기한까지 24시간이 남지 않은(23~24시간 남은) 미구매 회원. 기한 알림 예약 작업(remind-unpaid-match)이 매시간 부른다.
+ * 1시간 구간이라 매시간 실행하면 회원마다 한 번만 걸린다(보냈는지 저장하지 않는다).
+ */
+export async function findMembersNearMatchDeadline(): Promise<number[]> {
+  const now  = Date.now();
+  const days = MATCH_TICKET_DEADLINE_DAYS * 86_400_000;
+
+  return [...(await findUnpaidMutualSince(null)).entries()]
+    .filter(([, since]) => {
+      const left = since.getTime() + days - now;
+      return left > 23 * 3_600_000 && left <= 24 * 3_600_000;
+    })
+    .map(([id]) => id);
+}
+
 /** 한 회원의 매칭권 묶임. 묶이지 않았으면 null. */
 export async function getMatchTicketHold(memberId: number): Promise<MatchTicketHold | null> {
   return (await findMatchTicketHolds([memberId])).get(memberId) ?? null;

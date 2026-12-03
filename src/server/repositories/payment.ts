@@ -367,6 +367,22 @@ export async function confirmOrder(orderId: number): Promise<OrderRow | null> {
   return row ? toOrderRow(row) : null;
 }
 
+/**
+ * 매칭권 주문(order)의 상대도 이 매칭에서 매칭권 결제가 확인됐는가(두 분 모두 결제 → 연락처 공개).
+ * 상대의 주문은 내 소개 행(member=나, target=상대)을 가리킨다. 결제 확인 알림을 고를 때 쓴다.
+ */
+export async function isCounterpartMatchPaid(order: OrderRow): Promise<boolean> {
+  if (order.kind !== ORDER_KIND.MATCH || order.counterpartId === null) {
+    return false;
+  }
+
+  const count = await prisma.paymentOrder.count({
+    where: { memberId: order.counterpartId, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED, introduction: { memberId: order.memberId, targetId: order.counterpartId } },
+  });
+
+  return count > 0;
+}
+
 /** 운영진이 주문을 취소한다. 결제 완료된 주문은 취소하지 않는다. */
 export async function cancelOrder(orderId: number): Promise<boolean> {
   const { count } = await prisma.paymentOrder.updateMany({

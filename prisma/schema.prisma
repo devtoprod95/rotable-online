@@ -42,6 +42,7 @@ model MemberAccount {
   sessions  MemberSession[]
   consents  MemberConsent[]
   prefPicks MemberPrefPick[]
+  pushSubs  MemberPushSubscription[]
 
   introductions MatchIntroduction[] @relation("IntroductionMember")
   introducedTo  MatchIntroduction[] @relation("IntroductionTarget")
@@ -127,6 +128,22 @@ model MemberSession {
 
   @@index([memberId], map: "member_sessions_member_id_idx")
   @@map("member_sessions")
+}
+
+/// 웹 푸시 구독(기기별). 알림을 끄거나 만료(404·410)되면 행을 지운다.
+model MemberPushSubscription {
+  id        BigInt   @id @default(autoincrement())
+  memberId  BigInt   @map("member_id")
+  endpoint  String   @unique
+  p256dh    String   @db.VarChar(200)
+  auth      String   @db.VarChar(100)
+  userAgent String   @default(dbgenerated("''")) @map("user_agent") @db.VarChar(300)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId], map: "member_push_subscriptions_member_id_idx")
+  @@map("member_push_subscriptions")
 }
 
 model MemberConsent {

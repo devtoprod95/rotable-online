@@ -1,7 +1,9 @@
 import { ADMIN_PAGE } from "@/domain/admin-pages";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardAdmin } from "@/lib/admin-api";
+import { PUSH_KIND } from "@/domain/push";
 import { rejectMember } from "@/server/repositories/member";
+import { pushAfterResponse } from "@/server/push";
 
 const REASON_MAX = 500;
 
@@ -25,7 +27,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   try {
-    return (await rejectMember(id, reason)) ? apiSuccess(null, "거절했어요.") : apiFail("심사 대기 중인 회원이 아니에요.", 409);
+    if (!(await rejectMember(id, reason))) {
+      return apiFail("심사 대기 중인 회원이 아니에요.", 409);
+    }
+    pushAfterResponse(id, PUSH_KIND.REJECTED);
+
+    return apiSuccess(null, "거절했어요.");
   } catch (error) {
     // 마이그레이션 010 을 아직 실행하지 않았거나 Prisma 클라이언트가 예전 것이면 여기로 온다.
     console.error("회원 승인 거절 실패", error);
