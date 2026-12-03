@@ -6,7 +6,7 @@ import { MEMBER_EVENT } from "@/domain/realtime";
 import { confirmOrder } from "@/server/repositories/payment";
 import { publishToMember } from "@/server/realtime";
 
-/** 입금 확인. 이용권은 이때부터 소개 수가 늘고, 매칭권은 매칭권 미구매 묶임이 풀린다(둘 다 사면 운영진이 카카오톡 방을 연다). */
+/** 입금 확인. 이용권은 이때부터 소개 수가 늘고, 매칭권은 매칭권 미구매 묶임이 풀린다(둘 다 사면 서로의 휴대폰 번호가 공개된다). */
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await guardAdmin(ADMIN_PAGE.PAYMENTS);
   if (admin instanceof Response) {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
+import { MatchTicketPolicy } from "@/components/app/MatchTicketPolicy";
 import { OrderActions } from "@/components/app/OrderActions";
 import { MEMBER_STATUS } from "@/domain/member-options";
 import { ORDER_KIND, orderPriceLabel, ORDER_KIND_LABEL, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderKind } from "@/domain/payment";
@@ -74,6 +75,7 @@ async function OrderBody({ params, searchParams }: { params: Promise<{ orderId: 
 
       {order.status === ORDER_STATUS.WAITING ? (
         <>
+          {order.kind === ORDER_KIND.MATCH ? <MatchTicketPolicy /> : null}
           <section className="card-soft rounded-3xl bg-white p-5">
             <h2 className="text-base font-bold text-zinc-900">입금 계좌</h2>
             {hasBank ? (

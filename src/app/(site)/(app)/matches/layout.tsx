@@ -7,7 +7,7 @@ import { primaryButtonClass } from "@/components/form-ui";
 import { MATCH_TAB_PATH } from "@/domain/match-tabs";
 import { MEMBER_STATUS } from "@/domain/member-options";
 import { MUTUAL_LABEL } from "@/domain/payment";
-import { getMatchCounts } from "@/server/repositories/introduction";
+import { getMatchCounts, listVisibleMutuals } from "@/server/repositories/introduction";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
 
@@ -51,7 +51,8 @@ async function MatchesShell({ children }: { children: ReactNode }) {
     return <Notice title="심사 대기 중이에요" body="운영진이 확인을 마치면 선호 조건을 고르고 소개를 받을 수 있어요." />;
   }
 
-  const [pick, counts] = await Promise.all([getPrefPickState(member.id), getMatchCounts(member.id)]); // 서로 기다리지 않게 함께 읽는다
+  const [pick, counts, mutuals] = await Promise.all([getPrefPickState(member.id), getMatchCounts(member.id), listVisibleMutuals(member.id)]); // 서로 기다리지 않게 함께 읽는다
+  const mutualCount             = { count: mutuals.length, hasNew: mutuals.some((m) => m.isNew) }; // 목록과 같은 기준(연락처 공개 3일 뒤 숨김)
   if (pick !== null && !pick.paid) {
     return <Notice title="이용권 결제가 먼저 필요해요" body="이용권을 결제하고 운영진이 확인하면 선호 조건을 고르고 소개를 받을 수 있어요." href="/tickets" action="이용권 보러 가기" />;
   }
@@ -72,7 +73,7 @@ async function MatchesShell({ children }: { children: ReactNode }) {
       <MatchesSeenMarker />
       <MatchesTabs
         tabs={[
-          { href: MATCH_TAB_PATH.MUTUAL,   label: MUTUAL_LABEL,     ...counts.mutual },
+          { href: MATCH_TAB_PATH.MUTUAL,   label: MUTUAL_LABEL,     ...mutualCount },
           { href: MATCH_TAB_PATH.RECEIVED, label: "받은 소개",      ...counts.received },
           { href: MATCH_TAB_PATH.CHOSEN,   label: "나를 선택한 분", ...counts.chosenMe },
           { href: MATCH_TAB_PATH.MINE,     label: "내가 선택한 분", ...counts.mine },

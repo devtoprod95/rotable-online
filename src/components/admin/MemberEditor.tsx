@@ -44,6 +44,8 @@ export function MemberDetailForm({
   initial,
   status,
   rejectReason,
+  suspendReason,
+  suspendedAt,
   reapplyMessage,
   reappliedAt,
   prefPickLimit,
@@ -57,6 +59,8 @@ export function MemberDetailForm({
   initial:          MemberProfileForm;
   status:           MemberStatus;
   rejectReason:     string;
+  suspendReason:    string;        // 정지 사유(정지일 때만 의미)
+  suspendedAt:      string | null; // 정지한 시각(표시용 문자열)
   reapplyMessage:   string;
   reappliedAt:      string | null; // 재승인을 요청한 시각(표시용 문자열)
   prefPickLimit:    number;
@@ -286,7 +290,7 @@ export function MemberDetailForm({
                 ? "심사 대기 중이에요. 승인 권한이 있는 관리자가 처리해요."
                 : status === MEMBER_STATUS.REJECTED
                   ? "회원이 다시 요청하면 심사할 수 있어요."
-                  : "정지된 회원이에요."}
+                  : `정지된 회원이에요.${suspendedAt ? ` (${suspendedAt})` : ""}${suspendReason ? ` 사유: ${suspendReason}` : ""}`}
           </p>
         )}
       </Section>

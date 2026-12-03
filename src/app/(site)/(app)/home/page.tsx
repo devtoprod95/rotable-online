@@ -7,11 +7,11 @@ import { GuideFlowButton } from "@/components/app/GuideFlowButton";
 import { HomeMatchSummary } from "@/components/app/HomeMatchSummary";
 import { HOME_PROGRESS_STEP_COUNT, JOURNEY_STEPS, resolveJourneyStep } from "@/domain/member-journey";
 import { MATCH_TAB_PATH } from "@/domain/match-tabs";
-import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL } from "@/domain/match-ticket";
+import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL, matchTicketDeadlineText } from "@/domain/match-ticket";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
 import { ORDER_STATUS } from "@/domain/payment";
 import { findOpenPlanOrder, getCurrentPlan, getQuota } from "@/server/repositories/payment";
-import { getMatchTicketHold } from "@/server/repositories/introduction";
+import { getMatchTicketDeadline, getMatchTicketHold } from "@/server/repositories/introduction";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
 
@@ -74,6 +74,7 @@ async function MemberStatus() {
   const openPlan = active ? await findOpenPlanOrder(member.id) : null;
   const paid     = plan !== null;
   const hold     = active ? await getMatchTicketHold(member.id) : null; // 매칭권 미구매·확인 중
+  const deadline = active && hold === MATCH_TICKET_HOLD.UNPAID ? await getMatchTicketDeadline(member.id) : null; // 지나면 정지된다
   const picked   = pick?.done ? pick.items.filter((item) => pick.picks.includes(item.key)) : []; // 고른 선호 조건(이름과 정한 값)
   const full     = active && paid; // 승인 완료 + 결제 완료: 매칭 현황을 맨 위에 두는 홈
   const current  = member === null ? 0 : resolveJourneyStep(member.status, paid, pick?.done ?? false);
@@ -90,6 +91,7 @@ async function MemberStatus() {
           <span className="inline-block rounded-full bg-brand-500 px-3 py-1 text-xs font-extrabold text-white">🔒 {MATCH_TICKET_HOLD_LABEL[hold]}</span>
           <p className="mt-2 text-base font-extrabold text-zinc-900">{MATCH_HOLD_NOTICE[hold].title}</p>
           <p className="mt-1 text-sm leading-relaxed text-zinc-600">{MATCH_HOLD_NOTICE[hold].body}</p>
+          {deadline !== null ? <p className="mt-1 text-sm font-bold text-brand-700">⏰ {matchTicketDeadlineText(deadline)}</p> : null}
           <span className={primaryButtonClass + " mt-4 block text-center"}>{hold === MATCH_TICKET_HOLD.UNPAID ? "매칭권 구매하러 가기" : "매칭권 결제 보기"}</span>
         </Link>
       ) : null}

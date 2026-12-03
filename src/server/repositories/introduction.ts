@@ -2,7 +2,7 @@ import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind } from "@/domain/member-options";
 import { recommendCount, unmetPicks } from "@/domain/introduction-rules";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/domain/pref-items";
-import { holdOf, MATCH_TICKET_HOLD, PAID_MATCH_STATUSES, type MatchTicketHold } from "@/domain/match-ticket";
+import { holdOf, isMutualVisible, MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_HOLD, PAID_MATCH_STATUSES, SUSPEND_REASON_MATCH_UNPAID, type MatchTicketHold } from "@/domain/match-ticket";
 import { INTRO_RESPONSE, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type OrderStatus } from "@/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { clampPage } from "@/lib/pagination";
@@ -49,22 +49,25 @@ export interface NewIntroduction {
 
 /**
  * 나를 선택한 분. 매칭권을 살지 정할 수 있도록 결제 전에도 받은 소개와 같은 프로필(사진 포함)을 보여 준다.
- * 매칭권 결제가 확인되면(paid) 운영진이 카카오톡 방을 열어 연결한다.
+ * 두 분 모두 매칭권 결제가 확인되면(confirmed) 서로의 휴대폰 번호를 보여 준다(partnerPhone).
  * 상대가 탈퇴했으면 withdrawn 이 true 이고 나이·지역·프로필은 없다(화면에 "탈퇴 회원"). 매칭권도 살 수 없다.
  */
 export interface ChosenMe {
-  id:          number;                // 상대가 나를 OK 한 소개 행(매칭권 주문의 introduction_id)
-  isNew:       boolean;               // 아직 매칭 탭에서 확인하지 않음(홈에 N 표시)
-  withdrawn:   boolean;
-  birthYear:   number;                // 탈퇴했으면 0
-  region:      string;                // 탈퇴했으면 빈 문자열
-  mutual:      boolean;               // 나도 상대에게 OK 했는가(서로 OK)
-  orderId:     number | null;         // 취소되지 않은 매칭권 주문
-  orderStatus: OrderStatus | null;   // 내 매칭권 주문(취소 제외)의 상태
-  paid:        boolean;               // 내 매칭권 결제가 확인됨
-  partnerPaid: boolean;               // 상대도 매칭권 결제가 확인됨(둘 다 사야 연결된다)
-  hold:        MatchTicketHold | null; // 서로 매칭 희망인데 내가 아직 사지 않음(매칭권 미구매·확인 중)
-  profile:     IntroProfile | null;   // 탈퇴했으면 null
+  id:               number;                 // 상대가 나를 OK 한 소개 행(매칭권 주문의 introduction_id)
+  isNew:            boolean;                // 아직 매칭 탭에서 확인하지 않음(홈에 N 표시)
+  withdrawn:        boolean;
+  birthYear:        number;                 // 탈퇴했으면 0
+  region:           string;                 // 탈퇴했으면 빈 문자열
+  mutual:           boolean;                // 나도 상대에게 OK 했는가(서로 OK)
+  orderId:          number | null;          // 취소되지 않은 매칭권 주문
+  orderStatus:      OrderStatus | null;     // 내 매칭권 주문(취소 제외)의 상태
+  paid:             boolean;                // 내 매칭권 결제가 확인됨
+  partnerPaid:      boolean;                // 상대도 매칭권 결제가 확인됨(둘 다 사야 연결된다)
+  partnerPhone:     string | null;          // 상대 휴대폰 번호(숫자만). 두 분 모두 결제가 확인된(confirmed) 서로 매칭 희망일 때만 채운다. NULL = 아직 공개하지 않음(원본은 member_accounts.phone)
+  revealedAt:       Date | null;            // 연락처가 공개된 시각(두 분 중 나중에 결제가 확인된 시각). NULL = 아직 공개하지 않음. 목록 표시 기간은 isMutualVisible
+  partnerSuspended: boolean;                // 상대가 정지됨(매칭권 미구매 등). 이 매칭으로는 연결되지 않는다
+  hold:             MatchTicketHold | null; // 서로 매칭 희망인데 내가 아직 사지 않음(매칭권 미구매·확인 중)
+  profile:          IntroProfile | null;    // 탈퇴했으면 null
 }
 
 const PROFILE_INCLUDE = {
@@ -138,7 +141,7 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
   // 내가 상대에게 보낸 행: ok 면 서로 매칭 희망, pass 면 목록에서 뺀다. 상대의 매칭권은 내 행을 가리킨다.
   const mine = await prisma.matchIntroduction.findMany({
     where:  { memberId, targetId: { in: rows.map((r) => r.memberId) }, response: { not: INTRO_RESPONSE.NONE } },
-    select: { id: true, targetId: true, response: true, orders: { where: { kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } }, select: { id: true } } },
+    select: { id: true, targetId: true, response: true, orders: { where: { kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } }, select: { id: true, status: true, confirmedAt: true } } },
   });
   const myRow = new Map(mine.map((m) => [Number(m.targetId), m]));
 
@@ -153,22 +156,38 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
     const order       = row.orders[0];
     const orderStatus = order ? (order.status as OrderStatus) : null;
     const mutual      = back?.response === INTRO_RESPONSE.OK;
+    const suspended   = row.member.status === MEMBER_STATUS.SUSPENDED;
+    const partnerPay  = back?.orders.find((o) => o.status === ORDER_STATUS.CONFIRMED);
+    const bothPaid    = mutual && !withdrawn && !suspended && orderStatus === ORDER_STATUS.CONFIRMED && partnerPay !== undefined;
+    const revealedAt  = bothPaid && order.confirmedAt !== null && partnerPay.confirmedAt !== null
+      ? new Date(Math.max(order.confirmedAt.getTime(), partnerPay.confirmedAt.getTime()))
+      : null;
 
     return [{
-      id:          Number(row.id),
-      isNew:       row.chosenSeenAt === null,
+      id:               Number(row.id),
+      isNew:            row.chosenSeenAt === null,
       withdrawn,
-      birthYear:   profile?.birthYear ?? 0,
-      region:      profile?.region ?? "",
+      birthYear:        profile?.birthYear ?? 0,
+      region:           profile?.region ?? "",
       mutual,
-      orderId:     order ? Number(order.id) : null,
+      orderId:          order ? Number(order.id) : null,
       orderStatus,
-      paid:        orderStatus === ORDER_STATUS.CONFIRMED,
-      partnerPaid: (back?.orders.length ?? 0) > 0,
-      hold:        mutual && !withdrawn ? holdOf(orderStatus) : null,
+      paid:             orderStatus === ORDER_STATUS.CONFIRMED,
+      partnerPaid:      (back?.orders.length ?? 0) > 0,
+      partnerPhone:     bothPaid ? row.member.phone : null,
+      revealedAt,
+      partnerSuspended: suspended,
+      hold:             mutual && !withdrawn && !suspended ? holdOf(orderStatus) : null,
       profile,
     }];
   });
+}
+
+/** 목록에 보여 줄 서로 매칭 희망. 연락처가 공개된 지 3일이 지난 것은 뺀다(isMutualVisible). 홈·매칭 탭·탭 숫자가 같이 쓴다. */
+export async function listVisibleMutuals(memberId: number): Promise<ChosenMe[]> {
+  const now = new Date();
+
+  return (await listChosenMe(memberId)).filter((c) => c.mutual && isMutualVisible(c.revealedAt, now));
 }
 
 /**
@@ -191,7 +210,7 @@ export async function findMatchTicketHolds(memberIds: number[] | null): Promise<
            )) AS unpaid
       FROM ${schema}.match_introductions a
       JOIN ${schema}.match_introductions b ON b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK}
-      JOIN ${schema}.member_accounts t     ON t.id = a.target_id AND t.status <> ${MEMBER_STATUS.WITHDRAWN}
+      JOIN ${schema}.member_accounts t     ON t.id = a.target_id AND t.status NOT IN (${MEMBER_STATUS.WITHDRAWN}, ${MEMBER_STATUS.SUSPENDED})
      WHERE a.response = ${INTRO_RESPONSE.OK}
        ${only}
        AND NOT EXISTS (
@@ -202,6 +221,56 @@ export async function findMatchTicketHolds(memberIds: number[] | null): Promise<
   `;
 
   return new Map(rows.map((r) => [Number(r.member_id), r.unpaid ? MATCH_TICKET_HOLD.UNPAID : MATCH_TICKET_HOLD.CHECKING]));
+}
+
+/**
+ * 매칭권 미구매(주문 없음·입금 대기)인 서로 매칭 희망 중 가장 먼저 서로 매칭 희망이 된 시각. 회원 → 시각.
+ * 서로 매칭 희망이 된 시각은 두 소개 행 중 나중에 답한 시각이다(저장하지 않고 계산한다). 확인 중(reported)·결제 완료·환불은 빼고, 상대가 탈퇴·정지했으면 뺀다.
+ * memberIds 가 null 이면 승인 완료 회원 전체에서 찾는다. 결제 기한 안내와 정지 예약 작업(suspendUnpaidMatchMembers)이 같이 쓴다.
+ */
+async function findUnpaidMutualSince(memberIds: number[] | null): Promise<Map<number, Date>> {
+  const schema = Prisma.raw(`"${getSchema()}"`);
+  const only   = memberIds === null ? Prisma.empty : Prisma.sql`AND a.member_id = ANY(${memberIds}::bigint[])`;
+  const rows   = await prisma.$queryRaw<{ member_id: bigint; since: Date }[]>`
+    SELECT a.member_id, MIN(GREATEST(a.responded_at, b.responded_at)) AS since
+      FROM ${schema}.match_introductions a
+      JOIN ${schema}.match_introductions b ON b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK}
+      JOIN ${schema}.member_accounts m     ON m.id = a.member_id AND m.status = ${MEMBER_STATUS.ACTIVE}
+      JOIN ${schema}.member_accounts t     ON t.id = a.target_id AND t.status NOT IN (${MEMBER_STATUS.WITHDRAWN}, ${MEMBER_STATUS.SUSPENDED})
+     WHERE a.response = ${INTRO_RESPONSE.OK}
+       ${only}
+       AND NOT EXISTS (
+         SELECT 1 FROM ${schema}.payment_orders o
+          WHERE o.member_id = a.member_id AND o.kind = ${ORDER_KIND.MATCH} AND o.introduction_id = b.id
+            AND o.status IN (${Prisma.join([ORDER_STATUS.REPORTED, ...PAID_MATCH_STATUSES])})
+       )
+     GROUP BY a.member_id
+  `;
+
+  return new Map(rows.map((r) => [Number(r.member_id), r.since]));
+}
+
+/** 매칭권 결제 기한. 미구매인 서로 매칭 희망이 없으면 null. */
+export async function getMatchTicketDeadline(memberId: number): Promise<Date | null> {
+  const since = (await findUnpaidMutualSince([memberId])).get(memberId);
+
+  return since === undefined ? null : new Date(since.getTime() + MATCH_TICKET_DEADLINE_DAYS * 86_400_000);
+}
+
+/** 예약 작업: 결제 기한이 지난 매칭권 미구매 회원을 정지하고 사유를 남긴다. 정지한 회원 수를 돌려준다. */
+export async function suspendUnpaidMatchMembers(): Promise<number> {
+  const cutoff = Date.now() - MATCH_TICKET_DEADLINE_DAYS * 86_400_000;
+  const ids    = [...(await findUnpaidMutualSince(null)).entries()].filter(([, since]) => since.getTime() <= cutoff).map(([id]) => BigInt(id));
+  if (ids.length === 0) {
+    return 0;
+  }
+
+  const { count } = await prisma.memberAccount.updateMany({
+    where: { id: { in: ids }, status: MEMBER_STATUS.ACTIVE },
+    data:  { status: MEMBER_STATUS.SUSPENDED, suspendReason: SUSPEND_REASON_MATCH_UNPAID, suspendedAt: new Date() },
+  });
+
+  return count;
 }
 
 /** 한 회원의 매칭권 묶임. 묶이지 않았으면 null. */

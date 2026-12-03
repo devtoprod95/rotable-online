@@ -42,7 +42,7 @@ export async function login(phoneInput: string, password: string): Promise<AuthR
   }
 
   if (account.status === MEMBER_STATUS.SUSPENDED) {
-    return { ok: false, message: "지금은 이용이 제한된 계정이에요. 운영팀에 문의해 주세요.", status: 403 };
+    return { ok: false, message: `${account.suspendReason !== "" ? account.suspendReason : "지금은 이용이 제한된 계정이에요."} 운영팀에 문의해 주세요.`, status: 403 };
   }
 
   await recordLoginSuccess(account.id);

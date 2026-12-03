@@ -38,7 +38,7 @@ export interface OrderRow {
   profileCount:   number;
   pickCount:      number;        // 이용권과 함께 산 선호 조건 추가 개수
   planName:       string | null; // 이용권 주문의 이용권 이름
-  counterpart:    string | null; // 매칭권 주문의 상대 이름(운영진이 카톡방을 열 때 필요)
+  counterpart:    string | null; // 매칭권 주문의 상대 이름(운영진이 결제·환불을 확인할 때 필요)
   counterpartId:  number | null; // 매칭권 주문의 상대 회원
   introductionId: number | null;
   createdAt:      Date;

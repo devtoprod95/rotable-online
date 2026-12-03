@@ -14,6 +14,13 @@ export const SYSTEM_JOBS = [
     when:        "매일 새벽 3시",
     description: "보관 기간(14일)이 지난 느린 쿼리·오류 기록과 작업 실행 기록을 지워요.",
   },
+  {
+    key:         "suspend-unpaid-match",
+    label:       "매칭권 미구매 회원 정지",
+    cron:        "0 * * * *",
+    when:        "매시 정각",
+    description: "서로 매칭 희망이 된 뒤 7일 안에 매칭권을 구매하지 않은(입금 대기·주문 없음) 회원을 정지하고 사유를 남겨요.",
+  },
 ] as const;
 
 export type SystemJobKey = (typeof SYSTEM_JOBS)[number]["key"];

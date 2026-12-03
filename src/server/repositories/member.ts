@@ -25,6 +25,7 @@ export interface AccountRow {
   status:           MemberStatus;
   failedLoginCount: number;
   lockedUntil:      Date | null;
+  suspendReason:    string; // 정지 사유. 빈 문자열=정지된 적 없음(로그인 안내에 보여 준다)
 }
 
 export interface SessionMember {
@@ -60,6 +61,7 @@ export async function findAccountByPhone(phone: string): Promise<AccountRow | nu
         status:           row.status as MemberStatus,
         failedLoginCount: row.failedLoginCount,
         lockedUntil:      row.lockedUntil,
+        suspendReason:    row.suspendReason,
       }
     : null;
 }
@@ -407,20 +409,26 @@ const AGE_RANGE: Record<Exclude<MemberAgeGroup, "all">, [number, number]> = { "2
 
 /** 가입한 회원 목록(검색·필터·정렬·쪽 나누기). 쪽이 범위를 넘으면 마지막 쪽으로 맞춘다. */
 export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged<AdminMemberListItem>> {
-  const now    = new Date();
-  const digits = query.q.replace(/\D/g, "");
+  const now = new Date();
   const and: Prisma.MemberAccountWhereInput[] = [{ profile: { isNot: null } }];
 
   if (query.status !== null) {
     and.push({ status: query.status });
   }
 
-  if (query.q !== "") {
-    and.push(
-      query.searchType === "phone"
-        ? { phone: { contains: digits === "" ? query.q : digits } }
-        : { profile: { is: { name: { contains: query.q, mode: "insensitive" } } } },
-    );
+  // 쉼표·공백·줄바꿈으로 나눈 검색어 여러 개 중 하나라도 맞으면 찾는다(여러 명을 한 번에 검색).
+  const terms = query.q.split(/[,\s]+/).filter((term) => term !== "");
+
+  if (terms.length > 0) {
+    and.push({
+      OR: terms.map((term): Prisma.MemberAccountWhereInput => {
+        const termDigits = term.replace(/\D/g, "");
+
+        return query.searchType === "phone"
+          ? { phone: { contains: termDigits === "" ? term : termDigits } }
+          : { profile: { is: { name: { contains: term, mode: "insensitive" } } } };
+      }),
+    });
   }
 
   if (query.gender !== null) {
@@ -525,6 +533,8 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
 
 export interface AdminMemberDetail extends AdminMemberSummary {
   rejectReason:   string;
+  suspendReason:  string;      // 정지 사유. 빈 문자열=정지된 적 없음
+  suspendedAt:    Date | null; // 정지한 시각
   reapplyMessage: string;
   reappliedAt:    Date | null;
   prefPicks:      string[]; // 회원이 고른 중요 선호 조건 키(src/domain/pref-items.ts)
@@ -554,7 +564,9 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
     lastLoginAt:   row.lastLoginAt,
     lastActiveAt:  row.lastActiveAt,
     reapplied:     row.reappliedAt !== null,
-    rejectReason:  row.rejectReason,
+    rejectReason:   row.rejectReason,
+    suspendReason:  row.suspendReason,
+    suspendedAt:    row.suspendedAt,
     reapplyMessage: row.reapplyMessage,
     reappliedAt:   row.reappliedAt,
     prefPicks:     row.prefPicks.map((p) => p.prefKey),

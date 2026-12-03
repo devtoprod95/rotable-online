@@ -13,7 +13,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: {
 const STEPS = [
   { title: "프로필 작성",     body: "사진과 선호 조건을 알려 주세요." },
   { title: "소개 받기",       body: "조건에 맞는 이성을 직접 골라 소개해 드려요." },
-  { title: "서로 매칭 희망이면 만남", body: "두 분 모두 마음이 맞으면 만남을 이어 드려요." },
+  { title: "서로 매칭 희망이면 만남", body: "두 분 모두 마음이 맞으면 서로 연락처를 공개해 드려요." },
 ];
 
 export default function Home() {

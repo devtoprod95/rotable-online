@@ -49,13 +49,9 @@ function createClient(): PrismaClient {
   );
 
   // 쿼리 시간을 잰다. 값(params)은 전화번호·해시가 섞일 수 있어 남기지 않는다.
-  // 개발에서는 모든 쿼리를 서버 로그에 찍고, 운영을 포함해 SLOW_QUERY_MS 이상 걸린 쿼리는 system_logs 에 기록한다(서버 대시보드).
+  // SLOW_QUERY_MS 이상 걸린 쿼리는 system_logs 에 기록한다(서버 대시보드). 모든 쿼리를 콘솔에 찍지는 않는다(개발 로그 파일이 계속 커지고 개발 서버가 다시 그리는 원인이 됐다).
   const client = new PrismaClient({ adapter, log: [{ emit: "event", level: "query" }] });
   client.$on("query", (e) => {
-    if (process.env.NODE_ENV !== "production") {
-      console.log(`[prisma] ${String(e.duration).padStart(4)}ms ${e.query.replace(/\s+/g, " ").slice(0, 160)}`);
-    }
-
     // 기록 자체의 쿼리(system_logs)는 건너뛴다. 기록이 기록을 낳지 않게 한다. 순환 import 를 피하려고 동적으로 불러온다.
     if (e.duration >= SLOW_QUERY_MS && !e.query.includes("system_logs")) {
       void import("@/server/repositories/system").then((m) => m.addLog("slow_query", e.query.replace(/\s+/g, " ").slice(0, 200), e.query.replace(/\s+/g, " ").slice(0, 2000), e.duration));

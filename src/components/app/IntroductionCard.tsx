@@ -20,7 +20,7 @@ export function IntroductionCard({ id, profile, year, endpoint, locked = false, 
   const router                = useRouter();
   const [choice, setChoice]   = useState<IntroResponse | null>(null);
   const [busy, setBusy]       = useState(false);
-  const [notice, setNotice]   = useState<{ message: string; ok: boolean } | null>(null);
+  const [notice, setNotice]   = useState<{ message: string; ok: boolean; mutual: boolean } | null>(null);
 
   async function send(response: IntroResponse) {
     setBusy(true);
@@ -30,10 +30,11 @@ export function IntroductionCard({ id, profile, year, endpoint, locked = false, 
       const json = await res.json().catch(() => null);
 
       setChoice(null);
-      setNotice({ message: json?.message ?? "처리하지 못했어요. 잠시 후 다시 시도해 주세요.", ok: res.ok });
+      // endpoint 가 있는 곳은 나를 선택한 분이라, 매칭 희망하면 바로 서로 매칭 희망이 된다.
+      setNotice({ message: json?.message ?? "처리하지 못했어요. 잠시 후 다시 시도해 주세요.", ok: res.ok, mutual: res.ok && response === INTRO_RESPONSE.OK && endpoint !== undefined });
     } catch {
       setChoice(null);
-      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
+      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false, mutual: false });
     } finally {
       setBusy(false);
     }
@@ -44,22 +45,37 @@ export function IntroductionCard({ id, profile, year, endpoint, locked = false, 
 
   return (
     <div className="flex flex-col gap-4">
-      <AlertModal
-        open={notice !== null}
-        icon={notice?.ok ? "💌" : "⚠️"}
-        title={notice?.ok ? "답을 보냈어요" : "처리할 수 없어요"}
-        message={notice?.message}
-        onClose={() => {
-          setNotice(null);
-          router.refresh();
-        }}
-      />
-      <ConfirmModal
+      {notice?.mutual ? (
+        <ConfirmModal
+          open
+          icon="💌"
+          title="서로 매칭 희망이 되었어요"
+          message="서로 매칭 희망 탭에서 매칭권을 구매해 주세요."
+          confirmText="탭으로 이동"
+          cancelText="닫기"
+          onConfirm={() => router.push("/matches/mutual")}
+          onClose={() => {
+            setNotice(null);
+            router.refresh();
+          }}
+        />
+      ) : (
+        <AlertModal
+          open={notice !== null}
+          icon={notice?.ok ? "💌" : "⚠️"}
+          title={notice?.ok ? "답을 보냈어요" : "처리할 수 없어요"}
+          message={notice?.message}
+          onClose={() => {
+            setNotice(null);
+            router.refresh();
+          }}
+        />
+      )}      <ConfirmModal
         open={choice !== null}
         icon={isOk ? "💗" : "🙅"}
         title={profile === null ? "이 소개를 목록에서 지울까요?" : isOk ? `${name}님께 매칭 희망을 보낼까요?` : `${name}님을 패스할까요?`}
         message={isOk ? MATCH_WISH_WARNING : "패스하면 이 분은 다시 볼 수 없어요."}
-        confirmText={busy ? "처리 중…" : isOk ? "확인했어요, 매칭 희망 보내기" : "패스하기"}
+        confirmText={busy ? "처리 중…" : isOk ? "매칭 보내기" : "패스하기"}
         busy={busy}
         onConfirm={() => choice && void send(choice)}
         onClose={() => setChoice(null)}

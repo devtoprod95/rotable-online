@@ -151,6 +151,8 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         initial={form}
         status={member.status}
         rejectReason={member.rejectReason}
+        suspendReason={member.suspendReason}
+        suspendedAt={member.suspendedAt ? formatDateTime(member.suspendedAt) : null}
         reapplyMessage={member.reapplyMessage}
         reappliedAt={member.reappliedAt ? formatDateTime(member.reappliedAt) : null}
         prefPickLimit={member.prefPickLimit}

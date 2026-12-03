@@ -3,11 +3,11 @@ import { WITHDRAWN_NAME } from "@/domain/member-options";
 import { mutualProgressText } from "@/domain/match-ticket";
 import { ageBand, MUTUAL_LABEL } from "@/domain/payment";
 import { MATCH_TAB_PATH } from "@/domain/match-tabs";
-import { getMatchCounts, listChosenMe, type ChosenMe } from "@/server/repositories/introduction";
+import { getMatchCounts, listVisibleMutuals, type ChosenMe } from "@/server/repositories/introduction";
 
 /** 서로 매칭 희망 한 분의 진행 문구. 매칭 탭과 같은 규칙(mutualProgressText)을 쓴다. */
 function mutualStatus(item: ChosenMe): string {
-  return item.withdrawn ? "탈퇴했어요" : mutualProgressText(item.orderStatus, item.partnerPaid);
+  return item.withdrawn ? "탈퇴했어요" : item.partnerSuspended ? "상대 이용 정지" : mutualProgressText(item.orderStatus, item.partnerPaid);
 }
 
 /** 숫자 칸. 누르면 그 매칭 탭으로 이동한다. 확인하지 않은 것이 있으면 N 표시를 붙인다. */
@@ -29,9 +29,8 @@ function CountTile({ href, icon, title, count, hasNew }: { href: string; icon: s
  * 한 사람은 한 칸에만 센다: 서로 매칭 희망이 되면 나머지 칸에서는 빠진다. 자세한 내용은 매칭 탭.
  */
 export async function HomeMatchSummary({ memberId }: { memberId: number }) {
-  const [counts, chosen] = await Promise.all([getMatchCounts(memberId), listChosenMe(memberId)]);
+  const [counts, mutual] = await Promise.all([getMatchCounts(memberId), listVisibleMutuals(memberId)]);
   const year             = new Date().getFullYear();
-  const mutual           = chosen.filter((c) => c.mutual);
 
   return (
     <>

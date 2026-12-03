@@ -140,7 +140,7 @@ async function ServerDashboard() {
           <Meter label="디스크" value="-" percent={0} sub="읽을 수 없어요" />
         )}
         <div className="col-sm-6 col-lg-3">
-          <div className="card">
+          <div className="card h-100">
             <div className="card-body">
               <div className="text-secondary">가동 시간</div>
               <div className="adm-stat">{uptime(status.uptimeSec)}</div>
@@ -404,7 +404,7 @@ function QueueCount({ label, value, danger = false }: { label: string; value: nu
 function Meter({ label, value, percent, sub }: { label: string; value: string; percent: number; sub: string }) {
   return (
     <div className="col-sm-6 col-lg-3">
-      <div className="card">
+      <div className="card h-100">
         <div className="card-body">
           <div className="text-secondary">{label}</div>
           <div className="adm-stat">{value}</div>

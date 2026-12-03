@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
   },
   partialPrefetching: true,
+  // 브라우저 콘솔을 개발 서버 로그로 보내지 않는다.
+  logging: {
+    browserToTerminal: false,
+  },
   turbopack: {
     rules: {
       "*.css": {

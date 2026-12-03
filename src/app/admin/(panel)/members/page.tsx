@@ -210,7 +210,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
             searchTypes={[...SEARCH_TYPES]}
             type={type}
             q={q}
-            placeholder="검색어를 입력해 주세요"
+            placeholder="검색어 (여러 명은 쉼표·띄어쓰기로 구분)"
             filters={[
               { name: "status",  label: "상태",        value: status,  options: STATUS_FILTER,   select: true },
               { name: "gender",  label: "성별",        value: gender,  options: GENDER_FILTER,   select: true },

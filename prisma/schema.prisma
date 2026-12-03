@@ -31,6 +31,8 @@ model MemberAccount {
   reapplyMessage   String    @default(dbgenerated("''")) @map("reapply_message")
   reappliedAt      DateTime? @map("reapplied_at") @db.Timestamptz(6)
   approvedAt       DateTime? @map("approved_at") @db.Timestamptz(6)
+  suspendReason    String    @default(dbgenerated("''")) @map("suspend_reason") // 정지 사유. 빈 문자열=정지된 적 없음
+  suspendedAt      DateTime? @map("suspended_at") @db.Timestamptz(6)          // 정지한 시각. NULL=정지된 적 없음
   withdrawnAt      DateTime? @map("withdrawn_at") @db.Timestamptz(6)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
