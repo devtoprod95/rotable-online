@@ -10,7 +10,11 @@ import { Prisma, PrismaClient } from "@/generated/prisma/client";
  * 어댑터 옵션 schema 가 search_path 를 그 스키마 하나로 고정하므로 rotable 의 public 테이블에는 접근하지 않는다.
  * (scripts/migrate.mjs 도 같은 규칙으로 연결한다. 환경변수 이름은 rotable 의 DB_* 와 같다.)
  */
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient; prismaSchemaKey?: string };
+
+// `prisma generate` 로 컬럼이 바뀌면 이 값이 달라진다. 개발 서버는 핫 리로드 때 globalThis 의 옛 클라이언트를 그대로 써서
+// 새 컬럼이 undefined 로 오므로, 값이 달라졌으면 클라이언트를 새로 만든다(서버 재시작이 필요 없게).
+const SCHEMA_KEY = JSON.stringify(Object.entries(Prisma).filter(([name]) => name.endsWith("ScalarFieldEnum")));
 
 export function getSchema(): string {
   const schema = process.env.DB_SCHEMA ?? "public_online";
@@ -65,6 +69,13 @@ function createClient(): PrismaClient {
 // 클라이언트는 처음 쓰는 시점(요청 시)에 만든다.
 export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
   get(_target, prop) {
+    if (globalForPrisma.prisma && globalForPrisma.prismaSchemaKey !== SCHEMA_KEY) {
+      void globalForPrisma.prisma.$disconnect().catch(() => undefined);
+      globalForPrisma.prisma = undefined;
+    }
+
+    globalForPrisma.prismaSchemaKey = SCHEMA_KEY;
+
     const client = (globalForPrisma.prisma ??= createClient());
     const value  = Reflect.get(client, prop, client);
 

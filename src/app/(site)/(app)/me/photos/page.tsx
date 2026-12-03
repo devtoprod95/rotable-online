@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { PhotosForm } from "@/components/app/PhotosForm";
 import { MEMBER_STATUS, PHOTO_KIND } from "@/domain/member-options";
@@ -14,7 +15,7 @@ export default function MyPhotosPage() {
   return (
     <>
       <h1 className="text-2xl font-extrabold text-zinc-900">프로필 사진 수정</h1>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-3xl bg-white" />}>
+      <Suspense fallback={<LoadingMark />}>
         <Body />
       </Suspense>
       <Link href="/me" className="text-center text-sm font-semibold text-brand-600">

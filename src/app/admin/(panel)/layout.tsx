@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { NavigationLoading } from "@/components/NavigationLoading";
 import { AdminBrand } from "@/components/admin/AdminBrand";
 import { AdminPresence } from "@/components/admin/AdminPresence";
 import { AdminFooter } from "@/components/admin/AdminShell";
@@ -19,6 +20,7 @@ export default function AdminPanelLayout({ children }: { children: ReactNode }) 
       </Suspense>
       <div className="page-wrapper">
         {children}
+        <NavigationLoading variant="admin" />
         <AdminFooter />
         <Suspense fallback={null}>
           <AdminPresence />

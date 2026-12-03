@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AppNav } from "@/components/app/AppNav";
+import { NavigationLoading } from "@/components/NavigationLoading";
 import { LiveRefresh } from "@/components/app/LiveRefresh";
 import { HeaderActions } from "@/components/app/HeaderActions";
 import { Brand } from "@/components/Brand";
 import { ImpersonationBanner } from "@/components/app/ImpersonationBanner";
 import { getCurrentMember } from "@/server/services/session";
+import { countNewMatches } from "@/server/repositories/introduction";
 
 /**
  * 로그인 후 앱 화면의 공통 틀. rotable 앱(AppLayout)과 같은 구조다.
@@ -36,16 +38,24 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
         {/* usePathname() 은 동적 경로(/tickets/[orderId])에서 요청 시점에만 정해지므로 Suspense 로 감싼다. */}
-        <Suspense fallback={null}>
-          <AppNav />
+        <Suspense fallback={<AppNav />}>
+          <AppNavWithBadge />
         </Suspense>
         <LiveRefresh />
+        <NavigationLoading variant="member" />
         <Suspense fallback={null}>
           <AuthGuard />
         </Suspense>
       </div>
     </div>
   );
+}
+
+/** 하단 탭. 매칭 탭의 새 알림 표시는 확인하지 않은 새 소개·나를 선택한 분이 있을 때 켜진다. 실시간 알림으로 화면이 다시 읽히면 같이 바뀐다. */
+async function AppNavWithBadge() {
+  const member = await getCurrentMember();
+
+  return <AppNav matchesNew={member === null ? 0 : await countNewMatches(member.id)} />;
 }
 
 async function HeaderMember() {

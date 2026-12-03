@@ -20,7 +20,7 @@ function Icon({ name, active }: { name: NavIcon; active: boolean }) {
 }
 
 /** 하단 탭(sticky). 모양은 rotable 앱(AppLayout)의 하단 nav 와 같다: 위쪽 둥근 모서리, 위 테두리 2px, 활성 탭 점 표시. */
-export function AppNav() {
+export function AppNav({ matchesNew = 0 }: { matchesNew?: number }) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -30,7 +30,8 @@ export function AppNav() {
       className="sticky bottom-0 z-30 flex items-stretch justify-around rounded-t-3xl border-t-2 border-brand-200 bg-white px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_-6px_rgba(255,45,138,0.25)]"
     >
       {NAV_ITEMS.map((item) => {
-        const active = isActive(item.href);
+        const active   = isActive(item.section);
+        const showDot  = item.section === "/matches" && matchesNew > 0 && !active; // 매칭 탭을 보고 있을 때는 표시하지 않는다
 
         return (
           <Link
@@ -44,6 +45,7 @@ export function AppNav() {
           >
             <span className="relative flex h-6 w-6 items-center justify-center">
               <Icon name={item.icon} active={active} />
+              {showDot ? <span aria-label="새 알림" className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-500" /> : null}
             </span>
             <span>{item.label}</span>
             <span className={"h-1 w-1 rounded-full transition " + (active ? "bg-brand-600" : "bg-transparent")} />

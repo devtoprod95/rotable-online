@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { PreferencesForm } from "@/components/app/PreferencesForm";
 import { LIMITS, MEMBER_STATUS } from "@/domain/member-options";
@@ -15,7 +16,7 @@ export default function MyPreferencesPage() {
   return (
     <>
       <h1 className="text-2xl font-extrabold text-zinc-900">선호 조건 수정</h1>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-3xl bg-white" />}>
+      <Suspense fallback={<LoadingMark />}>
         <Body />
       </Suspense>
       <Link href="/me" className="text-center text-sm font-semibold text-brand-600">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { BackLink } from "@/components/app/BackLink";
 import { PlanOrderCard } from "@/components/app/PlanOrderCard";
@@ -17,7 +18,7 @@ export default function TicketsPage() {
   return (
     <>
       <h1 className="text-2xl font-extrabold text-zinc-900">주문</h1>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-3xl bg-white" />}>
+      <Suspense fallback={<LoadingMark />}>
         <TicketsBody />
       </Suspense>
       <BackLink fallbackHref="/home" />

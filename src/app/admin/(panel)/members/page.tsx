@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
-import { ClickableRow } from "@/components/admin/ClickableRow";
 import { DummyMembersCard } from "@/components/admin/DummyMembersCard";
 import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
 import { MemberIntroductionButton } from "@/components/admin/MemberIntroductionButton";
@@ -74,13 +73,19 @@ const canImpersonate = (status: MemberStatus): boolean => status !== MEMBER_STAT
 const GENDER_FILTER = [{ value: "all", label: "전체" }, ...GENDER_OPTIONS.map((g) => ({ value: g.value, label: g.label }))];
 const REGION_FILTER = [{ value: "all", label: "전체" }, ...REGION_OPTIONS.map((r) => ({ value: r, label: r }))];
 
-function MemberActivity({ createdAt, lastLoginAt }: { createdAt: Date; lastLoginAt: Date | null }) {
+function MemberActivity({ createdAt, lastLoginAt, lastActiveAt }: { createdAt: Date; lastLoginAt: Date | null; lastActiveAt: Date }) {
   return (
     <div className="text-secondary small">
       <div>가입 {formatDateTime(createdAt)}</div>
       <div>최근 로그인 {lastLoginAt ? formatDateTime(lastLoginAt) : "기록 없음"}</div>
+      <div>최근 활동 {formatDateTime(lastActiveAt)}</div>
     </div>
   );
+}
+
+/** 성별을 색 배지로 보여 준다(남 파랑, 여 분홍). */
+function GenderBadge({ gender }: { gender: Gender }) {
+  return <span className={"badge " + (gender === "M" ? "bg-blue-lt" : "bg-pink-lt")}>{gender === "M" ? "남" : "여"}</span>;
 }
 
 /** 마지막 소개 표시. 소개받은 적이 없으면 "소개 없음". 승인 완료 회원만 보여 준다. */
@@ -102,17 +107,20 @@ function MemberIntroInfo({ member, now }: { member: { status: MemberStatus; rema
 }
 
 function MemberActions({ member, canIntroduce }: { member: { id: number; name: string; status: MemberStatus }; canIntroduce: boolean }) {
-  if (!canImpersonate(member.status)) return null;
+  const manage = canImpersonate(member.status);
 
   return (
     <div className="adm-btn-grid mt-2 mt-md-0">
-      {canIntroduce && member.status === MEMBER_STATUS.ACTIVE ? <MemberIntroductionButton memberId={member.id} memberName={member.name} /> : null}
-      {canIntroduce ? (
+      <Link href={`/admin/members/${member.id}`} className="btn btn-primary btn-sm text-nowrap">
+        <i className="ti ti-edit me-1" aria-hidden="true" />수정
+      </Link>
+      {manage && canIntroduce && member.status === MEMBER_STATUS.ACTIVE ? <MemberIntroductionButton memberId={member.id} memberName={member.name} /> : null}
+      {manage && canIntroduce ? (
         <Link href={`/admin/members/${member.id}/history`} className="btn btn-outline-secondary btn-sm text-nowrap">
           <i className="ti ti-history me-1" aria-hidden="true" />소개·매칭 이력
         </Link>
       ) : null}
-      <ImpersonateButton memberId={member.id} />
+      {manage ? <ImpersonateButton memberId={member.id} /> : null}
     </div>
   );
 }
@@ -209,31 +217,31 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
             <thead>
               <tr>
                 <th>회원</th>
-                <th>성별 · 출생</th>
-                <th>지역</th>
-                <th>휴대폰</th>
-                <th>가입일 · 최근 로그인</th>
+                <th>휴대폰 · 활동</th>
                 <th>소개</th>
                 <th>상태</th>
                 <th>작업</th>
-                <th className="w-1" />
               </tr>
             </thead>
             <tbody>
               {members.map((m) => (
-                <ClickableRow key={m.id} href={`/admin/members/${m.id}`}>
+                <tr key={m.id}>
                   <td>
                     <div className="d-flex align-items-center gap-2">
                       <MemberPhotoPreview name={m.name} photos={m.photos} />
-                      <span className="fw-bold">{m.name}</span>
+                      <div>
+                        <div className="d-flex align-items-center gap-2">
+                          <GenderBadge gender={m.gender} />
+                          <span className="fw-bold">{m.name}</span>
+                        </div>
+                        <div className="text-secondary small">{m.birthYear}년생 · {m.region}</div>
+                      </div>
                     </div>
                   </td>
-                  <td className="text-secondary">
-                    {m.gender === "M" ? "남" : "여"} · {m.birthYear}년생
+                  <td>
+                    <div className="text-secondary">{m.phone}</div>
+                    <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} lastActiveAt={m.lastActiveAt} />
                   </td>
-                  <td className="text-secondary">{m.region}</td>
-                  <td className="text-secondary">{m.phone}</td>
-                  <td><MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} /></td>
                   <td><MemberIntroInfo member={m} now={now} /></td>
                   <td>
                     <MemberStatusBadge status={m.status} />
@@ -241,10 +249,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                     {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">선호 기본 {m.prefPickLimit}개</div> : null}
                   </td>
                   <td><MemberActions member={m} canIntroduce={canIntroduce} /></td>
-                  <td className="text-end text-secondary">
-                    <i className="ti ti-chevron-right" />
-                  </td>
-                </ClickableRow>
+                </tr>
               ))}
             </tbody>
           </table>
@@ -259,15 +264,16 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                 <Link href={`/admin/members/${m.id}`} className="d-flex align-items-center gap-3 flex-fill text-reset text-decoration-none" style={{ minWidth: 0 }}>
                   <div className="flex-fill" style={{ minWidth: 0 }}>
                     <div className="d-flex align-items-center gap-2">
+                      <GenderBadge gender={m.gender} />
                       <span className="fw-bold text-reset text-truncate">{m.name}</span>
                       <MemberStatusBadge status={m.status} />
                       {m.reapplied ? <span className="badge bg-blue-lt">재요청</span> : null}
                     </div>
                     <div className="text-secondary small">
-                      {m.gender === "M" ? "남" : "여"} · {m.birthYear}년생 · {m.region}
+                      {m.birthYear}년생 · {m.region}
                     </div>
                     <div className="text-secondary small">{m.phone}</div>
-                    <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} />
+                    <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} lastActiveAt={m.lastActiveAt} />
                     {m.status === MEMBER_STATUS.ACTIVE ? <MemberIntroInfo member={m} now={now} /> : null}
                   </div>
                 </Link>

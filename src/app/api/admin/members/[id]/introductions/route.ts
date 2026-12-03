@@ -1,12 +1,14 @@
 import { ADMIN_PAGE } from "@/domain/admin-pages";
 import { MEMBER_STATUS } from "@/domain/member-options";
 import { MAX_INTRODUCE } from "@/domain/introduction-rules";
+import { MEMBER_EVENT } from "@/domain/realtime";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardAdmin } from "@/lib/admin-api";
 import { createIntroductions, listIntroCandidates } from "@/server/repositories/introduction";
 import { findMemberForAdmin } from "@/server/repositories/member";
 import { getQuota } from "@/server/repositories/payment";
 import { canAccess } from "@/server/services/admin-session";
+import { publishToMember } from "@/server/realtime";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await guardAdmin(ADMIN_PAGE.INTRODUCE);
@@ -57,6 +59,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     duplicate: ["이미 소개한 분이 있어요. 목록을 새로 불러와 주세요.", 409],
     no_quota:  ["이용권의 남은 소개 수가 모자라요. 소개할 인원을 줄이거나 회원이 이용권을 결제해야 해요.", 409],
   } as const;
+
+  if (result === "ok") {
+    await publishToMember(id, MEMBER_EVENT.INTRODUCTION);
+  }
 
   return result === "ok" ? apiSuccess(null, `${new Set(targetIds).size}명을 소개했어요.`) : apiFail(fails[result][0], fails[result][1]);
 }

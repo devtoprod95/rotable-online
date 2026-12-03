@@ -81,7 +81,19 @@ export async function recordLoginFailure(id: number): Promise<void> {
 export async function recordLoginSuccess(id: number): Promise<void> {
   await prisma.memberAccount.update({
     where: { id },
-    data:  { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() },
+    data:  { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date(), lastActiveAt: new Date() },
+  });
+}
+
+const ACTIVITY_INTERVAL_MS = 60 * 1000;
+
+/** 최근 활동 시각을 지금으로 바꾼다. 마지막 기록이 1분 안이면 쓰지 않는다(화면·API 마다 쓰기가 생기지 않게). */
+export async function touchMemberActivity(id: number): Promise<void> {
+  const now = new Date();
+
+  await prisma.memberAccount.updateMany({
+    where: { id, lastActiveAt: { lt: new Date(now.getTime() - ACTIVITY_INTERVAL_MS) } },
+    data:  { lastActiveAt: now },
   });
 }
 
@@ -337,6 +349,7 @@ export interface AdminMemberSummary {
   prefPickLimit: number;
   createdAt:     Date;
   lastLoginAt:   Date | null;
+  lastActiveAt:  Date;
   photos:        { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서. 목록은 첫 사진만 미리 보여 주고 누르면 모두 보여 준다
   reapplied:     boolean; // 승인 거절 뒤 재승인을 요청한 심사 대기 회원
 }
@@ -475,6 +488,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           prefPickLimit: row.prefPickLimit,
           createdAt:     row.createdAt,
           lastLoginAt:   row.lastLoginAt,
+          lastActiveAt:  row.lastActiveAt,
           photos:        row.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
           reapplied:     row.reappliedAt !== null,
           score:         row.matchScore,
@@ -517,6 +531,7 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
     prefPickLimit: row.prefPickLimit,
     createdAt:     row.createdAt,
     lastLoginAt:   row.lastLoginAt,
+    lastActiveAt:  row.lastActiveAt,
     reapplied:     row.reappliedAt !== null,
     rejectReason:  row.rejectReason,
     reapplyMessage: row.reapplyMessage,

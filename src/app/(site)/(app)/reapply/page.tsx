@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { SignupForm } from "@/components/SignupForm";
 import { LIMITS } from "@/domain/member-options";
@@ -20,7 +21,7 @@ export default function ReapplyPage() {
   return (
     <>
       <h1 className="text-2xl font-extrabold text-zinc-900">다시 등록하기</h1>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-3xl bg-white" />}>
+      <Suspense fallback={<LoadingMark />}>
         <ReapplyBody />
       </Suspense>
     </>

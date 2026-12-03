@@ -23,6 +23,7 @@ model MemberAccount {
   failedLoginCount Int       @default(dbgenerated("0")) @map("failed_login_count") @db.SmallInt
   lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(6)
   lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
+  lastActiveAt     DateTime  @default(now()) @map("last_active_at") @db.Timestamptz(6) // 최근 활동 시각(1분 간격 갱신)
   prefPickLimit    Int       @default(dbgenerated("0")) @map("pref_pick_limit") @db.SmallInt
   matchScore       Int       @default(dbgenerated("0")) @map("match_score") // 점수 합계(복사본). 원본은 match_score_entries, 트리거가 같이 더한다
   rejectReason     String    @default(dbgenerated("''")) @map("reject_reason")

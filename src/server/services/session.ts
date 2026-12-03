@@ -7,11 +7,12 @@ import {
   deleteSession,
   findMemberBySessionHash,
   insertSession,
+  touchMemberActivity,
   type SessionMember,
 } from "@/server/repositories/member";
 
-const SESSION_DAYS       = 30;
-const IMPERSONATE_HOURS = 4; // 관리자 대행 로그인 세션은 짧게 둔다
+const SESSION_HOURS     = 12; // 로그인한 시각부터 12시간(활동해도 늘어나지 않는다)
+const IMPERSONATE_HOURS = 4;  // 관리자 대행 로그인 세션은 짧게 둔다
 
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
 
@@ -23,7 +24,7 @@ const hashToken = (token: string): string => createHash("sha256").update(token).
 export async function createSession(memberId: number, options: { impersonated?: boolean } = {}): Promise<void> {
   const impersonated = options.impersonated === true;
   const token        = randomBytes(32).toString("base64url");
-  const expiresAt    = new Date(Date.now() + (impersonated ? IMPERSONATE_HOURS * 60 * 60 * 1000 : SESSION_DAYS * 24 * 60 * 60 * 1000));
+  const expiresAt    = new Date(Date.now() + (impersonated ? IMPERSONATE_HOURS : SESSION_HOURS) * 60 * 60 * 1000);
   const store        = await cookies();
   const cookie       = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", expires: expiresAt };
 
@@ -58,6 +59,11 @@ export const getCurrentMember = cache(async (): Promise<SessionMember | null> =>
   const claimed = (await headers()).get(IMPERSONATION_HEADER);
   if (member !== null && claimed !== null && Number(claimed) !== member.id) {
     return null;
+  }
+
+  // 최근 활동 시각 기록. 관리자 대행 로그인은 회원의 활동이 아니라서 남기지 않는다. 기록 실패가 화면을 막지 않게 한다.
+  if (member !== null && !(await isImpersonating())) {
+    await touchMemberActivity(member.id).catch(() => undefined);
   }
 
   return member;

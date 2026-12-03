@@ -79,7 +79,7 @@ src/
 | 스키마 | `db/migrations/001_member_init.sql` (되돌리기: `db/down/001_member_init.sql`) |
 
 - **비밀번호**: Node `scrypt` 해시. rotable 의 평문 4자리와 다르게 8자 이상, 영문+숫자. 5회 연속 실패 시 10분 잠금.
-- **세션**: 랜덤 토큰을 httpOnly 쿠키로 보내고 DB 에는 SHA-256 해시만 저장(30일). 로그인 여부는 쿠키가 아니라 DB 로 확인한다.
+- **세션**: 랜덤 토큰을 httpOnly 쿠키로 보내고 DB 에는 SHA-256 해시만 저장(로그인 시각부터 12시간, 활동해도 연장하지 않음). 최근 활동은 `member_accounts.last_active_at` 에 1분 간격으로 기록. 로그인 여부는 쿠키가 아니라 DB 로 확인한다.
 - **관리자 대행 로그인**(회원 상세의 "이 회원으로 로그인", rotable 의 "회원으로 로그인"과 같은 동작): `POST /api/admin/members/[id]/impersonate` 가 그 회원의 세션(4시간)과 표시 쿠키 `impersonation` 을 만든다. 관리자 로그인은 그대로 유지되고, 이 브라우저의 회원 세션은 대행 세션으로 바뀐다. 정지·탈퇴 회원은 막는다. 회원 화면 맨 위에 "관리자 대행 로그인 중" 배너(`ImpersonationBanner`)와 [대행 종료] 버튼이 보이고, 회원이 직접 로그인·로그아웃하면 표시가 사라진다. 대행 중에는 `last_login_at` 을 갱신하지 않고 읽음 표시(`matches/seen`)도 남기지 않는다. 판정은 `isImpersonating()`(`session.ts`) 한 곳이다.
   - **멀티 대행 로그인(탭마다 다른 회원)**: 쿠키는 모든 탭이 공유하므로 `session` 쿠키만으로는 안 된다. 대행 세션을 만들 때 회원별 쿠키 `imp_{회원id}`(httpOnly, 경로는 전환 주소로 한정)도 보관한다. 대행 화면의 `ImpersonationTabGuard` 가 이 탭의 회원 번호를 sessionStorage 에 기억하고(대행 시작 시 주소의 `?as=` 로 받는다), 탭이 다시 보일 때 `POST /api/auth/impersonate-switch` 로 `session` 쿠키를 이 탭의 회원으로 되돌린다. 탭이 보내는 모든 요청에는 헤더 `x-impersonation-member` 가 붙고, `getCurrentMember()` 는 쿠키의 회원과 다르면 로그인하지 않은 것으로 본다(다른 회원으로 OK 가 가는 사고 방지). 대행 종료는 그 회원의 보관 쿠키와 세션만 지운다. 이 방식은 대행 로그인에만 쓰고 회원의 일반 로그인은 한 브라우저에 한 회원이다.
 - **사진**: 얼굴 2장 + 스타일 2~4장. 브라우저에서 긴 변 1600px JPEG 로 줄여 올리고, 서버는 매직 바이트로 형식(JPG/PNG/WEBP)과 5MB 를 다시 검사한다. 파일 위치는 `member_photos.file_key` 한 곳에만 기록한다.

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import { LoadingMark } from "@/components/NavigationLoading";
 import { totalPagesOf } from "@/lib/pagination";
 
 /** 관리자 화면 공통 조각(Tabler 클래스). 관리자 스타일은 여기와 AdminModal, AdminSidebar 에서만 정의한다. */
@@ -92,16 +93,9 @@ export function EmptyState({ title, message }: { title: string; message?: string
   );
 }
 
+/** 목록·상세를 불러오는 자리. 빈 자리만 그리고 정중앙 스피너(NavigationLoading)를 켠다. */
 export function TableSkeleton() {
-  return (
-    <div className="card">
-      <div className="card-body placeholder-glow">
-        <span className="placeholder col-12 mb-3" />
-        <span className="placeholder col-10 mb-3" />
-        <span className="placeholder col-8" />
-      </div>
-    </div>
-  );
+  return <LoadingMark />;
 }
 
 /**

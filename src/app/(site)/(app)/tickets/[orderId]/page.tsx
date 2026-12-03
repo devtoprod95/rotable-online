@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { OrderActions } from "@/components/app/OrderActions";
 import { MEMBER_STATUS } from "@/domain/member-options";
@@ -15,7 +16,7 @@ export default function OrderPage({ params, searchParams }: { params: Promise<{ 
   return (
     <>
       <h1 className="text-2xl font-extrabold text-zinc-900">입금 안내</h1>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-3xl bg-white" />}>
+      <Suspense fallback={<LoadingMark />}>
         <OrderBody params={params} searchParams={searchParams} />
       </Suspense>
     </>
@@ -31,7 +32,7 @@ const STATUS_NOTE: Record<string, string> = {
 /** 주문을 시작한 화면으로 돌아가는 링크. 매칭권은 매칭, 이용권은 이용권 화면이다. */
 const BACK: Record<OrderKind, { href: string; label: string }> = {
   [ORDER_KIND.PLAN]:  { href: "/tickets", label: "← 주문으로" },
-  [ORDER_KIND.MATCH]: { href: "/matches", label: "← 매칭으로" },
+  [ORDER_KIND.MATCH]: { href: "/matches/mutual", label: "← 매칭으로" },
 };
 
 async function OrderBody({ params, searchParams }: { params: Promise<{ orderId: string }>; searchParams: Promise<{ replaced?: string }> }) {

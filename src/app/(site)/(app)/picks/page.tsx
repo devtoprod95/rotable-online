@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { BackLink } from "@/components/app/BackLink";
 import { PrefPickForm } from "@/components/app/PrefPickForm";
@@ -16,7 +17,7 @@ export default function PicksPage() {
   return (
     <>
       <h1 className="text-2xl font-extrabold text-zinc-900">선호 조건 고르기</h1>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-3xl bg-white" />}>
+      <Suspense fallback={<LoadingMark />}>
         <PicksBody />
       </Suspense>
       <BackLink fallbackHref="/home" />

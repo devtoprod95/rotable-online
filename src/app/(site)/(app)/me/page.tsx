@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { LogoutButton } from "@/components/LogoutButton";
 import { WithdrawButton } from "@/components/app/WithdrawButton";
@@ -23,11 +24,11 @@ export default function MePage() {
       <h1 className="text-2xl font-extrabold text-zinc-900">내 정보</h1>
 
       {/* 회원 정보가 필요한 카드만 기다린다. 나머지 화면은 바로 보인다. */}
-      <Suspense fallback={<div className="h-24 animate-pulse rounded-3xl bg-white" />}>
+      <Suspense fallback={<LoadingMark minHeight="6rem" />}>
         <MemberCard />
       </Suspense>
 
-      <Suspense fallback={<div className="h-40 animate-pulse rounded-3xl bg-white" />}>
+      <Suspense fallback={<LoadingMark minHeight="10rem" />}>
         <Menus />
       </Suspense>
 

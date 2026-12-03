@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { primaryButtonClass } from "@/components/form-ui";
 import { GuideFlowButton } from "@/components/app/GuideFlowButton";
@@ -24,18 +25,9 @@ export const metadata: Metadata = { title: "홈" };
 export default function HomePage() {
   return (
     <>
-      <Suspense fallback={<MemberStatusSkeleton />}>
+      <Suspense fallback={<LoadingMark />}>
         <MemberStatus />
       </Suspense>
-    </>
-  );
-}
-
-function MemberStatusSkeleton() {
-  return (
-    <>
-      <div className="h-40 animate-pulse rounded-3xl bg-brand-100" />
-      <div className="h-32 animate-pulse rounded-3xl bg-white" />
     </>
   );
 }
@@ -78,6 +70,8 @@ async function MemberStatus() {
   const plan     = active ? await getCurrentPlan(member.id) : null;
   const openPlan = active ? await findOpenPlanOrder(member.id) : null;
   const paid     = plan !== null;
+  const picked   = pick?.done ? pick.items.filter((item) => pick.picks.includes(item.key)) : []; // 고른 선호 조건(이름과 정한 값)
+  const full     = active && paid; // 승인 완료 + 결제 완료: 매칭 현황을 맨 위에 두는 홈
   const current  = member === null ? 0 : resolveJourneyStep(member.status, paid, pick?.done ?? false);
   const step     = JOURNEY_STEPS[current];
 
@@ -86,27 +80,83 @@ async function MemberStatus() {
 
   return (
     <>
-      <section className="btn-jelly rounded-3xl p-6 text-white">
-        <p className="text-sm font-semibold opacity-90">{member ? MEMBER_STATUS_LABEL[member.status] : ""}</p>
-        <h1 className="mt-1 text-2xl font-extrabold">{member?.name}님, 안녕하세요 👋</h1>
-        <p className="mt-3 text-base font-bold">{step.title}</p>
-        <p className="mt-1 text-sm leading-relaxed opacity-95">{step.description}</p>
-        {ticket ? (
-          <div className="mt-4 flex flex-col gap-2">
-            <Link href="/tickets" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
-              <span>{ticket.plan} 이용권 · 남은 소개 {ticket.remaining}명</span>
-              <span aria-hidden="true">›</span>
-            </Link>
-            <Link href="/picks" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
-              <span>선호 조건 고르기</span>
-              <span aria-hidden="true">›</span>
-            </Link>
-          </div>
-        ) : null}
-      </section>
+      {/* 승인 완료 회원은 헤더(로고) 바로 아래에 알약 배너로 둔다: 처음 온 회원이 서비스 흐름을 놓치지 않도록 눈에 띄게. */}
+      {active ? <GuideFlowButton compact /> : null}
 
-      {/* 승인 완료 회원은 인사 카드 바로 아래: 처음 온 회원이 서비스 흐름을 놓치지 않도록 눈에 띄게 둔다. */}
-      {member?.status === MEMBER_STATUS.ACTIVE ? <GuideFlowButton /> : null}
+      {/* 승인 완료 + 결제 완료 회원의 우선순위: 서로 OK > 새로 도착한 소개 = 나를 선택한 분 > 인삿말 = 진행 안내. 선호 조건을 아직 못 골랐다면 그 안내가 먼저다. */}
+      {pick !== null && pick.paid && !pick.done && pick.picks.length === 0 ? (
+        <section className="card-soft rounded-3xl bg-white p-5">
+          <h2 className="text-base font-bold text-zinc-900">중요하게 보는 선호 조건을 골라 주세요</h2>
+          <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
+            내가 정한 선호 조건 중에서 가장 중요한 {pick.required}개를 골라 주세요. 고르면 소개가 시작돼요.
+          </p>
+          <Link href="/picks" className={primaryButtonClass + " block text-center"}>
+            선호 조건 고르기
+          </Link>
+        </section>
+      ) : null}
+
+      {full ? <HomeMatchSummary memberId={member.id} /> : null}
+
+      {full ? (
+        <section className="card-soft rounded-3xl bg-white p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-lg font-extrabold text-zinc-900">{member?.name}님, 안녕하세요 👋</h1>
+              <p className="mt-1 text-sm font-bold text-brand-600">{step.title}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{step.description}</p>
+            </div>
+            <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">{member ? MEMBER_STATUS_LABEL[member.status] : ""}</span>
+          </div>
+          {ticket ? (
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Link href="/tickets" className="flex flex-col rounded-2xl bg-brand-50/70 px-3 py-2.5">
+                <span className="text-[11px] font-semibold text-zinc-500">{ticket.plan} 이용권</span>
+                <span className="text-sm font-extrabold text-zinc-900">남은 소개 {ticket.remaining}명</span>
+              </Link>
+              {picked.length === 0 ? (
+                <Link href="/picks" className="flex flex-col rounded-2xl bg-brand-50/70 px-3 py-2.5">
+                  <span className="text-[11px] font-semibold text-zinc-500">선호 조건</span>
+                  <span className="text-sm font-extrabold text-zinc-900">고르기 ›</span>
+                </Link>
+              ) : (
+                <Link href="/picks" className="flex flex-col rounded-2xl bg-brand-50/70 px-3 py-2.5">
+                  <span className="text-[11px] font-semibold text-zinc-500">중요하게 보는 조건</span>
+                  <span className="text-sm font-extrabold text-zinc-900">{picked.length}개 · 보기 ›</span>
+                </Link>
+              )}
+            </div>
+          ) : null}
+          {picked.length > 0 ? (
+            <ul className="mt-3 flex flex-wrap gap-1.5">
+              {picked.map((item) => (
+                <li key={item.key} className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
+                  {item.label} <span className="font-semibold text-zinc-700">{item.value}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : (
+        <section className="btn-jelly rounded-3xl p-6 text-white">
+          <p className="text-sm font-semibold opacity-90">{member ? MEMBER_STATUS_LABEL[member.status] : ""}</p>
+          <h1 className="mt-1 text-2xl font-extrabold">{member?.name}님, 안녕하세요 👋</h1>
+          <p className="mt-3 text-base font-bold">{step.title}</p>
+          <p className="mt-1 text-sm leading-relaxed opacity-95">{step.description}</p>
+          {ticket ? (
+            <div className="mt-4 flex flex-col gap-2">
+              <Link href="/tickets" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
+                <span>{ticket.plan} 이용권 · 남은 소개 {ticket.remaining}명</span>
+                <span aria-hidden="true">›</span>
+              </Link>
+              <Link href="/picks" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
+                <span>선호 조건 고르기</span>
+                <span aria-hidden="true">›</span>
+              </Link>
+            </div>
+          ) : null}
+        </section>
+      )}
 
       {/* 승인 완료 뒤 이용권 결제 전: 결제하러 가거나, 이미 주문했다면 그 주문의 입금 안내로 보낸다. */}
       {active && !paid ? (
@@ -124,20 +174,6 @@ async function MemberStatus() {
           </Link>
         </section>
       ) : null}
-
-      {pick !== null && pick.paid && !pick.done && pick.picks.length === 0 ? (
-        <section className="card-soft rounded-3xl bg-white p-5">
-          <h2 className="text-base font-bold text-zinc-900">중요하게 보는 선호 조건을 골라 주세요</h2>
-          <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
-            내가 정한 선호 조건 중에서 가장 중요한 {pick.required}개를 골라 주세요. 고르면 소개가 시작돼요.
-          </p>
-          <Link href="/picks" className={primaryButtonClass + " block text-center"}>
-            선호 조건 고르기
-          </Link>
-        </section>
-      ) : null}
-
-      {active && paid ? <HomeMatchSummary memberId={member.id} /> : null}
 
       {member?.reapplied ? (
         <section className="card-soft rounded-3xl bg-white p-5">
@@ -185,7 +221,7 @@ async function MemberStatus() {
         </section>
       )}
 
-      {/* 승인 전에는 진행 상황 아래에 둔다. (승인 완료 회원은 인사 카드 바로 아래) */}
+      {/* 승인 전에는 진행 상황 아래에 둔다. (승인 완료 회원은 헤더 바로 아래) */}
       {member?.status !== MEMBER_STATUS.ACTIVE ? <GuideFlowButton /> : null}
     </>
   );

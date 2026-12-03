@@ -208,8 +208,50 @@ export async function markMatchesSeen(memberId: number): Promise<void> {
   ]);
 }
 
-/** 새로 도착한 소개에 OK 또는 패스로 답한다. 아직 답하지 않은 내 소개일 때만 바뀐다. 탈퇴한 회원에게는 OK 를 보낼 수 없다(패스로 정리만 한다). */
-export async function respondToIntroduction(id: number, memberId: number, response: IntroResponse): Promise<boolean> {
+export interface MatchCounts {
+  mutual:   { count: number; hasNew: boolean }; // 서로 OK
+  received: { count: number; hasNew: boolean }; // 받은 소개(아직 답하지 않음)
+  chosenMe: { count: number; hasNew: boolean }; // 나를 선택한 분(서로 OK 제외)
+  mine:     { count: number; hasNew: boolean }; // 내가 선택한 분(서로 OK 제외, 상대의 답을 기다림). 확인 상태를 따로 두지 않아 hasNew 는 항상 false
+}
+
+/**
+ * 매칭 탭 4개의 개수와 새 항목 여부. 한 사람은 한 탭에만 들어간다: 나를 OK 한 분 중 나도 OK 한 분은 서로 OK, 아니면 나를 선택한 분.
+ * 서로 OK 여부는 저장하지 않고 양쪽 행의 response 로 판정한다. 새 항목은 seenAt·chosenSeenAt 으로 판정한다.
+ */
+export async function getMatchCounts(memberId: number): Promise<MatchCounts> {
+  const [received, chosenRows, mineRows] = await Promise.all([
+    prisma.matchIntroduction.findMany({ where: { memberId, response: INTRO_RESPONSE.NONE }, select: { seenAt: true } }),
+    prisma.matchIntroduction.findMany({ where: { targetId: memberId, response: INTRO_RESPONSE.OK }, select: { memberId: true, chosenSeenAt: true } }),
+    prisma.matchIntroduction.findMany({ where: { memberId, response: INTRO_RESPONSE.OK }, select: { targetId: true } }),
+  ]);
+  const mineIds    = new Set(mineRows.map((r) => Number(r.targetId)));
+  const mutualRows = chosenRows.filter((r) => mineIds.has(Number(r.memberId)));
+  const onlyRows   = chosenRows.filter((r) => !mineIds.has(Number(r.memberId)));
+
+  return {
+    mutual:   { count: mutualRows.length,                      hasNew: mutualRows.some((r) => r.chosenSeenAt === null) },
+    received: { count: received.length,                        hasNew: received.some((r) => r.seenAt === null) },
+    chosenMe: { count: onlyRows.length,                        hasNew: onlyRows.some((r) => r.chosenSeenAt === null) },
+    mine:     { count: mineRows.length - mutualRows.length,    hasNew: false },
+  };
+}
+
+/** 하단 매칭 탭의 새 알림 표시용: 아직 확인하지 않은 새 소개 + 나를 선택한 분 수(서로 OK 도 나를 선택한 분이라 여기에 들어 있다). 판정은 홈·매칭 탭의 N 표시와 같은 seenAt·chosenSeenAt 이다. */
+export async function countNewMatches(memberId: number): Promise<number> {
+  const [introductions, chosen] = await Promise.all([
+    prisma.matchIntroduction.count({ where: { memberId, response: INTRO_RESPONSE.NONE, seenAt: null } }),
+    prisma.matchIntroduction.count({ where: { targetId: memberId, response: INTRO_RESPONSE.OK, chosenSeenAt: null } }),
+  ]);
+
+  return introductions + chosen;
+}
+
+/**
+ * 새로 도착한 소개에 OK 또는 패스로 답한다. 아직 답하지 않은 내 소개일 때만 바뀐다. 탈퇴한 회원에게는 OK 를 보낼 수 없다(패스로 정리만 한다).
+ * 바뀌었으면 소개받은 상대(targetId)를, 바뀌지 않았으면 null 을 돌려준다.
+ */
+export async function respondToIntroduction(id: number, memberId: number, response: IntroResponse): Promise<number | null> {
   const { count } = await prisma.matchIntroduction.updateMany({
     where: {
       id,
@@ -220,7 +262,16 @@ export async function respondToIntroduction(id: number, memberId: number, respon
     data:  { response, respondedAt: new Date() },
   });
 
-  return count > 0;
+  if (count === 0) {
+    return null;
+  }
+
+  const row = await prisma.matchIntroduction.findUnique({ where: { id }, select: { targetId: true } });
+  if (row === null) {
+    return null;
+  }
+
+  return Number(row.targetId);
 }
 
 /** 회원이 소개 대상(owner)의 사진을 볼 수 있는가: 내가 소개받은 상대이거나, 나를 선택한 분을 매칭권으로 결제 확인받은 경우. */

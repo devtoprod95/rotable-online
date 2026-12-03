@@ -35,12 +35,31 @@ const FLOW_VIEW = (
   </span>
 );
 
-export function GuideFlowButton() {
+/** compact: 승인 완료 회원의 홈에서 헤더(로고) 바로 아래에 두는 알약 모양 배너. */
+export function GuideFlowButton({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
       <AlertModal open={open} icon="🧭" title="이렇게 진행돼요" message={FLOW_VIEW} confirmText="확인했어요" onClose={() => setOpen(false)} />
+      {compact ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="btn-jelly relative flex items-center gap-3 rounded-full px-4 py-2.5 text-left text-white transition active:scale-[0.98]"
+        >
+          <span className="absolute -right-0.5 -top-0.5 flex size-3" aria-hidden="true">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-white opacity-80" />
+            <span className="relative inline-flex size-3 rounded-full bg-white" />
+          </span>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-lg" aria-hidden="true">🧭</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-extrabold leading-tight">이렇게 진행돼요</span>
+            <span className="block truncate text-[11px] font-semibold opacity-90">이용권부터 만남까지 6단계, 눌러서 확인해 보세요</span>
+          </span>
+          <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-brand-600">보기 ›</span>
+        </button>
+      ) : (
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -59,6 +78,7 @@ export function GuideFlowButton() {
         </span>
         <span className="shrink-0 rounded-full bg-brand-500 px-3 py-1.5 text-xs font-bold text-white">보기</span>
       </button>
+      )}
     </>
   );
 }
