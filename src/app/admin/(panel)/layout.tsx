@@ -20,7 +20,10 @@ export default function AdminPanelLayout({ children }: { children: ReactNode }) 
       </Suspense>
       <div className="page-wrapper">
         {children}
-        <NavigationLoading variant="admin" />
+        {/* usePathname() 은 동적 경로에서 요청 시점에만 정해지므로 Suspense 로 감싼다. */}
+        <Suspense fallback={null}>
+          <NavigationLoading variant="admin" />
+        </Suspense>
         <AdminFooter />
         <Suspense fallback={null}>
           <AdminPresence />

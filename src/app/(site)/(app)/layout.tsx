@@ -38,11 +38,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
         {/* usePathname() 은 동적 경로(/tickets/[orderId])에서 요청 시점에만 정해지므로 Suspense 로 감싼다. */}
-        <Suspense fallback={<AppNav />}>
+        <Suspense fallback={<Suspense fallback={null}><AppNav /></Suspense>}>
           <AppNavWithBadge />
         </Suspense>
         <LiveRefresh />
-        <NavigationLoading variant="member" />
+        {/* usePathname() 은 동적 경로에서 요청 시점에만 정해지므로 Suspense 로 감싼다. */}
+        <Suspense fallback={null}>
+          <NavigationLoading variant="member" />
+        </Suspense>
         <Suspense fallback={null}>
           <AuthGuard />
         </Suspense>
