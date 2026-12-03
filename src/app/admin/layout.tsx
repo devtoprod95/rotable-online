@@ -2,6 +2,7 @@ import "@tabler/core/dist/css/tabler.min.css";
 import "@tabler/icons-webfont/dist/tabler-icons.min.css";
 import "./admin.css";
 import type { Metadata } from "next";
+import { getSiteUrl } from "@/domain/site";
 import { AdminProgress } from "@/components/admin/AdminProgress";
 import type { ReactNode } from "react";
 
@@ -12,9 +13,23 @@ import type { ReactNode } from "react";
  * Tabler 는 npm 패키지(@tabler/core, @tabler/icons-webfont)를 설치해 쓴다. CDN 을 쓰지 않는다. (rotable 오프라인 관리자와 같은 Tabler)
  */
 export const metadata: Metadata = {
-  title:  { default: "관리자", template: "%s | Rotable Online 관리자" },
-  robots: { index: false, follow: false },
-  icons:  { icon: "/rotable-logo.png", apple: "/rotable-logo.png" },
+  metadataBase: getSiteUrl(),
+  title:        { default: "관리자", template: "%s | Rotable Online 관리자" },
+  description:  "Rotable Online 운영진 전용 관리자 화면입니다. 회원 심사, 소개, 결제를 관리합니다.",
+  // 검색에는 노출하지 않는다. 링크 공유 미리보기(og)는 이 설정과 상관없이 읽힌다.
+  robots:       { index: false, follow: false },
+  icons:        {
+    icon:  [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph:    {
+    type:        "website",
+    locale:      "ko_KR",
+    siteName:    "Rotable Online 관리자",
+    title:       "Rotable Online 관리자",
+    description: "Rotable Online 운영진 전용 관리자 화면입니다.",
+    images:      [{ url: "/og-image.png", width: 1200, height: 630, alt: "Rotable Online 로고" }],
+  },
 };
 
 export default function AdminRootLayout({ children }: { children: ReactNode }) {

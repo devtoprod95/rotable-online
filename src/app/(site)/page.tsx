@@ -1,10 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Brand } from "@/components/Brand";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
 import { getCurrentMember } from "@/server/services/session";
+
+// 첫 화면만 대표 주소(canonical)로 지정한다. 나머지 화면의 canonical 은 자기 주소다.
+export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { url: "/" } };
 
 const STEPS = [
   { title: "프로필 작성",     body: "사진과 선호 조건을 알려 주세요." },

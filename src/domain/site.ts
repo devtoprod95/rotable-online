@@ -1,0 +1,17 @@
+/** 사이트 소개 문구와 공개 주소. 검색·링크 미리보기(메타데이터)의 원본은 여기 한 곳이다. */
+export const SITE_NAME        = "Rotable Online";
+export const SITE_TAGLINE     = "운영진이 직접 소개하는 온라인 소개팅";
+export const SITE_DESCRIPTION = "선호 조건에 맞는 이성을 운영진이 직접 소개해 드려요. 서로 마음이 맞을 때만 만남으로 이어지는 진정성 있는 온라인 소개팅 서비스입니다.";
+export const SITE_KEYWORDS    = ["소개팅", "온라인 소개팅", "진지한 만남", "결혼정보", "로테이블", "Rotable"];
+
+/** 공개 주소. SITE_URL 을 우선하고, 없으면 Railway 가 주는 도메인, 그것도 없으면 로컬 주소. */
+export function getSiteUrl(): URL {
+  const { SITE_URL, RAILWAY_PUBLIC_DOMAIN } = process.env;
+  const raw = SITE_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : "http://localhost:3000");
+
+  try {
+    return new URL(raw);
+  } catch {
+    return new URL("http://localhost:3000");
+  }
+}

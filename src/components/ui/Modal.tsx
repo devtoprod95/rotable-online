@@ -127,3 +127,26 @@ export function AlertModal({
     </ModalFrame>
   );
 }
+
+
+/** 처리 중 표시. 화면 정중앙에 스피너와 문구를 띄우고 뒤쪽 조작을 막는다. 닫기 동작은 없다(처리가 끝나면 open 을 끈다). */
+export function LoadingOverlay({ open, message = "처리 중입니다…" }: { open: boolean; message?: string }) {
+  if (!open) return null;
+
+  return <LoadingFrame message={message} />;
+}
+
+function LoadingFrame({ message }: { message: string }) {
+  useBodyScrollLock(true);
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6" role="alertdialog" aria-modal="true" aria-live="assertive" aria-label={message}>
+      <div className="flex w-full max-w-xs flex-col items-center gap-4 rounded-3xl bg-white px-7 py-8 text-center shadow-2xl">
+        <div className="size-12 animate-spin rounded-full border-4 border-brand-100 border-t-brand-500" aria-hidden="true" />
+        <p className="text-base font-bold text-zinc-800">{message}</p>
+        <p className="-mt-2 text-sm text-zinc-500">잠시만 기다려 주세요.</p>
+      </div>
+    </div>,
+    document.body,
+  );
+}

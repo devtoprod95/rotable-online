@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { Field, PairRadios, Section, inputClass, primaryButtonClass, radioClass } from "@/components/form-ui";
 import { ConsentSection } from "@/components/ConsentSection";
-import { AlertModal, ConfirmModal } from "@/components/ui/Modal";
+import { AlertModal, ConfirmModal, LoadingOverlay } from "@/components/ui/Modal";
 import { MultiChips } from "@/components/MultiChips";
 import { PhoneInput } from "@/components/PhoneInput";
 import { PhotoPicker } from "@/components/PhotoPicker";
@@ -453,6 +453,7 @@ export function SignupForm({
       <button type="submit" disabled={pending || photos.loading || !consentsOk} className={primaryButtonClass}>
         {pending ? (reapply ? "요청 중…" : "가입 중…") : reapply ? "다시 승인 요청하기" : "가입하기"}
       </button>
+      <LoadingOverlay open={pending} message={reapply ? "승인 요청 중입니다…" : "가입 처리 중입니다…"} />
       {reapply ? null : (
         <p className="text-center text-sm text-zinc-500">
           이미 회원이신가요?{" "}
