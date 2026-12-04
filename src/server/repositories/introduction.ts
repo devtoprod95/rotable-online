@@ -30,11 +30,12 @@ export interface IntroProfile {
   drinkFrequency: string;
   religion:       string;
   hobbies:        string[];
-  educationLevel: number;
-  assetLevel:     number;   // 표시 이름은 ASSET_OPTIONS (제공 항목에 동의한 정보: consents.ts)
-  incomeLevel:    number;   // 표시 이름은 INCOME_OPTIONS
-  hasCar:         boolean;
-  ownsHome:       boolean;
+  // 학력·연봉·자산·자차·자가: 본인이 공개한 항목만 값이 있다. null = 비공개(소개 화면에서 항목째 숨긴다). 규칙은 src/domain/profile-visibility.ts
+  educationLevel: number | null;
+  assetLevel:     number | null;  // 표시 이름은 ASSET_OPTIONS
+  incomeLevel:    number | null;  // 표시 이름은 INCOME_OPTIONS
+  hasCar:         boolean | null;
+  ownsHome:       boolean | null;
   intro:          string;
   idealType:      string;
   photoIds:       number[]; // 얼굴 사진 → 스타일 사진 순서
@@ -83,6 +84,9 @@ function toIntroProfile(account: AccountWithProfile): IntroProfile | null {
     return null;
   }
 
+  // 비공개 항목은 값을 빼고 보낸다(화면에서 숨기기만 하면 브라우저로 값이 넘어간다).
+  const shown = new Set<string>(p.publicFields);
+
   return {
     memberId:       Number(account.id),
     name:           p.name,
@@ -97,11 +101,11 @@ function toIntroProfile(account: AccountWithProfile): IntroProfile | null {
     drinkFrequency: p.drinkFrequency,
     religion:       p.religion,
     hobbies:        p.hobbies,
-    educationLevel: p.educationLevel,
-    assetLevel:     p.assetLevel,
-    incomeLevel:    p.incomeLevel,
-    hasCar:         p.hasCar,
-    ownsHome:       p.ownsHome,
+    educationLevel: shown.has("education") ? p.educationLevel : null,
+    assetLevel:     shown.has("asset") ? p.assetLevel : null,
+    incomeLevel:    shown.has("income") ? p.incomeLevel : null,
+    hasCar:         shown.has("car") ? p.hasCar : null,
+    ownsHome:       shown.has("home") ? p.ownsHome : null,
     intro:          p.intro,
     idealType:      p.idealType,
     photoIds:       account.photos.map((ph) => Number(ph.id)),

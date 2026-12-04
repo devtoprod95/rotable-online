@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import type { PhotoKind } from "@/domain/member-options";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Storage } from "@google-cloud/storage";
+import { JWT } from "google-auth-library";
 
 export type PhotoMime = "image/jpeg" | "image/png" | "image/webp";
 
@@ -34,7 +35,9 @@ function firebaseClient(): Storage {
 
   if (firebaseStorage === undefined) {
     const key       = JSON.parse(raw.trim().startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8")) as { project_id: string; client_email: string; private_key: string };
-    firebaseStorage = new Storage({ projectId: key.project_id, credentials: { client_email: key.client_email, private_key: key.private_key } });
+    // credentials 옵션은 google-auth-library 에서 지원 종료 예정이라 경고가 뜬다. 서비스 계정 인증 객체(JWT)를 직접 만들어 넘긴다.
+    const auth      = new JWT({ email: key.client_email, key: key.private_key, scopes: ["https://www.googleapis.com/auth/devstorage.full_control"] });
+    firebaseStorage = new Storage({ projectId: key.project_id, authClient: auth });
   }
 
   return firebaseStorage;

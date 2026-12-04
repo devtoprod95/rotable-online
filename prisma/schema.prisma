@@ -68,6 +68,7 @@ model MemberProfile {
   drinkFrequency String   @map("drink_frequency") @db.VarChar(20)
   religion       String   @db.VarChar(10)
   hobbies        String[] @default(dbgenerated("'{}'"))
+  publicFields   String[] @default(dbgenerated("'{}'")) @map("public_fields") // 소개 상대에게 공개한 항목(profile-visibility.ts). 빈 배열 = 모두 비공개
   educationLevel Int      @map("education_level") @db.SmallInt
   assetLevel     Int      @map("asset_level") @db.SmallInt
   incomeLevel    Int      @map("income_level") @db.SmallInt

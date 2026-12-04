@@ -19,20 +19,24 @@ export function IntroProfileView({ profile, year }: { profile: IntroProfile; yea
 
   const tone  = GENDER_TONE[profile.gender];
   const age   = year - profile.birthYear;
+  // 학력·연봉·자산·자차·자가는 상대가 공개한 항목만 값이 온다(null = 비공개라 항목째 뺀다. profile-visibility.ts).
+  const optional: [string, string | null][] = [
+    ["학력",   profile.educationLevel === null ? null : levelLabel(EDUCATION_OPTIONS, profile.educationLevel)],
+    ["MBTI",   profile.mbti],
+    ["종교",   profile.religion],
+    ["흡연",   profile.isSmoker ? "흡연" : "비흡연"],
+    ["음주",   profile.drinkFrequency],
+    ["연봉",   profile.incomeLevel === null ? null : levelLabel(INCOME_OPTIONS, profile.incomeLevel)],
+    ["자산",   profile.assetLevel === null ? null : levelLabel(ASSET_OPTIONS, profile.assetLevel)],
+    ["자차",   profile.hasCar === null ? null : profile.hasCar ? "있음" : "없음"],
+    ["자가",   profile.ownsHome === null ? null : profile.ownsHome ? "있음" : "없음"],
+  ];
   const facts: [string, string][] = [
     ["출생",   `${profile.birthYear}년생 (${age}세)`],
     ["키",     `${profile.height}cm`],
     ["직업",   profile.job],
     ["사는 곳", `${profile.region} ${profile.regionDetail}`.trim()],
-    ["학력",   levelLabel(EDUCATION_OPTIONS, profile.educationLevel)],
-    ["MBTI",   profile.mbti],
-    ["종교",   profile.religion],
-    ["흡연",   profile.isSmoker ? "흡연" : "비흡연"],
-    ["음주",   profile.drinkFrequency],
-    ["연봉",   levelLabel(INCOME_OPTIONS, profile.incomeLevel)],
-    ["자산",   levelLabel(ASSET_OPTIONS, profile.assetLevel)],
-    ["자차",   profile.hasCar ? "있음" : "없음"],
-    ["자가",   profile.ownsHome ? "있음" : "없음"],
+    ...optional.filter((f): f is [string, string] => f[1] !== null),
   ];
   // 출생은 항상 맨 위 한 줄. 나머지는 짧은 값을 2열로 짝지어 앞에 두고(홀수면 마지막 하나는 한 줄 전체), 글자가 긴 값은 한 줄 전체로 뒤에 둬서 빈 칸이 생기지 않게 한다.
   const [first, ...others] = facts;

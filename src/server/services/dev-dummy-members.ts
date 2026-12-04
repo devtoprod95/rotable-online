@@ -21,6 +21,7 @@ import {
 } from "@/domain/member-options";
 import { PREF_FULL_RANGE, type MemberProfileForm } from "@/domain/member-profile-form";
 import { DUMMY_PASSWORD } from "@/domain/dev-dummy";
+import { VISIBILITY_FIELDS } from "@/domain/profile-visibility";
 import { activePrefItems, requiredPickCount } from "@/domain/pref-items";
 import { hashPassword } from "@/server/password";
 import { deletePhotos, listSharedDummyPhotos, type SharedDummyPhoto } from "@/server/storage/photo-storage";
@@ -86,6 +87,7 @@ function dummyProfile(gender: Gender, year: number): ProfileInput {
     incomeLevel:      int(INCOME_OPTIONS[0].level, INCOME_OPTIONS[INCOME_OPTIONS.length - 1].level),
     hasCar:           Math.random() < 0.5,
     ownsHome:         Math.random() < 0.3,
+    publicFields:     VISIBILITY_FIELDS.map((f) => f.key).filter(() => Math.random() < 0.5), // 공개 설정을 섞어 소개 화면을 시험할 수 있게
     intro:            "더미 회원입니다. 평일엔 일하고 주말엔 카페를 찾아다니거나 산책하는 걸 좋아해요. 편안하게 대화할 수 있는 분을 만나고 싶어요.",
     idealType:        "대화가 잘 통하고 서로 배려하는, 따뜻한 분이면 좋겠어요.",
     prefBirthYearMin: birthYear - 8,

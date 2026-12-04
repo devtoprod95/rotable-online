@@ -19,10 +19,11 @@ if (!env.FIREBASE_STORAGE_BUCKET || !env.FIREBASE_SERVICE_ACCOUNT) {
 }
 
 const { Storage } = await import("@google-cloud/storage");
+const { JWT }     = await import("google-auth-library");
 const raw         = env.FIREBASE_SERVICE_ACCOUNT;
 const key         = JSON.parse(raw.trim().startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8"));
 const bucketName  = env.FIREBASE_STORAGE_BUCKET.replace(/^gs:\/\//, "").replace(/\/$/, "");
-const bucket      = new Storage({ projectId: key.project_id, credentials: { client_email: key.client_email, private_key: key.private_key } }).bucket(bucketName);
+const bucket      = new Storage({ projectId: key.project_id, authClient: new JWT({ email: key.client_email, key: key.private_key, scopes: ["https://www.googleapis.com/auth/devstorage.full_control"] }) }).bucket(bucketName);
 
 for (const gender of ["male", "female"]) {
   const names   = (await readdir(join(root, gender)).catch(() => [])).filter((name) => NAME.test(name)).sort();

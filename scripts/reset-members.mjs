@@ -51,8 +51,9 @@ try {
   await client.query("COMMIT");
   console.log("회원 데이터를 모두 지웠습니다.");
 
-  const failed = await deleteFiles(fileKeys);
-  console.log(`사진 파일 ${fileKeys.length - failed}개를 지웠습니다.${failed > 0 ? ` (${failed}개는 이미 없거나 지우지 못함)` : ""}`);
+  const { targets, failed } = await deleteFiles(fileKeys);
+  const skipped             = fileKeys.length - targets; // 다른 환경의 사진·더미 공용 사진(rotable-online/shared/dummy-photos)은 지우지 않는다
+  console.log(`사진 파일 ${targets - failed}개를 지웠습니다.${failed > 0 ? ` (${failed}개는 이미 없거나 지우지 못함)` : ""}${skipped > 0 ? ` 공용·다른 환경 사진 ${skipped}개는 그대로 두었습니다.` : ""}`);
 } catch (error) {
   await client.query("ROLLBACK").catch(() => {});
   throw error;
@@ -69,10 +70,10 @@ function firebasePrefix() {
   return env.FIREBASE_PREFIX ?? `rotable-online/${env.APP_ENV ?? (env.NODE_ENV === "production" ? "prod" : "dev")}`;
 }
 
-/** 사진 파일을 지우고, 지우지 못한 개수를 돌려준다. DB 는 이미 비웠으므로 파일 삭제 실패는 경고만 한다. */
+/** 사진 파일을 지운다. targets = 지울 대상(지금 환경의 파일) 수, failed = 지우지 못한 수. DB 는 이미 비웠으므로 파일 삭제 실패는 경고만 한다. */
 async function deleteFiles(fileKeys) {
   if (fileKeys.length === 0) {
-    return 0;
+    return { targets: 0, failed: 0 };
   }
 
   // file_key 는 전체 위치(gs://버킷/경로, s3://버킷/경로)이거나 예전 상대 경로다. 지금 환경의 저장 위치에 있는 파일만 지운다(다른 환경 파일은 건너뛴다).
@@ -93,14 +94,15 @@ async function deleteFiles(fileKeys) {
       failed += result.Errors?.length ?? 0;
     }
 
-    return failed;
+    return { targets: mine.length, failed };
   }
 
   if (env.PHOTO_STORAGE === "firebase") {
     const { Storage } = await import("@google-cloud/storage");
+    const { JWT }     = await import("google-auth-library");
     const raw         = env.FIREBASE_SERVICE_ACCOUNT ?? "";
     const key         = JSON.parse(raw.trim().startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8"));
-    const bucket      = new Storage({ projectId: key.project_id, credentials: { client_email: key.client_email, private_key: key.private_key } }).bucket(firebaseBucketName());
+    const bucket      = new Storage({ projectId: key.project_id, authClient: new JWT({ email: key.client_email, key: key.private_key, scopes: ["https://www.googleapis.com/auth/devstorage.full_control"] }) }).bucket(firebaseBucketName());
     const objects     = fileKeys.flatMap((key) => {
       const full = /^gs:\/\/([^/]+)\/(.+)$/.exec(key);
 
@@ -109,11 +111,11 @@ async function deleteFiles(fileKeys) {
     });
     const results     = await Promise.allSettled(objects.map((object) => bucket.file(object).delete({ ignoreNotFound: true })));
 
-    return results.filter((r) => r.status === "rejected").length;
+    return { targets: objects.length, failed: results.filter((r) => r.status === "rejected").length };
   }
 
   const dir     = resolve(env.UPLOAD_DIR ?? "./storage/uploads");
   const results = await Promise.allSettled(fileKeys.map((key) => unlink(join(dir, key))));
 
-  return results.filter((r) => r.status === "rejected").length;
+  return { targets: fileKeys.length, failed: results.filter((r) => r.status === "rejected").length };
 }

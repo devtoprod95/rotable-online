@@ -18,6 +18,7 @@ import {
 import { CONSENT_ITEMS, REQUIRED_CONSENT_KINDS, type ConsentKind } from "@/domain/consents";
 import { isDummyAccount } from "@/domain/dev-dummy";
 import { normalizePhone } from "@/domain/phone";
+import { normalizeVisibility, type VisibilityKey } from "@/domain/profile-visibility";
 
 export interface SignupInput {
   phone:             string;
@@ -39,6 +40,7 @@ export interface SignupInput {
   incomeLevel:       number;
   hasCar:            boolean;
   ownsHome:          boolean;
+  publicFields:      VisibilityKey[]; // 소개 상대에게 공개할 항목(학력·연봉·자산·자차·자가). 빈 배열 = 모두 비공개
   intro:             string;
   idealType:         string;
   prefBirthYearMin:  number | null; // null = 제한 없음(DB 기본값)
@@ -394,6 +396,7 @@ function validateForm(form: FormData, account: boolean, now: Date): SignupResult
       incomeLevel,
       hasCar:           hasCar === "yes",
       ownsHome:         ownsHome === "yes",
+      publicFields:     normalizeVisibility(form.getAll("publicFields").map(String)),
       intro,
       idealType,
       ...prefs,

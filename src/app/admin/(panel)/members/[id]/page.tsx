@@ -1,3 +1,4 @@
+import { VISIBILITY_FIELDS } from "@/domain/profile-visibility";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -102,6 +103,14 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           <MatchTicketHoldBadge hold={hold} />
           <span className="text-secondary">
             {member.gender === "M" ? "남자" : "여자"} · {member.birthYear}년생 · {member.region} · {member.phone}
+          </span>
+          {/* 소개 상대에게 보이는지(관리자는 공개 여부와 관계없이 모두 본다). 원본은 member_profiles.public_fields */}
+          <span className="d-inline-flex flex-wrap gap-1" title="소개 상대에게 공개 여부">
+            {VISIBILITY_FIELDS.map((field) => (
+              <span key={field.key} className={`badge ${member.profile.publicFields.includes(field.key) ? "bg-green-lt" : "bg-secondary-lt"}`}>
+                {field.label} {member.profile.publicFields.includes(field.key) ? "공개" : "비공개"}
+              </span>
+            ))}
           </span>
           {member.status === MEMBER_STATUS.SUSPENDED || member.status === MEMBER_STATUS.WITHDRAWN ? null : (
             <span className="ms-auto d-flex gap-2">

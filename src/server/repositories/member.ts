@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import type { Gender, MemberStatus, PhotoKind } from "@/domain/member-options";
 import { needsIntroduction } from "@/domain/introduction-rules";
 import { CONSENT_VERSION } from "@/domain/consents";
+import { normalizeVisibility, type VisibilityKey } from "@/domain/profile-visibility";
 import type { MemberProfile, Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
 import { getSchema, isUniqueViolation, prisma } from "@/server/prisma";
@@ -124,6 +125,7 @@ function profileData(input: ProfileInput) {
     incomeLevel:    input.incomeLevel,
     hasCar:         input.hasCar,
     ownsHome:       input.ownsHome,
+    publicFields:   input.publicFields,
     intro:          input.intro,
     idealType:      input.idealType,
 
@@ -592,6 +594,20 @@ export async function rejectMember(id: number, reason: string): Promise<boolean>
     where: { id, status: "pending" },
     data:  { status: "rejected", rejectReason: reason, rejectedAt: new Date(), reapplyMessage: "", reappliedAt: null },
   });
+
+  return count > 0;
+}
+
+/** 소개 상대에게 공개한 항목(member_profiles.public_fields). 프로필이 없으면 null. */
+export async function findPublicFields(memberId: number): Promise<VisibilityKey[] | null> {
+  const p = await prisma.memberProfile.findUnique({ where: { memberId }, select: { publicFields: true } });
+
+  return p === null ? null : normalizeVisibility(p.publicFields);
+}
+
+/** 공개 항목을 바꾼다(내 정보 → 프로필 공개 설정). 값 자체(학력 등)는 바꾸지 않는다. */
+export async function updatePublicFields(memberId: number, fields: VisibilityKey[]): Promise<boolean> {
+  const { count } = await prisma.memberProfile.updateMany({ where: { memberId }, data: { publicFields: fields } });
 
   return count > 0;
 }

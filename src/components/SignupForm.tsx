@@ -7,6 +7,7 @@ import { Field, PairRadios, Section, inputClass, primaryButtonClass, radioClass 
 import { ConsentSection } from "@/components/ConsentSection";
 import { AlertModal, ConfirmModal, LoadingOverlay } from "@/components/ui/Modal";
 import { MultiChips } from "@/components/MultiChips";
+import { VisibilityFields } from "@/components/VisibilityFields";
 import { PhoneInput } from "@/components/PhoneInput";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { PreferenceFields, usePreferenceState } from "@/components/PreferenceFields";
@@ -344,6 +345,8 @@ export function SignupForm({
         <Field label={`취미 (1~${LIMITS.HOBBY_MAX_COUNT}개)`} error={errors.hobbies}>
           <MultiChips name="hobbies" options={HOBBY_OPTIONS} value={hobbies} onChange={setHobbies} max={LIMITS.HOBBY_MAX_COUNT} />
         </Field>
+        {/* 학력·연봉·자산·자차·자가를 적기 전에 공개 여부와 운영진 사용 안내를 먼저 보여 준다(비공개로 둘 수 있다는 걸 알아야 사실대로 적는다). */}
+        <VisibilityFields defaultValue={initial?.publicFields ?? []} />
         <Field label="학력" error={errors.educationLevel}>
           <LevelRadios name="educationLevel" options={EDUCATION_OPTIONS} defaultValue={initial?.educationLevel} />
         </Field>
@@ -362,7 +365,7 @@ export function SignupForm({
           </Field>
         </div>
         <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-xs leading-relaxed text-zinc-500">
-          🔒 학력·연봉·자산·자차·자가는 어울리는 분을 찾는 데에만 써요. 정확하게 적을수록 서로 실망 없는 만남이 돼요.
+          정확하게 적을수록 서로 실망 없는 만남이 돼요.
         </p>
       </Section>
 
