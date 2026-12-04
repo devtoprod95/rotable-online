@@ -6,7 +6,7 @@
  * badge 는 앱 아이콘 숫자 배지(새 알림 수)다. 지원하는 기기(iOS 16.4+ 설치 앱, 데스크톱 설치 앱)에서만 보인다.
  * 이 파일을 바꾸면 CACHE 이름의 숫자를 올린다(예전 저장분을 지운다).
  */
-const CACHE       = "rotable-offline-v4";
+const CACHE       = "rotable-offline-v8";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE    = [OFFLINE_URL, "/icon-192.png"];
 
