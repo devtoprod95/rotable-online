@@ -5,7 +5,7 @@ import { GrantForm, type GrantPlan } from "@/components/admin/GrantForm";
 import { GrantHistory } from "@/components/admin/GrantHistory";
 import { MemberIntroductionButton } from "@/components/admin/MemberIntroductionButton";
 import { Section } from "@/components/admin/ui";
-import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, type IntroResponse } from "@/domain/payment";
+import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, type IntroResponse } from "@/domain/payment";
 import { formatDateTime } from "@/lib/format-date";
 import type { AdminIntroduction } from "@/server/repositories/introduction";
 import type { GrantRow, MatchTicketBalance, Quota } from "@/server/repositories/payment";
@@ -104,6 +104,7 @@ export function IntroductionManager({
                   </div>
                   <div className="d-flex align-items-center gap-2 ms-auto">
                     <span className={`badge ${RESPONSE_LABEL[i.response].color}`}>{RESPONSE_LABEL[i.response].label}</span>
+                    {i.returned ? <span className="badge bg-purple-lt" title="소개 수 1회를 돌려줬어요">반환 · {INTRO_RETURN_LABEL[i.returned]}</span> : null}
                     <span className="text-secondary small text-nowrap">{formatDateTime(i.createdAt)}</span>
                   </div>
                 </div>

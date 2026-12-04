@@ -1,7 +1,7 @@
 import "server-only";
 import { MEMBER_STATUS, WITHDRAWN_NAME } from "@/domain/member-options";
 import { PAID_MATCH_STATUSES } from "@/domain/match-ticket";
-import { ORDER_KIND, ORDER_STATUS, INTRO_RESPONSE, INTRO_SOURCE, type OrderKind, type OrderStatus } from "@/domain/payment";
+import { ORDER_KIND, ORDER_STATUS, INTRO_RESPONSE, INTRO_SOURCE, type IntroReturn, type OrderKind, type OrderStatus } from "@/domain/payment";
 import type { Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
 import { prisma } from "@/server/prisma";
@@ -118,7 +118,7 @@ export interface MemberQuota extends Quota {
 
 /**
  * 소개 수 계산. 판정 규칙은 여기 한 곳이다(회원 화면·관리자 화면·소개 만들기 트랜잭션·회원 목록이 같이 쓴다). db 에 트랜잭션을 넘길 수 있다.
- * 받을 수 있는 수 = 결제 완료된 이용권 주문의 profile_count 합(운영진 지급 이용권도 같은 주문), 남은 수 = 받을 수 있는 수 - 소개받은 건수.
+ * 받을 수 있는 수 = 결제 완료된 이용권 주문의 profile_count 합(운영진 지급 이용권도 같은 주문), 남은 수 = 받을 수 있는 수 - 소개받은 건수(반환된 소개 제외).
  * 여러 회원을 한 번에 계산한다(테이블마다 groupBy 한 번). 마지막 소개 시각은 match_introductions 의 가장 최근 created_at 이다.
  */
 export async function computeQuotas(db: Db, memberIds: number[]): Promise<Map<number, MemberQuota>> {
@@ -130,7 +130,7 @@ export async function computeQuotas(db: Db, memberIds: number[]): Promise<Map<nu
   const [plans, used] = await Promise.all([
     db.paymentOrder.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED }, _sum: { profileCount: true } }),
     // 나를 선택한 분에게 직접 답한 행(source=reply)은 운영진 소개가 아니라서 세지 않는다.
-    db.matchIntroduction.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, source: INTRO_SOURCE.ADMIN }, _count: { _all: true }, _max: { createdAt: true } }),
+    db.matchIntroduction.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, source: INTRO_SOURCE.ADMIN, returnedAt: null }, _count: { _all: true }, _max: { createdAt: true } }),
   ]);
 
   const planSum = new Map(plans.map((r) => [Number(r.memberId), r._sum.profileCount ?? 0]));
@@ -177,7 +177,7 @@ export async function listPlanTickets(memberId: number): Promise<PlanTicket[]> {
       orderBy: [{ confirmedAt: "asc" }, { id: "asc" }],
       select:  { id: true, profileCount: true, pickCount: true, plan: { select: { name: true } }, grant: { select: { reason: true } } },
     }),
-    prisma.matchIntroduction.count({ where: { memberId, source: INTRO_SOURCE.ADMIN } }),
+    prisma.matchIntroduction.count({ where: { memberId, source: INTRO_SOURCE.ADMIN, returnedAt: null } }), // 반환된 소개는 소개 수를 쓰지 않는다
   ]);
 
   let left = used;
@@ -471,10 +471,11 @@ export async function applyHeldTickets(memberId: number): Promise<number> {
     // 상대가 나를 매칭 희망한 행(b)마다 나도 상대를 매칭 희망했고, 내 매칭권이 결제 완료·환불이 아닌 것. 상대가 탈퇴·정지했으면 뺀다.
     const intros = await tx.matchIntroduction.findMany({
       where: {
-        targetId: memberId,
-        response: INTRO_RESPONSE.OK,
-        member:   { status: { notIn: [MEMBER_STATUS.WITHDRAWN, MEMBER_STATUS.SUSPENDED] }, introducedTo: { some: { memberId, response: INTRO_RESPONSE.OK } } },
-        orders:   { none: { memberId, kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } } },
+        targetId:   memberId,
+        response:   INTRO_RESPONSE.OK,
+        returnedAt: null,
+        member:     { status: { notIn: [MEMBER_STATUS.WITHDRAWN, MEMBER_STATUS.SUSPENDED] }, introducedTo: { some: { memberId, response: INTRO_RESPONSE.OK, returnedAt: null } } },
+        orders:     { none: { memberId, kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } } },
       },
       orderBy: [{ respondedAt: "asc" }, { id: "asc" }],
       take:    left,
@@ -516,4 +517,22 @@ export async function listGrantsForMember(memberId: number, take = 30): Promise<
     adminName: r.admin?.name ?? null,
     createdAt: r.createdAt,
   }));
+}
+
+export interface ReturnedIntroRow {
+  id:         number;
+  reason:     IntroReturn;
+  returnedAt: Date;
+}
+
+/** 돌려받은 소개(운영진 소개 중 반환된 것, 최근 순). 회원 주문 내역에 "소개 1회 돌려받음"으로 보인다. 원본은 match_introductions.returned_at·returned_reason. */
+export async function listReturnedIntroductions(memberId: number, take = 200): Promise<ReturnedIntroRow[]> {
+  const rows = await prisma.matchIntroduction.findMany({
+    where:   { memberId, source: INTRO_SOURCE.ADMIN, returnedAt: { not: null } },
+    orderBy: { returnedAt: "desc" },
+    take,
+    select:  { id: true, returnedAt: true, returnedReason: true },
+  });
+
+  return rows.map((r) => ({ id: Number(r.id), reason: r.returnedReason as IntroReturn, returnedAt: r.returnedAt! }));
 }

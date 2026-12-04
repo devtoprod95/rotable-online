@@ -7,8 +7,9 @@ import { MatchTicketPolicy } from "@/components/app/MatchTicketPolicy";
 import { PartnerPhoneCopy } from "@/components/app/PartnerPhoneCopy";
 import { IntroductionCarousel, ProfileCarousel } from "@/components/app/IntroductionCarousel";
 import { PurchaseGuide, type BankInfo } from "@/components/app/PurchaseGuide";
-import { NO_REPLY_NOTICE } from "@/domain/introduction-rules";
-import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, matchTicketDeadlineText, type MatchTicketHold } from "@/domain/match-ticket";
+import { Countdown } from "@/components/app/Countdown";
+import { NO_REPLY_NOTICE, noReplyDeadline } from "@/domain/introduction-rules";
+import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, type MatchTicketHold } from "@/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/domain/member-options";
 import { MUTUAL_LABEL, ORDER_STATUS, type OrderStatus } from "@/domain/payment";
 import { getMatchTicketDeadline, getMatchTicketHold, listChosenMe, listMyChoices, listNewIntroductions, listVisibleMutuals, type ChosenMe } from "@/server/repositories/introduction";
@@ -59,7 +60,9 @@ async function HoldNotice({ hold, memberId }: { hold: MatchTicketHold; memberId:
     <div className="mb-4 rounded-2xl border-2 border-brand-300 bg-brand-50 px-4 py-3">
       <p className="text-sm font-extrabold text-brand-700">🔒 {MATCH_HOLD_NOTICE[hold].title}</p>
       <p className="mt-1 text-xs leading-relaxed text-zinc-600">{MATCH_HOLD_NOTICE[hold].body}</p>
-      {deadline !== null ? <p className="mt-1 text-xs font-bold text-brand-700">⏰ {matchTicketDeadlineText(deadline)}</p> : null}
+      {deadline !== null ? (
+        <p className="mt-1 text-xs font-bold text-brand-700">⏰ 매칭권을 구매하지 않으면 이용이 정지돼요. <Countdown deadline={deadline.toISOString()} initialNow={new Date().toISOString()} /> 남았어요.</p>
+      ) : null}
     </div>
   );
 }
@@ -140,12 +143,21 @@ export async function ChosenMeSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
   const [chosen, hold] = await Promise.all([listChosenMe(memberId), getMatchTicketHold(memberId)]);
   const onlyChosen     = chosen.filter((c) => !c.mutual);
-  const year           = new Date().getFullYear();
+  const now            = new Date();
+  const year           = now.getFullYear();
+  // 무응답 기한: 매칭권 미구매로 묶여 답할 수 없는 동안은 정지하지 않으므로 보여 주지 않는다(src/domain/introduction-rules.ts).
+  const deadlineOf     = (c: ChosenMe): Date | null => (hold === null && !c.withdrawn && c.chosenAt !== null ? noReplyDeadline(c.chosenAt) : null);
+  // 여러 분이면 가장 먼저 다가오는 기한(한 분이라도 넘기면 정지되므로 이것이 실제 정지 시각이다).
+  const soonest        = onlyChosen.map(deadlineOf).filter((d): d is Date => d !== null).sort((a, b) => a.getTime() - b.getTime())[0];
 
   return (
     <Section title="나를 선택한 분" description="나에게 먼저 매칭 희망을 보낸 분이에요. 프로필을 보고 마음에 들면 매칭 희망을 보내 주세요.">
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
-      {onlyChosen.length > 0 ? <p className="mb-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-800">⏰ {NO_REPLY_NOTICE.chosen}</p> : null}
+      {soonest !== undefined ? (
+        <p className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-900">
+          {NO_REPLY_NOTICE.chosen} <Countdown deadline={soonest.toISOString()} initialNow={now.toISOString()} /> 남았어요.
+        </p>
+      ) : null}
       {onlyChosen.length === 0 ? (
         <Empty>아직 없어요. 나를 선택한 분이 생기면 알려 드릴게요.</Empty>
       ) : (
@@ -199,11 +211,13 @@ export async function ReceivedSection({ memberId }: { memberId: number }) {
 /** 내가 선택한 분: 내가 매칭 희망했고 상대의 답을 기다리는 분(서로 매칭 희망이 된 분은 제외). */
 export async function MyChoicesSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
-  const mine = (await listMyChoices(memberId)).filter((c) => !c.mutual);
+  const [choices, hold] = await Promise.all([listMyChoices(memberId), getMatchTicketHold(memberId)]);
+  const mine            = choices.filter((c) => !c.mutual);
   const year = new Date().getFullYear();
 
   return (
     <Section title="내가 선택한 분" description="내가 매칭 희망을 보낸 분이에요. 상대도 매칭 희망을 보내면 서로 매칭 희망 탭으로 옮겨 알려 드려요.">
+      {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
       <p className="mb-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">⏳ {NO_REPLY_NOTICE.mine}</p>
       {mine.length === 0 ? (
         <Empty>아직 매칭 희망을 보낸 분이 없어요. 받은 소개에서 마음에 드는 분께 매칭 희망을 보내 보세요.</Empty>

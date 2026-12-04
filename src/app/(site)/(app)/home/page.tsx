@@ -8,10 +8,11 @@ import { GuideFlowButton } from "@/components/app/GuideFlowButton";
 import { HomeMatchSummary } from "@/components/app/HomeMatchSummary";
 import { HOME_PROGRESS_STEP_COUNT, JOURNEY_STEPS, resolveJourneyStep } from "@/domain/member-journey";
 import { MATCH_TAB_PATH } from "@/domain/match-tabs";
-import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL, matchTicketDeadlineText } from "@/domain/match-ticket";
+import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL } from "@/domain/match-ticket";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
 import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/server/repositories/payment";
 import { getMatchTicketDeadline, getMatchTicketHold } from "@/server/repositories/introduction";
+import { Countdown } from "@/components/app/Countdown";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
 
@@ -90,7 +91,9 @@ async function MemberStatus() {
           <span className="inline-block rounded-full bg-brand-500 px-3 py-1 text-xs font-extrabold text-white">🔒 {MATCH_TICKET_HOLD_LABEL[hold]}</span>
           <p className="mt-2 text-base font-extrabold text-zinc-900">{MATCH_HOLD_NOTICE[hold].title}</p>
           <p className="mt-1 text-sm leading-relaxed text-zinc-600">{MATCH_HOLD_NOTICE[hold].body}</p>
-          {deadline !== null ? <p className="mt-1 text-sm font-bold text-brand-700">⏰ {matchTicketDeadlineText(deadline)}</p> : null}
+          {deadline !== null ? (
+            <p className="mt-1 text-sm font-bold text-brand-700">⏰ 매칭권을 구매하지 않으면 이용이 정지돼요. <Countdown deadline={deadline.toISOString()} initialNow={new Date().toISOString()} /> 남았어요.</p>
+          ) : null}
           <span className={primaryButtonClass + " mt-4 block text-center"}>{hold === MATCH_TICKET_HOLD.UNPAID ? "매칭권 구매하러 가기" : "매칭권 결제 보기"}</span>
         </Link>
       ) : null}

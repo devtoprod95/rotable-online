@@ -35,11 +35,6 @@ export function isMutualVisible(revealedAt: Date | null, now: Date = new Date())
   return revealedAt === null || now.getTime() - revealedAt.getTime() < MUTUAL_VISIBLE_DAYS * 86_400_000;
 }
 
-/** 매칭권 결제 기한 안내 문구(예: 12월 10일 16시). */
-export function matchTicketDeadlineText(deadline: Date): string {
-  return `${deadline.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric" })}까지 매칭권을 구매하지 않으면 이용이 정지돼요.`;
-}
-
 /** 이 주문 상태면 "매칭권을 샀다"로 본다(환불은 산 뒤 돌려받은 것). */
 export const PAID_MATCH_STATUSES: readonly OrderStatus[] = [ORDER_STATUS.CONFIRMED, ORDER_STATUS.REFUNDED];
 

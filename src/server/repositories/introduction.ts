@@ -3,7 +3,7 @@ import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind 
 import { NO_REPLY_DAYS, PASSED_VISIBLE_DAYS, SUSPEND_REASON_NO_REPLY, recommendCount, unmetPicks } from "@/domain/introduction-rules";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/domain/pref-items";
 import { holdOf, isMutualVisible, MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_HOLD, PAID_MATCH_STATUSES, SUSPEND_REASON_MATCH_UNPAID, type MatchTicketHold } from "@/domain/match-ticket";
-import { INTRO_RESPONSE, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type OrderStatus } from "@/domain/payment";
+import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type IntroReturn, type OrderStatus } from "@/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { clampPage } from "@/lib/pagination";
 import { getSchema, prisma } from "@/server/prisma";
@@ -68,6 +68,7 @@ export interface ChosenMe {
   revealedAt:       Date | null;            // 연락처가 공개된 시각(두 분 중 나중에 결제가 확인된 시각). NULL = 아직 공개하지 않음. 목록 표시 기간은 isMutualVisible
   partnerSuspended: boolean;                // 상대가 정지됨(매칭권 미구매 등). 이 매칭으로는 연결되지 않는다
   hold:             MatchTicketHold | null; // 서로 매칭 희망인데 내가 아직 사지 않음(매칭권 미구매)
+  chosenAt:         Date | null;            // 상대가 나에게 매칭 희망을 보낸 시각(무응답 기한 계산용, noReplyDeadline)
   profile:          IntroProfile | null;    // 탈퇴했으면 null
 }
 
@@ -115,7 +116,7 @@ function toIntroProfile(account: AccountWithProfile): IntroProfile | null {
 /** 새로 도착한 소개: 내가 아직 답하지 않은 소개. 최근에 받은 순. 한 사람은 한 탭에만 나오도록, 나를 먼저 매칭 희망한 분은 뺀다(나를 선택한 분 탭). */
 export async function listNewIntroductions(memberId: number): Promise<NewIntroduction[]> {
   const rows = await prisma.matchIntroduction.findMany({
-    where:   { memberId, response: INTRO_RESPONSE.NONE, target: { introductions: { none: { targetId: memberId, response: INTRO_RESPONSE.OK } } } }, // 나를 먼저 매칭 희망한 분은 나를 선택한 분 탭에서 답한다
+    where:   { memberId, returnedAt: null, response: INTRO_RESPONSE.NONE, target: { introductions: { none: { targetId: memberId, response: INTRO_RESPONSE.OK } } } }, // 나를 먼저 매칭 희망한 분은 나를 선택한 분 탭에서 답한다. 그 매칭 희망이 반환(무응답)됐어도 이 짝은 끝난 것이라 다시 보여 주지 않는다
     include: { target: { include: PROFILE_INCLUDE } },
     orderBy: { id: "desc" },
   });
@@ -134,7 +135,7 @@ export async function listNewIntroductions(memberId: number): Promise<NewIntrodu
  */
 export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
   const rows = await prisma.matchIntroduction.findMany({
-    where:   { targetId: memberId, response: INTRO_RESPONSE.OK },
+    where:   { targetId: memberId, returnedAt: null, response: INTRO_RESPONSE.OK },
     include: {
       member: { include: PROFILE_INCLUDE },
       orders: { where: { memberId, kind: ORDER_KIND.MATCH }, orderBy: { id: "desc" }, take: 1 },
@@ -144,7 +145,7 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
 
   // 내가 상대에게 보낸 행: ok 면 서로 매칭 희망, pass 면 목록에서 뺀다. 상대의 매칭권은 내 행을 가리킨다.
   const mine = await prisma.matchIntroduction.findMany({
-    where:  { memberId, targetId: { in: rows.map((r) => r.memberId) }, response: { not: INTRO_RESPONSE.NONE } },
+    where:  { memberId, returnedAt: null, targetId: { in: rows.map((r) => r.memberId) }, response: { not: INTRO_RESPONSE.NONE } },
     select: { id: true, targetId: true, response: true, orders: { where: { kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } }, select: { id: true, status: true, confirmedAt: true } } },
   });
   const myRow = new Map(mine.map((m) => [Number(m.targetId), m]));
@@ -182,6 +183,7 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
       revealedAt,
       partnerSuspended: suspended,
       hold:             mutual && !withdrawn && !suspended ? holdOf(orderStatus) : null,
+      chosenAt:         row.respondedAt,
       profile,
     }];
   });
@@ -209,9 +211,10 @@ export async function findMatchTicketHolds(memberIds: number[] | null): Promise<
   const rows   = await prisma.$queryRaw<{ member_id: bigint }[]>`
     SELECT a.member_id
       FROM ${schema}.match_introductions a
-      JOIN ${schema}.match_introductions b ON b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK}
+      JOIN ${schema}.match_introductions b ON b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK} AND b.returned_at IS NULL
       JOIN ${schema}.member_accounts t     ON t.id = a.target_id AND t.status NOT IN (${MEMBER_STATUS.WITHDRAWN}, ${MEMBER_STATUS.SUSPENDED})
      WHERE a.response = ${INTRO_RESPONSE.OK}
+       AND a.returned_at IS NULL
        ${only}
        AND NOT EXISTS (
          SELECT 1 FROM ${schema}.payment_orders o
@@ -234,10 +237,11 @@ async function findUnpaidMutualSince(memberIds: number[] | null): Promise<Map<nu
   const rows   = await prisma.$queryRaw<{ member_id: bigint; since: Date }[]>`
     SELECT a.member_id, MIN(GREATEST(a.responded_at, b.responded_at)) AS since
       FROM ${schema}.match_introductions a
-      JOIN ${schema}.match_introductions b ON b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK}
+      JOIN ${schema}.match_introductions b ON b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK} AND b.returned_at IS NULL
       JOIN ${schema}.member_accounts m     ON m.id = a.member_id AND m.status = ${MEMBER_STATUS.ACTIVE}
       JOIN ${schema}.member_accounts t     ON t.id = a.target_id AND t.status NOT IN (${MEMBER_STATUS.WITHDRAWN}, ${MEMBER_STATUS.SUSPENDED})
      WHERE a.response = ${INTRO_RESPONSE.OK}
+       AND a.returned_at IS NULL
        ${only}
        AND NOT EXISTS (
          SELECT 1 FROM ${schema}.payment_orders o
@@ -302,6 +306,7 @@ async function findNoReplyRows(): Promise<{ id: bigint; member_id: bigint; targe
       JOIN ${schema}.member_accounts m ON m.id = a.member_id AND m.status = ${MEMBER_STATUS.ACTIVE}
       JOIN ${schema}.member_accounts t ON t.id = a.target_id AND t.status = ${MEMBER_STATUS.ACTIVE}
      WHERE a.response = ${INTRO_RESPONSE.OK}
+       AND a.returned_at IS NULL
        AND a.responded_at IS NOT NULL
        AND NOT EXISTS (
          SELECT 1 FROM ${schema}.match_introductions b
@@ -312,7 +317,7 @@ async function findNoReplyRows(): Promise<{ id: bigint; member_id: bigint; targe
 }
 
 /**
- * 예약 작업: 기한이 지난 무응답 소개를 정리한다. 보낸 쪽의 소개 행을 지워 소개 수를 돌려주고(운영진 소개였을 때 1 늘어난다),
+ * 예약 작업: 기한이 지난 무응답 소개를 정리한다. 보낸 쪽의 소개 행을 반환 표시해(returned_at) 소개 수를 돌려주고(운영진 소개였을 때 1 늘어난다, 주문 내역에 기록),
  * 받은 쪽을 정지하고 사유를 남긴다. 받은 쪽이 매칭권 미구매로 묶여 답할 수 없으면 정지하지 않는다. 소개 수를 돌려받은 회원 목록을 돌려준다(알림용).
  */
 export async function expireNoReplyIntroductions(): Promise<{ restored: number[]; suspended: number }> {
@@ -328,7 +333,7 @@ export async function expireNoReplyIntroductions(): Promise<{ restored: number[]
   const targets  = new Set<number>();
 
   for (const row of rows) {
-    const { count } = await prisma.matchIntroduction.deleteMany({ where: { id: row.id, response: INTRO_RESPONSE.OK, orders: { none: {} } } });
+    const { count } = await prisma.matchIntroduction.updateMany({ where: { id: row.id, response: INTRO_RESPONSE.OK, returnedAt: null, orders: { none: {} } }, data: { returnedAt: now, returnedReason: INTRO_RETURN.NO_REPLY } });
     if (count > 0) {
       restored.add(Number(row.member_id));
       if (!held.has(Number(row.target_id))) {
@@ -381,12 +386,12 @@ export interface MyChoice {
 /** 내가 선택한 분: 내가 OK 한 소개. 최근에 고른 순. 서로 OK·패스는 상대가 나에게 보낸 행(상대→나)의 response 로 판정한다(저장하지 않는다). */
 export async function listMyChoices(memberId: number): Promise<MyChoice[]> {
   const rows = await prisma.matchIntroduction.findMany({
-    where:   { memberId, response: INTRO_RESPONSE.OK },
+    where:   { memberId, returnedAt: null, response: INTRO_RESPONSE.OK },
     include: { target: { include: PROFILE_INCLUDE } },
     orderBy: { id: "desc" },
   });
   const back = rows.length === 0 ? [] : await prisma.matchIntroduction.findMany({
-    where:  { memberId: { in: rows.map((r) => r.targetId) }, targetId: memberId, response: { in: [INTRO_RESPONSE.OK, INTRO_RESPONSE.PASS] } },
+    where:  { memberId: { in: rows.map((r) => r.targetId) }, targetId: memberId, returnedAt: null, response: { in: [INTRO_RESPONSE.OK, INTRO_RESPONSE.PASS] } },
     select: { memberId: true, response: true, respondedAt: true },
   });
   const answer   = new Map(back.map((b) => [Number(b.memberId), b.response]));
@@ -431,8 +436,8 @@ export interface MatchCounts {
  */
 export async function getMatchCounts(memberId: number): Promise<MatchCounts> {
   const [mineRows, chosenRows, oldPassRows] = await Promise.all([
-    prisma.matchIntroduction.findMany({ where: { memberId }, select: { targetId: true, response: true, seenAt: true } }),
-    prisma.matchIntroduction.findMany({ where: { targetId: memberId, response: INTRO_RESPONSE.OK }, select: { memberId: true, chosenSeenAt: true } }),
+    prisma.matchIntroduction.findMany({ where: { memberId, returnedAt: null }, select: { targetId: true, response: true, seenAt: true } }),
+    prisma.matchIntroduction.findMany({ where: { targetId: memberId, returnedAt: null, response: INTRO_RESPONSE.OK }, select: { memberId: true, chosenSeenAt: true } }),
     // 내가 선택한 분 중 상대가 패스한 지 PASSED_VISIBLE_DAYS 일이 지나 목록에서 숨긴 분(listMyChoices 와 같은 규칙)
     prisma.matchIntroduction.findMany({ where: { targetId: memberId, response: INTRO_RESPONSE.PASS, respondedAt: { lte: new Date(Date.now() - PASSED_VISIBLE_DAYS * 86_400_000) } }, select: { memberId: true } }),
   ]);
@@ -455,8 +460,8 @@ export async function getMatchCounts(memberId: number): Promise<MatchCounts> {
 /** 하단 매칭 탭의 새 알림 표시용: 아직 확인하지 않은 새 소개 + 나를 선택한 분 수(서로 OK 도 나를 선택한 분이라 여기에 들어 있다). 판정은 홈·매칭 탭의 N 표시와 같은 seenAt·chosenSeenAt 이다. */
 export async function countNewMatches(memberId: number): Promise<number> {
   const [introductions, chosen] = await Promise.all([
-    prisma.matchIntroduction.count({ where: { memberId, response: INTRO_RESPONSE.NONE, seenAt: null } }),
-    prisma.matchIntroduction.count({ where: { targetId: memberId, response: INTRO_RESPONSE.OK, chosenSeenAt: null } }),
+    prisma.matchIntroduction.count({ where: { memberId, returnedAt: null, response: INTRO_RESPONSE.NONE, seenAt: null } }),
+    prisma.matchIntroduction.count({ where: { targetId: memberId, returnedAt: null, response: INTRO_RESPONSE.OK, chosenSeenAt: null } }),
   ]);
 
   return introductions + chosen;
@@ -471,6 +476,7 @@ export async function respondToIntroduction(id: number, memberId: number, respon
     where: {
       id,
       memberId,
+      returnedAt: null,
       response: INTRO_RESPONSE.NONE,
       ...(response === INTRO_RESPONSE.OK ? { target: { status: { not: MEMBER_STATUS.WITHDRAWN } } } : {}),
     },
@@ -498,7 +504,7 @@ export type ChosenRespondResult = { ok: true; partnerId: number } | { ok: false;
  */
 export async function respondToChosen(chosenId: number, memberId: number, response: IntroResponse): Promise<ChosenRespondResult> {
   const chosen = await prisma.matchIntroduction.findFirst({
-    where:  { id: chosenId, targetId: memberId, response: INTRO_RESPONSE.OK },
+    where:  { id: chosenId, targetId: memberId, returnedAt: null, response: INTRO_RESPONSE.OK },
     select: { memberId: true, member: { select: { status: true } } },
   });
   if (chosen === null) {
@@ -538,6 +544,11 @@ export async function respondToChosen(chosenId: number, memberId: number, respon
   }
 }
 
+/** 상대(partnerId)도 나를 매칭 희망했는가(서로 매칭 희망). 받은 소개에 답한 순간 상대가 먼저 나를 선택해 둔 경우를 가려 알림을 고른다. */
+export async function isMutualWith(memberId: number, partnerId: number): Promise<boolean> {
+  return (await prisma.matchIntroduction.count({ where: { memberId: partnerId, targetId: memberId, response: INTRO_RESPONSE.OK, returnedAt: null } })) > 0;
+}
+
 /** 회원이 소개 대상(owner)의 사진을 볼 수 있는가: 내가 소개받은 상대이거나, 나를 선택한(OK 한) 분인 경우. */
 export async function canViewMemberPhotos(viewerId: number, ownerId: number): Promise<boolean> {
   const intro = await prisma.matchIntroduction.findFirst({
@@ -566,6 +577,7 @@ export interface AdminIntroduction {
   birthYear: number;
   region:    string;
   response:  IntroResponse;
+  returned:  IntroReturn | null; // 소개 수를 돌려준 사유. NULL = 반환 안 됨
   createdAt: Date;
 }
 
@@ -617,6 +629,7 @@ export async function listIntroductionsForAdmin(memberId: number): Promise<Admin
     birthYear: r.target.profile?.birthYear ?? 0,
     region:    r.target.profile?.region ?? "",
     response:  r.response as IntroResponse,
+    returned:  r.returnedAt === null ? null : (r.returnedReason as IntroReturn),
     createdAt: r.createdAt,
   }));
 }

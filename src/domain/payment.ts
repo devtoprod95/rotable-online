@@ -51,6 +51,19 @@ export const INTRO_SOURCE = {
   REPLY: "reply", // 나를 선택한 분에게 회원이 직접 답함. 소개 수에서 빼지 않는다
 } as const;
 
+/** 소개 반환 사유 (match_introductions.returned_reason). 반환된 소개는 소개 수 차감에서 빠지고(1 반환) 주문 내역에 기록으로 보인다. */
+export const INTRO_RETURN = {
+  NO_REPLY:  "no_reply",  // 매칭 희망을 보냈는데 상대가 2일 동안 답하지 않음
+  WITHDRAWN: "withdrawn", // 상대가 탈퇴함
+} as const;
+
+export type IntroReturn = (typeof INTRO_RETURN)[keyof typeof INTRO_RETURN];
+
+export const INTRO_RETURN_LABEL: Record<IntroReturn, string> = {
+  [INTRO_RETURN.NO_REPLY]:  "상대가 답하지 않음",
+  [INTRO_RETURN.WITHDRAWN]: "상대가 탈퇴함",
+};
+
 /** 서로 매칭 희망(양쪽 행이 모두 ok)을 부르는 이름. 회원·관리자 화면이 같이 쓴다. */
 export const MUTUAL_LABEL = "서로 매칭 희망";
 

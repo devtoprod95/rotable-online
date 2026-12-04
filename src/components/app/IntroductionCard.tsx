@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { IntroProfileView } from "@/components/app/IntroProfileView";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
 import { AlertModal, ConfirmModal } from "@/components/ui/Modal";
@@ -22,6 +23,22 @@ export function IntroductionCard({ id, profile, year, endpoint, locked = false, 
   const [busy, setBusy]       = useState(false);
   const [notice, setNotice]   = useState<{ message: string; ok: boolean; mutual: boolean } | null>(null);
   const toTop                 = useRef(false); // 답을 보낸 뒤 안내 모달을 닫으면 화면 맨 위로 올린다
+  const root                  = useRef<HTMLDivElement>(null);
+  const [inView, setInView]   = useState(false); // 이 카드가 지금 화면에 보이는가(넘기는 목록의 다른 카드는 잘려 보이지 않는다)
+
+  // 답 버튼은 화면 아래에 떠 있는 막대로 보여 준다. 지금 보이는 카드 하나만 막대를 띄운다.
+  // 넘기는 목록(Swiper)은 바깥을 잘라 내므로(overflow hidden) 옆 카드는 IntersectionObserver 에서 보이지 않는 것으로 잡힌다.
+  useEffect(() => {
+    const el = root.current;
+    if (el === null) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.05 });
+    observer.observe(el);
+
+    return () => observer.disconnect();
+  }, []);
 
   // 모달이 열려 있는 동안은 배경 스크롤이 잠겨(useBodyScrollLock) 있고, 닫힐 때 원래 위치로 돌아간다.
   // 그래서 모달이 닫힌 다음(잠금 해제 뒤)에 올린다. 같은 커밋에서 모달의 정리(위치 복원)가 이 효과보다 먼저 실행된다.
@@ -41,8 +58,8 @@ export function IntroductionCard({ id, profile, year, endpoint, locked = false, 
 
       setChoice(null);
       toTop.current = res.ok;
-      // endpoint 가 있는 곳은 나를 선택한 분이라, 매칭 희망하면 바로 서로 매칭 희망이 된다.
-      setNotice({ message: json?.message ?? "처리하지 못했어요. 잠시 후 다시 시도해 주세요.", ok: res.ok, mutual: res.ok && response === INTRO_RESPONSE.OK && endpoint !== undefined });
+      // 서로 매칭 희망이 되었는지는 서버가 알려 준다(나를 선택한 분에게 답했거나, 받은 소개에 답한 사이 상대가 먼저 나를 선택한 경우).
+      setNotice({ message: json?.message ?? "처리하지 못했어요. 잠시 후 다시 시도해 주세요.", ok: res.ok, mutual: res.ok && json?.data?.mutual === true });
     } catch {
       setChoice(null);
       setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false, mutual: false });
@@ -52,10 +69,19 @@ export function IntroductionCard({ id, profile, year, endpoint, locked = false, 
   }
 
   const isOk = choice === INTRO_RESPONSE.OK;
+
+  const answer = locked ? (
+    <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-center text-sm font-semibold text-zinc-500">매칭권을 구매해야 답할 수 있어요</p>
+  ) : (
+    <div className="grid grid-cols-2 gap-2">
+      <button type="button" onClick={() => setChoice(INTRO_RESPONSE.PASS)} className={secondaryButtonClass}>{INTRO_RESPONSE_LABEL[INTRO_RESPONSE.PASS]}</button>
+      <button type="button" onClick={() => setChoice(INTRO_RESPONSE.OK)} className={primaryButtonClass}>💗 {INTRO_RESPONSE_LABEL[INTRO_RESPONSE.OK]}</button>
+    </div>
+  );
   const name = profile?.name ?? WITHDRAWN_NAME;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={root} className="flex flex-col gap-4">
       {notice?.mutual ? (
         <ConfirmModal
           open
@@ -64,7 +90,12 @@ export function IntroductionCard({ id, profile, year, endpoint, locked = false, 
           message="서로 매칭 희망 탭에서 매칭권을 구매해 주세요."
           confirmText="탭으로 이동"
           cancelText="닫기"
-          onConfirm={() => router.push("/matches/mutual")}
+          onConfirm={() => {
+            // 매칭 탭의 숫자·목록은 같은 레이아웃이라 탭만 옮기면 다시 그려지지 않는다. 옮긴 뒤 새로 읽게 한다.
+            setNotice(null);
+            router.push("/matches/mutual");
+            router.refresh();
+          }}
           onClose={() => {
             setNotice(null);
             router.refresh();
@@ -106,16 +137,14 @@ export function IntroductionCard({ id, profile, year, endpoint, locked = false, 
       ) : (
         <>
           {header}
-          <IntroProfileView profile={profile} year={year} />
-
-          {locked ? (
-            <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-center text-sm font-semibold text-zinc-500">매칭권을 구매해야 답할 수 있어요</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setChoice(INTRO_RESPONSE.PASS)} className={secondaryButtonClass}>{INTRO_RESPONSE_LABEL[INTRO_RESPONSE.PASS]}</button>
-              <button type="button" onClick={() => setChoice(INTRO_RESPONSE.OK)} className={primaryButtonClass}>💗 {INTRO_RESPONSE_LABEL[INTRO_RESPONSE.OK]}</button>
-            </div>
-          )}
+          <IntroProfileView profile={profile} year={year} actions={locked ? answer : undefined} />
+          {locked ? null : <div className="h-20" aria-hidden="true" /> /* 떠 있는 답 막대에 프로필 끝이 가리지 않게 */}
+          {!locked && inView && choice === null && notice === null ? createPortal(
+            <div className="fixed inset-x-0 z-40 mx-auto w-full max-w-[480px] px-4" style={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}>
+              <div className="rounded-3xl border border-brand-100 bg-white/95 p-2 shadow-[0_8px_24px_-8px_rgba(255,45,138,0.45)] backdrop-blur">{answer}</div>
+            </div>,
+            document.body,
+          ) : null}
         </>
       )}
     </div>

@@ -244,8 +244,9 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
         </div>
       ) : (
         <>
-        <div className="table-responsive d-none d-md-block">
-          <table className="table table-hover table-vcenter card-table">
+        <div className="d-none d-xl-block">
+          {/* 표가 카드 폭에 맞게 줄바꿈되도록 가로 스크롤 틀(table-responsive)을 쓰지 않는다. 좁은 화면(xl 미만)은 아래 카드 목록을 쓴다. */}
+          <table className="table table-hover table-vcenter card-table adm-members-table">
             <thead>
               <tr>
                 <th className="w-1 text-center align-middle">
@@ -297,7 +298,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
         </div>
 
         {/* 좁은 화면에서는 표 대신 카드 목록으로 보여 준다 */}
-        <div className="list-group list-group-flush d-md-none">
+        <div className="list-group list-group-flush d-xl-none">
           {members.map((m, index) => (
             <div key={m.id} className="list-group-item">
               <div className="d-flex align-items-start gap-3">

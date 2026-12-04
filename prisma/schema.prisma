@@ -211,6 +211,8 @@ model MatchIntroduction {
   seenAt       DateTime? @map("seen_at") @db.Timestamptz(6)
   chosenSeenAt DateTime? @map("chosen_seen_at") @db.Timestamptz(6)
   source       String    @default(dbgenerated("'admin'")) @db.VarChar(10) // admin=운영진 소개(소개 수 차감), reply=나를 선택한 분에게 직접 답함
+  returnedAt     DateTime? @map("returned_at") @db.Timestamptz(6)                     // 소개 수를 돌려준 시각. NULL=반환 안 됨
+  returnedReason String    @default(dbgenerated("''")) @map("returned_reason") @db.VarChar(10) // ''=반환 안 됨, no_reply, withdrawn
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   member MemberAccount  @relation("IntroductionMember", fields: [memberId], references: [id], onDelete: Cascade)

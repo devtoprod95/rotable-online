@@ -827,6 +827,7 @@ export type WithdrawResult = { fileKeys: string[] };
  * 회원 탈퇴. 지울 수 있는 것은 모두 지우고, 다른 회원 화면에 보이는 기록만 남겨 "탈퇴 회원"으로 보이게 한다. 한 트랜잭션이다.
  * - 지움: 프로필, 사진 기록(파일 키를 돌려주면 호출한 쪽이 파일을 지운다), 세션, 약관 동의, 고른 조건, 내 주문,
  *         내가 받은 소개 중 상대에게 보이지 않는 것(아직 답하지 않음·패스).
+ * - 돌려줌: 나를 소개받은 분의 끝나지 않은 소개(답 대기, 서로 매칭 희망이 아닌 매칭 희망)를 반환 표시해 그분의 소개 수를 1씩 돌려준다(목록에서 사라지고 주문 내역에 기록).
  * - 남김(상대에게 보임): 상대가 받은 소개(나를 소개받음), 내가 OK 해서 상대의 "나를 선택한 분"에 있는 소개, 상대의 매칭권 주문.
  *   상대의 결제 완료 매칭권 주문은 운영진이 환불 처리하도록 그대로 둔다(탈퇴한 회원과는 이어질 수 없다).
  * - 계정 행: status=withdrawn, 휴대폰 번호는 w+id(같은 번호로 다시 가입 가능), 비밀번호 해시는 비운다(로그인 불가).
@@ -837,6 +838,15 @@ export async function withdrawMember(memberId: number): Promise<WithdrawResult> 
     const now    = new Date();
 
     await tx.paymentOrder.deleteMany({ where: { memberId } });
+
+    // 나를 소개받은 분의 소개 중 끝나지 않은 것(아직 답하지 않음, 또는 나를 매칭 희망했지만 서로 매칭 희망이 아님)은 반환 표시해 그분의 소개 수를 돌려준다(주문 내역에 기록).
+    // 소개 수는 반환되지 않은 운영진 소개 건수로 계산하므로 바로 1 늘어난다. 서로 매칭 희망이었던 행(내가 그분을 ok 함)은 매칭권·환불 처리가 걸려 있어 그대로 둔다.
+    const myOks = (await tx.matchIntroduction.findMany({ where: { memberId, response: "ok" }, select: { targetId: true } })).map((r) => r.targetId);
+    await tx.matchIntroduction.updateMany({
+      where: { targetId: memberId, returnedAt: null, orders: { none: {} }, OR: [{ response: "none" }, { response: "ok", memberId: { notIn: myOks } }] },
+      data:  { returnedAt: now, returnedReason: "withdrawn" },
+    });
+
     await tx.matchIntroduction.deleteMany({ where: { memberId, response: { not: "ok" } } });
     await tx.memberPhoto.deleteMany({ where: { memberId } });
     await tx.memberSession.deleteMany({ where: { memberId } });
