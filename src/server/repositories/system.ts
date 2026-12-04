@@ -67,6 +67,15 @@ export async function listRuns(limit: number): Promise<JobRunRow[]> {
   return rows.map(toRunRow);
 }
 
+/** 실행 기록 한 쪽(최근 순). 서버 대시보드의 "최근 실행 기록"이 쓴다. 쪽 번호가 마지막 쪽을 넘으면 마지막 쪽으로 맞춘다. */
+export async function listRunsPage(page: number, size: number): Promise<{ items: JobRunRow[]; total: number; page: number; size: number }> {
+  const total = await prisma.systemJobRun.count();
+  const safe  = Math.min(Math.max(1, page), Math.max(1, Math.ceil(total / size)));
+  const rows  = await prisma.systemJobRun.findMany({ orderBy: [{ startedAt: "desc" }, { id: "desc" }], skip: (safe - 1) * size, take: size });
+
+  return { items: rows.map(toRunRow), total, page: safe, size };
+}
+
 export async function lastRunOf(jobKey: string): Promise<JobRunRow | null> {
   const row = await prisma.systemJobRun.findFirst({ where: { jobKey }, orderBy: [{ startedAt: "desc" }, { id: "desc" }] });
 

@@ -12,7 +12,7 @@ export const SYSTEM_JOBS = [
     label:       "모니터링 기록 정리",
     cron:        "0 3 * * *",
     when:        "매일 새벽 3시",
-    description: "보관 기간(14일)이 지난 느린 쿼리·오류 기록과 작업 실행 기록을 지워요.",
+    description: "보관 기간(운영 7일, 개발 1일)이 지난 느린 쿼리·오류 기록과 작업 실행 기록을 지워요.",
   },
   {
     key:         "suspend-unpaid-match",
@@ -27,6 +27,20 @@ export const SYSTEM_JOBS = [
     cron:        "30 * * * *",
     when:        "매시 30분",
     description: "매칭권 결제 기한(서로 매칭 희망 후 7일)까지 24시간이 남지 않은 회원에게 한 번 푸시 알림을 보내요.",
+  },
+  {
+    key:         "expire-no-reply",
+    label:       "무응답 정리",
+    cron:        "10 * * * *",
+    when:        "매시 10분",
+    description: "매칭 희망을 받고 2일 동안 답하지 않은 회원을 정지하고, 보낸 쪽의 소개를 지워 소개 수를 돌려줘요.",
+  },
+  {
+    key:         "remind-no-reply",
+    label:       "무응답 기한 알림",
+    cron:        "40 * * * *",
+    when:        "매시 40분",
+    description: "매칭 희망에 답할 기한(2일)까지 24시간이 남지 않은 회원에게 한 번 푸시 알림을 보내요.",
   },
 ] as const;
 
@@ -52,7 +66,7 @@ export const SYSTEM_LOG_KIND = { SLOW_QUERY: "slow_query", ERROR: "error" } as c
 export type SystemLogKind = (typeof SYSTEM_LOG_KIND)[keyof typeof SYSTEM_LOG_KIND];
 
 export const SLOW_QUERY_MS       = 500; // 이 시간 이상 걸린 쿼리를 기록한다
-export const LOG_KEEP_DAYS       = 14;
+export const LOG_KEEP_DAYS       = process.env.NODE_ENV === "production" ? 7 : 1; // 운영 7일, 개발 1일
 export const JOB_STALE_MINUTES   = 10;  // 이 시간이 지나도 끝나지 않은 "실행 중" 기록은 멈춘 것으로 보고 다시 실행을 허용한다
 export const SERVER_REFRESH_SECS = 15;
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import webpush from "web-push";
-import { PUSH_KIND, PUSH_MESSAGE, type PushKind, type PushMessage } from "@/domain/push";
+import { PUSH_MESSAGE, type PushKind, type PushMessage } from "@/domain/push";
 import { countNewMatches } from "@/server/repositories/introduction";
 import { deleteExpiredPushSubscription, listPushSubscriptions } from "@/server/repositories/push";
 
@@ -55,9 +55,9 @@ export async function sendPushToMember(memberId: number, kind: PushKind, overrid
   try {
     const subs    = await listPushSubscriptions(memberId);
     // badge: 앱 아이콘 숫자 배지. 하단 매칭 탭의 새 알림 수와 같은 값(countNewMatches)을 보낼 때 함께 계산해 싣는다.
-    // 테스트 알림은 새 알림이 0이어도 배지가 뜨는지 볼 수 있게 최소 1을 띄운다(앱을 열면 AppBadgeSync 가 실제 수로 되돌린다).
+    // 테스트 알림도 같은 값이다(새 알림이 0이면 배지가 없다).
     const unread  = subs.length > 0 ? await countNewMatches(memberId) : 0;
-    const payload = JSON.stringify({ ...PUSH_MESSAGE[kind], tag: kind, badge: kind === PUSH_KIND.TEST ? Math.max(unread, 1) : unread, ...override });
+    const payload = JSON.stringify({ ...PUSH_MESSAGE[kind], tag: kind, badge: unread, ...override });
     result.devices = subs.length;
 
     await Promise.all(

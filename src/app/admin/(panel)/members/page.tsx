@@ -248,8 +248,8 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
           <table className="table table-hover table-vcenter card-table">
             <thead>
               <tr>
-                <th className="w-1">
-                  <div className="d-flex flex-column align-items-start gap-1">
+                <th className="w-1 text-center align-middle">
+                  <div className="d-flex flex-column align-items-center gap-1">
                     No
                     {canGrant || canApprove ? <SelectAllCheck ids={pickable} /> : null}
                   </div>
@@ -264,7 +264,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
             <tbody>
               {members.map((m, index) => (
                 <tr key={m.id}>
-                  <td className="text-secondary">
+                  <td className="text-secondary text-center align-middle">
                     {canGrant || canApprove ? <MemberCheck id={m.id} name={m.name} disabled={!selectable(m.status)}>{rowNo(index)}</MemberCheck> : rowNo(index)}
                   </td>
                   <td>

@@ -1,7 +1,7 @@
 import "server-only";
 import type { SystemJobKey } from "@/domain/system";
 import { PUSH_KIND } from "@/domain/push";
-import { findMembersNearMatchDeadline, suspendUnpaidMatchMembers } from "@/server/repositories/introduction";
+import { expireNoReplyIntroductions, findMembersNearMatchDeadline, findMembersNearNoReplyDeadline, suspendUnpaidMatchMembers } from "@/server/repositories/introduction";
 import { sendPushToMember } from "@/server/push";
 import { purgeOldRecords } from "@/server/repositories/system";
 
@@ -24,5 +24,21 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
     }
 
     return `매칭권 결제 기한이 하루 남은 회원 ${ids.length}명에게 알림을 보냈어요.`;
+  },
+  "expire-no-reply": async () => {
+    const { restored, suspended } = await expireNoReplyIntroductions();
+    for (const id of restored) {
+      await sendPushToMember(id, PUSH_KIND.NO_REPLY_BACK);
+    }
+
+    return `무응답으로 ${suspended}명을 정지하고, ${restored.length}명에게 소개 수를 돌려줬어요.`;
+  },
+  "remind-no-reply": async () => {
+    const ids = await findMembersNearNoReplyDeadline();
+    for (const id of ids) {
+      await sendPushToMember(id, PUSH_KIND.NO_REPLY_SOON);
+    }
+
+    return `답할 기한이 하루 남은 회원 ${ids.length}명에게 알림을 보냈어요.`;
   },
 };

@@ -86,7 +86,7 @@ export function MemberCheck({ id, name, disabled = false, children }: { id: numb
   const box = <input type="checkbox" className="form-check-input m-0 flex-none" checked={sel.selected.has(id)} disabled={disabled} onChange={() => sel.toggle(id)} aria-label={`${name} 선택`} onClick={(e) => e.stopPropagation()} />;
 
   return children === undefined ? box : (
-    <label className={`d-flex flex-column align-items-start gap-1 m-0 ${disabled ? "" : "cursor-pointer"}`}>
+    <label className={`d-flex flex-column align-items-center gap-1 m-0 ${disabled ? "" : "cursor-pointer"}`}>
       <span>{children}</span>
       {box}
     </label>

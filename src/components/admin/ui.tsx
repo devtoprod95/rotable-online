@@ -102,14 +102,18 @@ export function TableSkeleton() {
  * 목록 아래 쪽 이동(카드 푸터). 왼쪽에 "총 N건 · 범위", 쪽 번호는 같은 줄 가운데에 둔다(작은 화면에서는 위아래로 쌓는다).
  * 현재 쪽 앞뒤 2쪽과 처음·끝을 보여 주고, 좁은 화면에서는 앞뒤 1쪽만 남긴다. hrefFor 는 쪽 번호를 받아 주소를 돌려준다.
  */
-export function Pagination({ page, total, size, hrefFor }: { page: number; total: number; size: number; hrefFor: (page: number) => string }) {
+/**
+ * bare 이면 card-footer 틀 없이 그린다(Section 의 footer 처럼 이미 틀이 있는 곳에 넣을 때).
+ * keepScroll 이면 쪽을 옮겨도 화면 위치를 그대로 둔다(서버 대시보드처럼 목록이 화면 중간에 있을 때).
+ */
+export function Pagination({ page, total, size, hrefFor, bare = false, keepScroll = false }: { page: number; total: number; size: number; hrefFor: (page: number) => string; bare?: boolean; keepScroll?: boolean }) {
   const last  = totalPagesOf(total, size);
   const from  = total === 0 ? 0 : (page - 1) * size + 1;
   const to    = Math.min(page * size, total);
   const pages = [...new Set([1, page - 2, page - 1, page, page + 1, page + 2, last])].filter((n) => n >= 1 && n <= last).sort((a, b) => a - b);
 
   return (
-    <div className="card-footer">
+    <div className={bare ? undefined : "card-footer"}>
       <div className="row align-items-center g-2">
         <div className="col-12 col-md-4 text-center text-md-start">
           <span className="text-secondary small">
@@ -119,7 +123,7 @@ export function Pagination({ page, total, size, hrefFor }: { page: number; total
         <div className="col-12 col-md-4">
           <ul className="pagination m-0 flex-wrap justify-content-center">
             <li className={"page-item" + (page <= 1 ? " disabled" : "")}>
-              <Link className="page-link" href={hrefFor(Math.max(1, page - 1))} aria-label="이전">
+              <Link className="page-link" href={hrefFor(Math.max(1, page - 1))} scroll={!keepScroll} aria-label="이전">
                 <i className="ti ti-chevron-left" />
               </Link>
             </li>
@@ -134,7 +138,7 @@ export function Pagination({ page, total, size, hrefFor }: { page: number; total
                     </li>
                   ) : null}
                   <li className={"page-item" + (n === page ? " active" : "") + (near ? "" : " d-none d-sm-block")}>
-                    <Link className="page-link" href={hrefFor(n)}>
+                    <Link className="page-link" href={hrefFor(n)} scroll={!keepScroll}>
                       {n}
                     </Link>
                   </li>
@@ -142,7 +146,7 @@ export function Pagination({ page, total, size, hrefFor }: { page: number; total
               );
             })}
             <li className={"page-item" + (page >= last ? " disabled" : "")}>
-              <Link className="page-link" href={hrefFor(Math.min(last, page + 1))} aria-label="다음">
+              <Link className="page-link" href={hrefFor(Math.min(last, page + 1))} scroll={!keepScroll} aria-label="다음">
                 <i className="ti ti-chevron-right" />
               </Link>
             </li>

@@ -23,6 +23,25 @@ export function recommendCount(remaining: number): number {
   return Math.min(MAX_INTRODUCE, Math.max(RECOMMEND_MIN, Math.ceil(remaining / 2)));
 }
 
+/**
+ * 무응답 규칙. 매칭 희망을 받은 회원이 NO_REPLY_DAYS 일 안에 답(매칭 희망·패스)하지 않으면 예약 작업(expire-no-reply)이
+ * 보낸 쪽의 그 소개 행을 지워 소개 수를 돌려주고(소개 수는 운영진 소개 건수로 계산하므로 행을 지우면 바로 1 늘어난다), 받은 쪽을 정지한다.
+ * 받은 쪽이 매칭권 미구매로 묶여 답할 수 없는 동안은 정지하지 않는다(소개 수는 돌려준다). 하루 남았을 때 받은 쪽에 한 번 알린다(remind-no-reply).
+ */
+export const NO_REPLY_DAYS = 2;
+
+/** 상대가 패스한 소개를 "내가 선택한 분"에 보여 주는 기간(일). 상대가 패스한 시각부터 계산하고, 지나면 목록에서만 숨긴다(데이터·소개 수·이력은 그대로). */
+export const PASSED_VISIBLE_DAYS = 7;
+
+/** 무응답으로 정지할 때 남기는 사유(member_accounts.suspend_reason). */
+export const SUSPEND_REASON_NO_REPLY = `매칭 희망을 받고 ${NO_REPLY_DAYS}일 동안 응답하지 않아 이용이 정지되었어요.`;
+
+/** 내가 선택한 분·나를 선택한 분 탭의 무응답 안내. */
+export const NO_REPLY_NOTICE = {
+  mine:   `${NO_REPLY_DAYS}일 안에 상대가 답하지 않으면 그 소개는 목록에서 사라지고, 소개 수를 그만큼 자동으로 돌려드려요.`,
+  chosen: `매칭 희망을 받고 ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.`,
+} as const;
+
 /** 소개 간격(시간). 운영진은 회원에게 이틀에 한 번 소개한다. */
 export const INTRO_INTERVAL_HOURS = 48;
 

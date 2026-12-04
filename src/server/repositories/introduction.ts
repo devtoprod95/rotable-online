@@ -1,6 +1,6 @@
 import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind } from "@/domain/member-options";
-import { recommendCount, unmetPicks } from "@/domain/introduction-rules";
+import { NO_REPLY_DAYS, PASSED_VISIBLE_DAYS, SUSPEND_REASON_NO_REPLY, recommendCount, unmetPicks } from "@/domain/introduction-rules";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/domain/pref-items";
 import { holdOf, isMutualVisible, MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_HOLD, PAID_MATCH_STATUSES, SUSPEND_REASON_MATCH_UNPAID, type MatchTicketHold } from "@/domain/match-ticket";
 import { INTRO_RESPONSE, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type OrderStatus } from "@/domain/payment";
@@ -289,6 +289,75 @@ export async function findMembersNearMatchDeadline(): Promise<number[]> {
     .map(([id]) => id);
 }
 
+/**
+ * 무응답 소개: 내가 매칭 희망(ok)을 보냈는데 상대가 아직 답하지 않은 소개 행(상대→나 행이 없거나 답 대기). 두 회원 모두 승인 완료일 때만.
+ * 기한은 내가 답한 시각(responded_at) + NO_REPLY_DAYS 일이다. 저장하지 않고 계산한다(규칙 src/domain/introduction-rules.ts).
+ */
+async function findNoReplyRows(): Promise<{ id: bigint; member_id: bigint; target_id: bigint; responded_at: Date }[]> {
+  const schema = Prisma.raw(`"${getSchema()}"`);
+
+  return prisma.$queryRaw`
+    SELECT a.id, a.member_id, a.target_id, a.responded_at
+      FROM ${schema}.match_introductions a
+      JOIN ${schema}.member_accounts m ON m.id = a.member_id AND m.status = ${MEMBER_STATUS.ACTIVE}
+      JOIN ${schema}.member_accounts t ON t.id = a.target_id AND t.status = ${MEMBER_STATUS.ACTIVE}
+     WHERE a.response = ${INTRO_RESPONSE.OK}
+       AND a.responded_at IS NOT NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM ${schema}.match_introductions b
+          WHERE b.member_id = a.target_id AND b.target_id = a.member_id AND b.response <> ${INTRO_RESPONSE.NONE}
+       )
+       AND NOT EXISTS (SELECT 1 FROM ${schema}.payment_orders o WHERE o.introduction_id = a.id)
+  `;
+}
+
+/**
+ * 예약 작업: 기한이 지난 무응답 소개를 정리한다. 보낸 쪽의 소개 행을 지워 소개 수를 돌려주고(운영진 소개였을 때 1 늘어난다),
+ * 받은 쪽을 정지하고 사유를 남긴다. 받은 쪽이 매칭권 미구매로 묶여 답할 수 없으면 정지하지 않는다. 소개 수를 돌려받은 회원 목록을 돌려준다(알림용).
+ */
+export async function expireNoReplyIntroductions(): Promise<{ restored: number[]; suspended: number }> {
+  const cutoff = Date.now() - NO_REPLY_DAYS * 86_400_000;
+  const rows   = (await findNoReplyRows()).filter((r) => r.responded_at.getTime() <= cutoff);
+  if (rows.length === 0) {
+    return { restored: [], suspended: 0 };
+  }
+
+  const held     = await findMatchTicketHolds([...new Set(rows.map((r) => Number(r.target_id)))]);
+  const now      = new Date();
+  const restored = new Set<number>();
+  const targets  = new Set<number>();
+
+  for (const row of rows) {
+    const { count } = await prisma.matchIntroduction.deleteMany({ where: { id: row.id, response: INTRO_RESPONSE.OK, orders: { none: {} } } });
+    if (count > 0) {
+      restored.add(Number(row.member_id));
+      if (!held.has(Number(row.target_id))) {
+        targets.add(Number(row.target_id));
+      }
+    }
+  }
+
+  const { count } = targets.size === 0 ? { count: 0 } : await prisma.memberAccount.updateMany({
+    where: { id: { in: [...targets].map(BigInt) }, status: MEMBER_STATUS.ACTIVE },
+    data:  { status: MEMBER_STATUS.SUSPENDED, suspendReason: SUSPEND_REASON_NO_REPLY, suspendedAt: now },
+  });
+
+  return { restored: [...restored], suspended: count };
+}
+
+/** 매칭 희망에 답할 기한까지 24시간이 남지 않은(23~24시간 남은) 받은 쪽 회원. 무응답 기한 알림(remind-no-reply)이 매시간 부른다. */
+export async function findMembersNearNoReplyDeadline(): Promise<number[]> {
+  const now  = Date.now();
+  const days = NO_REPLY_DAYS * 86_400_000;
+
+  return [...new Set((await findNoReplyRows())
+    .filter((r) => {
+      const left = r.responded_at.getTime() + days - now;
+      return left > 23 * 3_600_000 && left <= 24 * 3_600_000;
+    })
+    .map((r) => Number(r.target_id)))];
+}
+
 /** 한 회원의 매칭권 묶임. 묶이지 않았으면 null. */
 export async function getMatchTicketHold(memberId: number): Promise<MatchTicketHold | null> {
   return (await findMatchTicketHolds([memberId])).get(memberId) ?? null;
@@ -304,11 +373,12 @@ export interface MyChoice {
   job:       string;
   photoId:   number | null; // 첫 사진(얼굴 사진)
   mutual:    boolean;
+  passed:    boolean;       // 상대가 패스함(내 매칭 희망에 패스로 답함)
   chosenAt:  Date | null;   // 내가 OK 한 시각
   profile:   IntroProfile | null; // 받은 소개와 같은 프로필. 탈퇴했으면 null
 }
 
-/** 내가 선택한 분: 내가 OK 한 소개. 최근에 고른 순. 서로 OK 인지는 상대가 나를 OK 한 소개가 있는가로 판정한다(저장하지 않는다). */
+/** 내가 선택한 분: 내가 OK 한 소개. 최근에 고른 순. 서로 OK·패스는 상대가 나에게 보낸 행(상대→나)의 response 로 판정한다(저장하지 않는다). */
 export async function listMyChoices(memberId: number): Promise<MyChoice[]> {
   const rows = await prisma.matchIntroduction.findMany({
     where:   { memberId, response: INTRO_RESPONSE.OK },
@@ -316,12 +386,14 @@ export async function listMyChoices(memberId: number): Promise<MyChoice[]> {
     orderBy: { id: "desc" },
   });
   const back = rows.length === 0 ? [] : await prisma.matchIntroduction.findMany({
-    where:  { memberId: { in: rows.map((r) => r.targetId) }, targetId: memberId, response: INTRO_RESPONSE.OK },
-    select: { memberId: true },
+    where:  { memberId: { in: rows.map((r) => r.targetId) }, targetId: memberId, response: { in: [INTRO_RESPONSE.OK, INTRO_RESPONSE.PASS] } },
+    select: { memberId: true, response: true, respondedAt: true },
   });
-  const mutualIds = new Set(back.map((b) => Number(b.memberId)));
+  const answer   = new Map(back.map((b) => [Number(b.memberId), b.response]));
+  const passedAt = new Map(back.filter((b) => b.response === INTRO_RESPONSE.PASS).map((b) => [Number(b.memberId), b.respondedAt]));
+  const cutoff   = Date.now() - PASSED_VISIBLE_DAYS * 86_400_000;
 
-  return rows.map((row) => ({
+  return rows.filter((row) => (passedAt.get(Number(row.targetId))?.getTime() ?? Infinity) > cutoff).map((row) => ({
     id:        Number(row.id),
     withdrawn: row.target.profile === null,
     name:      row.target.profile?.name ?? WITHDRAWN_NAME,
@@ -329,7 +401,8 @@ export async function listMyChoices(memberId: number): Promise<MyChoice[]> {
     region:    row.target.profile?.region ?? "",
     job:       row.target.profile?.job ?? "",
     photoId:   row.target.photos[0] ? Number(row.target.photos[0].id) : null,
-    mutual:    mutualIds.has(Number(row.targetId)),
+    mutual:    answer.get(Number(row.targetId)) === INTRO_RESPONSE.OK,
+    passed:    answer.get(Number(row.targetId)) === INTRO_RESPONSE.PASS,
     chosenAt:  row.respondedAt,
     profile:   toIntroProfile(row.target),
   }));
@@ -357,16 +430,19 @@ export interface MatchCounts {
  * 서로 매칭 희망 여부는 저장하지 않고 양쪽 행의 response 로 판정한다. 새 항목은 seenAt·chosenSeenAt 으로 판정한다.
  */
 export async function getMatchCounts(memberId: number): Promise<MatchCounts> {
-  const [mineRows, chosenRows] = await Promise.all([
+  const [mineRows, chosenRows, oldPassRows] = await Promise.all([
     prisma.matchIntroduction.findMany({ where: { memberId }, select: { targetId: true, response: true, seenAt: true } }),
     prisma.matchIntroduction.findMany({ where: { targetId: memberId, response: INTRO_RESPONSE.OK }, select: { memberId: true, chosenSeenAt: true } }),
+    // 내가 선택한 분 중 상대가 패스한 지 PASSED_VISIBLE_DAYS 일이 지나 목록에서 숨긴 분(listMyChoices 와 같은 규칙)
+    prisma.matchIntroduction.findMany({ where: { targetId: memberId, response: INTRO_RESPONSE.PASS, respondedAt: { lte: new Date(Date.now() - PASSED_VISIBLE_DAYS * 86_400_000) } }, select: { memberId: true } }),
   ]);
+  const oldPassed  = new Set(oldPassRows.map((r) => Number(r.memberId)));
   const myResponse = new Map(mineRows.map((r) => [Number(r.targetId), r.response]));
   const choseMe    = new Set(chosenRows.map((r) => Number(r.memberId)));
   const mutualRows = chosenRows.filter((r) => myResponse.get(Number(r.memberId)) === INTRO_RESPONSE.OK);
   const onlyRows   = chosenRows.filter((r) => { const res = myResponse.get(Number(r.memberId)); return res === undefined || res === INTRO_RESPONSE.NONE; });
   const received   = mineRows.filter((r) => r.response === INTRO_RESPONSE.NONE && !choseMe.has(Number(r.targetId)));
-  const waiting    = mineRows.filter((r) => r.response === INTRO_RESPONSE.OK && !choseMe.has(Number(r.targetId)));
+  const waiting    = mineRows.filter((r) => r.response === INTRO_RESPONSE.OK && !choseMe.has(Number(r.targetId)) && !oldPassed.has(Number(r.targetId)));
 
   return {
     mutual:   { count: mutualRows.length, hasNew: mutualRows.some((r) => r.chosenSeenAt === null) },

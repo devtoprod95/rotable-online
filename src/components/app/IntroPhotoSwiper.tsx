@@ -11,6 +11,9 @@ import "swiper/css/pagination";
 /** 사진 영역을 가리키는 클래스. 바깥 소개 목록의 noSwipingSelector 가 같은 값을 쓴다. */
 export const PHOTO_ZONE_CLASS = "intro-photo-zone";
 
+/** 사진 칸 크기. 모든 카드·화면 폭에서 같은 비율(4:5)이고, 너무 커지지 않게 최대 높이를 둔다. 사진은 칸을 채우도록 잘린다. */
+const PHOTO_BOX = "aspect-[4/5] max-h-[26rem] w-full";
+
 const MODULES    = [Pagination, A11y];
 const PAGINATION = { clickable: true };
 const DOTS       = {
@@ -23,7 +26,8 @@ const DOTS       = {
 
 /**
  * 소개받은 분의 사진을 좌우로 넘겨 보는 영역(Swiper). 터치로 밀거나 마우스로 끌어 넘기고, 마우스를 올리면 좌우 버튼도 나온다.
- * 높이를 고정해 사진이 화면을 다 차지하지 않게 하고(모바일 18rem, 큰 화면 20rem), 지금 사진 번호와 점(pagination)을 보여 준다.
+ * 사진 칸은 모든 카드에서 같은 크기(PHOTO_BOX: 4:5 비율, 최대 높이)이고, 사진은 칸을 채우도록 잘린다. 지금 사진 번호와 점(pagination)을 보여 준다.
+ * 넘기는 목록 안의 다른 카드(아직 안 보이는 칸)에서 크기를 잘못 재지 않도록 observer·observeParents 로 칸 크기가 바뀌면 다시 잰다.
  * children 은 사진 위에 겹쳐 보여 줄 내용(이름·나이)이다.
  * 소개 카드 목록(IntroductionCarousel) 안에서도 쓴다. 두 스와이프가 섞이지 않게, 바깥 목록이 이 영역(PHOTO_ZONE_CLASS)의 터치를 무시하게 한다(바깥 목록의 noSwipingSelector).
  * 주의: swiper-no-swiping 클래스를 이 안쪽 Swiper 의 조상에 달면 안쪽 Swiper 도 터치를 무시해서 모바일에서 사진이 안 넘어간다.
@@ -37,7 +41,7 @@ export function IntroPhotoSwiper({ name, photoIds, children }: { name: string; p
 
   if (photoIds.length === 0) {
     return (
-      <div className="relative flex h-72 items-center justify-center overflow-hidden rounded-2xl bg-brand-50 text-5xl sm:h-80" role="img" aria-label={`${name}님 사진 없음`}>
+      <div className={`relative flex ${PHOTO_BOX} items-center justify-center overflow-hidden rounded-2xl bg-brand-50 text-5xl`} role="img" aria-label={`${name}님 사진 없음`}>
         <span aria-hidden="true">💌</span>
         {children}
       </div>
@@ -47,7 +51,7 @@ export function IntroPhotoSwiper({ name, photoIds, children }: { name: string; p
   const navClass = "absolute top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-lg text-white group-hover:flex";
 
   return (
-    <div className={`${PHOTO_ZONE_CLASS} group relative h-72 overflow-hidden rounded-2xl bg-brand-50 sm:h-80`}>
+    <div className={`${PHOTO_ZONE_CLASS} group relative ${PHOTO_BOX} overflow-hidden rounded-2xl bg-brand-50`}>
       <Swiper
         modules={MODULES}
         grabCursor
@@ -58,13 +62,15 @@ export function IntroPhotoSwiper({ name, photoIds, children }: { name: string; p
           setReached((prev) => Math.max(prev, s.activeIndex));
         }}
         style={DOTS}
-        className="h-full"
+        observer
+        observeParents
+        className="!absolute inset-0 h-full w-full"
       >
         {photoIds.map((id, i) => (
-          <SwiperSlide key={id}>
+          <SwiperSlide key={id} className="relative !h-full">
             {i <= reached + 1 ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/photos/${id}`} alt={`${name}님 사진 ${i + 1}`} className="h-full w-full object-cover object-[center_25%]" draggable={false} decoding="async" />
+              <img src={`/api/photos/${id}`} alt={`${name}님 사진 ${i + 1}`} className="absolute inset-0 h-full w-full object-cover object-[center_25%]" draggable={false} decoding="async" />
             ) : null}
           </SwiperSlide>
         ))}

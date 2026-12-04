@@ -7,6 +7,7 @@ import { MatchTicketPolicy } from "@/components/app/MatchTicketPolicy";
 import { PartnerPhoneCopy } from "@/components/app/PartnerPhoneCopy";
 import { IntroductionCarousel, ProfileCarousel } from "@/components/app/IntroductionCarousel";
 import { PurchaseGuide, type BankInfo } from "@/components/app/PurchaseGuide";
+import { NO_REPLY_NOTICE } from "@/domain/introduction-rules";
 import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, matchTicketDeadlineText, type MatchTicketHold } from "@/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/domain/member-options";
 import { MUTUAL_LABEL, ORDER_STATUS, type OrderStatus } from "@/domain/payment";
@@ -40,9 +41,12 @@ function Empty({ children }: { children: ReactNode }) {
 
 function Withdrawn({ message }: { message: string }) {
   return (
-    <div className="rounded-2xl bg-zinc-50 px-4 py-6 text-center text-sm">
-      <p className="font-bold text-zinc-500">{WITHDRAWN_NAME}</p>
-      <p className="mt-1 text-zinc-500">{message}</p>
+    <div className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-xl" aria-hidden="true">👋</span>
+      <div className="min-w-0 text-sm leading-relaxed">
+        <p className="font-extrabold text-zinc-900">{WITHDRAWN_NAME}</p>
+        <p className="text-zinc-700">{message}</p>
+      </div>
     </div>
   );
 }
@@ -141,6 +145,7 @@ export async function ChosenMeSection({ memberId }: { memberId: number }) {
   return (
     <Section title="나를 선택한 분" description="나에게 먼저 매칭 희망을 보낸 분이에요. 프로필을 보고 마음에 들면 매칭 희망을 보내 주세요.">
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
+      {onlyChosen.length > 0 ? <p className="mb-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-800">⏰ {NO_REPLY_NOTICE.chosen}</p> : null}
       {onlyChosen.length === 0 ? (
         <Empty>아직 없어요. 나를 선택한 분이 생기면 알려 드릴게요.</Empty>
       ) : (
@@ -199,6 +204,7 @@ export async function MyChoicesSection({ memberId }: { memberId: number }) {
 
   return (
     <Section title="내가 선택한 분" description="내가 매칭 희망을 보낸 분이에요. 상대도 매칭 희망을 보내면 서로 매칭 희망 탭으로 옮겨 알려 드려요.">
+      <p className="mb-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">⏳ {NO_REPLY_NOTICE.mine}</p>
       {mine.length === 0 ? (
         <Empty>아직 매칭 희망을 보낸 분이 없어요. 받은 소개에서 마음에 드는 분께 매칭 희망을 보내 보세요.</Empty>
       ) : (
@@ -209,8 +215,12 @@ export async function MyChoicesSection({ memberId }: { memberId: number }) {
               <Withdrawn message="내가 매칭 희망을 보냈던 분이 탈퇴했어요." />
             ) : (
               <div className="flex flex-col gap-3">
+                {c.passed ? (
+                  <p className="rounded-2xl border border-zinc-300 bg-white px-4 py-3 text-center text-sm font-bold text-zinc-800">🙏 아쉽게도 이번에는 인연이 닿지 않았어요. 상대가 패스했어요</p>
+                ) : (
+                  <p className="rounded-2xl bg-brand-50 px-4 py-3 text-center text-sm font-semibold text-brand-700">💗 매칭 희망을 보냈어요. 상대의 답을 기다리고 있어요</p>
+                )}
                 <IntroProfileView profile={c.profile} year={year} />
-                <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-center text-sm font-semibold text-zinc-500">매칭 희망을 보냈어요. 상대의 답을 기다리고 있어요</p>
               </div>
             ),
           }))}

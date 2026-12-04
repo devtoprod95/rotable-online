@@ -50,7 +50,7 @@ export function ProfileCarousel({ slides }: { slides: { key: number; content: Re
         className="w-full"
       >
         {items.map((item) => (
-          <SwiperSlide key={item.key}>{item.content}</SwiperSlide>
+          <SwiperSlide key={item.key} className="!h-auto">{item.content}</SwiperSlide>
         ))}
       </Swiper>
 

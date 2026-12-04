@@ -4,7 +4,7 @@ import { AutoRefresh } from "@/components/admin/AutoRefresh";
 import { JobRunButton } from "@/components/admin/JobRunButton";
 import { LogClearButton } from "@/components/admin/LogClearButton";
 import { QueueTestButton } from "@/components/admin/QueueTestButton";
-import { AdminPage, EmptyState, Section, TableSkeleton } from "@/components/admin/ui";
+import { AdminPage, EmptyState, Pagination, Section, TableSkeleton } from "@/components/admin/ui";
 import {
   ADMIN_ONLINE_WINDOW_MIN,
   JOB_RUN_STATUS_LABEL,
@@ -20,12 +20,13 @@ import {
 } from "@/domain/system";
 import { ADMIN_MENU, menuLeaves } from "@/domain/admin-pages";
 import { formatDateTime } from "@/lib/format-date";
+import { buildQuery, parsePage } from "@/lib/pagination";
 import { listOnlineAdmins } from "@/server/presence";
 import {
   countLogsSince,
   lastRunOf,
   listLogs,
-  listRuns,
+  listRunsPage,
   migrationSummary,
   tableStats,
   type JobRunRow,
@@ -40,11 +41,14 @@ export const metadata: Metadata = { title: "서버 대시보드" };
 
 const RUN_TONE: Record<JobRunStatus, string> = { running: "blue", success: "green", failed: "red" };
 
-export default function ServerDashboardPage() {
+/** 최근 실행 기록 한 쪽에 보여 주는 수. 쪽 번호는 주소의 ?runPage= 에 담는다. */
+const RUN_PAGE_SIZE = 10;
+
+export default function ServerDashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   return (
     <AdminPage title="서버 대시보드" breadcrumb={[{ label: "시스템" }, { label: "서버 대시보드" }]}>
       <Suspense fallback={<TableSkeleton />}>
-        <ServerDashboard />
+        <ServerDashboard searchParams={searchParams} />
       </Suspense>
     </AdminPage>
   );
@@ -95,8 +99,10 @@ async function safe<T>(job: Promise<T>): Promise<T | null> {
   }
 }
 
-async function ServerDashboard() {
+async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireAdminPage("super");
+
+  const runPage = parsePage((await searchParams).runPage);
 
   const since24h = msAgo(86_400_000);
   const [status, checks, queue, tables, migrations, runs, slow, errors, errorCount, slowCount, lastRuns, onlineAdmins] = await Promise.all([
@@ -105,7 +111,7 @@ async function ServerDashboard() {
     getQueueStatus(),
     safe(tableStats()),
     safe(migrationSummary()),
-    safe(listRuns(15)),
+    safe(listRunsPage(runPage, RUN_PAGE_SIZE)),
     safe(listLogs(SYSTEM_LOG_KIND.SLOW_QUERY, 15)),
     safe(listLogs(SYSTEM_LOG_KIND.ERROR, 15)),
     safe(countLogsSince(SYSTEM_LOG_KIND.ERROR, since24h)),
@@ -117,6 +123,7 @@ async function ServerDashboard() {
   const mode        = queueMode();
   const memPercent  = Math.round((status.memUsed / status.memTotal) * 1000) / 10;
   const recordReady = runs !== null && slow !== null && errors !== null;
+  const runRows     = runs?.items ?? null;
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -236,16 +243,21 @@ async function ServerDashboard() {
         />
       </Section>
 
-      <Section title="최근 실행 기록" icon="history">
-        {runs === null || runs.length === 0 ? (
+      <Section
+        title="최근 실행 기록"
+        icon="history"
+        footer={runs !== null && runs.total > RUN_PAGE_SIZE ? <Pagination bare keepScroll page={runs.page} total={runs.total} size={runs.size} hrefFor={(n) => `/admin/server${buildQuery({ runPage: n > 1 ? n : undefined })}`} /> : undefined}
+      >
+        {runRows === null || runRows.length === 0 ? (
           <EmptyState title="아직 실행 기록이 없어요" message="예약 시각이 되거나 [지금 실행]을 누르면 쌓여요." />
         ) : (
           <ResponsiveRecords
-            columns={["시작", "작업", "방식", "결과", "걸린 시간", "내용"]}
-            titleIndex={1}
-            rows={runs.map((run) => ({
+            columns={["No", "시작", "작업", "방식", "결과", "걸린 시간", "내용"]}
+            titleIndex={2}
+            rows={runRows.map((run, index) => ({
               key:   run.id,
               cells: [
+                <span className="text-secondary">{runs!.total - (runs!.page - 1) * runs!.size - index}</span>, // 번호: 최신이 가장 큰 번호
                 formatDateTime(run.startedAt),
                 SYSTEM_JOBS.find((job) => job.key === run.jobKey)?.label ?? run.jobKey,
                 JOB_TRIGGER_LABEL[run.trigger] ?? run.trigger,
