@@ -19,6 +19,8 @@ rotable(Laravel)의 패턴을 Next.js 16 App Router 로 옮긴 기준이다. 코
 
 ## 디렉터리 규칙
 
+채택한 패턴: **기능 단위 구조(feature-based)** + **계층형**(화면·API → 서비스 → 저장소 → DB). 모듈형 모놀리스·순수 domain 분리는 일부만 따르고, FSD·Clean/Hexagonal 은 따르지 않는다(관리자 `/admin/architecture` 의 "채택한 패턴").
+
 ```
 src/
 ├── app/                  # 라우트만(page·layout·route.ts). 비즈니스 로직을 두지 않는다

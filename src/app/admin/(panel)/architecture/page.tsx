@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
 import {
+  ADOPTED_PATTERNS,
   DEPENDENCY_RULES,
   EXAMPLE_FLOW,
   FEATURE_FOLDERS,
@@ -16,6 +17,7 @@ import {
 export const metadata: Metadata = { title: "구조 안내" };
 
 const TOC = [
+  { id: "pattern",  title: "채택한 패턴" },
   { id: "next",     title: "Next.js 파일 이름 읽기" },
   { id: "laravel",  title: "라라벨과 비교" },
   { id: "example",  title: "화면 하나 따라가 보기" },
@@ -72,10 +74,24 @@ async function ArchitectureBody() {
         <div className="col-12 col-lg-9 d-flex flex-column gap-4 order-lg-1">
           <p className="text-secondary mb-0">
             <i className="ti ti-info-circle me-1" aria-hidden="true" />
-            코드는 <b>기능 단위</b>로 묶여 있어요. 한 기능을 고칠 때는 <code>src/features/&lt;기능&gt;/</code> 폴더만 열면 돼요. 라라벨을 아신다면 2번 표부터 보세요.
+            코드는 <b>기능 단위</b>로 묶여 있어요. 한 기능을 고칠 때는 <code>src/features/&lt;기능&gt;/</code> 폴더만 열면 돼요. 라라벨을 아신다면 3번 표부터 보세요.
           </p>
 
-          <Part id="next" no={1} title="Next.js 파일 이름 읽기" lead="Next.js 는 파일·폴더 이름이 곧 동작이에요. 이름만 알면 어디가 무슨 역할인지 보여요.">
+          <Part id="pattern" no={1} title="채택한 패턴" lead="특정 정식 아키텍처를 그대로 따른 것이 아니라, Next.js 에서 흔한 기능 단위 구조에 가벼운 계층 규칙을 얹은 모양이에요.">
+            <Table head={["패턴", "채택", "이 프로젝트에서는"]}>
+              {ADOPTED_PATTERNS.map((p) => (
+                <tr key={p.name}>
+                  <td className="fw-bold">{p.name}</td>
+                  <td className="text-nowrap">
+                    <span className={`badge ${p.level === "채택" ? "bg-green-lt" : p.level === "일부" ? "bg-yellow-lt" : "bg-secondary-lt"}`}>{p.level}</span>
+                  </td>
+                  <td className="text-secondary">{p.how}</td>
+                </tr>
+              ))}
+            </Table>
+          </Part>
+
+          <Part id="next" no={2} title="Next.js 파일 이름 읽기" lead="Next.js 는 파일·폴더 이름이 곧 동작이에요. 이름만 알면 어디가 무슨 역할인지 보여요.">
             <Table head={["파일·폴더", "뜻", "라라벨로 치면"]}>
               {NEXT_BASICS.map((r) => (
                 <tr key={r.name}>
@@ -87,7 +103,7 @@ async function ArchitectureBody() {
             </Table>
           </Part>
 
-          <Part id="laravel" no={2} title="라라벨과 비교" lead="라라벨의 계층이 이 프로젝트에서 어디에 있는지 대응시킨 표예요.">
+          <Part id="laravel" no={3} title="라라벨과 비교" lead="라라벨의 계층이 이 프로젝트에서 어디에 있는지 대응시킨 표예요.">
             <Table head={["라라벨", "여기서는", "위치", "참고"]}>
               {LARAVEL_MAP.map((r) => (
                 <tr key={r.laravel}>
@@ -103,7 +119,7 @@ async function ArchitectureBody() {
             </div>
           </Part>
 
-          <Part id="example" no={3} title="화면 하나 따라가 보기" lead="회원의 “프로필 공개 설정” 화면(/me/visibility)이 열리고 저장되기까지 거치는 파일이에요.">
+          <Part id="example" no={4} title="화면 하나 따라가 보기" lead="회원의 “프로필 공개 설정” 화면(/me/visibility)이 열리고 저장되기까지 거치는 파일이에요.">
             <Table head={["단계", "파일", "하는 일"]}>
               {EXAMPLE_FLOW.map((r, i) => (
                 <tr key={r.step}>
@@ -115,7 +131,7 @@ async function ArchitectureBody() {
             </Table>
           </Part>
 
-          <Part id="top" no={4} title="최상위 폴더" lead="src 아래와 프로젝트 루트의 큰 폴더예요.">
+          <Part id="top" no={5} title="최상위 폴더" lead="src 아래와 프로젝트 루트의 큰 폴더예요.">
             <Table head={["폴더", "역할"]}>
               {TOP_FOLDERS.map((f) => (
                 <tr key={f.name}>
@@ -126,7 +142,7 @@ async function ArchitectureBody() {
             </Table>
           </Part>
 
-          <Part id="features" no={5} title="기능별 역할" lead="기능 폴더마다 맡은 일, 소유한 DB 테이블, 연결된 화면·API 예요.">
+          <Part id="features" no={6} title="기능별 역할" lead="기능 폴더마다 맡은 일, 소유한 DB 테이블, 연결된 화면·API 예요.">
             <div className="row g-3">
               {FEATURES.map((f) => (
                 <div key={f.key} className="col-12 col-md-6">
@@ -155,7 +171,7 @@ async function ArchitectureBody() {
             </div>
           </Part>
 
-          <Part id="inside" no={6} title="기능 폴더 안의 구성" lead="모든 기능 폴더가 같은 모양이에요. 필요한 하위 폴더만 있어요.">
+          <Part id="inside" no={7} title="기능 폴더 안의 구성" lead="모든 기능 폴더가 같은 모양이에요. 필요한 하위 폴더만 있어요.">
             <Table head={["폴더", "들어가는 것", "규칙"]}>
               {FEATURE_FOLDERS.map((f) => (
                 <tr key={f.name}>
@@ -167,7 +183,7 @@ async function ArchitectureBody() {
             </Table>
           </Part>
 
-          <Part id="flow" no={7} title="요청이 지나가는 길" lead="위에서 아래로만 불러요. 아래 계층이 위 계층을 부르지 않아요.">
+          <Part id="flow" no={8} title="요청이 지나가는 길" lead="위에서 아래로만 불러요. 아래 계층이 위 계층을 부르지 않아요.">
             <Table head={["계층", "위치", "하는 일"]}>
               {REQUEST_FLOW.map((step, i) => (
                 <tr key={step.layer}>
@@ -179,7 +195,7 @@ async function ArchitectureBody() {
             </Table>
           </Part>
 
-          <Part id="rules" no={8} title="의존 규칙과 현재 한계" lead="새 코드를 넣을 때 지킬 규칙이에요.">
+          <Part id="rules" no={9} title="의존 규칙과 현재 한계" lead="새 코드를 넣을 때 지킬 규칙이에요.">
             <ul className="mb-3 d-flex flex-column gap-2">
               {DEPENDENCY_RULES.map((rule) => <li key={rule}>{rule}</li>)}
             </ul>

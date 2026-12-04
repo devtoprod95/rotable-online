@@ -162,3 +162,13 @@ export const EXAMPLE_FLOW: { step: string; file: string; does: string }[] = [
   { step: "규칙",         file: "features/member/domain/profile-visibility.ts → normalizeVisibility", does: "공개 가능한 항목만 남기는 판정 규칙. DB 를 모르는 순수 함수다." },
   { step: "DB 쓰기",      file: "features/member/server/repository.ts → updatePublicFields", does: "Prisma 로 member_profiles 를 고친다. 결과를 route 가 JSON 으로 응답한다." },
 ];
+
+/** 이 구조가 따른 패턴과 채택 정도. 정식 아키텍처 이름을 붙이지 않고, 어디까지 따랐는지를 솔직하게 적는다. */
+export const ADOPTED_PATTERNS: { name: string; level: "채택" | "일부" | "안 함"; how: string }[] = [
+  { name: "기능 단위 구조 (Feature-based, colocation)", level: "채택", how: "폴더를 기술 종류가 아니라 기능으로 나눈다. 한 기능의 화면·규칙·서버 코드가 features/<기능>/ 한 곳에 있다. React·Next.js 커뮤니티에서 가장 흔히 권하는 방식." },
+  { name: "계층형 (Layered Architecture)",             level: "채택", how: "화면·API(app) → 서비스·검증 → 저장소 → DB 순으로만 부른다. 라라벨의 Controller → Service → Repository → Model 과 같은 계열." },
+  { name: "모듈형 모놀리스 (Modular Monolith)",         level: "일부", how: "배포는 하나이고 코드는 기능별 모듈로 나눈다. 모듈 사이 방향 규칙(app → features → shared)은 있지만 도구로 강제하지는 않는다." },
+  { name: "순수 도메인 분리 (DDD·Clean 의 domain)",     level: "일부", how: "domain/ 에 DB·프레임워크를 모르는 순수 규칙·상수만 둔다. 엔티티·애그리거트·유스케이스 같은 정식 DDD 요소는 쓰지 않는다." },
+  { name: "Feature-Sliced Design (FSD)",               level: "안 함", how: "app/pages/widgets/features/entities/shared 의 엄격한 층 이름과 규칙은 따르지 않는다. 폴더 이름만 비슷하다." },
+  { name: "Clean·Hexagonal (포트와 어댑터)",            level: "안 함", how: "저장소를 인터페이스 뒤에 숨기지 않고 함수를 직접 import 한다. 의존성 주입도 없다." },
+];
