@@ -13,6 +13,8 @@ import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
 import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/server/repositories/payment";
 import { getMatchTicketDeadline, getMatchTicketHold } from "@/server/repositories/introduction";
 import { Countdown } from "@/components/app/Countdown";
+import { SUSPENSION_INFO } from "@/domain/introduction-rules";
+import { getSuspensionDeadline } from "@/server/repositories/introduction";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
 
@@ -75,6 +77,7 @@ async function MemberStatus() {
   const paid     = plan !== null;
   const hold     = active ? await getMatchTicketHold(member.id) : null; // 매칭권 미구매
   const deadline = active && hold === MATCH_TICKET_HOLD.UNPAID ? await getMatchTicketDeadline(member.id) : null; // 지나면 정지된다
+  const noReply  = active && hold === null ? await getSuspensionDeadline(member.id) : null; // 묶이지 않았을 때: 받은 소개·나를 선택한 분 무응답 정지 예정
   const picked   = pick?.done ? pick.items.filter((item) => pick.picks.includes(item.key)) : []; // 고른 선호 조건(이름과 정한 값)
   const full     = active && paid; // 승인 완료 + 결제 완료: 매칭 현황을 맨 위에 두는 홈
   const current  = member === null ? 0 : resolveJourneyStep(member.status, paid, pick?.done ?? false);
@@ -95,6 +98,16 @@ async function MemberStatus() {
             <p className="mt-1 text-sm font-bold text-brand-700">⏰ 매칭권을 구매하지 않으면 이용이 정지돼요. <Countdown deadline={deadline.toISOString()} initialNow={new Date().toISOString()} /> 남았어요.</p>
           ) : null}
           <span className={primaryButtonClass + " mt-4 block text-center"}>{hold === MATCH_TICKET_HOLD.UNPAID ? "매칭권 구매하러 가기" : "매칭권 결제 보기"}</span>
+        </Link>
+      ) : null}
+
+      {/* 답하지 않아 정지될 예정이면 맨 위에 알린다(매칭권 미구매 안내와 같은 자리, 같은 규칙 getSuspensionDeadline). */}
+      {noReply !== null ? (
+        <Link href={SUSPENSION_INFO[noReply.cause].href} className="block rounded-3xl border-2 border-amber-300 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(245,158,11,0.45)]">
+          <span className="inline-block rounded-full bg-amber-400 px-3 py-1 text-xs font-extrabold text-white">⏰ 이용 정지 예정</span>
+          <p className="mt-2 text-base font-extrabold text-zinc-900">{SUSPENSION_INFO[noReply.cause].text}</p>
+          <p className="mt-1 text-sm font-bold text-amber-800"><Countdown deadline={noReply.at.toISOString()} initialNow={new Date().toISOString()} /> 남았어요.</p>
+          <span className={primaryButtonClass + " mt-4 block text-center"}>{SUSPENSION_INFO[noReply.cause].action}</span>
         </Link>
       ) : null}
 

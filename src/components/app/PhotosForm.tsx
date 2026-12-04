@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Field, primaryButtonClass } from "@/components/form-ui";
+import { LoadingMark } from "@/components/NavigationLoading";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { usePhotoLists } from "@/components/use-photo-lists";
 import { AlertModal, ConfirmModal } from "@/components/ui/Modal";
@@ -59,6 +60,11 @@ export function PhotosForm({ initialIds }: { initialIds: { face: number[]; style
     }
   }
 
+  // 기존 사진을 다 불러온 뒤에 폼을 보여 준다(빈 칸이 먼저 보였다가 사진이 채워지면 어색하다). 불러오는 동안은 화면 공통 로딩을 띄운다.
+  if (photos.loading) {
+    return <LoadingMark />;
+  }
+
   return (
     <form onSubmit={onSubmit} className="card-soft flex flex-col gap-5 rounded-3xl bg-white p-5">
       <AlertModal open={error !== null || photos.loadFailed} title="확인해 주세요" message={error ?? "기존 사진을 불러오지 못했어요. 사진을 새로 올려 주세요."} onClose={() => setError(null)} />
@@ -83,7 +89,6 @@ export function PhotosForm({ initialIds }: { initialIds: { face: number[]; style
         onClose={() => setConfirm(false)}
       />
 
-      {photos.loading ? <p className="text-sm text-zinc-500">기존 사진을 불러오는 중이에요…</p> : null}
       <Field label={`얼굴이 잘 나온 사진 ${LIMITS.FACE_PHOTO_COUNT}장`}>
         <PhotoPicker photos={photos.face} max={LIMITS.FACE_PHOTO_COUNT} onChange={photos.setFace} />
       </Field>

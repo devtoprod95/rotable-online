@@ -7,19 +7,43 @@ import { WithdrawButton } from "@/components/app/WithdrawButton";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
 import { VISIBILITY_PATH } from "@/domain/profile-visibility";
 import { APP_SETUP_PATH } from "@/domain/push";
+import { Countdown } from "@/components/app/Countdown";
+import { getSuspensionDeadline } from "@/server/repositories/introduction";
+import { SUSPENSION_INFO } from "@/domain/introduction-rules";
+import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/server/repositories/payment";
 import { getCurrentMember } from "@/server/services/session";
 
 export const metadata: Metadata = { title: "내 정보" };
 
-/** 내 정보에서 고칠 수 있는 것은 선호 조건, 프로필 사진, 비밀번호까지다(프로필 본문은 고치지 않는다). onlyOpen: 승인 거절된 회원은 홈에서 다시 등록하므로 숨긴다. onlyActive: 승인 완료 회원만(중요 조건 고르기). 이용권·주문은 하단 탭(주문)에 있다. */
-const MENUS = [
-  { href: "/picks",          label: "중요한 선호 조건 고르기", onlyOpen: false, onlyActive: true },
-  { href: "/me/preferences", label: "선호 조건 수정",                 onlyOpen: true,  onlyActive: false },
-  { href: "/me/photos",      label: "프로필 사진 수정",               onlyOpen: true,  onlyActive: false },
-  { href: VISIBILITY_PATH,   label: "프로필 공개 설정",               onlyOpen: true,  onlyActive: false },
-  { href: "/me/password",    label: "비밀번호 변경",                  onlyOpen: false, onlyActive: false },
-  { href: APP_SETUP_PATH,    label: "홈 화면 추가 · 알림 설정",       onlyOpen: false, onlyActive: false },
-  { href: "/inquiry",        label: "문의하기",                       onlyOpen: false, onlyActive: false },
+/**
+ * 내 정보 메뉴. 비슷한 것끼리 묶어 짧게 보여 준다(프로필 · 선호 조건 · 계정·앱).
+ * 메뉴 이름은 열리는 화면의 제목과 같게 쓴다. 고칠 수 있는 것은 선호 조건, 프로필 사진, 프로필 공개 설정, 비밀번호까지다(프로필 본문은 고치지 않는다). 이용권·주문은 하단 탭(주문)에 있다.
+ * onlyOpen: 승인 거절된 회원은 홈에서 다시 등록하므로 숨긴다. onlyActive: 승인 완료 회원만(중요 조건 고르기).
+ */
+const MENU_GROUPS = [
+  {
+    title: "내 프로필",
+    items: [
+      { href: "/me/preview",   label: "내 프로필 미리보기", onlyOpen: true, onlyActive: false },
+      { href: "/me/photos",    label: "프로필 사진 수정",   onlyOpen: true, onlyActive: false },
+      { href: VISIBILITY_PATH, label: "프로필 공개 설정",   onlyOpen: true, onlyActive: false },
+    ],
+  },
+  {
+    title: "선호 조건",
+    items: [
+      { href: "/me/preferences", label: "선호 조건 수정",   onlyOpen: true,  onlyActive: false },
+      { href: "/picks",          label: "선호 조건 고르기", onlyOpen: false, onlyActive: true },
+    ],
+  },
+  {
+    title: "계정 · 앱",
+    items: [
+      { href: "/me/password", label: "비밀번호 변경",            onlyOpen: false, onlyActive: false },
+      { href: APP_SETUP_PATH, label: "홈 화면 추가 · 알림 설정", onlyOpen: false, onlyActive: false },
+      { href: "/inquiry",     label: "문의",                     onlyOpen: false, onlyActive: false },
+    ],
+  },
 ];
 
 export default function MePage() {
@@ -48,8 +72,15 @@ export default function MePage() {
 async function MemberCard() {
   const member = await getCurrentMember();
 
+  // 승인 완료 회원은 지금 이용권·남은 소개 수·보유 매칭권을 함께 보여 준다(주문 탭과 같은 계산).
+  const active  = member?.status === MEMBER_STATUS.ACTIVE;
+  const [plan, quota, tickets, suspension] = active && member
+    ? await Promise.all([getCurrentPlan(member.id), getQuota(member.id), getMatchTicketBalance(member.id), getSuspensionDeadline(member.id)])
+    : [null, null, null, null];
+
   return (
-    <section className="card-soft flex items-center gap-4 rounded-3xl bg-white p-5">
+    <section className="card-soft flex flex-col gap-4 rounded-3xl bg-white p-5">
+      <div className="flex items-center gap-4">
       <span className="btn-jelly flex size-14 items-center justify-center overflow-hidden rounded-full text-xl font-extrabold text-white">
         {member?.facePhotoId ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -58,12 +89,32 @@ async function MemberCard() {
           member?.name.slice(0, 1)
         )}
       </span>
-      <div className="flex flex-col gap-1">
-        <p className="text-lg font-extrabold text-zinc-900">{member?.name}</p>
-        <span className="w-fit rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700">
-          {member ? MEMBER_STATUS_LABEL[member.status] : ""}
-        </span>
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="text-lg font-extrabold text-zinc-900">{member?.name}</span>
+          <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700">{member ? MEMBER_STATUS_LABEL[member.status] : ""}</span>
+        </p>
+        {suspension !== null ? (
+          <Link href={SUSPENSION_INFO[suspension.cause].href} className="w-fit rounded-xl bg-amber-50 px-2.5 py-1 text-xs font-semibold leading-relaxed text-amber-900">
+            ⏰ {SUSPENSION_INFO[suspension.cause].text} <b><Countdown deadline={suspension.at.toISOString()} initialNow={new Date().toISOString()} /></b> 남았어요 ›
+          </Link>
+        ) : null}
       </div>
+      </div>
+      {quota !== null && tickets !== null ? (
+        <Link href="/tickets" className="grid grid-cols-3 gap-2 text-center">
+          {[
+            { label: "내 이용권",   value: plan ? plan.name : "없음" },
+            { label: "남은 소개",   value: `${quota.remaining}명` },
+            { label: "보유 매칭권", value: `${tickets.remaining}장` },
+          ].map((item) => (
+            <span key={item.label} className="flex flex-col rounded-2xl bg-brand-50 px-2 py-2.5">
+              <span className="truncate text-base font-extrabold text-zinc-900">{item.value}</span>
+              <span className="text-[11px] text-zinc-500">{item.label}</span>
+            </span>
+          ))}
+        </Link>
+      ) : null}
     </section>
   );
 }
@@ -71,21 +122,27 @@ async function MemberCard() {
 async function Menus() {
   const member = await getCurrentMember();
   const open   = member?.status === MEMBER_STATUS.PENDING || member?.status === MEMBER_STATUS.ACTIVE;
+  const groups = MENU_GROUPS
+    .map((group) => ({ ...group, items: group.items.filter((m) => (open || !m.onlyOpen) && (member?.status === MEMBER_STATUS.ACTIVE || !m.onlyActive)) }))
+    .filter((group) => group.items.length > 0);
 
   return (
-    <section className="card-soft rounded-3xl bg-white p-2">
-      <ul className="divide-y divide-zinc-100">
-        {MENUS.filter((m) => (open || !m.onlyOpen) && (member?.status === MEMBER_STATUS.ACTIVE || !m.onlyActive)).map((menu) => (
-          <li key={menu.href}>
-            <Link href={menu.href} className="flex items-center justify-between px-3 py-3.5 text-sm font-semibold text-zinc-800">
-              {menu.label}
-              <span aria-hidden="true" className="text-zinc-400">
-                ›
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="flex flex-col gap-3">
+      {groups.map((group) => (
+        <section key={group.title} className="card-soft rounded-3xl bg-white px-2 pb-1 pt-3">
+          <h2 className="px-3 pb-1 text-xs font-bold text-zinc-400">{group.title}</h2>
+          <ul className="divide-y divide-zinc-100">
+            {group.items.map((menu) => (
+              <li key={menu.href}>
+                <Link href={menu.href} className="flex items-center justify-between px-3 py-3 text-sm font-semibold text-zinc-800">
+                  {menu.label}
+                  <span aria-hidden="true" className="text-zinc-400">›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }

@@ -33,7 +33,7 @@ export function VisibilityForm({ initial }: { initial: string[] }) {
       <AlertModal
         open={notice !== null}
         icon={notice?.ok ? "🔒" : "⚠️"}
-        title={notice?.ok ? "공개 설정을 저장했어요" : "저장할 수 없어요"}
+        title={notice?.ok ? "프로필 공개 설정을 저장했어요" : "저장할 수 없어요"}
         message={notice?.ok ? "앞으로 소개받는 분과 이미 소개된 분 모두 바뀐 설정대로 보여요." : notice?.message}
         onClose={() => {
           setNotice(null);

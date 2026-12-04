@@ -1,11 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { LogoutConfirm } from "@/components/app/LogoutConfirm";
 import { GENDER_TONE } from "@/components/app/gender-tone";
 import type { Gender } from "@/domain/member-options";
+import { KAKAO_SUPPORT_URL } from "@/domain/site";
 
-/** 헤더 오른쪽. [사진 + 이름] 을 누르면 내 정보, 옆의 문 아이콘을 누르면 로그아웃 확인 모달. 메뉴를 열 필요 없이 둘 다 바로 보인다. */
+/** 헤더 오른쪽. [카카오톡] 은 1:1 문의 오픈채팅(새 창), [사진 + 이름] 을 누르면 내 정보, 문 아이콘을 누르면 로그아웃 확인 모달. 메뉴를 열 필요 없이 모두 바로 보인다. */
 export function HeaderActions({
   name,
   gender,
@@ -17,6 +19,16 @@ export function HeaderActions({
 }) {
   return (
     <div className="flex items-center gap-1.5">
+      <a
+        href={KAKAO_SUPPORT_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="카카오톡 1:1 문의 (새 창)"
+        title="카카오톡 1:1 문의"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full border border-yellow-300 bg-[#FEE500] transition hover:brightness-95 active:brightness-90"
+      >
+        <Image src="/images/kakaotalk.svg" alt="" width={34} height={35} className="h-auto w-5" unoptimized />
+      </a>
       <Link
         href="/me"
         aria-label="내 정보"

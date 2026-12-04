@@ -18,5 +18,5 @@ export async function PUT(request: Request) {
 
   const fields = normalizeVisibility(form.getAll("publicFields").map(String));
 
-  return (await updatePublicFields(member.id, fields)) ? apiSuccess({ publicFields: fields }, "공개 설정을 저장했어요.") : apiFail("프로필을 찾을 수 없어요.", 404);
+  return (await updatePublicFields(member.id, fields)) ? apiSuccess({ publicFields: fields }, "프로필 공개 설정을 저장했어요.") : apiFail("프로필을 찾을 수 없어요.", 404);
 }

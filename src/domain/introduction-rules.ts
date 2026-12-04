@@ -7,6 +7,7 @@
 import { DRINK_FREQUENCY_OPTIONS, MEMBER_STATUS, PREF_SMOKER } from "@/domain/member-options";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
 import type { PrefKey } from "@/domain/pref-items";
+import { MATCH_TAB_PATH } from "@/domain/match-tabs";
 
 /** 한 번에 추천하는 최소 인원. 남은 소개 수가 이 수 이하이면 남은 수를 모두 추천한다. */
 export const RECOMMEND_MIN = 3;
@@ -45,6 +46,15 @@ export const mineVisibleSince = (now: Date = new Date()): Date => new Date(now.g
 
 /** 내가 선택한 분 탭의 보여 주는 기간 안내. */
 export const MINE_VISIBLE_NOTICE = `매칭 희망을 보낸 뒤 ${NO_REPLY_DAYS}일 동안만 보여요.`;
+
+/** 정지 예정 원인(getSuspensionDeadline). 무엇을 하지 않으면 정지되는지와 그 일을 하는 화면. 홈·내 정보가 같이 쓴다. */
+export type SuspensionCause = "match_unpaid" | "no_reply_chosen" | "no_reply_received";
+
+export const SUSPENSION_INFO: Record<SuspensionCause, { text: string; href: string; action: string }> = {
+  match_unpaid:      { text: "매칭권을 구매하지 않으면 정지돼요.",         href: MATCH_TAB_PATH.MUTUAL,   action: "매칭권 구매하러 가기" },
+  no_reply_chosen:   { text: "나를 선택한 분에게 답하지 않으면 정지돼요.", href: MATCH_TAB_PATH.CHOSEN,   action: "나를 선택한 분에게 답하기" },
+  no_reply_received: { text: "받은 소개에 답하지 않으면 정지돼요.",       href: MATCH_TAB_PATH.RECEIVED, action: "받은 소개에 답하기" },
+};
 
 /** 내가 선택한 분·나를 선택한 분 탭의 무응답 안내. */
 export const NO_REPLY_NOTICE = {

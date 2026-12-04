@@ -1,6 +1,6 @@
 import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind } from "@/domain/member-options";
-import { NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY, mineVisibleSince, recommendCount, unmetPicks } from "@/domain/introduction-rules";
+import { NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY, mineVisibleSince, type SuspensionCause, recommendCount, unmetPicks } from "@/domain/introduction-rules";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/domain/pref-items";
 import { holdOf, isMutualVisible, MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_HOLD, PAID_MATCH_STATUSES, SUSPEND_REASON_MATCH_UNPAID, type MatchTicketHold } from "@/domain/match-ticket";
 import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type IntroReturn, type OrderStatus } from "@/domain/payment";
@@ -346,8 +346,9 @@ export async function findMembersNearMatchDeadline(): Promise<number[]> {
  * 무응답 소개: 내가 매칭 희망(ok)을 보냈는데 상대가 아직 답하지 않은 소개 행(상대→나 행이 없거나 답 대기). 두 회원 모두 승인 완료일 때만.
  * 기한은 내가 답한 시각(responded_at) + NO_REPLY_DAYS 일이다. 저장하지 않고 계산한다(규칙 src/domain/introduction-rules.ts).
  */
-async function findNoReplyRows(): Promise<{ id: bigint; member_id: bigint; target_id: bigint; responded_at: Date }[]> {
+async function findNoReplyRows(targetId: number | null = null): Promise<{ id: bigint; member_id: bigint; target_id: bigint; responded_at: Date }[]> {
   const schema = Prisma.raw(`"${getSchema()}"`);
+  const only   = targetId === null ? Prisma.empty : Prisma.sql`AND a.target_id = ${targetId}`; // 이 회원이 답해야 하는 것만
 
   return prisma.$queryRaw`
     SELECT a.id, a.member_id, a.target_id, a.responded_at
@@ -357,6 +358,7 @@ async function findNoReplyRows(): Promise<{ id: bigint; member_id: bigint; targe
      WHERE a.response = ${INTRO_RESPONSE.OK}
        AND a.returned_at IS NULL
        AND a.responded_at IS NOT NULL
+       ${only}
        AND NOT EXISTS (
          SELECT 1 FROM ${schema}.match_introductions b
           WHERE b.member_id = a.target_id AND b.target_id = a.member_id AND b.response <> ${INTRO_RESPONSE.NONE}
@@ -370,8 +372,9 @@ async function findNoReplyRows(): Promise<{ id: bigint; member_id: bigint; targe
  * 상대가 나를 먼저 매칭 희망했다면 그 소개는 "나를 선택한 분"에서 답하므로 여기서 빼고 그쪽 규칙(상대가 매칭 희망한 시각 기준)을 따른다.
  * 기한은 소개받은 시각(created_at) + NO_REPLY_DAYS 일이다.
  */
-async function findReceivedNoReplyRows(): Promise<{ member_id: bigint; created_at: Date }[]> {
+async function findReceivedNoReplyRows(memberId: number | null = null): Promise<{ member_id: bigint; created_at: Date }[]> {
   const schema = Prisma.raw(`"${getSchema()}"`);
+  const only   = memberId === null ? Prisma.empty : Prisma.sql`AND a.member_id = ${memberId}`;
 
   return prisma.$queryRaw`
     SELECT a.member_id, a.created_at
@@ -381,6 +384,7 @@ async function findReceivedNoReplyRows(): Promise<{ member_id: bigint; created_a
      WHERE a.response = ${INTRO_RESPONSE.NONE}
        AND a.source = ${INTRO_SOURCE.ADMIN}
        AND a.returned_at IS NULL
+       ${only}
        AND NOT EXISTS (
          SELECT 1 FROM ${schema}.match_introductions b
           WHERE b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK}
@@ -439,6 +443,27 @@ export async function findMembersNearNoReplyDeadline(): Promise<number[]> {
     ...chosen.filter((r) => soon(r.responded_at)).map((r) => Number(r.target_id)),
     ...received.filter((r) => soon(r.created_at)).map((r) => Number(r.member_id)),
   ])];
+}
+
+/**
+ * 이 회원이 지금 정지될 수 있는 가장 이른 시각과 원인(무엇을 하지 않으면 정지되는지). 없으면 null. 예약 작업과 같은 규칙이다(docs/product/suspend-withdraw.md 1절).
+ * 매칭권 미구매로 묶였으면 매칭권 기한만 본다(묶인 동안은 무응답으로 정지하지 않는다). 아니면 받은 소개·나를 선택한 분의 무응답 기한 중 가장 이른 것.
+ */
+export async function getSuspensionDeadline(memberId: number): Promise<{ at: Date; cause: SuspensionCause } | null> {
+  if ((await getMatchTicketHold(memberId)) !== null) {
+    const at = await getMatchTicketDeadline(memberId);
+
+    return at === null ? null : { at, cause: "match_unpaid" };
+  }
+
+  const [chosen, received] = await Promise.all([findNoReplyRows(memberId), findReceivedNoReplyRows(memberId)]);
+  const starts             = [
+    ...chosen.map((r) => ({ start: r.responded_at.getTime(), cause: "no_reply_chosen" as const })),
+    ...received.map((r) => ({ start: r.created_at.getTime(), cause: "no_reply_received" as const })),
+  ].sort((a, b) => a.start - b.start);
+  const first              = starts[0];
+
+  return first === undefined ? null : { at: new Date(first.start + NO_REPLY_DAYS * 86_400_000), cause: first.cause };
 }
 
 /** 한 회원의 매칭권 묶임. 묶이지 않았으면 null. */
@@ -616,6 +641,13 @@ export async function respondToChosen(chosenId: number, memberId: number, respon
     }
     throw error;
   }
+}
+
+/** 내 프로필 미리보기: 소개받은 분에게 보이는 그대로(공개 설정을 반영한 같은 변환 toIntroProfile). 프로필이 없으면 null. */
+export async function getMyProfilePreview(memberId: number): Promise<IntroProfile | null> {
+  const account = await prisma.memberAccount.findUnique({ where: { id: memberId }, include: PROFILE_INCLUDE });
+
+  return account === null ? null : toIntroProfile(account);
 }
 
 /** 상대(partnerId)도 나를 매칭 희망했는가(서로 매칭 희망). 받은 소개에 답한 순간 상대가 먼저 나를 선택해 둔 경우를 가려 알림을 고른다. */
