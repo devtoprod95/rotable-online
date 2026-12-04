@@ -1,15 +1,15 @@
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { INTRO_RESPONSE } from "@/domain/payment";
-import { PUSH_KIND } from "@/domain/push";
-import { MEMBER_EVENT } from "@/domain/realtime";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardMember } from "@/lib/member-api";
-import { MATCH_TICKET_HOLD_LABEL } from "@/domain/match-ticket";
-import { getMatchTicketHold, isMutualWith, respondToIntroduction } from "@/server/repositories/introduction";
-import { applyHeldTickets } from "@/server/repositories/payment";
-import { notifyAppliedTickets } from "@/server/services/grant-notify";
-import { pushAfterResponse } from "@/server/push";
-import { publishToMember } from "@/server/realtime";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { INTRO_RESPONSE } from "@/features/payment/domain/payment";
+import { PUSH_KIND } from "@/features/push/domain/push";
+import { MEMBER_EVENT } from "@/features/system/domain/realtime";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardMember } from "@/features/auth/server/member-api";
+import { MATCH_TICKET_HOLD_LABEL } from "@/features/payment/domain/match-ticket";
+import { getMatchTicketHold, isMutualWith, respondToIntroduction } from "@/features/introduction/server/repository";
+import { applyHeldTickets } from "@/features/payment/server/repository";
+import { notifyAppliedTickets } from "@/features/payment/server/grant-notify";
+import { pushAfterResponse } from "@/features/push/server/push";
+import { publishToMember } from "@/features/system/server/realtime";
 
 /** 새로 도착한 소개에 답하기. body: { response: "ok"(매칭 희망) | "pass" }. 이미 답한 소개는 바꿀 수 없다. 매칭권 미구매로 묶였으면 답할 수 없다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

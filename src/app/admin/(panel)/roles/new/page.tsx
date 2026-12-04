@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { RoleForm } from "@/components/admin/RoleForm";
-import { AdminPage, TableSkeleton } from "@/components/admin/ui";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { RoleForm } from "@/features/admin/components/RoleForm";
+import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "권한 추가" };
 

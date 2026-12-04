@@ -1,10 +1,10 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { PREF_PICK_LIMIT } from "@/domain/member-options";
-import { GRANT_LIMITS, ORDER_KIND } from "@/domain/payment";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { grantToMembers, type GrantInput } from "@/server/repositories/payment";
-import { notifyGrantResult } from "@/server/services/grant-notify";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
+import { GRANT_LIMITS, ORDER_KIND } from "@/features/payment/domain/payment";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { grantToMembers, type GrantInput } from "@/features/payment/server/repository";
+import { notifyGrantResult } from "@/features/payment/server/grant-notify";
 
 /**
  * 운영진이 이용권(선호 조건 개수 포함)이나 매칭권(보유 수)을 직접 지급한다. 회원 상세(1명)와 회원 목록(여러 명)이 같이 쓴다.

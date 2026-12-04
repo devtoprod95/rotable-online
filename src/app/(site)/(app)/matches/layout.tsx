@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { LoadingMark } from "@/components/NavigationLoading";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense, type ReactNode } from "react";
-import { MatchesSeenMarker } from "@/components/app/MatchesSeenMarker";
-import { MatchesTabs } from "@/components/app/MatchesTabs";
-import { primaryButtonClass } from "@/components/form-ui";
-import { MATCH_TAB_PATH } from "@/domain/match-tabs";
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { MUTUAL_LABEL } from "@/domain/payment";
-import { getMatchCounts, listVisibleMutuals } from "@/server/repositories/introduction";
-import { getPrefPickState } from "@/server/services/member-prefs";
-import { getCurrentMember } from "@/server/services/session";
+import { MatchesSeenMarker } from "@/features/introduction/components/MatchesSeenMarker";
+import { MatchesTabs } from "@/features/introduction/components/MatchesTabs";
+import { primaryButtonClass } from "@/shared/components/form-ui";
+import { MATCH_TAB_PATH } from "@/features/introduction/domain/match-tabs";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { MUTUAL_LABEL } from "@/features/payment/domain/payment";
+import { getMatchCounts, listVisibleMutuals } from "@/features/introduction/server/repository";
+import { getPrefPickState } from "@/features/member/server/member-prefs";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 /**
  * 매칭 공통 틀. 소개를 받으려면 승인과 선호 선택이 끝나야 해서, 아직이면 지금 무엇을 하면 되는지 먼저 안내한다.

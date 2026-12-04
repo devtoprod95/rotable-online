@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { BackLink } from "@/components/app/BackLink";
-import { KakaoSupportButton } from "@/components/KakaoSupportButton";
+import { BackLink } from "@/shared/components/BackLink";
+import { KakaoSupportButton } from "@/features/site/components/KakaoSupportButton";
 
 export const metadata: Metadata = { title: "문의" };
 

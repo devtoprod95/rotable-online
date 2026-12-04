@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
-import { AutoRefresh } from "@/components/admin/AutoRefresh";
-import { JobRunButton } from "@/components/admin/JobRunButton";
-import { LogClearButton } from "@/components/admin/LogClearButton";
-import { QueueTestButton } from "@/components/admin/QueueTestButton";
-import { AdminPage, EmptyState, Pagination, Section, TableSkeleton } from "@/components/admin/ui";
+import { AutoRefresh } from "@/shared/components/admin/AutoRefresh";
+import { JobRunButton } from "@/features/system/components/JobRunButton";
+import { LogClearButton } from "@/features/system/components/LogClearButton";
+import { QueueTestButton } from "@/features/system/components/QueueTestButton";
+import { AdminPage, EmptyState, Pagination, Section, TableSkeleton } from "@/shared/components/admin/ui";
 import {
   ADMIN_ONLINE_WINDOW_MIN,
   JOB_RUN_STATUS_LABEL,
@@ -17,11 +17,11 @@ import {
   SYSTEM_LOG_KIND,
   type JobRunStatus,
   type QueueJobName,
-} from "@/domain/system";
-import { ADMIN_MENU, menuLeaves } from "@/domain/admin-pages";
-import { formatDateTime } from "@/lib/format-date";
-import { buildQuery, parsePage } from "@/lib/pagination";
-import { listOnlineAdmins } from "@/server/presence";
+} from "@/features/system/domain/system";
+import { ADMIN_MENU, menuLeaves } from "@/features/admin/domain/admin-pages";
+import { formatDateTime } from "@/shared/lib/format-date";
+import { buildQuery, parsePage } from "@/shared/lib/pagination";
+import { listOnlineAdmins } from "@/features/admin/server/presence";
 import {
   countLogsSince,
   lastRunOf,
@@ -31,11 +31,11 @@ import {
   tableStats,
   type JobRunRow,
   type LogRow,
-} from "@/server/repositories/system";
-import { getQueueStatus, queueMode } from "@/server/queue";
-import { nextRunOf } from "@/server/scheduler";
-import { requireAdminPage } from "@/server/services/admin-session";
-import { checkConnections, getServerStatus } from "@/server/system-monitor";
+} from "@/features/system/server/repository";
+import { getQueueStatus, queueMode } from "@/features/system/server/queue";
+import { nextRunOf } from "@/features/system/server/scheduler";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
+import { checkConnections, getServerStatus } from "@/features/system/server/system-monitor";
 
 export const metadata: Metadata = { title: "서버 대시보드" };
 

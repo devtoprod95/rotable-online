@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { MemberNameLink } from "@/components/admin/MemberNameLink";
-import { RefundButton } from "@/components/admin/RefundButton";
-import { SortSelect } from "@/components/admin/SortSelect";
-import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
-import { formatPrice, ORDER_STATUS_LABEL } from "@/domain/payment";
-import { formatDateTime } from "@/lib/format-date";
-import { PAGE_SIZE, buildQuery, parsePage, pick } from "@/lib/pagination";
-import { listRefundCandidates, listRefunds, type RefundSort } from "@/server/repositories/payment";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { MemberNameLink } from "@/features/member/components/MemberNameLink";
+import { RefundButton } from "@/features/payment/components/RefundButton";
+import { SortSelect } from "@/shared/components/admin/SortSelect";
+import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
+import { formatPrice, ORDER_STATUS_LABEL } from "@/features/payment/domain/payment";
+import { formatDateTime } from "@/shared/lib/format-date";
+import { PAGE_SIZE, buildQuery, parsePage, pick } from "@/shared/lib/pagination";
+import { listRefundCandidates, listRefunds, type RefundSort } from "@/features/payment/server/repository";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 /** 매칭권 금액 표시. 운영진이 지급한 보유 매칭권으로 쓴 주문은 0원이라 금액 대신 "매칭권 1장"(환불하면 보유 매칭권이 1장 돌아간다). 실제 돈 환불은 운영진이 따로 한다. */
 const matchTicketText = (amount: number): string => (amount > 0 ? formatPrice(amount) : "매칭권 1장");

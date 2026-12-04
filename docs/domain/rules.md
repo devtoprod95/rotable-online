@@ -3,7 +3,7 @@
 > **먼저 `docs/product/overview.md` 를 읽는다.** 상태 전이·로테이션 턴 계산은 오프라인 행사 전용이다. 온라인에서 재사용 가능성이 높은 것은 "상호 선택만 성사" 규칙과 단일 저장소 원칙이다. 충돌하면 product 문서가 우선한다.
 
 원본: `~/project/rotable/README.md` "서비스 동작 방식", `app/Models/EventRound.php`, `app/Services/Rotation/*`.
-구현은 `src/domain/` 의 순수 함수에 둔다. 같은 판정 규칙을 여러 곳에 복사하지 않는다.
+구현은 `src/features/<기능>/domain/` 의 순수 함수에 둔다. 같은 판정 규칙을 여러 곳에 복사하지 않는다.
 
 ## 행사 상태 전이 (`EventRound.status`)
 
@@ -33,7 +33,7 @@ P(대기) ─[로테이션 처음 진행]→ S(진행) ─[매칭 시작]→ V(�
   - 여자 고정. 1턴 이하이면 기준 자리 그대로.
   - 남자는 2턴부터 `table_no` 오름차순으로 (round-1)칸 이동, 마지막 다음은 첫 번째로 순환.
 - 마지막 턴(`maxRound`): `rotation_limit` 이 있으면 `min(limit, 테이블 수)`, 없으면 테이블 수.
-- 구현: `src/domain/event-round.ts` 의 `seatedTableNoFor()`, `maxRound()`, `isLastRound()`.
+- (오프라인 참고 자료다. 온라인에는 구현하지 않아 코드는 지웠다.)
 
 ## 투표(매칭)
 

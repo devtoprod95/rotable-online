@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InstallGuide } from "@/components/app/InstallGuide";
-import { PushConditions } from "@/components/app/PushConditions";
-import { PushToggle } from "@/components/app/PushToggle";
-import { PUSH_KIND, PUSH_MESSAGE } from "@/domain/push";
+import { InstallGuide } from "@/features/pwa/components/InstallGuide";
+import { PushConditions } from "@/features/push/components/PushConditions";
+import { PushToggle } from "@/features/push/components/PushToggle";
+import { PUSH_KIND, PUSH_MESSAGE } from "@/features/push/domain/push";
 
 export const metadata: Metadata = { title: "홈 화면 추가 · 알림 설정" };
 

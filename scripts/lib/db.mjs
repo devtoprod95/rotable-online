@@ -1,4 +1,4 @@
-// 스크립트(마이그레이션·초기화) 공통 DB 접속. 앱의 src/server/db.ts 와 같은 규칙을 쓴다.
+// 스크립트(마이그레이션·초기화) 공통 DB 접속. 앱의 src/shared/server/prisma.ts 와 같은 규칙을 쓴다.
 // rotable 과 같은 DB 이므로 DB_SCHEMA(기본 public_online) 안에서만 동작하고, public 은 거부한다.
 import pg from "pg";
 

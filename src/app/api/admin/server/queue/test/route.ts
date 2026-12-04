@@ -1,6 +1,6 @@
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { enqueue, queueMode } from "@/server/queue";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { enqueue, queueMode } from "@/features/system/server/queue";
 
 /** 테스트 작업 하나를 큐에 넣는다(최고관리자 전용). sync 는 바로 실행하고, redis 는 워커가 받아 처리하는지 확인하는 용도. */
 export async function POST() {

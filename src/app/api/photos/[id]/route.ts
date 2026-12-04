@@ -1,10 +1,10 @@
-import { apiFail } from "@/lib/api-response";
-import { canViewMemberPhotos } from "@/server/repositories/introduction";
-import { findOwnPhoto, findPhotoById, findSharablePhoto } from "@/server/repositories/member";
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { canAccess, getCurrentAdmin } from "@/server/services/admin-session";
-import { getCurrentMember } from "@/server/services/session";
-import { readPhoto } from "@/server/storage/photo-storage";
+import { apiFail } from "@/shared/lib/api-response";
+import { canViewMemberPhotos } from "@/features/introduction/server/repository";
+import { findOwnPhoto, findPhotoById, findSharablePhoto } from "@/features/member/server/repository";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { canAccess, getCurrentAdmin } from "@/features/admin/server/admin-session";
+import { getCurrentMember } from "@/features/auth/server/session";
+import { readPhoto } from "@/features/member/server/photo-storage";
 
 /**
  * 회원 사진. 회원은 본인 사진과, 소개받은 상대(또는 매칭권 결제가 확인된 나를 선택한 분)의 얼굴·스타일 사진을 볼 수 있다.

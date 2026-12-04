@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PasswordForm } from "@/components/app/PasswordForm";
+import { PasswordForm } from "@/features/auth/components/PasswordForm";
 
 export const metadata: Metadata = { title: "비밀번호 변경" };
 

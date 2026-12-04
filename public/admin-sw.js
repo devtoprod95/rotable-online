@@ -1,5 +1,5 @@
 /* 관리자 앱 서비스 워커(범위 /admin). 회원 앱의 /sw.js 와 따로 동작한다(관리자 화면에서는 범위가 더 좁은 이 워커가 맡는다).
- * 서버(src/server/push.ts 의 sendPushToAdmins)가 보낸 { title, body, url, tag } 를 알림으로 띄우고, 누르면 url 을 연다. */
+ * 서버(src/features/push/server/push.ts 의 sendPushToAdmins)가 보낸 { title, body, url, tag } 를 알림으로 띄우고, 누르면 url 을 연다. */
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 

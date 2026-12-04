@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LoadingMark } from "@/components/NavigationLoading";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
-import { BackLink } from "@/components/app/BackLink";
-import { PlanPurchase } from "@/components/app/PlanPurchase";
-import { MEMBER_STATUS, PREF_PICK_LIMIT } from "@/domain/member-options";
-import { findPrefPickBase } from "@/server/repositories/member";
-import { getMatchTicketBalance, getPaymentSettings, getQuota, listPlanTickets, listPlans } from "@/server/repositories/payment";
-import { getCurrentMember } from "@/server/services/session";
+import { BackLink } from "@/shared/components/BackLink";
+import { PlanPurchase } from "@/features/payment/components/PlanPurchase";
+import { MEMBER_STATUS, PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
+import { findPrefPickBase } from "@/features/member/server/repository";
+import { getMatchTicketBalance, getPaymentSettings, getQuota, listPlanTickets, listPlans } from "@/features/payment/server/repository";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "주문" };
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminPage } from "@/components/admin/ui";
+import { AdminPage } from "@/shared/components/admin/ui";
 
 export const metadata: Metadata = { title: "접근 권한 없음" };
 

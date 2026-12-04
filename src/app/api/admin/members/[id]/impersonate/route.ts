@@ -1,9 +1,9 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { guardAdmin } from "@/lib/admin-api";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { findMemberForAdmin } from "@/server/repositories/member";
-import { createSession } from "@/server/services/session";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { findMemberForAdmin } from "@/features/member/server/repository";
+import { createSession } from "@/features/auth/server/session";
 
 /**
  * 관리자 대행 로그인: 그 회원의 세션을 만들어 이 브라우저에서 회원 화면을 보게 한다(관리자 로그인은 그대로 유지).

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getSiteUrl } from "@/domain/site";
+import { getSiteUrl } from "@/features/site/domain/site";
 
 /** 공개 화면 목록. 로그인이 필요한 화면은 넣지 않는다. */
 export default function sitemap(): MetadataRoute.Sitemap {

@@ -1,8 +1,8 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { updateMemberProfile } from "@/server/repositories/member";
-import { validateMemberEdit } from "@/server/validators/member-edit";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { updateMemberProfile } from "@/features/member/server/repository";
+import { validateMemberEdit } from "@/features/member/server/member-edit";
 
 /** 회원의 프로필·선호 조건 수정. body: MemberEditInput(JSON) */
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {

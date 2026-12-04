@@ -1,11 +1,11 @@
-import { PREF_PICK_LIMIT } from "@/domain/member-options";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { PUSH_KIND } from "@/domain/push";
-import { approveMember } from "@/server/repositories/member";
-import { pushAfterResponse } from "@/server/push";
-import { applyApproveGrant, parseApproveGrant } from "@/server/services/approve-grant";
-import { guardAdmin } from "@/lib/admin-api";
-import { ADMIN_PAGE } from "@/domain/admin-pages";
+import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { PUSH_KIND } from "@/features/push/domain/push";
+import { approveMember } from "@/features/member/server/repository";
+import { pushAfterResponse } from "@/features/push/server/push";
+import { applyApproveGrant, parseApproveGrant } from "@/features/payment/server/approve-grant";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 
 /** 가입 승인 + 선호 조건 기본 개수 설정. body: { limit: number, grant?: { planId?, pickCount?, matchQuantity?, reason } }. grant 가 있으면 승인한 뒤 이용권·매칭권을 함께 지급한다(명목 reason). */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

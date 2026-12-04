@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { IntroHistoryLegend } from "@/components/admin/IntroHistoryLegend";
-import { IntroHistoryTable } from "@/components/admin/IntroHistoryTable";
-import { GenderBadge } from "@/components/admin/GenderBadge";
-import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
-import { SortSelect } from "@/components/admin/SortSelect";
-import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { PAGE_SIZE, buildQuery, parsePage, pick } from "@/lib/pagination";
-import { getMemberIntroSummary, listIntroductionHistory } from "@/server/repositories/introduction";
-import { findMemberForAdmin } from "@/server/repositories/member";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { IntroHistoryLegend } from "@/features/introduction/components/IntroHistoryLegend";
+import { IntroHistoryTable } from "@/features/introduction/components/IntroHistoryTable";
+import { GenderBadge } from "@/features/member/components/GenderBadge";
+import { MemberStatusBadge } from "@/features/member/components/MemberStatusBadge";
+import { SortSelect } from "@/shared/components/admin/SortSelect";
+import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { PAGE_SIZE, buildQuery, parsePage, pick } from "@/shared/lib/pagination";
+import { getMemberIntroSummary, listIntroductionHistory } from "@/features/introduction/server/repository";
+import { findMemberForAdmin } from "@/features/member/server/repository";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "회원 소개·매칭 이력" };
 

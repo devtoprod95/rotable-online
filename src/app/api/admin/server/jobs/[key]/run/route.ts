@@ -1,7 +1,7 @@
-import { isSystemJobKey } from "@/domain/system";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { runJob } from "@/server/services/system-job";
+import { isSystemJobKey } from "@/features/system/domain/system";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { runJob } from "@/features/system/server/system-job";
 
 /** 예약 작업을 지금 실행한다(최고관리자 전용). */
 export async function POST(_request: Request, { params }: { params: Promise<{ key: string }> }) {

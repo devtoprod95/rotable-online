@@ -1,9 +1,9 @@
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { apiServerError } from "@/server/api-error";
-import { apiFail, apiRes, apiSuccess } from "@/lib/api-response";
-import { guardMember } from "@/lib/member-api";
-import { updateMemberPreferences } from "@/server/repositories/member";
-import { validatePreferenceEdit } from "@/server/validators/signup";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { apiServerError } from "@/features/system/server/api-error";
+import { apiFail, apiRes, apiSuccess } from "@/shared/lib/api-response";
+import { guardMember } from "@/features/auth/server/member-api";
+import { updateMemberPreferences } from "@/features/member/server/repository";
+import { validatePreferenceEdit } from "@/features/auth/server/signup-validator";
 
 /** 내 정보에서 선호 조건 수정(가입 폼의 선호 조건과 같은 항목). 이미 고른 중요 조건은 그대로 둔다. */
 export async function PUT(request: Request) {

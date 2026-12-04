@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { LoadingMark } from "@/components/NavigationLoading";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
-import { BackLink } from "@/components/app/BackLink";
-import { ListPager } from "@/components/app/ListPager";
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { INTRO_RETURN_LABEL, ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL, grantPriceLabel, orderPriceLabel } from "@/domain/payment";
-import { buildQuery, parsePage, totalPagesOf } from "@/lib/pagination";
-import { listGrantsForMember, listOrdersForMember, listReturnedIntroductions } from "@/server/repositories/payment";
-import { getCurrentMember } from "@/server/services/session";
+import { BackLink } from "@/shared/components/BackLink";
+import { ListPager } from "@/shared/components/ListPager";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { INTRO_RETURN_LABEL, ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL, grantPriceLabel, orderPriceLabel } from "@/features/payment/domain/payment";
+import { buildQuery, parsePage, totalPagesOf } from "@/shared/lib/pagination";
+import { listGrantsForMember, listOrdersForMember, listReturnedIntroductions } from "@/features/payment/server/repository";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 const formatWhen = (date: Date): string => date.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
 

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AccessChip, AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
-import { ClickableRow } from "@/components/admin/ClickableRow";
-import { SearchForm } from "@/components/admin/SearchForm";
-import { SortSelect } from "@/components/admin/SortSelect";
-import { GRANTABLE_PAGES } from "@/domain/admin-pages";
-import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
-import { listRolesPaged, type RoleSort } from "@/server/repositories/admin";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { AccessChip, AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
+import { ClickableRow } from "@/shared/components/admin/ClickableRow";
+import { SearchForm } from "@/shared/components/admin/SearchForm";
+import { SortSelect } from "@/shared/components/admin/SortSelect";
+import { GRANTABLE_PAGES } from "@/features/admin/domain/admin-pages";
+import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/shared/lib/pagination";
+import { listRolesPaged, type RoleSort } from "@/features/admin/server/repository";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "권한 관리" };
 

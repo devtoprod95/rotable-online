@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { RoleForm } from "@/components/admin/RoleForm";
-import { AdminPage, TableSkeleton } from "@/components/admin/ui";
-import { findRole } from "@/server/repositories/admin";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { RoleForm } from "@/features/admin/components/RoleForm";
+import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
+import { findRole } from "@/features/admin/server/repository";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "권한 수정" };
 

@@ -1,8 +1,8 @@
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { apiServerError } from "@/server/api-error";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardMember } from "@/lib/member-api";
-import { changePhotos, type PhotoChange } from "@/server/services/member-profile";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { apiServerError } from "@/features/system/server/api-error";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardMember } from "@/features/auth/server/member-api";
+import { changePhotos, type PhotoChange } from "@/features/member/server/member-profile";
 
 /** 사진 6장(2 + 최대 4) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
 const MAX_BODY_BYTES = 35 * 1024 * 1024;

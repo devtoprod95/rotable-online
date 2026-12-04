@@ -1,12 +1,12 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { BULK_STATUS_FROM, MEMBER_STATUS_LABEL, PREF_PICK_LIMIT, STATUS_NEEDS_REASON, type MemberStatus } from "@/domain/member-options";
-import { GRANT_LIMITS } from "@/domain/payment";
-import { PUSH_KIND } from "@/domain/push";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { pushAfterResponse } from "@/server/push";
-import { changeMemberStatus } from "@/server/repositories/member";
-import { applyApproveGrant, parseApproveGrant } from "@/server/services/approve-grant";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { BULK_STATUS_FROM, MEMBER_STATUS_LABEL, PREF_PICK_LIMIT, STATUS_NEEDS_REASON, type MemberStatus } from "@/features/member/domain/member-options";
+import { GRANT_LIMITS } from "@/features/payment/domain/payment";
+import { PUSH_KIND } from "@/features/push/domain/push";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { pushAfterResponse } from "@/features/push/server/push";
+import { changeMemberStatus } from "@/features/member/server/repository";
+import { applyApproveGrant, parseApproveGrant } from "@/features/payment/server/approve-grant";
 
 const REASON_MAX = 500;
 

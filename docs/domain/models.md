@@ -12,7 +12,7 @@ rotable-online 은 rotable(오프라인 로테이션 소개팅)과 세계관을 
 
 - 도메인 prefix 를 붙인다. 행사 하위 = `event_`, 좌석 = `rotation_`. 단수형·도메인 불명확 이름(`votes`, `logs`) 금지. 자세한 규칙은 `.kiro/steering/table-naming.md`.
 - 코드값 컬럼(`status`, `type` 등)은 가능한 값을 comment 로 남긴다.
-- 컬럼 이름은 DB 에서 `snake_case`. TS 도메인 타입에서는 `camelCase` 로 매핑한다(매핑 지점은 한 곳, `src/server/` 의 저장소 계층).
+- 컬럼 이름은 DB 에서 `snake_case`. TS 도메인 타입에서는 `camelCase` 로 매핑한다(매핑 지점은 한 곳, `src/features/<기능>/server/repository.ts` 의 저장소 계층).
 
 ## 핵심 모델
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminCenterShell } from "@/components/admin/AdminShell";
+import { AdminCenterShell } from "@/features/admin/components/AdminShell";
 
 /** 관리자 화면에서 없는 주소·회원·관리자·권한을 열었을 때. */
 export default function AdminNotFound() {

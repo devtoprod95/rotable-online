@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { ADMIN_APP_NAME } from "@/domain/admin-app";
+import { ADMIN_APP_NAME } from "@/features/pwa/domain/admin-app";
 
 /**
  * 관리자 앱 PWA 설치 정보. 회원 앱(/manifest.webmanifest, id "/")과 id·범위가 달라 휴대폰·PC 에 별개 앱으로 설치된다.

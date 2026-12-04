@@ -1,5 +1,5 @@
-import { guardAdmin, manageResponse } from "@/lib/admin-api";
-import { saveRole } from "@/server/services/admin-manage";
+import { guardAdmin, manageResponse } from "@/features/admin/server/admin-api";
+import { saveRole } from "@/features/admin/server/admin-manage";
 
 export async function POST(request: Request) {
   const admin = await guardAdmin("super");

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { AdminBrand } from "@/components/admin/AdminBrand";
-import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
+import { AdminBrand } from "@/features/admin/components/AdminBrand";
+import { AdminLoginForm } from "@/features/admin/components/AdminLoginForm";
 
 export const metadata: Metadata = { title: "로그인" };
 

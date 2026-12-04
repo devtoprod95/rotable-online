@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { StatusScreen } from "@/components/StatusScreen";
-import { primaryButtonClass } from "@/components/form-ui";
+import { StatusScreen } from "@/shared/components/StatusScreen";
+import { primaryButtonClass } from "@/shared/components/form-ui";
 
 /** 주소가 잘못됐거나 notFound() 가 던져졌을 때 보이는 화면. */
 export default function NotFound() {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { AuthShell } from "@/components/AuthShell";
-import { LoginForm } from "@/components/LoginForm";
+import { AuthShell } from "@/features/auth/components/AuthShell";
+import { LoginForm } from "@/features/auth/components/LoginForm";
 
 export const metadata: Metadata = { title: "로그인" };
 

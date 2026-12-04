@@ -2,15 +2,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Brand } from "@/components/Brand";
-import { KakaoSupportButton } from "@/components/KakaoSupportButton";
-import { PhotoSwiper, type SwipePhoto } from "@/components/PhotoSwiper";
-import { PublicHeader } from "@/components/PublicHeader";
-import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
-import { MATCH_TICKET_DEADLINE_DAYS } from "@/domain/match-ticket";
-import { PREF_PICK_LIMIT } from "@/domain/member-options";
-import { SITE_DESCRIPTION } from "@/domain/site";
-import { getCurrentMember } from "@/server/services/session";
+import { Brand } from "@/shared/components/Brand";
+import { KakaoSupportButton } from "@/features/site/components/KakaoSupportButton";
+import { PhotoSwiper, type SwipePhoto } from "@/features/member/components/PhotoSwiper";
+import { PublicHeader } from "@/features/site/components/PublicHeader";
+import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
+import { MATCH_TICKET_DEADLINE_DAYS } from "@/features/payment/domain/match-ticket";
+import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
+import { SITE_DESCRIPTION } from "@/features/site/domain/site";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },

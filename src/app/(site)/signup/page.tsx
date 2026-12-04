@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { AuthShell } from "@/components/AuthShell";
-import { SignupForm } from "@/components/SignupForm";
+import { AuthShell } from "@/features/auth/components/AuthShell";
+import { SignupForm } from "@/features/auth/components/SignupForm";
 
 export const metadata: Metadata = { title: "회원가입" };
 

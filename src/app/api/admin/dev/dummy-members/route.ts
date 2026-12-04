@@ -1,9 +1,9 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { GENDER, MEMBER_STATUS, PREF_PICK_LIMIT, SELECTABLE_MEMBER_STATUSES } from "@/domain/member-options";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { findPlan } from "@/server/repositories/payment";
-import { createDummyMembers, DUMMY_COUNT_MAX, type DummyGenderChoice, type DummyStatusChoice } from "@/server/services/dev-dummy-members";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { GENDER, MEMBER_STATUS, PREF_PICK_LIMIT, SELECTABLE_MEMBER_STATUSES } from "@/features/member/domain/member-options";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { findPlan } from "@/features/payment/server/repository";
+import { createDummyMembers, DUMMY_COUNT_MAX, type DummyGenderChoice, type DummyStatusChoice } from "@/features/member/server/dev-dummy-members";
 
 const STATUS_CHOICES: string[] = [...SELECTABLE_MEMBER_STATUSES];
 const GENDER_ALL                = "all"; // 남녀 모두: 성별마다 count 명씩 만든다

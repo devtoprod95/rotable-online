@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { MATCH_TAB_PATH } from "@/domain/match-tabs";
+import { MATCH_TAB_PATH } from "@/features/introduction/domain/match-tabs";
 
 export const metadata: Metadata = { title: "매칭" };
 

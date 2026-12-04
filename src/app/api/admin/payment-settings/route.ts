@@ -1,8 +1,8 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { PAYMENT_LIMITS } from "@/domain/payment";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { listPlans, updatePaymentSettings } from "@/server/repositories/payment";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { PAYMENT_LIMITS } from "@/features/payment/domain/payment";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { listPlans, updatePaymentSettings } from "@/features/payment/server/repository";
 
 const isPrice = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= PAYMENT_LIMITS.PRICE_MAX;
 const text    = (value: unknown, max: number): string | null => (typeof value === "string" && value.trim().length <= max ? value.trim() : null);

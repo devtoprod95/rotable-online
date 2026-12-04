@@ -1,7 +1,7 @@
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { apiServerError } from "@/server/api-error";
-import { getCurrentMember, destroySession } from "@/server/services/session";
-import { withdraw } from "@/server/services/member-profile";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { apiServerError } from "@/features/system/server/api-error";
+import { getCurrentMember, destroySession } from "@/features/auth/server/session";
+import { withdraw } from "@/features/member/server/member-profile";
 
 /** 회원 탈퇴. body: { password }. 비밀번호를 확인하고 모든 정보를 지운 뒤 로그아웃한다. 상태와 관계없이 탈퇴할 수 있다. */
 export async function POST(request: Request) {

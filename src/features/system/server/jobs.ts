@@ -1,0 +1,59 @@
+import "server-only";
+import type { SystemJobKey } from "@/features/system/domain/system";
+import { PUSH_KIND } from "@/features/push/domain/push";
+import { expireNoReplyIntroductions, findMembersNearMatchDeadline, findMembersNearNoReplyDeadline, suspendUnpaidMatchMembers } from "@/features/introduction/server/repository";
+import { ADMIN_PUSH } from "@/features/push/domain/admin-push";
+import { sendPushToAdmins, sendPushToMember } from "@/features/push/server/push";
+import { purgeOldRecords } from "@/features/system/server/repository";
+
+/** 예약 작업의 실행 함수. key 는 src/features/system/domain/system.ts 의 SYSTEM_JOBS 와 같다. 결과 요약 문장을 돌려준다. */
+export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
+  "purge-system-logs": async () => {
+    const { logs, runs } = await purgeOldRecords();
+
+    return `기록 ${logs}건, 실행 기록 ${runs}건을 지웠어요.`;
+  },
+  "suspend-unpaid-match": async () => {
+    const ids = await suspendUnpaidMatchMembers();
+    for (const id of ids) {
+      await sendPushToMember(id, PUSH_KIND.SUSPENDED);
+    }
+
+    if (ids.length > 0) {
+      await sendPushToAdmins(ADMIN_PUSH.SUSPENDED, `매칭권 미구매로 ${ids.length}명이 정지되었어요. 환불 대상이 있는지 확인해 주세요.`);
+    }
+
+    return `매칭권 미구매 회원 ${ids.length}명을 정지했어요.`;
+  },
+  "remind-unpaid-match": async () => {
+    const ids = await findMembersNearMatchDeadline();
+    for (const id of ids) {
+      await sendPushToMember(id, PUSH_KIND.DEADLINE_SOON);
+    }
+
+    return `매칭권 결제 기한이 하루 남은 회원 ${ids.length}명에게 알림을 보냈어요.`;
+  },
+  "expire-no-reply": async () => {
+    const { restored, suspended } = await expireNoReplyIntroductions();
+    for (const id of restored) {
+      await sendPushToMember(id, PUSH_KIND.NO_REPLY_BACK);
+    }
+    for (const id of suspended) {
+      await sendPushToMember(id, PUSH_KIND.SUSPENDED);
+    }
+
+    if (suspended.length > 0) {
+      await sendPushToAdmins(ADMIN_PUSH.SUSPENDED, `무응답으로 ${suspended.length}명이 정지되었어요. 환불 대상이 있는지 확인해 주세요.`);
+    }
+
+    return `무응답으로 ${suspended.length}명을 정지하고, ${restored.length}명에게 소개 수를 돌려줬어요.`;
+  },
+  "remind-no-reply": async () => {
+    const ids = await findMembersNearNoReplyDeadline();
+    for (const id of ids) {
+      await sendPushToMember(id, PUSH_KIND.NO_REPLY_SOON);
+    }
+
+    return `답할 기한이 하루 남은 회원 ${ids.length}명에게 알림을 보냈어요.`;
+  },
+};

@@ -1,5 +1,5 @@
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { loginAdmin } from "@/server/services/admin-session";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { loginAdmin } from "@/features/admin/server/admin-session";
 
 export async function POST(request: Request) {
   const body     = await request.json().catch(() => null);

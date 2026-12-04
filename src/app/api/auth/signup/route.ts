@@ -1,8 +1,8 @@
-import { ADMIN_PUSH } from "@/domain/admin-push";
-import { apiRes, apiFail, apiSuccess } from "@/lib/api-response";
-import { adminPushAfterResponse } from "@/server/push";
-import { signup } from "@/server/services/auth";
-import { validateSignup } from "@/server/validators/signup";
+import { ADMIN_PUSH } from "@/features/push/domain/admin-push";
+import { apiRes, apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { adminPushAfterResponse } from "@/features/push/server/push";
+import { signup } from "@/features/auth/server/auth";
+import { validateSignup } from "@/features/auth/server/signup-validator";
 
 /** 사진 8장(2 + 최대 4 + 신분증 1 + 직업 증명 1) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
 const MAX_BODY_BYTES = 45 * 1024 * 1024;

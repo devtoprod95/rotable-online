@@ -61,7 +61,7 @@ try {
   await client.end();
 }
 
-/** Firebase 버킷 이름(gs:// 는 뗀다)과 경로. 경로 규칙은 src/server/storage/photo-storage.ts 와 같다(환경별 dev|prod). */
+/** Firebase 버킷 이름(gs:// 는 뗀다)과 경로. 경로 규칙은 src/features/member/server/photo-storage.ts 와 같다(환경별 dev|prod). */
 function firebaseBucketName() {
   return (env.FIREBASE_STORAGE_BUCKET ?? "").replace(/^gs:\/\//, "").replace(/\/$/, "");
 }

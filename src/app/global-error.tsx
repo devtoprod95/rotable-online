@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { reportClientError } from "@/lib/client-error";
+import { reportClientError } from "@/features/system/lib/client-error";
 
 /**
  * 루트 레이아웃에서 난 오류용. 레이아웃을 대체하므로 html·body 를 직접 그리고, 전역 CSS 에 기대지 않고 인라인 스타일만 쓴다.

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { SITE_DESCRIPTION, SITE_NAME } from "@/domain/site";
+import { SITE_DESCRIPTION, SITE_NAME } from "@/features/site/domain/site";
 
 /**
  * PWA 설치 정보(웹 앱 매니페스트). 회원 화면((site) 레이아웃)만 metadata.manifest 로 이 주소를 건다.

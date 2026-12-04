@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ADMIN_COOKIE } from "@/lib/admin-cookie";
-import { SESSION_COOKIE } from "@/lib/session-cookie";
+import { ADMIN_COOKIE } from "@/features/admin/server/admin-cookie";
+import { SESSION_COOKIE } from "@/features/auth/server/session-cookie";
 
 /**
  * 로그인이 필요한 화면에 세션 쿠키 없이 들어오면 화면을 그리기 전에 로그인으로 보낸다.

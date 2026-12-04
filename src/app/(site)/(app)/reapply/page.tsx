@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LoadingMark } from "@/components/NavigationLoading";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
-import { SignupForm } from "@/components/SignupForm";
-import { LIMITS } from "@/domain/member-options";
-import { toReapplyInitial } from "@/domain/member-profile-form";
-import { PHOTO_KIND } from "@/domain/member-options";
-import { findProfileForm, listPhotoIds } from "@/server/repositories/member";
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { getCurrentMember } from "@/server/services/session";
+import { SignupForm } from "@/features/auth/components/SignupForm";
+import { LIMITS } from "@/features/member/domain/member-options";
+import { toReapplyInitial } from "@/features/member/domain/member-profile-form";
+import { PHOTO_KIND } from "@/features/member/domain/member-options";
+import { findProfileForm, listPhotoIds } from "@/features/member/server/repository";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "다시 등록하기" };
 

@@ -5,7 +5,7 @@
 ## 원칙
 
 1. **모든 소개는 회원이 고른 중요 조건(`member_pref_picks`)을 충족한 사람이어야 한다.** 시스템은 조건을 못 맞춘 사람을 추천하지 않는다.
-2. **점수가 높은 사람을 먼저 추천한다.** 점수는 운영진이 회원 상세에서 직접 올리거나 내린다(`match_score_entries` 에 기록 1건 추가, 합계는 `member_accounts.match_score` 에 DB 트리거가 같이 더한다). 지금 항목은 "운영진 조정"뿐이고, 항목은 `src/domain/match-score.ts` 에서 늘린다. 받은 OK 수(`match_introductions` 에서 센다)는 점수가 같을 때의 순서에만 쓴다.
+2. **점수가 높은 사람을 먼저 추천한다.** 점수는 운영진이 회원 상세에서 직접 올리거나 내린다(`match_score_entries` 에 기록 1건 추가, 합계는 `member_accounts.match_score` 에 DB 트리거가 같이 더한다). 지금 항목은 "운영진 조정"뿐이고, 항목은 `src/features/introduction/domain/match-score.ts` 에서 늘린다. 받은 OK 수(`match_introductions` 에서 센다)는 점수가 같을 때의 순서에만 쓴다.
 
 ## 후보
 

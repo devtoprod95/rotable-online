@@ -1,8 +1,8 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { PUSH_KIND, PUSH_TEST_TARGETS, pushTestBody } from "@/domain/push";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { sendPushToMember } from "@/server/push";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { PUSH_KIND, PUSH_TEST_TARGETS, pushTestBody } from "@/features/push/domain/push";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { sendPushToMember } from "@/features/push/server/push";
 
 /** 이 회원이 알림을 켠 모든 기기로 테스트 알림을 보낸다. body: { path } = 누르면 열 화면(PUSH_TEST_TARGETS 중 하나). 결과(기기 수·성공·만료)를 바로 알려 준다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

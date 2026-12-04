@@ -1,8 +1,8 @@
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardMember } from "@/lib/member-api";
-import { getVapidPublicKey } from "@/server/push";
-import { deletePushSubscription, savePushSubscription } from "@/server/repositories/push";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardMember } from "@/features/auth/server/member-api";
+import { getVapidPublicKey } from "@/features/push/server/push";
+import { deletePushSubscription, savePushSubscription } from "@/features/push/server/push-repository";
 
 /** 알림을 켤 수 있는 회원: 심사 대기(승인 결과 알림)·승인 완료·승인 거절. 정지·탈퇴는 로그인할 수 없다. */
 const ALLOWED = [MEMBER_STATUS.PENDING, MEMBER_STATUS.ACTIVE, MEMBER_STATUS.REJECTED];

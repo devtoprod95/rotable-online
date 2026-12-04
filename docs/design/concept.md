@@ -83,7 +83,7 @@
 ## 6-1. 로그인 후 앱 화면 (`src/app/(app)`)
 
 - 앱처럼 보이는 틀은 **rotable 앱(`rotable/resources/js/Layouts/AppLayout.jsx`)과 같은 구조**다: 가운데 `max-w-[480px]` 모바일 프레임(PC 에서는 양옆이 회색), 위쪽 헤더(`sticky`, 높이 `--app-header-h` 5rem, 아래 모서리 `rounded-b-3xl`, 아래 테두리 2px `brand-200`, 은은한 그림자), 아래쪽 탭(`sticky`, 위 모서리 `rounded-t-3xl`, 위 테두리 2px). PC 용 상단 탭은 따로 두지 않는다.
-- 헤더: 왼쪽 작은 로고(`/images/logo-sm.png` 36px) + `Rotable` + `online`, 오른쪽 [사진+이름] 알약(내 정보, 남=하늘색/여=로즈색)과 로그아웃 아이콘 버튼(메뉴를 열지 않고 둘 다 바로 보인다). 하단 탭: 아이콘 + 라벨 + 활성 탭 아래 점. 메뉴 목록은 `src/components/app/nav-items.ts` 한 곳에서만 정의한다.
+- 헤더: 왼쪽 작은 로고(`/images/logo-sm.png` 36px) + `Rotable` + `online`, 오른쪽 [사진+이름] 알약(내 정보, 남=하늘색/여=로즈색)과 로그아웃 아이콘 버튼(메뉴를 열지 않고 둘 다 바로 보인다). 하단 탭: 아이콘 + 라벨 + 활성 탭 아래 점. 메뉴 목록은 `src/features/site/components/nav-items.ts` 한 곳에서만 정의한다.
 - 폰트는 rotable 과 같다: 본문 Pretendard, 로고 Lilita One(`<style>` 로 layout 에 선언).
 - 메뉴: **홈 / 매칭 결과 / 문의 / 내 정보** (4개). 새 메뉴는 5개를 넘기지 않는다.
 - 활성 탭은 `brand-600` + 채워진 아이콘. 헤더·탭은 sticky 라 본문과 겹치지 않는다(고정 위치 + 여백 계산 방식은 쓰지 않는다).
@@ -94,7 +94,7 @@
 
 ## 6-2. 알림·확인은 모달 (rotable 과 동일)
 
-- 브라우저 기본 `alert()`, `confirm()`, `prompt()` 는 **쓰지 않는다.** 항상 `src/components/ui/Modal.tsx` 를 쓴다.
+- 브라우저 기본 `alert()`, `confirm()`, `prompt()` 는 **쓰지 않는다.** 항상 `src/shared/components/ui/Modal.tsx` 를 쓴다.
   - 확인/취소: `ConfirmModal` (예: 로그아웃, 삭제, 매칭권 구매).
   - 안내(버튼 하나): `AlertModal` (예: 로그인 실패, 가입 실패, 네트워크 오류).
 - 모양은 rotable `ConfirmModal` 과 같다: 검은 반투명 배경(`bg-black/50`), 가운데 흰 카드(`max-w-sm rounded-3xl`), 동그란 이모지(`size-16`, 연한 핑크 배경), 굵은 제목, 본문, 아래쪽 알약 버튼(취소=회색, 확인=핑크).
@@ -102,11 +102,11 @@
 - 배경을 누르거나 Esc 를 누르면 닫힌다. 열려 있는 동안 배경 스크롤을 잠근다(`useBodyScrollLock`). `document.body` 로 포탈한다.
 - 이모지로 상황을 구분한다: 질문 ❓, 경고·실패 ⚠️, 로그아웃 👋, 완료 🎉, 삭제 🗑️.
 - 입력 칸별 오류(예: "성함을 입력해 주세요")는 모달이 아니라 그 칸 아래에 빨간 글씨로 보여준다. 폼 전체 결과(제출 실패)는 모달로 알린다.
-- 로그아웃은 `src/components/app/LogoutConfirm.tsx` 한 곳의 흐름을 재사용한다.
+- 로그아웃은 `src/features/auth/components/LogoutConfirm.tsx` 한 곳의 흐름을 재사용한다.
 
 ## 7. 구현 규칙 (AI·개발자 공통)
 
-1. 공용 스타일은 `src/components/form-ui.tsx`(입력·버튼·Field·Section), `src/components/ui/Modal.tsx`(모달)와 `src/components/Brand.tsx`·`AuthShell.tsx` 에서만 정의하고, 화면에서 색·라운드를 새로 만들지 않는다.
+1. 공용 스타일은 `src/shared/components/form-ui.tsx`(입력·버튼·Field·Section), `src/shared/components/ui/Modal.tsx`(모달)와 `src/shared/components/Brand.tsx`·`AuthShell.tsx` 에서만 정의하고, 화면에서 색·라운드를 새로 만들지 않는다.
 2. 색은 `brand-*` 토큰만 쓴다. `rose-*`, `pink-*`, 임의 hex(`bg-[#...]`)를 직접 쓰지 않는다.
 3. 다크 모드 변형(`dark:`)을 쓰지 않는다.
 4. 로고는 `Brand` 컴포넌트로만 넣는다(`next/image`, `public/rotable-logo.png`).

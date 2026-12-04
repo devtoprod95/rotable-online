@@ -1,10 +1,10 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { apiServerError } from "@/server/api-error";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { PUSH_KIND } from "@/domain/push";
-import { rejectMember } from "@/server/repositories/member";
-import { pushAfterResponse } from "@/server/push";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { apiServerError } from "@/features/system/server/api-error";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { PUSH_KIND } from "@/features/push/domain/push";
+import { rejectMember } from "@/features/member/server/repository";
+import { pushAfterResponse } from "@/features/push/server/push";
 
 const REASON_MAX = 500;
 

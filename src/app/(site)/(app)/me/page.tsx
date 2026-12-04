@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LoadingMark } from "@/components/NavigationLoading";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
-import { LogoutButton } from "@/components/LogoutButton";
-import { WithdrawButton } from "@/components/app/WithdrawButton";
-import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
-import { VISIBILITY_PATH } from "@/domain/profile-visibility";
-import { APP_SETUP_PATH } from "@/domain/push";
-import { Countdown } from "@/components/app/Countdown";
-import { getSuspensionDeadline } from "@/server/repositories/introduction";
-import { SUSPENSION_INFO } from "@/domain/introduction-rules";
-import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/server/repositories/payment";
-import { getCurrentMember } from "@/server/services/session";
+import { LogoutButton } from "@/features/auth/components/LogoutButton";
+import { WithdrawButton } from "@/features/auth/components/WithdrawButton";
+import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
+import { VISIBILITY_PATH } from "@/features/member/domain/profile-visibility";
+import { APP_SETUP_PATH } from "@/features/push/domain/push";
+import { Countdown } from "@/shared/components/Countdown";
+import { getSuspensionDeadline } from "@/features/introduction/server/repository";
+import { SUSPENSION_INFO } from "@/features/introduction/domain/introduction-rules";
+import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/features/payment/server/repository";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "내 정보" };
 

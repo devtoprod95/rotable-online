@@ -1,7 +1,7 @@
 // 더미 회원 사진(storage/dummy-photos/male, female)을 Firebase 공용 경로에 올린다. 개발·운영이 같은 사진을 함께 쓴다.
 // 실행: npm run dummy:upload   (FIREBASE_STORAGE_BUCKET · FIREBASE_SERVICE_ACCOUNT 필요, .env 는 --env-file 로 읽는다)
 // 올리는 곳: gs://버킷/rotable-online/shared/dummy-photos/{male|female}/{face|style}_번호.확장자 (로컬 파일명 그대로, 날짜 폴더 없음)
-//   - 파일명은 face_ 또는 style_ 로 시작하고 번호가 붙어야 한다(src/server/storage/photo-storage.ts 의 SHARED_DUMMY_PATH).
+//   - 파일명은 face_ 또는 style_ 로 시작하고 번호가 붙어야 한다(src/features/member/server/photo-storage.ts 의 SHARED_DUMMY_PATH).
 //   - 이 경로는 환경별 경로(rotable-online/dev|prod) 밖이라 회원 삭제·초기화(reset-members)가 지우지 않는다.
 // 같은 이름의 파일이 이미 있으면 덮어쓴다(사진을 바꾸려면 로컬 파일을 바꾸고 다시 실행한다).
 import { readdir, readFile } from "node:fs/promises";
@@ -9,7 +9,7 @@ import { extname, join }     from "node:path";
 
 const env    = process.env;
 const root   = env.DUMMY_PHOTO_DIR ?? "./storage/dummy-photos";
-const shared = "rotable-online/shared/dummy-photos"; // src/server/storage/photo-storage.ts 의 SHARED_DUMMY_PREFIX 와 같다
+const shared = "rotable-online/shared/dummy-photos"; // src/features/member/server/photo-storage.ts 의 SHARED_DUMMY_PREFIX 와 같다
 const MIME   = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
 const NAME   = /^(face|style)_\d{1,4}\.(jpg|png|webp)$/;
 

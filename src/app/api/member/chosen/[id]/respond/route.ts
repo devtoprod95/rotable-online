@@ -1,15 +1,15 @@
-import { MATCH_TICKET_HOLD_LABEL } from "@/domain/match-ticket";
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { INTRO_RESPONSE } from "@/domain/payment";
-import { PUSH_KIND } from "@/domain/push";
-import { MEMBER_EVENT } from "@/domain/realtime";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardMember } from "@/lib/member-api";
-import { getMatchTicketHold, respondToChosen } from "@/server/repositories/introduction";
-import { applyHeldTickets } from "@/server/repositories/payment";
-import { notifyAppliedTickets } from "@/server/services/grant-notify";
-import { pushAfterResponse } from "@/server/push";
-import { publishToMember } from "@/server/realtime";
+import { MATCH_TICKET_HOLD_LABEL } from "@/features/payment/domain/match-ticket";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { INTRO_RESPONSE } from "@/features/payment/domain/payment";
+import { PUSH_KIND } from "@/features/push/domain/push";
+import { MEMBER_EVENT } from "@/features/system/domain/realtime";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardMember } from "@/features/auth/server/member-api";
+import { getMatchTicketHold, respondToChosen } from "@/features/introduction/server/repository";
+import { applyHeldTickets } from "@/features/payment/server/repository";
+import { notifyAppliedTickets } from "@/features/payment/server/grant-notify";
+import { pushAfterResponse } from "@/features/push/server/push";
+import { publishToMember } from "@/features/system/server/realtime";
 
 /** 나를 선택한 분에게 답하기. id 는 상대가 나를 매칭 희망한 소개 행. body: { response: "ok" | "pass" }. 소개 수를 쓰지 않는다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

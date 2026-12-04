@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { LoadingMark } from "@/components/NavigationLoading";
-import { VisibilityForm } from "@/components/app/VisibilityForm";
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { findPublicFields } from "@/server/repositories/member";
-import { getCurrentMember } from "@/server/services/session";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
+import { VisibilityForm } from "@/features/member/components/VisibilityForm";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { findPublicFields } from "@/features/member/server/repository";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "프로필 공개 설정" };
 

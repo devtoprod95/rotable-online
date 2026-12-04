@@ -1,7 +1,7 @@
 import { defineConfig } from "prisma/config";
 
 /**
- * Prisma CLI 설정. 앱은 코드(src/server/prisma.ts)가 DB_* 로 직접 연결하므로 `prisma generate` 에는 연결 정보가 필요 없다.
+ * Prisma CLI 설정. 앱은 코드(src/shared/server/prisma.ts)가 DB_* 로 직접 연결하므로 `prisma generate` 에는 연결 정보가 필요 없다.
  * `prisma db pull --print` 처럼 DB 를 읽는 명령에만 DB_* 로 만든 URL 을 쓴다. (`prisma migrate`·`db push` 는 쓰지 않는다)
  * 실행: npm run prisma -- <명령>  (.env 를 읽는다)
  */

@@ -1,5 +1,5 @@
-import { isIgnorableClientError } from "@/lib/error-filter";
-import { reportError } from "@/server/error-report";
+import { isIgnorableClientError } from "@/features/system/lib/error-filter";
+import { reportError } from "@/features/system/server/error-report";
 
 /**
  * 화면(브라우저)에서 난 처리하지 못한 오류 보고. 회원·관리자 화면의 오류 화면(error.tsx)이 보낸다. 로그인 없이 받으므로

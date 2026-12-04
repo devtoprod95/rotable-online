@@ -1,17 +1,17 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { MAX_INTRODUCE } from "@/domain/introduction-rules";
-import { PUSH_KIND } from "@/domain/push";
-import { MEMBER_EVENT } from "@/domain/realtime";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { createIntroductions, getMatchTicketHold, listIntroCandidates } from "@/server/repositories/introduction";
-import { findMemberForAdmin } from "@/server/repositories/member";
-import { getActiveTicketRemaining, getQuota } from "@/server/repositories/payment";
-import { getPrefPickState } from "@/server/services/member-prefs";
-import { canAccess } from "@/server/services/admin-session";
-import { pushAfterResponse } from "@/server/push";
-import { publishToMember } from "@/server/realtime";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { MAX_INTRODUCE } from "@/features/introduction/domain/introduction-rules";
+import { PUSH_KIND } from "@/features/push/domain/push";
+import { MEMBER_EVENT } from "@/features/system/domain/realtime";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { createIntroductions, getMatchTicketHold, listIntroCandidates } from "@/features/introduction/server/repository";
+import { findMemberForAdmin } from "@/features/member/server/repository";
+import { getActiveTicketRemaining, getQuota } from "@/features/payment/server/repository";
+import { getPrefPickState } from "@/features/member/server/member-prefs";
+import { canAccess } from "@/features/admin/server/admin-session";
+import { pushAfterResponse } from "@/features/push/server/push";
+import { publishToMember } from "@/features/system/server/realtime";
 
 /** 선호 조건을 (다시) 골라야 하면 그 안내. 이용권이 바뀌어 고를 수 있는 개수가 달라졌을 때도 회원이 새로 고른 뒤에 소개한다. 아니면 null. */
 async function pickPendingMessage(memberId: number): Promise<string | null> {

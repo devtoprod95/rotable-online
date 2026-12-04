@@ -1,7 +1,7 @@
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardMember } from "@/lib/member-api";
-import { changePassword } from "@/server/services/member-profile";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardMember } from "@/features/auth/server/member-api";
+import { changePassword } from "@/features/member/server/member-profile";
 
 /** 비밀번호 변경. body: { current: string, next: string } */
 export async function PUT(request: Request) {

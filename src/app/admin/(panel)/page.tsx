@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AdminPage, TableSkeleton } from "@/components/admin/ui";
-import { ADMIN_MENU, ADMIN_PAGE, menuLeaves, visibleMenu } from "@/domain/admin-pages";
-import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
-import { countMembersByStatus } from "@/server/repositories/member";
-import { canAccess, requireAdminPage } from "@/server/services/admin-session";
+import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
+import { ADMIN_MENU, ADMIN_PAGE, menuLeaves, visibleMenu } from "@/features/admin/domain/admin-pages";
+import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
+import { countMembersByStatus } from "@/features/member/server/repository";
+import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "대시보드" };
 

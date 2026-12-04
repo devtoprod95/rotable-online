@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
 import { Fragment, Suspense, type ReactNode } from "react";
-import { AdminPage, TableSkeleton } from "@/components/admin/ui";
-import { INTRO_INTERVAL_HOURS, MAX_INTRODUCE, NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY } from "@/domain/introduction-rules";
-import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MUTUAL_VISIBLE_DAYS, SUSPEND_REASON_MATCH_UNPAID } from "@/domain/match-ticket";
-import { PREF_PICK_LIMIT } from "@/domain/member-options";
-import { BANK_REASON, FRIP_REASON, GRANT_REASONS, INTRO_RETURN_LABEL } from "@/domain/payment";
-import { PUSH_MESSAGE } from "@/domain/push";
-import { LOG_KEEP_DAYS, SYSTEM_JOBS } from "@/domain/system";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
+import { INTRO_INTERVAL_HOURS, MAX_INTRODUCE, NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY } from "@/features/introduction/domain/introduction-rules";
+import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MUTUAL_VISIBLE_DAYS, SUSPEND_REASON_MATCH_UNPAID } from "@/features/payment/domain/match-ticket";
+import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
+import { BANK_REASON, FRIP_REASON, GRANT_REASONS, INTRO_RETURN_LABEL } from "@/features/payment/domain/payment";
+import { PUSH_MESSAGE } from "@/features/push/domain/push";
+import { LOG_KEEP_DAYS, SYSTEM_JOBS } from "@/features/system/domain/system";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "운영 정책 안내" };
 
 /**
  * 운영 정책 안내(모든 관리자). 관리자가 "지금 무엇을 해야 하나", "이 회원은 왜 이렇게 됐나"를 빨리 찾도록,
  * 핵심 숫자 → 할 일 → 흐름 → 기한·정지 → 정지·탈퇴 처리 → 계산 → 배치·알림 순서로 둔다. 목차로 바로 이동한다(PC 오른쪽 고정, 모바일 위쪽 가로 목차).
- * 숫자·문구는 코드의 원본(src/domain/*)을 그대로 읽으므로 규칙을 바꾸면 이 화면도 함께 바뀐다. 자세한 설명은 docs/product/suspend-withdraw.md.
+ * 숫자·문구는 코드의 원본(각 기능의 domain 폴더)을 그대로 읽으므로 규칙을 바꾸면 이 화면도 함께 바뀐다. 자세한 설명은 docs/product/suspend-withdraw.md.
  */
 const TOC = [
   { id: "key",     icon: "bolt",                 title: "핵심 숫자" },

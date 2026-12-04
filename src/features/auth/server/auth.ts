@@ -1,0 +1,167 @@
+import "server-only";
+import { normalizePhone } from "@/shared/lib/phone";
+import { PHOTO_KIND, type PhotoKind } from "@/features/member/domain/member-options";
+import {
+  createMember,
+  reapplyWithRegistration,
+  findAccountByPhone,
+  recordLoginFailure,
+  recordLoginSuccess,
+  type PhotoToSave,
+} from "@/features/member/server/repository";
+import { burnPasswordCheck, hashPassword, verifyPassword } from "@/features/auth/server/password";
+import { deletePhotos, detectImageMime, savePhoto } from "@/features/member/server/photo-storage";
+import type { ReapplyInput, SignupInput } from "@/features/auth/server/signup-validator";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { createSession } from "@/features/auth/server/session";
+
+/** 정지된 계정의 안내(로그인 화면이 사유를 따로 보여 준다). at 은 정지한 날짜 문구. */
+export interface SuspendedInfo {
+  reason: string;
+  at:     string | null;
+}
+
+export type AuthResult =
+  | { ok: true }
+  | { ok: false; message: string; status: number; suspended?: SuspendedInfo };
+
+const LOGIN_FAILED = "휴대폰 번호 또는 비밀번호를 다시 확인해 주세요.";
+
+export async function login(phoneInput: string, password: string): Promise<AuthResult> {
+  const phone   = normalizePhone(phoneInput);
+  const account = phone === null ? null : await findAccountByPhone(phone);
+
+  if (account === null) {
+    await burnPasswordCheck(password);
+
+    return { ok: false, message: LOGIN_FAILED, status: 401 };
+  }
+
+  if (account.lockedUntil !== null && account.lockedUntil.getTime() > Date.now()) {
+    return { ok: false, message: "로그인 시도가 많아 잠시 막아 두었어요. 10분 뒤에 다시 시도해 주세요.", status: 429 };
+  }
+
+  if (!(await verifyPassword(password, account.passwordHash))) {
+    await recordLoginFailure(account.id);
+
+    return { ok: false, message: LOGIN_FAILED, status: 401 };
+  }
+
+  if (account.status === MEMBER_STATUS.SUSPENDED) {
+    return {
+      ok:        false,
+      message:   "이용이 정지된 계정이에요. 운영팀에 문의해 주세요.",
+      status:    403,
+      suspended: {
+        reason: account.suspendReason !== "" ? account.suspendReason : "운영 정책에 따라 이용이 제한되었어요.",
+        at:     account.suspendedAt ? account.suspendedAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : null,
+      },
+    };
+  }
+
+  await recordLoginSuccess(account.id);
+  await createSession(account.id);
+
+  return { ok: true };
+}
+
+export interface PhotoGroup {
+  kind:  PhotoKind;
+  files: File[];
+}
+
+/** 올린 사진 파일을 저장소에 저장한다. 형식이 올바르지 않으면 이미 저장한 파일을 지우고 실패를 돌려준다. */
+export async function storePhotos(phone: string, groups: PhotoGroup[]): Promise<{ ok: true; saved: PhotoToSave[] } | { ok: false; message: string; status: number }> {
+  const saved: PhotoToSave[] = [];
+
+  try {
+    for (const { kind, files } of groups) {
+      for (const [index, file] of files.entries()) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const mime  = detectImageMime(bytes);
+        if (mime === null) {
+          await deletePhotos(saved.map((p) => p.fileKey));
+
+          return { ok: false, message: "JPG, PNG, WEBP 사진만 올릴 수 있어요.", status: 400 };
+        }
+
+        const fileKey = await savePhoto(bytes, mime, { phone, kind });
+        saved.push({ kind, sortOrder: index + 1, fileKey, mime, sizeBytes: bytes.length });
+      }
+    }
+  } catch (error) {
+    await deletePhotos(saved.map((p) => p.fileKey));
+    throw error;
+  }
+
+  return { ok: true, saved };
+}
+
+/** 가입·다시 등록 때 올리는 사진 전부(프로필 사진 + 신분증 + 직업 증명). */
+const registrationPhotoGroups = (input: ReapplyInput): PhotoGroup[] => [
+  { kind: PHOTO_KIND.FACE,  files: input.facePhotos },
+  { kind: PHOTO_KIND.STYLE, files: input.stylePhotos },
+  { kind: PHOTO_KIND.ID,    files: input.idPhotos },
+  { kind: PHOTO_KIND.JOB,   files: input.jobPhotos },
+];
+
+/** 사진 파일을 먼저 저장하고 DB 에 기록한다. DB 저장이 실패하면 저장한 파일을 지운다. */
+export async function signup(input: SignupInput): Promise<AuthResult> {
+  const stored = await storePhotos(input.phone, registrationPhotoGroups(input));
+  if (!stored.ok) {
+    return stored;
+  }
+
+  let memberId: number;
+
+  try {
+    const created = await createMember(input, await hashPassword(input.password), stored.saved);
+    if (created === "duplicate_phone") {
+      await deletePhotos(stored.saved.map((p) => p.fileKey));
+
+      return { ok: false, message: "이미 가입된 휴대폰 번호예요. 로그인해 주세요.", status: 409 };
+    }
+
+    memberId = created.id;
+  } catch (error) {
+    await deletePhotos(stored.saved.map((p) => p.fileKey));
+    throw error;
+  }
+
+  // 가입이 끝난 뒤의 실패(세션 생성)로는 이미 DB 에 기록된 사진 파일을 지우지 않는다.
+  await createSession(memberId);
+
+  return { ok: true };
+}
+
+/**
+ * 승인 거절된 회원의 재등록. 새 사진을 먼저 저장하고, DB 에서 프로필·사진을 한 번에 바꾼 뒤 예전 사진 파일을 지운다.
+ * DB 저장이 실패하면 새로 저장한 파일을 지운다.
+ */
+export async function reapply(memberId: number, phone: string, input: ReapplyInput, message: string): Promise<AuthResult> {
+  const stored = await storePhotos(phone, registrationPhotoGroups(input));
+  if (!stored.ok) {
+    return stored;
+  }
+
+  let result: Awaited<ReturnType<typeof reapplyWithRegistration>>;
+
+  try {
+    result = await reapplyWithRegistration(memberId, input, stored.saved, message);
+  } catch (error) {
+    await deletePhotos(stored.saved.map((p) => p.fileKey));
+    throw error;
+  }
+
+  if (result === "not_rejected") {
+    await deletePhotos(stored.saved.map((p) => p.fileKey));
+
+    return { ok: false, message: "승인이 거절된 상태일 때만 다시 등록할 수 있어요.", status: 409 };
+  }
+
+  // 예전 사진 파일은 기록이 지워진 뒤에 정리한다. 여기서 실패해도 등록은 이미 끝났으므로 오류로 보지 않는다.
+  await deletePhotos(result.oldFileKeys).catch((error) => console.error("예전 사진 파일 삭제 실패", error));
+
+  return { ok: true };
+}
+

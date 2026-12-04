@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LoadingMark } from "@/components/NavigationLoading";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
-import { PhotosForm } from "@/components/app/PhotosForm";
-import { MEMBER_STATUS, PHOTO_KIND } from "@/domain/member-options";
-import { listPhotoIds } from "@/server/repositories/member";
-import { getCurrentMember } from "@/server/services/session";
+import { PhotosForm } from "@/features/member/components/PhotosForm";
+import { MEMBER_STATUS, PHOTO_KIND } from "@/features/member/domain/member-options";
+import { listPhotoIds } from "@/features/member/server/repository";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "프로필 사진 수정" };
 

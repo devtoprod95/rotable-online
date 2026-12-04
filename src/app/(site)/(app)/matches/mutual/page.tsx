@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { MutualSection } from "@/components/app/MatchSections";
-import { getCurrentMember } from "@/server/services/session";
+import { MutualSection } from "@/features/introduction/components/MatchSections";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "서로 매칭 희망" };
 

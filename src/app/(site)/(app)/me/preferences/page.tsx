@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LoadingMark } from "@/components/NavigationLoading";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
-import { PreferencesForm } from "@/components/app/PreferencesForm";
-import { LIMITS, MEMBER_STATUS } from "@/domain/member-options";
-import { toReapplyInitial } from "@/domain/member-profile-form";
-import { findProfileForm } from "@/server/repositories/member";
-import { getCurrentMember } from "@/server/services/session";
+import { PreferencesForm } from "@/features/member/components/PreferencesForm";
+import { LIMITS, MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { toReapplyInitial } from "@/features/member/domain/member-profile-form";
+import { findProfileForm } from "@/features/member/server/repository";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "선호 조건 수정" };
 

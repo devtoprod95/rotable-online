@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { IntroHistoryLegend } from "@/components/admin/IntroHistoryLegend";
-import { IntroHistoryTable } from "@/components/admin/IntroHistoryTable";
-import { MemberSearch, type FilterGroup, type QuickFilter } from "@/components/admin/MemberSearch";
-import { SortSelect } from "@/components/admin/SortSelect";
-import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN, INTRO_RETURN_LABEL, type IntroResponse, type IntroReturn } from "@/domain/payment";
-import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
-import { listIntroductionHistory } from "@/server/repositories/introduction";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { IntroHistoryLegend } from "@/features/introduction/components/IntroHistoryLegend";
+import { IntroHistoryTable } from "@/features/introduction/components/IntroHistoryTable";
+import { MemberSearch, type FilterGroup, type QuickFilter } from "@/features/member/components/MemberSearch";
+import { SortSelect } from "@/shared/components/admin/SortSelect";
+import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN, INTRO_RETURN_LABEL, type IntroResponse, type IntroReturn } from "@/features/payment/domain/payment";
+import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/shared/lib/pagination";
+import { listIntroductionHistory } from "@/features/introduction/server/repository";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "소개 이력" };
 

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
-import { ClickableRow } from "@/components/admin/ClickableRow";
-import { SearchForm } from "@/components/admin/SearchForm";
-import { SortSelect } from "@/components/admin/SortSelect";
-import { formatDateTime } from "@/lib/format-date";
-import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
-import { listAdmins, listRoles, type AdminSort } from "@/server/repositories/admin";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
+import { ClickableRow } from "@/shared/components/admin/ClickableRow";
+import { SearchForm } from "@/shared/components/admin/SearchForm";
+import { SortSelect } from "@/shared/components/admin/SortSelect";
+import { formatDateTime } from "@/shared/lib/format-date";
+import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/shared/lib/pagination";
+import { listAdmins, listRoles, type AdminSort } from "@/features/admin/server/repository";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "관리자 목록" };
 

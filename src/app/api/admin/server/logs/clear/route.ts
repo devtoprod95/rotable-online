@@ -1,7 +1,7 @@
-import { SYSTEM_LOG_KIND, type SystemLogKind } from "@/domain/system";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { clearLogs } from "@/server/repositories/system";
+import { SYSTEM_LOG_KIND, type SystemLogKind } from "@/features/system/domain/system";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { clearLogs } from "@/features/system/server/repository";
 
 /** 느린 쿼리 또는 서버 오류 기록을 모두 지운다(최고관리자 전용). 본문: { kind } */
 export async function POST(request: Request) {

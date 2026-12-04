@@ -1,7 +1,7 @@
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardMember } from "@/lib/member-api";
-import { savePrefPicks } from "@/server/services/member-prefs";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardMember } from "@/features/auth/server/member-api";
+import { savePrefPicks } from "@/features/member/server/member-prefs";
 
 /** 승인된 회원이 자신의 선호 조건 중 중요한 것을 고른다. body: { keys: string[] } */
 export async function POST(request: Request) {

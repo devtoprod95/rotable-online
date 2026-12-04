@@ -1,27 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InstallAppCard } from "@/components/app/InstallAppCard";
-import { LoadingMark } from "@/components/NavigationLoading";
+import { InstallAppCard } from "@/features/pwa/components/InstallAppCard";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
-import { primaryButtonClass } from "@/components/form-ui";
-import { GuideFlowButton } from "@/components/app/GuideFlowButton";
-import { HomeMatchSummary } from "@/components/app/HomeMatchSummary";
-import { HOME_PROGRESS_STEP_COUNT, JOURNEY_STEPS, resolveJourneyStep } from "@/domain/member-journey";
-import { MATCH_TAB_PATH } from "@/domain/match-tabs";
-import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL } from "@/domain/match-ticket";
-import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
-import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/server/repositories/payment";
-import { getMatchTicketDeadline, getMatchTicketHold } from "@/server/repositories/introduction";
-import { Countdown } from "@/components/app/Countdown";
-import { SUSPENSION_INFO } from "@/domain/introduction-rules";
-import { getSuspensionDeadline } from "@/server/repositories/introduction";
-import { getPrefPickState } from "@/server/services/member-prefs";
-import { getCurrentMember } from "@/server/services/session";
+import { primaryButtonClass } from "@/shared/components/form-ui";
+import { GuideFlowButton } from "@/features/site/components/GuideFlowButton";
+import { HomeMatchSummary } from "@/features/introduction/components/HomeMatchSummary";
+import { HOME_PROGRESS_STEP_COUNT, JOURNEY_STEPS, resolveJourneyStep } from "@/features/member/domain/member-journey";
+import { MATCH_TAB_PATH } from "@/features/introduction/domain/match-tabs";
+import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL } from "@/features/payment/domain/match-ticket";
+import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
+import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/features/payment/server/repository";
+import { getMatchTicketDeadline, getMatchTicketHold } from "@/features/introduction/server/repository";
+import { Countdown } from "@/shared/components/Countdown";
+import { SUSPENSION_INFO } from "@/features/introduction/domain/introduction-rules";
+import { getSuspensionDeadline } from "@/features/introduction/server/repository";
+import { getPrefPickState } from "@/features/member/server/member-prefs";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "홈" };
 
 /**
- * 홈. 가입 → 심사 대기 → 선호 선택 → 소개 → 서로 매칭 희망 → 결제 → 만남 순서(`src/domain/member-journey.ts`)에서
+ * 홈. 가입 → 심사 대기 → 선호 선택 → 소개 → 서로 매칭 희망 → 결제 → 만남 순서(`src/features/member/domain/member-journey.ts`)에서
  * 회원이 지금 어디에 있는지 보여 준다.
  *
  * 회원 정보가 필요한 부분(인사 카드·진행 상황)만 페이지 안의 Suspense 로 감싸고, 나머지는 바로 그린다.
@@ -88,7 +88,7 @@ async function MemberStatus() {
 
   return (
     <>
-      {/* 매칭권 미구매로 묶였으면 무엇보다 먼저 알린다: 매칭권을 사야만 서비스를 계속 이용할 수 있다(src/domain/match-ticket.ts). */}
+      {/* 매칭권 미구매로 묶였으면 무엇보다 먼저 알린다: 매칭권을 사야만 서비스를 계속 이용할 수 있다(src/features/payment/domain/match-ticket.ts). */}
       {hold !== null ? (
         <Link href={MATCH_TAB_PATH.MUTUAL} className="block rounded-3xl border-2 border-brand-400 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(255,45,138,0.45)]">
           <span className="inline-block rounded-full bg-brand-500 px-3 py-1 text-xs font-extrabold text-white">🔒 {MATCH_TICKET_HOLD_LABEL[hold]}</span>

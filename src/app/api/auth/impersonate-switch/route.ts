@@ -1,5 +1,5 @@
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { switchImpersonation } from "@/server/services/session";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { switchImpersonation } from "@/features/auth/server/session";
 
 /**
  * 관리자 대행 로그인 멀티 탭: 이 탭이 대행 중인 회원으로 session 쿠키를 되돌린다. body: { memberId }

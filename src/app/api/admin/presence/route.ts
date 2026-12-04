@@ -1,5 +1,5 @@
-import { getCurrentAdmin } from "@/server/services/admin-session";
-import { touchPresence } from "@/server/presence";
+import { getCurrentAdmin } from "@/features/admin/server/admin-session";
+import { touchPresence } from "@/features/admin/server/presence";
 
 /** 관리자 화면이 열려 있음을 알린다(접속 중 표시). 본문: { path } 관리자 화면 경로. */
 export async function POST(request: Request) {

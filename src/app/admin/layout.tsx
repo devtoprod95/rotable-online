@@ -2,8 +2,8 @@ import "@tabler/core/dist/css/tabler.min.css";
 import "@tabler/icons-webfont/dist/tabler-icons.min.css";
 import "./admin.css";
 import type { Metadata } from "next";
-import { getSiteUrl } from "@/domain/site";
-import { AdminProgress } from "@/components/admin/AdminProgress";
+import { getSiteUrl } from "@/features/site/domain/site";
+import { AdminProgress } from "@/features/admin/components/AdminProgress";
 import type { ReactNode } from "react";
 
 /**

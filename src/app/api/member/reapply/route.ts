@@ -1,11 +1,11 @@
-import { ADMIN_PUSH } from "@/domain/admin-push";
-import { apiServerError } from "@/server/api-error";
-import { apiFail, apiRes, apiSuccess } from "@/lib/api-response";
-import { adminPushAfterResponse } from "@/server/push";
-import { reapply } from "@/server/services/auth";
-import { getCurrentMember } from "@/server/services/session";
-import { validateReapply } from "@/server/validators/signup";
-import { MEMBER_STATUS } from "@/domain/member-options";
+import { ADMIN_PUSH } from "@/features/push/domain/admin-push";
+import { apiServerError } from "@/features/system/server/api-error";
+import { apiFail, apiRes, apiSuccess } from "@/shared/lib/api-response";
+import { adminPushAfterResponse } from "@/features/push/server/push";
+import { reapply } from "@/features/auth/server/auth";
+import { getCurrentMember } from "@/features/auth/server/session";
+import { validateReapply } from "@/features/auth/server/signup-validator";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 
 /** 사진 8장(2 + 최대 4 + 신분증 1 + 직업 증명 1) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
 const MAX_BODY_BYTES = 45 * 1024 * 1024;

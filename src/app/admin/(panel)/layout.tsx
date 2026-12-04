@@ -1,12 +1,12 @@
 import { Suspense, type ReactNode } from "react";
-import { NavigationLoading } from "@/components/NavigationLoading";
-import { AdminBrand } from "@/components/admin/AdminBrand";
-import { AdminPresence } from "@/components/admin/AdminPresence";
-import { AdminFooter } from "@/components/admin/AdminShell";
-import { AdminSidebar } from "@/components/admin/AdminSidebar";
-import { ScrollFab } from "@/components/admin/ScrollFab";
-import { ADMIN_MENU, visibleMenu } from "@/domain/admin-pages";
-import { getCurrentAdmin } from "@/server/services/admin-session";
+import { NavigationLoading } from "@/shared/components/NavigationLoading";
+import { AdminBrand } from "@/features/admin/components/AdminBrand";
+import { AdminPresence } from "@/features/admin/components/AdminPresence";
+import { AdminFooter } from "@/features/admin/components/AdminShell";
+import { AdminSidebar } from "@/features/admin/components/AdminSidebar";
+import { ScrollFab } from "@/shared/components/admin/ScrollFab";
+import { ADMIN_MENU, visibleMenu } from "@/features/admin/domain/admin-pages";
+import { getCurrentAdmin } from "@/features/admin/server/admin-session";
 
 /**
  * 관리자 화면의 공통 틀: 왼쪽 세로 메뉴 + 오른쪽 본문(Tabler).

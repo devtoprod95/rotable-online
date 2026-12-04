@@ -1,8 +1,8 @@
-import { ADMIN_PUSH } from "@/domain/admin-push";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { getVapidPublicKey, sendPushToAdmins } from "@/server/push";
-import { deleteAdminPushSubscription, saveAdminPushSubscription } from "@/server/repositories/admin-push";
+import { ADMIN_PUSH } from "@/features/push/domain/admin-push";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { getVapidPublicKey, sendPushToAdmins } from "@/features/push/server/push";
+import { deleteAdminPushSubscription, saveAdminPushSubscription } from "@/features/push/server/admin-push-repository";
 
 /** 관리자 앱 알림. 로그인한 관리자면 누구나 켤 수 있다. GET: 공개 키(없으면 빈 문자열 → 알림 기능 숨김). */
 export async function GET() {

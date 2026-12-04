@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LoadingMark } from "@/components/NavigationLoading";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
-import { BackLink } from "@/components/app/BackLink";
-import { PrefPickForm } from "@/components/app/PrefPickForm";
-import { primaryButtonClass } from "@/components/form-ui";
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { getPrefPickState } from "@/server/services/member-prefs";
-import { getCurrentMember } from "@/server/services/session";
+import { BackLink } from "@/shared/components/BackLink";
+import { PrefPickForm } from "@/features/member/components/PrefPickForm";
+import { primaryButtonClass } from "@/shared/components/form-ui";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { getPrefPickState } from "@/features/member/server/member-prefs";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "선호 조건 고르기" };
 

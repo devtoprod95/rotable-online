@@ -1,7 +1,7 @@
-import { MEMBER_EVENT, REALTIME_HEARTBEAT_MS } from "@/domain/realtime";
-import { apiFail } from "@/lib/api-response";
-import { subscribeMember } from "@/server/realtime";
-import { getCurrentMember } from "@/server/services/session";
+import { MEMBER_EVENT, REALTIME_HEARTBEAT_MS } from "@/features/system/domain/realtime";
+import { apiFail } from "@/shared/lib/api-response";
+import { subscribeMember } from "@/features/system/server/realtime";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 /**
  * 회원 실시간 알림 스트림(SSE). 브라우저의 EventSource 가 연결해 두면, 서버가 보낸 이벤트마다 화면이 스스로 다시 읽는다.

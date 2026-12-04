@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { ReceivedSection } from "@/components/app/MatchSections";
-import { getCurrentMember } from "@/server/services/session";
+import { ReceivedSection } from "@/features/introduction/components/MatchSections";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "받은 소개" };
 

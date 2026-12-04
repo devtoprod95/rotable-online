@@ -1,6 +1,6 @@
-import { apiFail } from "@/lib/api-response";
-import { guardAdmin, manageResponse } from "@/lib/admin-api";
-import { removeAdmin, saveAdmin } from "@/server/services/admin-manage";
+import { apiFail } from "@/shared/lib/api-response";
+import { guardAdmin, manageResponse } from "@/features/admin/server/admin-api";
+import { removeAdmin, saveAdmin } from "@/features/admin/server/admin-manage";
 
 type Context = { params: Promise<{ id: string }> };
 

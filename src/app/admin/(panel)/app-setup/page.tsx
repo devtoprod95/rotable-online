@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AdminInstallCard } from "@/components/admin/AdminInstallCard";
-import { AdminPage, TableSkeleton } from "@/components/admin/ui";
-import { ADMIN_APP_NAME, ADMIN_INSTALL_GUIDES, ADMIN_PUSH_TROUBLESHOOT } from "@/domain/admin-app";
-import { ADMIN_PUSH_MESSAGE } from "@/domain/admin-push";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { AdminInstallCard } from "@/features/pwa/components/AdminInstallCard";
+import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
+import { ADMIN_APP_NAME, ADMIN_INSTALL_GUIDES, ADMIN_PUSH_TROUBLESHOOT } from "@/features/pwa/domain/admin-app";
+import { ADMIN_PUSH_MESSAGE } from "@/features/push/domain/admin-push";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "관리자 앱 설치 · 알림" };
 

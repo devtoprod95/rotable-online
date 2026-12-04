@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { ServiceWorkerRegister } from "@/components/app/ServiceWorkerRegister";
-import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TAGLINE, getSiteUrl } from "@/domain/site";
+import { ServiceWorkerRegister } from "@/features/pwa/components/ServiceWorkerRegister";
+import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TAGLINE, getSiteUrl } from "@/features/site/domain/site";
 
 export const metadata: Metadata = {
   metadataBase:    getSiteUrl(),

@@ -1,8 +1,8 @@
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { normalizeVisibility } from "@/domain/profile-visibility";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardMember } from "@/lib/member-api";
-import { updatePublicFields } from "@/server/repositories/member";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { normalizeVisibility } from "@/features/member/domain/profile-visibility";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardMember } from "@/features/auth/server/member-api";
+import { updatePublicFields } from "@/features/member/server/repository";
 
 /** 내 정보의 프로필 공개 설정. body(FormData): publicFields = 공개할 항목 key 여러 개(없으면 모두 비공개). 값은 바꾸지 않는다. */
 export async function PUT(request: Request) {

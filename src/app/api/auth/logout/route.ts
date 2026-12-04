@@ -1,5 +1,5 @@
-import { apiSuccess } from "@/lib/api-response";
-import { destroySession } from "@/server/services/session";
+import { apiSuccess } from "@/shared/lib/api-response";
+import { destroySession } from "@/features/auth/server/session";
 
 export async function POST() {
   await destroySession();

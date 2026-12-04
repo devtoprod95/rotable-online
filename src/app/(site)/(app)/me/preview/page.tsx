@@ -3,13 +3,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { LoadingMark } from "@/components/NavigationLoading";
-import { BackLink } from "@/components/app/BackLink";
-import { IntroProfileView } from "@/components/app/IntroProfileView";
-import { MEMBER_STATUS } from "@/domain/member-options";
-import { VISIBILITY_PATH } from "@/domain/profile-visibility";
-import { getMyProfilePreview } from "@/server/repositories/introduction";
-import { getCurrentMember } from "@/server/services/session";
+import { LoadingMark } from "@/shared/components/NavigationLoading";
+import { BackLink } from "@/shared/components/BackLink";
+import { IntroProfileView } from "@/features/introduction/components/IntroProfileView";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { VISIBILITY_PATH } from "@/features/member/domain/profile-visibility";
+import { getMyProfilePreview } from "@/features/introduction/server/repository";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "내 프로필 미리보기" };
 

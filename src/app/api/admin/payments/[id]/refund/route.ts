@@ -1,12 +1,12 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { PAYMENT_LIMITS } from "@/domain/payment";
-import { PUSH_KIND } from "@/domain/push";
-import { MEMBER_EVENT } from "@/domain/realtime";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { refundMatchOrder } from "@/server/repositories/payment";
-import { pushAfterResponse } from "@/server/push";
-import { publishToMember } from "@/server/realtime";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { PAYMENT_LIMITS } from "@/features/payment/domain/payment";
+import { PUSH_KIND } from "@/features/push/domain/push";
+import { MEMBER_EVENT } from "@/features/system/domain/realtime";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { refundMatchOrder } from "@/features/payment/server/repository";
+import { pushAfterResponse } from "@/features/push/server/push";
+import { publishToMember } from "@/features/system/server/realtime";
 
 /** 매칭권 환불 처리. body: { reason }. 결제 완료된 매칭권만 된다. 실제 송금은 운영진이 하고 여기에는 기록만 남긴다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

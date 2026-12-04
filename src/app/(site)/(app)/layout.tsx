@@ -1,14 +1,14 @@
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { AppBadgeSync } from "@/components/app/AppBadgeSync";
-import { AppNav } from "@/components/app/AppNav";
-import { NavigationLoading } from "@/components/NavigationLoading";
-import { LiveRefresh } from "@/components/app/LiveRefresh";
-import { HeaderActions } from "@/components/app/HeaderActions";
-import { Brand } from "@/components/Brand";
-import { ImpersonationBanner } from "@/components/app/ImpersonationBanner";
-import { getCurrentMember } from "@/server/services/session";
-import { countNewMatches } from "@/server/repositories/introduction";
+import { AppBadgeSync } from "@/features/push/components/AppBadgeSync";
+import { AppNav } from "@/features/site/components/AppNav";
+import { NavigationLoading } from "@/shared/components/NavigationLoading";
+import { LiveRefresh } from "@/features/system/components/LiveRefresh";
+import { HeaderActions } from "@/features/site/components/HeaderActions";
+import { Brand } from "@/shared/components/Brand";
+import { ImpersonationBanner } from "@/features/auth/components/ImpersonationBanner";
+import { getCurrentMember } from "@/features/auth/server/session";
+import { countNewMatches } from "@/features/introduction/server/repository";
 
 /**
  * 로그인 후 앱 화면의 공통 틀. rotable 앱(AppLayout)과 같은 구조다.

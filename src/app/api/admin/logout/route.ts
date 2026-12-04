@@ -1,5 +1,5 @@
-import { apiSuccess } from "@/lib/api-response";
-import { logoutAdmin } from "@/server/services/admin-session";
+import { apiSuccess } from "@/shared/lib/api-response";
+import { logoutAdmin } from "@/features/admin/server/admin-session";
 
 export async function POST() {
   await logoutAdmin();

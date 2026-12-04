@@ -1,8 +1,8 @@
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { SCORE_ADJUST } from "@/domain/match-score";
-import { apiFail, apiSuccess } from "@/lib/api-response";
-import { guardAdmin } from "@/lib/admin-api";
-import { addAdminScore } from "@/server/repositories/score";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { SCORE_ADJUST } from "@/features/introduction/domain/match-score";
+import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { guardAdmin } from "@/features/admin/server/admin-api";
+import { addAdminScore } from "@/features/introduction/server/score-repository";
 
 /**
  * 회원 점수를 운영진이 직접 올리거나 내린다. body: { points: number(0 제외, ±SCORE_ADJUST.MAX), reason: string }

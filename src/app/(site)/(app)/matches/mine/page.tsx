@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { MyChoicesSection } from "@/components/app/MatchSections";
-import { getCurrentMember } from "@/server/services/session";
+import { MyChoicesSection } from "@/features/introduction/components/MatchSections";
+import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "내가 선택한 분" };
 

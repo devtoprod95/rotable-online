@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AdminForm } from "@/components/admin/AdminForm";
-import { AdminPage, TableSkeleton } from "@/components/admin/ui";
-import { listRoles } from "@/server/repositories/admin";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { AdminForm } from "@/features/admin/components/AdminForm";
+import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
+import { listRoles } from "@/features/admin/server/repository";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "관리자 추가" };
 

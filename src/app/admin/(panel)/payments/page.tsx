@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { MemberNameLink } from "@/components/admin/MemberNameLink";
-import { PaymentSettingsForm } from "@/components/admin/PaymentSettingsForm";
-import { SortSelect } from "@/components/admin/SortSelect";
-import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
-import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { ORDER_KIND, orderPriceLabel, ORDER_KIND_LABEL, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderStatus } from "@/domain/payment";
-import { formatDateTime } from "@/lib/format-date";
-import { PAGE_SIZE, buildQuery, parsePage, pick } from "@/lib/pagination";
-import { getPaymentSettings, listOrdersForAdmin, listPlans, type OrderSort } from "@/server/repositories/payment";
-import { requireAdminPage } from "@/server/services/admin-session";
+import { MemberNameLink } from "@/features/member/components/MemberNameLink";
+import { PaymentSettingsForm } from "@/features/payment/components/PaymentSettingsForm";
+import { SortSelect } from "@/shared/components/admin/SortSelect";
+import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { ORDER_KIND, orderPriceLabel, ORDER_KIND_LABEL, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderStatus } from "@/features/payment/domain/payment";
+import { formatDateTime } from "@/shared/lib/format-date";
+import { PAGE_SIZE, buildQuery, parsePage, pick } from "@/shared/lib/pagination";
+import { getPaymentSettings, listOrdersForAdmin, listPlans, type OrderSort } from "@/features/payment/server/repository";
+import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "결제 관리" };
 

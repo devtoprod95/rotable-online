@@ -6,14 +6,14 @@ export async function register() {
     return;
   }
 
-  const { startScheduler } = await import("@/server/scheduler");
+  const { startScheduler } = await import("@/features/system/server/scheduler");
   startScheduler();
 
-  const { startQueueWorker } = await import("@/server/queue");
+  const { startQueueWorker } = await import("@/features/system/server/queue");
   startQueueWorker();
 
   // 어디서도 잡지 않은 오류도 운영진 텔레그램으로 알린다(Node 런타임 전용 코드는 별도 모듈에 둔다).
-  const { registerProcessErrorHandlers } = await import("@/server/process-errors");
+  const { registerProcessErrorHandlers } = await import("@/features/system/server/process-errors");
   registerProcessErrorHandlers();
 }
 
@@ -23,8 +23,8 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
     return;
   }
 
-  const { addLog }      = await import("@/server/repositories/system");
-  const { reportError } = await import("@/server/error-report");
+  const { addLog }      = await import("@/features/system/server/repository");
+  const { reportError } = await import("@/features/system/server/error-report");
   const err        = error instanceof Error ? error : new Error(String(error));
   const digest     = typeof error === "object" && error !== null && "digest" in error ? String(error.digest) : "";
 

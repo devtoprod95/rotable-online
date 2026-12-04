@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { reportClientError } from "@/lib/client-error";
-import { StatusScreen } from "@/components/StatusScreen";
-import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
+import { reportClientError } from "@/features/system/lib/client-error";
+import { StatusScreen } from "@/shared/components/StatusScreen";
+import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
 
 /** 화면을 그리다 예상하지 못한 오류가 나면 빈 화면 대신 이 화면을 보여 준다. (Next 16 은 reset 대신 retry) */
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
