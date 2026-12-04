@@ -6,7 +6,7 @@
  * badge 는 앱 아이콘 숫자 배지(새 알림 수)다. 지원하는 기기(iOS 16.4+ 설치 앱, 데스크톱 설치 앱)에서만 보인다.
  * 이 파일을 바꾸면 CACHE 이름의 숫자를 올린다(예전 저장분을 지운다).
  */
-const CACHE       = "rotable-offline-v8";
+const CACHE       = "rotable-offline-v9";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE    = [OFFLINE_URL, "/icon-192.png"];
 
@@ -76,14 +76,27 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = new URL(event.notification.data?.url || "/home", self.location.origin).href;
 
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
-      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
-      if (open) {
-        return open.focus().then(() => open.navigate(url));
-      }
+  // 알림마다 정해진 주소(data.url, src/domain/push.ts 의 PUSH_MESSAGE)로 연다.
+  // 이미 그 주소가 열려 있으면 그 창을 앞으로, 다른 화면이 열려 있으면 그 창을 그 주소로 옮긴다. 옮기지 못하는 브라우저(일부 iOS)는 새로 연다.
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const same    = windows.find((w) => w.url === url);
+    if (same) {
+      return same.focus();
+    }
 
-      return self.clients.openWindow(url);
-    }),
-  );
+    const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+    if (open && "navigate" in open) {
+      try {
+        const moved = await open.navigate(url);
+        if (moved) {
+          return moved.focus();
+        }
+      } catch {
+        // 아래에서 새로 연다.
+      }
+    }
+
+    return self.clients.openWindow(url);
+  })());
 });

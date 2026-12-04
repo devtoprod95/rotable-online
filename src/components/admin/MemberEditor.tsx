@@ -1,5 +1,6 @@
 "use client";
 
+import type { VisibilityKey } from "@/domain/profile-visibility";
 import { adminFetch } from "@/lib/admin-fetch";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -44,6 +45,7 @@ export function MemberDetailForm({
   initial,
   status,
   rejectReason,
+  publicFields,
   suspendReason,
   suspendedAt,
   reapplyMessage,
@@ -59,6 +61,7 @@ export function MemberDetailForm({
   initial:          MemberProfileForm;
   status:           MemberStatus;
   rejectReason:     string;
+  publicFields:     string[];      // 소개 상대에게 공개한 항목(profile-visibility.ts). 관리자는 공개 여부와 관계없이 값을 본다
   suspendReason:    string;        // 정지 사유(정지일 때만 의미)
   suspendedAt:      string | null; // 정지한 시각(표시용 문자열)
   reapplyMessage:   string;
@@ -230,7 +233,7 @@ export function MemberDetailForm({
       />
 
       <Section title="프로필" icon="id">
-        <ProfileFields form={form} set={set} disabled={!canSave} />
+        <ProfileFields form={form} set={set} disabled={!canSave} publicFields={publicFields} />
       </Section>
 
       <Section title="선호 조건" icon="heart">
@@ -379,7 +382,10 @@ function Chips({ label, hint, options, value, onChange, max }: { label: string; 
   );
 }
 
-function ProfileFields({ form, set, disabled }: { form: MemberProfileForm; set: Setter; disabled: boolean }) {
+/** 학력·연봉 등 공개 설정 항목의 라벨 뒤에 소개 상대에게 보이는지 붙인다. */
+const withVisibility = (label: string, key: VisibilityKey, publicFields: string[]): string => `${label} · ${publicFields.includes(key) ? "상대에게 공개" : "비공개"}`;
+
+function ProfileFields({ form, set, disabled, publicFields }: { form: MemberProfileForm; set: Setter; disabled: boolean; publicFields: string[] }) {
   return (
     <fieldset disabled={disabled} className="row">
       <Col><TextInput label="이름" value={form.name} max={LIMITS.NAME_MAX} onChange={(v) => set("name", v)} /></Col>
@@ -393,11 +399,11 @@ function ProfileFields({ form, set, disabled }: { form: MemberProfileForm; set: 
       <Col><SelectInput label="흡연" value={form.isSmoker ? "yes" : "no"} options={[{ value: "no", label: "비흡연" }, { value: "yes", label: "흡연" }]} onChange={(v) => set("isSmoker", v === "yes")} /></Col>
       <Col><SelectInput label="음주" value={form.drinkFrequency} options={plain(DRINK_FREQUENCY_OPTIONS)} onChange={(v) => set("drinkFrequency", v)} /></Col>
       <Col><SelectInput label="종교" value={form.religion} options={plain(RELIGION_OPTIONS)} onChange={(v) => set("religion", v)} /></Col>
-      <Col><SelectInput label="학력" value={form.educationLevel} options={levels(EDUCATION_OPTIONS)} onChange={(v) => set("educationLevel", Number(v))} /></Col>
-      <Col><SelectInput label="자산" value={form.assetLevel} options={levels(ASSET_OPTIONS)} onChange={(v) => set("assetLevel", Number(v))} /></Col>
-      <Col><SelectInput label="연봉" value={form.incomeLevel} options={levels(INCOME_OPTIONS)} onChange={(v) => set("incomeLevel", Number(v))} /></Col>
-      <Col><SelectInput label="자차" value={form.hasCar ? "yes" : "no"} options={yesNoOptions} onChange={(v) => set("hasCar", v === "yes")} /></Col>
-      <Col><SelectInput label="자가" value={form.ownsHome ? "yes" : "no"} options={yesNoOptions} onChange={(v) => set("ownsHome", v === "yes")} /></Col>
+      <Col><SelectInput label={withVisibility("학력", "education", publicFields)} value={form.educationLevel} options={levels(EDUCATION_OPTIONS)} onChange={(v) => set("educationLevel", Number(v))} /></Col>
+      <Col><SelectInput label={withVisibility("자산", "asset", publicFields)} value={form.assetLevel} options={levels(ASSET_OPTIONS)} onChange={(v) => set("assetLevel", Number(v))} /></Col>
+      <Col><SelectInput label={withVisibility("연봉", "income", publicFields)} value={form.incomeLevel} options={levels(INCOME_OPTIONS)} onChange={(v) => set("incomeLevel", Number(v))} /></Col>
+      <Col><SelectInput label={withVisibility("자차", "car", publicFields)} value={form.hasCar ? "yes" : "no"} options={yesNoOptions} onChange={(v) => set("hasCar", v === "yes")} /></Col>
+      <Col><SelectInput label={withVisibility("자가", "home", publicFields)} value={form.ownsHome ? "yes" : "no"} options={yesNoOptions} onChange={(v) => set("ownsHome", v === "yes")} /></Col>
       <Col wide>
         <Chips label="취미" hint={`1~${LIMITS.HOBBY_MAX_COUNT}개`} options={HOBBY_OPTIONS} value={form.hobbies} max={LIMITS.HOBBY_MAX_COUNT} onChange={(v) => set("hobbies", v)} />
       </Col>

@@ -140,16 +140,26 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended
 
   const summary = (
     <div className="d-flex flex-column gap-2">
-      <div className="d-flex flex-wrap align-items-center gap-2">
-        <span className="text-secondary small">{dialog ? `${dialog.memberName}님이` : "회원이"} 고른 중요 조건</span>
-        {seekerPicks.length === 0 ? (
-          <span className="text-secondary small">아직 고르지 않았어요(고르기 전에는 추천하지 않아요)</span>
-        ) : seekerPicks.map((item) => (
-          <span key={item.key} className="adm-chip">
-            <i className="ti ti-check" />
-            {item.label}: {item.value}
-          </span>
-        ))}
+      {/* 소개할 분을 고르는 기준이라 맨 위에 눈에 띄게 둔다(회원 상세에서는 따로 보여 주지 않는다). */}
+      <div className="card card-sm border-primary bg-primary-lt">
+        <div className="card-body py-2">
+          <div className="fw-bold mb-2">
+            <i className="ti ti-list-check me-1" aria-hidden="true" />
+            {dialog ? `${dialog.memberName}님이` : "회원이"} 고른 중요 선호 조건
+          </div>
+          {seekerPicks.length === 0 ? (
+            <div className="text-secondary">아직 고르지 않았어요. 고르기 전에는 추천하지 않아요.</div>
+          ) : (
+            <div className="d-flex flex-wrap gap-2">
+              {seekerPicks.map((item) => (
+                <span key={item.key} className="badge bg-white text-body border fs-5 fw-semibold px-2 py-1">
+                  <i className="ti ti-check text-primary me-1" aria-hidden="true" />
+                  {item.label}: {item.value}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       <div className="text-secondary small">
         <i className="ti ti-star text-orange me-1" /><b>점수</b>: 운영진이 준 점수 합계(추천 1순위)

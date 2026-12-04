@@ -44,6 +44,21 @@ export const PUSH_MESSAGE: Record<PushKind, PushMessage> = {
 /** 앱 설치·알림 자세한 안내 화면. 홈 카드와 내 정보가 이리로 보낸다. */
 export const APP_SETUP_PATH = "/me/notifications";
 
+/** 관리자 테스트 알림에서 고를 수 있는 이동 화면(이 목록 밖의 주소는 서버가 거절한다). */
+export const PUSH_TEST_TARGETS = [
+  { path: "/home",                 label: "홈" },
+  { path: MATCH_TAB_PATH.MUTUAL,   label: "서로 매칭 희망" },
+  { path: MATCH_TAB_PATH.RECEIVED, label: "받은 소개" },
+  { path: MATCH_TAB_PATH.CHOSEN,   label: "나를 선택한 분" },
+  { path: MATCH_TAB_PATH.MINE,     label: "내가 선택한 분" },
+  { path: "/tickets",              label: "주문(이용권)" },
+  { path: "/me",                   label: "내 정보" },
+  { path: "/me/notifications",     label: "홈 화면 추가 · 알림 설정" },
+] as const;
+
+/** 테스트 알림 본문. 누르면 어느 화면으로 가는지 알려 준다. */
+export const pushTestBody = (label: string): string => `운영진이 알림을 확인하고 있어요. 누르면 [${label}] 화면으로 이동해요.`;
+
 /** 회원 화면이 구독·해제할 때 쓰는 주소. */
 export const PUSH_API_URL = "/api/member/push";
 
