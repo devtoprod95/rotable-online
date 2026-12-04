@@ -4,6 +4,8 @@ import webpush from "web-push";
 import { PUSH_MESSAGE, type PushKind, type PushMessage } from "@/domain/push";
 import { countNewMatches } from "@/server/repositories/introduction";
 import { deleteExpiredPushSubscription, listPushSubscriptions } from "@/server/repositories/push";
+import { deleteExpiredAdminPushSubscription, listActiveAdminPushSubscriptions } from "@/server/repositories/admin-push";
+import { ADMIN_PUSH_MESSAGE, type AdminPushKind } from "@/domain/admin-push";
 
 /**
  * 웹 푸시 보내기. VAPID 키(.env 의 VAPID_PUBLIC_KEY · VAPID_PRIVATE_KEY · VAPID_SUBJECT)가 없으면 아무것도 보내지 않는다.
@@ -82,4 +84,45 @@ export async function sendPushToMember(memberId: number, kind: PushKind, overrid
   }
 
   return result;
+}
+
+/**
+ * 관리자 앱 알림: 알림을 켠 모든 운영진 기기로 보낸다(admin_push_subscriptions). 만료된 기기는 구독을 지운다. 보낸 기기 수를 돌려준다.
+ * body 를 주면 기본 문구 대신 쓴다(예: "회원 3명이 정지되었어요"). 요청 처리 중이면 adminPushAfterResponse 를 쓴다.
+ */
+export async function sendPushToAdmins(kind: AdminPushKind, body?: string): Promise<number> {
+  if (!ensureConfigured()) {
+    return 0;
+  }
+
+  let sent = 0;
+  try {
+    const subs    = await listActiveAdminPushSubscriptions();
+    const payload = JSON.stringify({ ...ADMIN_PUSH_MESSAGE[kind], ...(body ? { body } : {}), tag: `admin-${kind}` });
+
+    await Promise.all(subs.map(async (sub) => {
+      try {
+        await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: 86_400 });
+        sent += 1;
+      } catch (error) {
+        const status = (error as { statusCode?: number }).statusCode;
+        if (status === 404 || status === 410) {
+          await deleteExpiredAdminPushSubscription(sub.endpoint);
+        } else {
+          console.error("[push] 관리자 알림을 보내지 못했어요", status, error);
+        }
+      }
+    }));
+  } catch (error) {
+    console.error("[push] 관리자 알림을 보내지 못했어요", error);
+  }
+
+  return sent;
+}
+
+/** 요청 처리 중(Route Handler)에 부른다: 응답을 먼저 돌려주고 그 뒤에 관리자에게 보낸다. */
+export function adminPushAfterResponse(kind: AdminPushKind, body?: string): void {
+  after(async () => {
+    await sendPushToAdmins(kind, body);
+  });
 }

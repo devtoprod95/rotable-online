@@ -13,16 +13,20 @@ import type { ReactNode } from "react";
  * Tabler 는 npm 패키지(@tabler/core, @tabler/icons-webfont)를 설치해 쓴다. CDN 을 쓰지 않는다. (rotable 오프라인 관리자와 같은 Tabler)
  */
 export const metadata: Metadata = {
-  metadataBase: getSiteUrl(),
-  title:        { default: "관리자", template: "%s | Rotable Online 관리자" },
-  description:  "Rotable Online 운영진 전용 관리자 화면입니다. 회원 심사, 소개, 결제를 관리합니다.",
+  metadataBase:    getSiteUrl(),
+  title:           { default: "관리자", template: "%s | Rotable Online 관리자" },
+  description:     "Rotable Online 운영진 전용 관리자 화면입니다. 회원 심사, 소개, 결제를 관리합니다.",
   // 검색에는 노출하지 않는다. 링크 공유 미리보기(og)는 이 설정과 상관없이 읽힌다.
-  robots:       { index: false, follow: false },
-  icons:        {
-    icon:  [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  robots:          { index: false, follow: false },
+  manifest:        "/admin-app.webmanifest", // 관리자 앱(PWA) 설치 정보. 회원 앱과 별개 앱으로 설치된다(src/app/admin-app.webmanifest/route.ts)
+  applicationName: "Rotable(On) Admin",
+  appleWebApp:     { capable: true, title: "Rotable(On) Admin", statusBarStyle: "black-translucent" },
+  icons:           {
+    // 브라우저 탭 파비콘도 관리자 로고(로고 아래 ADMIN). 회원 화면 파비콘(/favicon.ico)은 (site) 레이아웃에서만 건다.
+    icon:  [{ url: "/admin-favicon-32.png", sizes: "32x32", type: "image/png" }, { url: "/admin-favicon-48.png", sizes: "48x48", type: "image/png" }, { url: "/admin-icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/admin-apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
-  openGraph:    {
+  openGraph:       {
     type:        "website",
     locale:      "ko_KR",
     siteName:    "Rotable Online 관리자",

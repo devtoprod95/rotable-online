@@ -5,6 +5,7 @@ import { adminFetch } from "@/lib/admin-fetch";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminBrand } from "@/components/admin/AdminBrand";
+import { AdminPushToggle } from "@/components/admin/AdminPushToggle";
 import { AdminConfirm } from "@/components/admin/AdminModal";
 import type { AdminMenuItem } from "@/domain/admin-pages";
 
@@ -101,8 +102,13 @@ export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]
         <button type="button" className="navbar-toggler" aria-label="메뉴 열기" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="navbar-toggler-icon" />
         </button>
-        <div className="navbar-brand navbar-brand-autodark">
+        {/* 로고 오른쪽(접으면 로고 아래)에 메뉴 접기 버튼. 넓은 화면에서만 보인다 */}
+        <div className="navbar-brand navbar-brand-autodark adm-brand-row">
           <AdminBrand />
+          <button type="button" className="btn btn-icon btn-sm btn-ghost-secondary adm-fold-btn" title="메뉴 접기·펼치기" aria-label="메뉴 접기·펼치기" onClick={toggleFold}>
+            <i className="ti ti-layout-sidebar-left-collapse fs-2 adm-fold-icon-collapse" />
+            <i className="ti ti-layout-sidebar-left-expand fs-2 adm-fold-icon-expand" />
+          </button>
         </div>
 
         <div className={"collapse navbar-collapse" + (open ? " show" : "")}>
@@ -127,11 +133,7 @@ export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]
               </span>
             </div>
             <div className="adm-sidebar-actions">
-              <button type="button" className="btn btn-sm adm-fold-btn" title="메뉴 접기·펼치기" onClick={toggleFold}>
-                <i className="ti ti-layout-sidebar-left-collapse adm-fold-icon-collapse" />
-                <i className="ti ti-layout-sidebar-left-expand adm-fold-icon-expand" />
-                <span className="adm-btn-label ms-1">접기</span>
-              </button>
+              <AdminPushToggle />
               <button type="button" className="btn btn-sm" title="로그아웃" onClick={() => setConfirm(true)}>
                 <i className="ti ti-logout" />
                 <span className="adm-btn-label ms-1">로그아웃</span>

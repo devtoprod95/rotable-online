@@ -1,5 +1,8 @@
 import "server-only";
-import { JOB_RUN_STATUS, type SystemJobKey } from "@/domain/system";
+import { ADMIN_PUSH } from "@/domain/admin-push";
+import { JOB_RUN_STATUS, SYSTEM_JOBS, type SystemJobKey } from "@/domain/system";
+import { reportError } from "@/server/error-report";
+import { sendPushToAdmins } from "@/server/push";
 import { JOB_HANDLERS } from "@/server/jobs";
 import { claimRun, finishRun } from "@/server/repositories/system";
 
@@ -29,6 +32,11 @@ export async function runJob(key: SystemJobKey, trigger: "schedule" | "manual"):
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await finishRun(runId, JOB_RUN_STATUS.FAILED, message, Math.round(performance.now() - start)).catch(() => undefined);
+    // 운영진에게 알린다(알림 실패는 무시). 예약 실행만 알린다(관리자가 직접 누른 실행은 화면에서 바로 본다).
+    await reportError(error, { where: "예약 작업", extra: `${key} (${trigger === "schedule" ? "예약" : "수동"})` });
+    if (trigger === "schedule") {
+      await sendPushToAdmins(ADMIN_PUSH.JOB_FAILED, `${SYSTEM_JOBS.find((job) => job.key === key)?.label ?? key} 작업이 실패했어요. 서버 대시보드에서 확인해 주세요.`).catch(() => undefined);
+    }
 
     return { ok: false, message };
   }

@@ -149,6 +149,8 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 .adm-sidebar-actions   { display: flex; gap: 0.5rem; }
 .adm-sidebar-actions .btn { flex: 1; }
 .adm-fold-icon-expand  { display: none; }
+.adm-brand-row         { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+@media (min-width: 992px) { .adm-brand-row { width: 100%; } }
 
 /* 접힌 상태(데스크톱). Tabler 가 html[data-bs-sidebar=folded] 로 폭과 글씨 숨김을 처리하고, 여기서는 아래쪽만 맞춘다. */
 @media (min-width: 992px) {
@@ -156,6 +158,7 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
   html[data-bs-sidebar="folded"] .navbar-vertical .adm-me-text,
   html[data-bs-sidebar="folded"] .navbar-vertical .adm-btn-label { display: none; }
   html[data-bs-sidebar="folded"] .navbar-vertical .navbar-brand { padding-inline: 0.75rem; }
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-brand-row { flex-direction: column; justify-content: center; } /* 접으면 로고 아래에 펼치기 버튼 */
   html[data-bs-sidebar="folded"] .navbar-vertical .adm-brand-text { display: none !important; } /* 접으면 로고만 */
   html[data-bs-sidebar="folded"] .navbar-vertical .adm-group-toggle { display: none; } /* 묶음 제목은 숨기고 안의 메뉴를 아이콘으로 */
   html[data-bs-sidebar="folded"] .navbar-vertical .adm-subnav { display: block; }
@@ -471,3 +474,10 @@ a, .page-link          { -webkit-user-drag: none; }
 .adm-ih-person .small { color: var(--adm-muted); }
 .adm-ih-arrow         { align-self: center; color: var(--adm-muted); font-size: 1.25rem; }
 .adm-name-withdrawn   { color: var(--adm-muted); font-weight: 600; cursor: not-allowed; }
+
+/* 관리자 앱 설치 안내: 기기별 접힘 카드 */
+.adm-guide > summary          { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; cursor: pointer; list-style: none; }
+.adm-guide > summary::-webkit-details-marker { display: none; }
+.adm-guide-chevron            { flex: none; transition: transform 0.15s; }
+.adm-guide[open] .adm-guide-chevron { transform: rotate(180deg); }
+.adm-guide-steps              { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding-left: 1.25rem; line-height: 1.6; }

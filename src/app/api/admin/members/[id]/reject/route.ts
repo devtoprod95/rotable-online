@@ -1,4 +1,5 @@
 import { ADMIN_PAGE } from "@/domain/admin-pages";
+import { reportError } from "@/server/error-report";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardAdmin } from "@/lib/admin-api";
 import { PUSH_KIND } from "@/domain/push";
@@ -36,6 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } catch (error) {
     // 마이그레이션 010 을 아직 실행하지 않았거나 Prisma 클라이언트가 예전 것이면 여기로 온다.
     console.error("회원 승인 거절 실패", error);
+    await reportError(error, { where: "요청", route: "/api/admin/members/[id]/reject", extra: "회원 승인 거절 실패" });
 
     return apiFail("거절을 저장하지 못했어요. DB 마이그레이션(010)과 Prisma 클라이언트(npm install)가 최신인지 확인해 주세요.", 500);
   }

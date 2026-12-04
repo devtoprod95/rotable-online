@@ -74,9 +74,13 @@ export function startQueueWorker(): void {
   worker.on("failed", (job, error) => {
     if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
       void addLog("error", `큐 작업 실패: ${QUEUE_JOBS[job.name as QueueJobName]?.label ?? job.name}`, `${error.message}\n${error.stack ?? ""}`);
+      void import("@/server/error-report").then(({ reportError }) => reportError(error, { where: "작업 큐", extra: QUEUE_JOBS[job.name as QueueJobName]?.label ?? job.name }));
     }
   });
-  worker.on("error", (error) => console.error(`[queue] ${error.message}`));
+  worker.on("error", (error) => {
+    console.error(`[queue] ${error.message}`);
+    void import("@/server/error-report").then(({ reportError }) => reportError(error, { where: "작업 큐" }));
+  });
 
   globalForQueue.worker = worker;
   console.log("[queue] 워커를 시작했어요.");

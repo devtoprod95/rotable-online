@@ -1,4 +1,7 @@
+import { ADMIN_PUSH } from "@/domain/admin-push";
+import { reportError } from "@/server/error-report";
 import { apiFail, apiRes, apiSuccess } from "@/lib/api-response";
+import { adminPushAfterResponse } from "@/server/push";
 import { reapply } from "@/server/services/auth";
 import { getCurrentMember } from "@/server/services/session";
 import { validateReapply } from "@/server/validators/signup";
@@ -45,9 +48,14 @@ export async function POST(request: Request) {
   try {
     const result = await reapply(member.id, member.phone, validated.input, message);
 
+    if (result.ok) {
+      adminPushAfterResponse(ADMIN_PUSH.REAPPLY); // 운영진에게: 다시 심사할 회원이 생김
+    }
+
     return result.ok ? apiSuccess(null, "다시 승인을 요청했어요.") : apiFail(result.message, result.status);
   } catch (error) {
     console.error("재등록 실패", error);
+    await reportError(error, { where: "요청", route: "/api/member/reapply", extra: "재등록 실패" });
 
     return apiFail("요청을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", 500);
   }

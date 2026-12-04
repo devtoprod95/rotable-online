@@ -2,7 +2,8 @@ import "server-only";
 import type { SystemJobKey } from "@/domain/system";
 import { PUSH_KIND } from "@/domain/push";
 import { expireNoReplyIntroductions, findMembersNearMatchDeadline, findMembersNearNoReplyDeadline, suspendUnpaidMatchMembers } from "@/server/repositories/introduction";
-import { sendPushToMember } from "@/server/push";
+import { ADMIN_PUSH } from "@/domain/admin-push";
+import { sendPushToAdmins, sendPushToMember } from "@/server/push";
 import { purgeOldRecords } from "@/server/repositories/system";
 
 /** 예약 작업의 실행 함수. key 는 src/domain/system.ts 의 SYSTEM_JOBS 와 같다. 결과 요약 문장을 돌려준다. */
@@ -16,6 +17,10 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
     const ids = await suspendUnpaidMatchMembers();
     for (const id of ids) {
       await sendPushToMember(id, PUSH_KIND.SUSPENDED);
+    }
+
+    if (ids.length > 0) {
+      await sendPushToAdmins(ADMIN_PUSH.SUSPENDED, `매칭권 미구매로 ${ids.length}명이 정지되었어요. 환불 대상이 있는지 확인해 주세요.`);
     }
 
     return `매칭권 미구매 회원 ${ids.length}명을 정지했어요.`;
@@ -35,6 +40,10 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
     }
     for (const id of suspended) {
       await sendPushToMember(id, PUSH_KIND.SUSPENDED);
+    }
+
+    if (suspended.length > 0) {
+      await sendPushToAdmins(ADMIN_PUSH.SUSPENDED, `무응답으로 ${suspended.length}명이 정지되었어요. 환불 대상이 있는지 확인해 주세요.`);
     }
 
     return `무응답으로 ${suspended.length}명을 정지하고, ${restored.length}명에게 소개 수를 돌려줬어요.`;

@@ -1,4 +1,6 @@
+import { ADMIN_PUSH } from "@/domain/admin-push";
 import { apiRes, apiFail, apiSuccess } from "@/lib/api-response";
+import { adminPushAfterResponse } from "@/server/push";
 import { signup } from "@/server/services/auth";
 import { validateSignup } from "@/server/validators/signup";
 
@@ -22,6 +24,10 @@ export async function POST(request: Request) {
   }
 
   const result = await signup(validated.input);
+
+  if (result.ok) {
+    adminPushAfterResponse(ADMIN_PUSH.SIGNUP); // 운영진에게: 심사할 회원이 생김
+  }
 
   return result.ok ? apiSuccess(null, "가입이 완료되었습니다.") : apiFail(result.message, result.status);
 }
