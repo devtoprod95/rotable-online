@@ -55,6 +55,7 @@ export const INTRO_SOURCE = {
 export const INTRO_RETURN = {
   NO_REPLY:  "no_reply",  // 매칭 희망을 보냈는데 상대가 2일 동안 답하지 않음
   WITHDRAWN: "withdrawn", // 상대가 탈퇴함
+  SUSPENDED: "suspended", // 상대가 이용 정지됨
 } as const;
 
 export type IntroReturn = (typeof INTRO_RETURN)[keyof typeof INTRO_RETURN];
@@ -62,6 +63,7 @@ export type IntroReturn = (typeof INTRO_RETURN)[keyof typeof INTRO_RETURN];
 export const INTRO_RETURN_LABEL: Record<IntroReturn, string> = {
   [INTRO_RETURN.NO_REPLY]:  "상대가 답하지 않음",
   [INTRO_RETURN.WITHDRAWN]: "상대가 탈퇴함",
+  [INTRO_RETURN.SUSPENDED]: "상대 이용 정지",
 };
 
 /** 서로 매칭 희망(양쪽 행이 모두 ok)을 부르는 이름. 회원·관리자 화면이 같이 쓴다. */

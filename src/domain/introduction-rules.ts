@@ -24,14 +24,12 @@ export function recommendCount(remaining: number): number {
 }
 
 /**
- * 무응답 규칙. 매칭 희망을 받은 회원이 NO_REPLY_DAYS 일 안에 답(매칭 희망·패스)하지 않으면 예약 작업(expire-no-reply)이
+ * 무응답 규칙(받은 소개에도 같다: 운영진 소개를 받고 NO_REPLY_DAYS 일 안에 답하지 않으면 받은 회원을 정지한다. 이때 소개 수는 돌려주지 않는다).
+ * 매칭 희망을 받은 회원이 NO_REPLY_DAYS 일 안에 답(매칭 희망·패스)하지 않으면 예약 작업(expire-no-reply)이
  * 보낸 쪽의 그 소개 행을 반환 표시해(match_introductions.returned_at) 소개 수를 돌려주고(반환된 소개는 차감에서 빠져 바로 1 늘어난다, 주문 내역에 기록), 받은 쪽을 정지한다.
  * 받은 쪽이 매칭권 미구매로 묶여 답할 수 없는 동안은 정지하지 않는다(소개 수는 돌려준다). 하루 남았을 때 받은 쪽에 한 번 알린다(remind-no-reply).
  */
 export const NO_REPLY_DAYS = 2;
-
-/** 상대가 패스한 소개를 "내가 선택한 분"에 보여 주는 기간(일). 상대가 패스한 시각부터 계산하고, 지나면 목록에서만 숨긴다(데이터·소개 수·이력은 그대로). */
-export const PASSED_VISIBLE_DAYS = 7;
 
 /** 무응답으로 정지할 때 남기는 사유(member_accounts.suspend_reason). */
 export const SUSPEND_REASON_NO_REPLY = `매칭 희망을 받고 ${NO_REPLY_DAYS}일 동안 응답하지 않아 이용이 정지되었어요.`;
@@ -39,10 +37,20 @@ export const SUSPEND_REASON_NO_REPLY = `매칭 희망을 받고 ${NO_REPLY_DAYS}
 /** 매칭 희망을 받은 쪽이 답해야 하는 기한(상대가 매칭 희망한 시각 + NO_REPLY_DAYS 일). */
 export const noReplyDeadline = (chosenAt: Date): Date => new Date(chosenAt.getTime() + NO_REPLY_DAYS * 86_400_000);
 
+/**
+ * "내가 선택한 분"에 보여 주는 기간: 내가 매칭 희망을 보낸 시각부터 NO_REPLY_DAYS 일. 상대의 답(패스·답 대기)과 관계없이 같다.
+ * 그 안에 답이 없으면 무응답으로 소개 수를 돌려주므로(expire-no-reply) 같은 기간을 쓴다. 지나면 목록에서만 숨긴다(데이터·이력은 그대로).
+ */
+export const mineVisibleSince = (now: Date = new Date()): Date => new Date(now.getTime() - NO_REPLY_DAYS * 86_400_000);
+
+/** 내가 선택한 분 탭의 보여 주는 기간 안내. */
+export const MINE_VISIBLE_NOTICE = `매칭 희망을 보낸 뒤 ${NO_REPLY_DAYS}일 동안만 보여요.`;
+
 /** 내가 선택한 분·나를 선택한 분 탭의 무응답 안내. */
 export const NO_REPLY_NOTICE = {
-  mine:   `${NO_REPLY_DAYS}일 안에 상대가 답하지 않으면 그 소개는 목록에서 사라지고, 소개 수를 그만큼 돌려드려요.`,
-  chosen: `매칭 희망을 받고 ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.`,
+  mine:     `${NO_REPLY_DAYS}일 안에 상대가 답하지 않으면 그 소개는 목록에서 사라지고, 소개 수를 그만큼 돌려드려요.`,
+  chosen:   `매칭 희망을 받고 ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.`,
+  received: `소개를 받고 ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.`,
 } as const;
 
 /** 소개 간격(시간). 운영진은 회원에게 이틀에 한 번 소개한다. */

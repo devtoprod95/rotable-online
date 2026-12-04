@@ -8,8 +8,8 @@ import type { MemberProfile, Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
 import { getSchema, isUniqueViolation, prisma } from "@/server/prisma";
 import type { MatchTicketHold } from "@/domain/match-ticket";
-import { findMatchTicketHolds } from "@/server/repositories/introduction";
-import { computeQuotas, type MemberQuota } from "@/server/repositories/payment";
+import { closeIntroductionsWith, findMatchTicketHolds, suspendMembers } from "@/server/repositories/introduction";
+import { applyHeldTickets, computeQuotas, type MemberQuota } from "@/server/repositories/payment";
 import type { MemberEditInput } from "@/server/validators/member-edit";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
 import type { ParsedPreferences, ReapplyInput, SignupInput } from "@/server/validators/signup";
@@ -622,6 +622,8 @@ export async function changeMemberStatus(id: number, target: MemberStatus, { lim
 
     await prisma.memberAccount.updateMany({ where: { id, prefPickLimit: 0 }, data: { prefPickLimit: limit } });
     await prisma.memberAccount.updateMany({ where: { id, approvedAt: null }, data: { approvedAt: new Date() } });
+    // 정지 중에 지급한 보유 매칭권은 승인 완료일 때만 쓰이므로(applyHeldTickets) 복구한 뒤 바로 써서, 미구매로 다시 정지되지 않게 한다.
+    await applyHeldTickets(id);
 
     return "changed";
   }
@@ -631,7 +633,7 @@ export async function changeMemberStatus(id: number, target: MemberStatus, { lim
   }
 
   const { count } = target === "suspended"
-    ? await prisma.memberAccount.updateMany({ where: { id, status: "active" }, data: { status: "suspended", suspendReason: reason, suspendedAt: new Date() } })
+    ? { count: await suspendMembers([id], reason) } // 정지는 소개 정리까지 함께 한다
     : await prisma.memberAccount.updateMany({ where: { id, status: "rejected" }, data: { status: "pending", rejectReason: "", rejectedAt: null } });
 
   return count > 0 ? "changed" : false;
@@ -839,13 +841,8 @@ export async function withdrawMember(memberId: number): Promise<WithdrawResult> 
 
     await tx.paymentOrder.deleteMany({ where: { memberId } });
 
-    // 나를 소개받은 분의 소개 중 끝나지 않은 것(아직 답하지 않음, 또는 나를 매칭 희망했지만 서로 매칭 희망이 아님)은 반환 표시해 그분의 소개 수를 돌려준다(주문 내역에 기록).
-    // 소개 수는 반환되지 않은 운영진 소개 건수로 계산하므로 바로 1 늘어난다. 서로 매칭 희망이었던 행(내가 그분을 ok 함)은 매칭권·환불 처리가 걸려 있어 그대로 둔다.
-    const myOks = (await tx.matchIntroduction.findMany({ where: { memberId, response: "ok" }, select: { targetId: true } })).map((r) => r.targetId);
-    await tx.matchIntroduction.updateMany({
-      where: { targetId: memberId, returnedAt: null, orders: { none: {} }, OR: [{ response: "none" }, { response: "ok", memberId: { notIn: myOks } }] },
-      data:  { returnedAt: now, returnedReason: "withdrawn" },
-    });
+    // 나와 끝나지 않은 다른 회원의 소개를 반환해 그분들의 소개 수를 돌려준다(정지와 같은 규칙, docs/product/suspend-withdraw.md).
+    await closeIntroductionsWith(tx, memberId, "withdrawn", now);
 
     await tx.matchIntroduction.deleteMany({ where: { memberId, response: { not: "ok" } } });
     await tx.memberPhoto.deleteMany({ where: { memberId } });

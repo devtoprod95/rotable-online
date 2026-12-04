@@ -30,6 +30,9 @@ export const SUSPEND_REASON_MATCH_UNPAID = `서로 매칭 희망이 된 뒤 ${MA
 /** 연락처가 공개된 서로 매칭 희망을 목록에 보여 주는 기간(일). 지나면 홈·매칭 탭에서 숨긴다(데이터는 그대로 둔다). */
 export const MUTUAL_VISIBLE_DAYS = 3;
 
+/** 서로 매칭 희망 탭의 보여 주는 기간 안내(기간의 원본은 MUTUAL_VISIBLE_DAYS). */
+export const MUTUAL_VISIBLE_NOTICE = `연락처가 공개된 뒤 ${MUTUAL_VISIBLE_DAYS}일 동안 이 탭에서 볼 수 있어요.`;
+
 /** 서로 매칭 희망 한 건을 목록에 보여 줄지. 연락처가 공개된 지(revealedAt) MUTUAL_VISIBLE_DAYS 일이 지나면 숨긴다. 홈·매칭 탭이 같이 쓴다. */
 export function isMutualVisible(revealedAt: Date | null, now: Date = new Date()): boolean {
   return revealedAt === null || now.getTime() - revealedAt.getTime() < MUTUAL_VISIBLE_DAYS * 86_400_000;

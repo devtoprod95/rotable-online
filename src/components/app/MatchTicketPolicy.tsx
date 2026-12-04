@@ -1,10 +1,16 @@
 import { MATCH_TICKET_POLICY } from "@/domain/match-ticket";
 
-/** 매칭권 구매 화면(매칭 탭 구매 전)에서 눈에 띄게 보여 주는 환불·이용 제한 안내. 문구의 원본은 MATCH_TICKET_POLICY. */
+/**
+ * 매칭권 구매 전 환불·이용 제한 안내. 문구의 원본은 MATCH_TICKET_POLICY.
+ * 구매 버튼 아래에 접힌 상태로 두고, 누르면 펼쳐 본다(카드가 길어지지 않게).
+ */
 export function MatchTicketPolicy() {
   return (
-    <div className="rounded-2xl border-2 border-brand-300 bg-brand-50 px-4 py-4">
-      <p className="text-sm font-extrabold text-brand-700">⚠️ 구매 전에 꼭 확인해 주세요</p>
+    <details className="rounded-2xl border border-brand-200 bg-white px-4 py-3 [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-bold text-brand-700">
+        ⚠️ 구매 전 확인 사항 (환불·이용 제한)
+        <span aria-hidden="true" className="text-xs text-zinc-400">펼치기 ▾</span>
+      </summary>
       <ul className="mt-2 flex flex-col gap-1.5 text-sm leading-relaxed font-semibold text-zinc-700">
         {MATCH_TICKET_POLICY.map((text) => (
           <li key={text} className="flex gap-2">
@@ -13,6 +19,6 @@ export function MatchTicketPolicy() {
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   );
 }

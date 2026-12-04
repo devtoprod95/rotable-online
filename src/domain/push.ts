@@ -40,7 +40,7 @@ export const PUSH_MESSAGE: Record<PushKind, PushMessage> = {
   [PUSH_KIND.APPROVED]:        { title: "🎉 가입이 승인되었어요",              body: "이용권을 결제하면 운영진이 소개를 시작해요.",                   url: "/home" },
   [PUSH_KIND.REJECTED]:        { title: "가입 심사 결과가 나왔어요",           body: "홈에서 심사 결과와 안내를 확인해 주세요.",                      url: "/home" },
   [PUSH_KIND.TEST]:            { title: "🔔 테스트 알림이에요",               body: "운영진이 알림이 잘 도착하는지 확인하고 있어요.",                url: "/home" },
-  [PUSH_KIND.NO_REPLY_SOON]:   { title: "⏰ 내일까지 답해 주세요",             body: "나를 선택한 분에게 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.", url: MATCH_TAB_PATH.CHOSEN },
+  [PUSH_KIND.NO_REPLY_SOON]:   { title: "⏰ 내일까지 답해 주세요",             body: "받은 소개나 나를 선택한 분에게 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.", url: MATCH_TAB_PATH.RECEIVED },
   [PUSH_KIND.NO_REPLY_BACK]:   { title: "소개 수를 돌려드렸어요",              body: "매칭 희망을 보낸 분이 답하지 않아 소개 1회를 돌려드렸어요.",            url: "/tickets" },
   [PUSH_KIND.DEADLINE_SOON]:   { title: "⏰ 내일까지 매칭권을 구매해 주세요",  body: "기한이 지나면 이용이 정지돼요. 서로 매칭 희망 탭에서 구매할 수 있어요.", url: MATCH_TAB_PATH.MUTUAL },
 };

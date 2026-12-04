@@ -21,4 +21,5 @@ inclusion: always
 |---|---|
 | `docs/product/overview.md` | 서비스 개념, 핵심 흐름, 확정/가정 구분, 미정 질문 |
 | `docs/product/introduction-logic.md` | 소개 추천 로직 |
+| `docs/product/suspend-withdraw.md` | 정지·탈퇴 시 처리 사항(소개 반환·매칭권·예상 문제) |
 | `docs/dev-patterns.md` | 디렉터리·레이어 규칙, Next 16 주의점, 가입·로그인 구현, Docker 개발환경 |

@@ -52,6 +52,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const list   = await listIntroCandidates(member.id, member.gender, ticket, {
     page:        Number(query.get("page") ?? 1),
     onlyMatched: query.get("matched") !== "0",
+    q:           (query.get("q") ?? "").trim().slice(0, 30),
   });
 
   return apiSuccess({ ...list, remaining: ticket, later: quota.remaining - ticket, year: new Date().getFullYear() });

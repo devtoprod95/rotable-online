@@ -79,8 +79,9 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
             <li key={item.order.id} className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="text-sm font-bold text-zinc-900">
-                  {ORDER_KIND_LABEL[item.order.kind]}
-                  {item.order.kind === ORDER_KIND.PLAN ? ` · ${item.order.planName}${item.order.pickCount > 0 ? ` + 선호 조건 ${item.order.pickCount}개` : ""}` : item.order.grantReason !== null ? " · 보유 매칭권 사용" : ""}
+                  {item.order.kind === ORDER_KIND.PLAN
+                    ? `${ORDER_KIND_LABEL[item.order.kind]} · ${item.order.planName}${item.order.pickCount > 0 ? ` + 선호 조건 ${item.order.pickCount}개` : ""}`
+                    : `매칭권 사용${item.order.counterpart ? `(${item.order.counterpart}님)` : ""}`}
                 </p>
                 <p className="text-xs text-zinc-500">{formatWhen(item.order.createdAt)} · {orderPriceLabel(item.order)}</p>
               </div>

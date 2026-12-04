@@ -8,8 +8,8 @@ import { PartnerPhoneCopy } from "@/components/app/PartnerPhoneCopy";
 import { IntroductionCarousel, ProfileCarousel } from "@/components/app/IntroductionCarousel";
 import { PurchaseGuide, type BankInfo } from "@/components/app/PurchaseGuide";
 import { Countdown } from "@/components/app/Countdown";
-import { NO_REPLY_NOTICE, noReplyDeadline } from "@/domain/introduction-rules";
-import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, type MatchTicketHold } from "@/domain/match-ticket";
+import { MINE_VISIBLE_NOTICE, NO_REPLY_NOTICE, noReplyDeadline } from "@/domain/introduction-rules";
+import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MUTUAL_VISIBLE_NOTICE, type MatchTicketHold } from "@/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/domain/member-options";
 import { MUTUAL_LABEL, ORDER_STATUS, type OrderStatus } from "@/domain/payment";
 import { getMatchTicketDeadline, getMatchTicketHold, listChosenMe, listMyChoices, listNewIntroductions, listVisibleMutuals, type ChosenMe } from "@/server/repositories/introduction";
@@ -82,11 +82,9 @@ function MutualAction({ item, pay }: { item: ChosenMe; pay: { price: number; ban
   if (status === null) {
     return (
       <div className="flex flex-col gap-2">
-        <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">
-          서로 매칭 희망이 되었어요. 매칭권을 구매해야 서비스를 계속 이용할 수 있어요. 두 분 모두 매칭권을 구매하면 서로의 휴대폰 번호가 공개돼요.
-        </p>
-        <MatchTicketPolicy />
+        <p className="text-center text-sm font-bold text-brand-700">두 분 모두 매칭권을 구매하면 연락처가 공개돼요</p>
         <PurchaseGuide product="매칭권 1장" amount={pay.price} bank={pay.bank} fripUrl={pay.fripUrl} />
+        <MatchTicketPolicy />
       </div>
     );
   }
@@ -113,7 +111,7 @@ export async function MutualSection({ memberId }: { memberId: number }) {
   const pay                            = { price: settings.matchTicketPrice, bank: { name: settings.bankName, account: settings.bankAccount, holder: settings.bankHolder }, fripUrl: settings.fripUrl };
 
   return (
-    <Section title={MUTUAL_LABEL} description="두 분이 서로 매칭 희망했어요. 두 분 모두 매칭권을 구매하면 서로의 연락처가 공개돼요.">
+    <Section title={MUTUAL_LABEL} description={`두 분이 서로 매칭 희망했어요. 두 분 모두 매칭권을 구매하면 서로의 연락처가 공개돼요. ${MUTUAL_VISIBLE_NOTICE}`}>
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
       {mutual.length === 0 ? (
         <Empty>아직 없어요. 서로 매칭 희망이 되면 가장 먼저 알려 드릴게요.</Empty>
@@ -127,8 +125,9 @@ export async function MutualSection({ memberId }: { memberId: number }) {
               <div className="flex flex-col gap-3">
                 {item.partnerPhone !== null ? <PartnerPhoneCopy phone={item.partnerPhone} /> : null}
                 {item.isNew ? <p className="text-sm font-bold text-zinc-900"><NewMark /> 💞 {MUTUAL_LABEL}이 되었어요</p> : null}
-                <IntroProfileView profile={item.profile} year={year} />
+                {/* 매칭권 구매·진행 상태는 프로필 위에 둔다(긴 프로필을 끝까지 내리지 않아도 바로 보이게). */}
                 <MutualAction item={item} pay={pay} />
+                <IntroProfileView profile={item.profile} year={year} />
               </div>
             ),
           }))}
@@ -187,11 +186,19 @@ export async function ChosenMeSection({ memberId }: { memberId: number }) {
 export async function ReceivedSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
   const [introductions, quota, hold] = await Promise.all([listNewIntroductions(memberId), getQuota(memberId), getMatchTicketHold(memberId)]);
-  const year                         = new Date().getFullYear();
+  const now                          = new Date();
+  const year                         = now.getFullYear();
+  // 무응답 기한(소개받은 시각 + 2일) 중 가장 먼저 다가오는 것. 매칭권 미구매로 묶여 답할 수 없는 동안은 정지하지 않으므로 보여 주지 않는다.
+  const soonest                      = hold === null ? introductions.filter((i) => i.profile !== null).map((i) => noReplyDeadline(i.createdAt)).sort((a, b) => a.getTime() - b.getTime())[0] : undefined;
 
   return (
     <Section title="받은 소개" description="운영진이 직접 고른 분이에요. 옆으로 넘겨 프로필을 보고 매칭 희망 여부를 알려 주세요.">
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
+      {soonest !== undefined ? (
+        <p className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-900">
+          {NO_REPLY_NOTICE.received} <Countdown deadline={soonest.toISOString()} initialNow={now.toISOString()} /> 남았어요.
+        </p>
+      ) : null}
       {introductions.length === 0 ? (
         <Empty>
           <p>아직 새로 도착한 소개가 없어요. 소개가 도착하면 알려 드릴게요.</p>
@@ -218,7 +225,7 @@ export async function MyChoicesSection({ memberId }: { memberId: number }) {
   return (
     <Section title="내가 선택한 분" description="내가 매칭 희망을 보낸 분이에요. 상대도 매칭 희망을 보내면 서로 매칭 희망 탭으로 옮겨 알려 드려요.">
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
-      <p className="mb-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">⏳ {NO_REPLY_NOTICE.mine}</p>
+      <p className="mb-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">⏳ {MINE_VISIBLE_NOTICE} {NO_REPLY_NOTICE.mine}</p>
       {mine.length === 0 ? (
         <Empty>아직 매칭 희망을 보낸 분이 없어요. 받은 소개에서 마음에 드는 분께 매칭 희망을 보내 보세요.</Empty>
       ) : (

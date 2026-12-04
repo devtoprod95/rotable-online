@@ -32,6 +32,8 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended
   const [selected, setSelected]   = useState<Map<number, IntroCandidate>>(() => new Map(recommendedList.map((c) => [c.id, c])));
   const [tab, setTab]             = useState<Tab>(recommendedList.length > 0 ? "chosen" : "others");
   const [onlyMatched, setOnly]    = useState(true); // 다른 후보: 중요 조건을 모두 충족한 분만
+  const [query, setQuery]         = useState("");   // 다른 후보: 이름·휴대폰 번호로 직접 찾기(입력 중인 값)
+  const [searched, setSearched]   = useState("");   // 지금 목록에 적용된 검색어
   const [list, setList]           = useState({ candidates: firstPage, total: firstTotal, page: firstPageNo });
   const [loading, setLoading]     = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -76,16 +78,17 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended
   }
 
   // 다른 후보의 쪽·필터를 바꾸면 서버에서 그 쪽만 다시 불러온다.
-  async function load(page: number, matched: boolean) {
+  async function load(page: number, matched: boolean, q: string = searched) {
     setLoading(true);
     setLoadError(null);
     try {
-      const res  = await adminFetch(`/api/admin/members/${memberId}/introductions?page=${page}&matched=${matched ? 1 : 0}`, { cache: "no-store" });
+      const res  = await adminFetch(`/api/admin/members/${memberId}/introductions?page=${page}&matched=${matched ? 1 : 0}&q=${encodeURIComponent(q)}`, { cache: "no-store" });
       const json = await res.json().catch(() => null) as ApiBody<IntroCandidateList> | null;
 
       if (res.ok && json?.data) {
         setList({ candidates: json.data.candidates, total: json.data.total, page: json.data.page });
         setOnly(matched);
+        setSearched(q);
       } else {
         setLoadError(json?.message ?? "후보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
       }
@@ -191,14 +194,23 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended
     ) : <div className="row row-cols-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 g-3 align-items-start">{chosen.map(card)}</div>
   ) : (
     <>
-      <label className="form-check form-switch mb-3">
-        <input type="checkbox" className="form-check-input" checked={onlyMatched} disabled={loading} onChange={(e) => load(1, e.target.checked)} />
-        <span className="form-check-label">중요 조건을 모두 충족한 분만 보기</span>
-      </label>
+      <form className="d-flex gap-2 mb-2" onSubmit={(e) => { e.preventDefault(); void load(1, onlyMatched, query.trim()); }}>
+        <input className="form-control" placeholder="이름 또는 휴대폰 번호로 직접 찾기" value={query} maxLength={30} onChange={(e) => setQuery(e.target.value)} aria-label="후보 검색" />
+        <button type="submit" className="btn btn-primary text-nowrap" disabled={loading}><i className="ti ti-search me-1" aria-hidden="true" />검색</button>
+        {searched !== "" ? <button type="button" className="btn btn-outline-secondary text-nowrap" disabled={loading} onClick={() => { setQuery(""); void load(1, onlyMatched, ""); }}>초기화</button> : null}
+      </form>
+      {searched !== "" ? (
+        <div className="text-secondary small mb-3">‘{searched}’ 검색 결과예요. 검색할 때는 중요 조건 충족과 관계없이 모두 보여 줘요(카드에 못 맞춘 조건이 표시돼요).</div>
+      ) : (
+        <label className="form-check form-switch mb-3">
+          <input type="checkbox" className="form-check-input" checked={onlyMatched} disabled={loading} onChange={(e) => load(1, e.target.checked)} />
+          <span className="form-check-label">중요 조건을 모두 충족한 분만 보기</span>
+        </label>
+      )}
       {loadError ? <div className="text-red small mb-2">{loadError}</div> : null}
       {list.candidates.length === 0 && !loading ? (
         <div className="text-center text-secondary py-5">
-          {onlyMatched ? "조건을 모두 충족한 후보가 없어요. 위 스위치를 끄면 모든 후보를 볼 수 있어요." : "소개할 수 있는 분이 없어요."}
+          {searched !== "" ? "검색한 분 중 소개할 수 있는 분이 없어요. 이미 소개했거나, 승인 완료가 아니거나, 같은 성별일 수 있어요." : onlyMatched ? "조건을 모두 충족한 후보가 없어요. 위 스위치를 끄면 모든 후보를 볼 수 있어요." : "소개할 수 있는 분이 없어요."}
         </div>
       ) : <div className={`row row-cols-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 g-3 align-items-start${loading ? " opacity-50" : ""}`} aria-busy={loading}>{list.candidates.map(card)}</div>}
       {pageCount > 1 ? (
