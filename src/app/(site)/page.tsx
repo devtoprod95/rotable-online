@@ -1,10 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Brand } from "@/components/Brand";
 import { KakaoSupportButton } from "@/components/KakaoSupportButton";
+import { PhotoSwiper, type SwipePhoto } from "@/components/PhotoSwiper";
 import { PublicHeader } from "@/components/PublicHeader";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
 import { MATCH_TICKET_DEADLINE_DAYS } from "@/domain/match-ticket";
@@ -44,6 +44,10 @@ const STEPS = [
 
 const FAQS = [
   {
+    question: "오프라인 로테이블과 무엇이 다른가요?",
+    answer:   "오프라인은 정해진 날 한 장소에 모여 여러 분과 직접 대화해요. 온라인은 시간과 장소에 얽매이지 않고, 운영진이 내 선호 조건에 맞는 분을 골라 프로필로 소개해요. 가입 심사와 소개는 오프라인 행사를 운영하는 같은 운영진이 맡아요.",
+  },
+  {
     question: "누가 가입할 수 있나요?",
     answer:   "만 19세 이상이라면 가입을 신청할 수 있어요. 운영진이 사진과 작성한 프로필을 확인한 뒤 가입 승인 여부를 안내해요.",
   },
@@ -78,15 +82,43 @@ const FAQS = [
 ];
 
 const SECTIONS = [
+  { id: "offline",      label: "오프라인" },
   { id: "why-rotable",  label: "소개 방식" },
   { id: "how-it-works", label: "이용 절차" },
   { id: "passes",       label: "비용 안내" },
   { id: "faq",          label: "가입 FAQ" },
 ];
 
+/** 오프라인 로테이블 현장 사진(rotable 오프라인 행사). 참가자 얼굴은 원본에서 가렸다. */
+const ROTATION_PHOTOS: SwipePhoto[] = [1, 2, 3, 4].map((n) => ({ src: `/images/offline/rotation-${n}.jpg`, alt: "로테이블 1:1 로테이션 소개팅 현장. 테이블마다 두 사람이 마주 앉아 대화하고 있어요", caption: "1:1 로테이션 소개팅 현장 · 참가자 얼굴은 가렸어요" }));
+const WINE_PHOTOS: SwipePhoto[]     = [1, 2].map((n) => ({ src: `/images/offline/wine-${n}.jpg`, alt: "로테이블 와인파티 현장. 여러 사람이 와인 잔을 두고 모여 대화하고 있어요", caption: "와인파티 현장 · 참가자 얼굴은 가렸어요" }));
+const HERO_PHOTOS                   = [...ROTATION_PHOTOS.slice(0, 2), WINE_PHOTOS[1], ...ROTATION_PHOTOS.slice(2)];
+
+/** 오프라인 행사 참가자 후기 캡처(rotable). 이름·프로필 사진은 원본에서 가렸다. 온라인 서비스 후기가 아니라는 것을 화면에 밝힌다. */
+const REVIEW_PHOTOS: SwipePhoto[] = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ src: `/images/offline/review-${n}.jpg`, alt: `로테이블 오프라인 행사 참가자 후기 ${n}` }));
+
+const OFFLINE_EVENTS = [
+  {
+    title:  "1:1 로테이션 소개팅",
+    body:   "정해진 시간마다 자리를 바꿔 여러 분과 차례로 1:1 대화를 나눠요. 참가자 프로필과 매칭 결과는 휴대폰으로 확인해요.",
+    photos: ROTATION_PHOTOS,
+  },
+  {
+    title:  "와인파티",
+    body:   "와인을 곁들여 여러 분과 편하게 어울리는 모임이에요. 운영진이 진행을 맡아 처음 온 분도 자연스럽게 대화할 수 있어요.",
+    photos: WINE_PHOTOS,
+  },
+];
+
+/* 배경: 첫 화면(.bg-app)과 같은 느낌의 bg-section-soft 와 흰 배경을 번갈아 쓴다(오프라인 흰색 → 소개 방식 분홍 → 이용 절차 흰색 → 비용 분홍 → FAQ 흰색 → 가입 분홍).
+   간격 기준(모든 섹션 공통): 섹션 위아래 SECTION_SPACE, 제목 → 설명 LEAD(mt-3), 제목·설명 → 내용 BLOCK_GAP, 카드 사이 gap-4, 카드 안 CARD. */
 const SECTION_SCROLL = "scroll-mt-[calc(8rem+env(safe-area-inset-top))] md:scroll-mt-[calc(6.5rem+env(safe-area-inset-top))]";
 const CONTENT_WIDTH  = "mx-auto w-full max-w-6xl px-4 sm:px-8";
-const SECTION_SPACE  = "py-10 sm:py-12 lg:py-16";
+const SECTION_SPACE  = "py-10 sm:py-12";
+const BLOCK_GAP      = "mt-6";
+const H2             = "text-3xl font-extrabold tracking-tight text-balance break-keep text-zinc-900 sm:text-4xl";
+const LEAD           = "mt-3 max-w-2xl text-base leading-relaxed text-pretty break-keep text-zinc-600";
+const CARD           = "rounded-3xl border border-brand-100 bg-white p-5 sm:p-6";
 
 export default function Home() {
   return (
@@ -98,59 +130,78 @@ export default function Home() {
       <PublicHeader sections={SECTIONS} />
 
       <main className="flex-1">
-        <section aria-labelledby="hero-title" className={`${CONTENT_WIDTH} ${SECTION_SPACE} grid items-center gap-6 lg:grid-cols-[1fr_1.02fr] lg:gap-12`}>
-          <div>
-            <p className="mb-3 text-sm font-bold break-keep text-brand-700 sm:mb-4 sm:text-base">운영진이 직접 소개하는 온라인 소개팅</p>
-            <h1 id="hero-title" className="max-w-xl text-[clamp(2.1rem,5.2vw,4rem)] font-extrabold leading-[1.17] tracking-tight text-balance break-keep text-zinc-900">
+        <section aria-labelledby="hero-title" className={`${CONTENT_WIDTH} ${SECTION_SPACE} grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-12`}>
+          <div className="min-w-0">
+            <p className="text-sm font-bold break-keep text-brand-700 sm:text-base">운영진이 직접 소개하는 온라인 소개팅</p>
+            <h1 id="hero-title" className="mt-3 max-w-xl text-[clamp(2.1rem,5.2vw,4rem)] font-extrabold leading-[1.17] tracking-tight text-balance break-keep text-zinc-900">
               내 기준에 맞는 분을 <span className="text-brand-700">소개받아요</span>
             </h1>
-            <p className="mt-4 max-w-md text-base leading-relaxed text-pretty break-keep text-zinc-600 sm:text-lg">
-              오프라인 로테이션 소개팅을 운영하는 로테이블이 프로필을 직접 확인하고 어울리는 분을 소개해요. 서로 만나고 싶은 마음이 들면 다음 단계로 이어져요.
+            <p className={`${LEAD} sm:text-lg`}>
+              오프라인에서 로테이션 소개팅과 와인파티를 운영하는 로테이블이 프로필을 직접 확인하고 어울리는 분을 소개해요. 서로 만나고 싶은 마음이 들면 다음 단계로 이어져요.
             </p>
-            <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-brand-200 bg-white px-4 py-3 text-sm text-zinc-600">
+            <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-brand-200 bg-white px-4 py-3 text-sm text-zinc-600">
               <strong className="font-extrabold break-keep text-brand-700">{OPEN_EVENT_OFFER}</strong>
               <span className="break-keep">오픈 기념 · 대상 회원은 가입 승인 시 지급</span>
             </p>
-            <div className="mt-5 grid grid-cols-2 gap-2 sm:mt-6 sm:flex">
+            <div className="mt-6 grid grid-cols-2 gap-2 sm:flex">
               <Link href="/signup" className={`${primaryButtonClass} text-center sm:w-auto sm:px-7`}>회원가입</Link>
-              <a href="#how-it-works" className={`${secondaryButtonClass} sm:w-auto sm:px-7`}>이용 절차 보기</a>
+              <a href="#offline" className={`${secondaryButtonClass} sm:w-auto sm:px-7`}>오프라인 현장 보기</a>
             </div>
           </div>
 
-          <figure>
-            <div className="card-soft relative aspect-[5/4] overflow-hidden rounded-3xl bg-brand-100 sm:aspect-[6/5] lg:aspect-square">
-              <Image
-                src="/images/rotable-first-date.jpg"
-                alt="카페 테이블에서 웃으며 대화하는 두 사람"
-                fill
-                loading="eager"
-                fetchPriority="high"
-                sizes="(min-width: 1152px) 520px, (min-width: 1024px) 46vw, (min-width: 640px) calc(100vw - 4rem), calc(100vw - 2rem)"
-                className="object-cover object-[50%_46%]"
-              />
-            </div>
-            <figcaption className="mt-2 text-right text-xs text-zinc-500">만남을 연출한 이미지예요.</figcaption>
-          </figure>
+          <PhotoSwiper
+            photos={HERO_PHOTOS}
+            priority
+            sizes="(min-width: 1152px) 540px, (min-width: 1024px) 48vw, (min-width: 640px) calc(100vw - 4rem), calc(100vw - 2rem)"
+          />
         </section>
 
-        <section id="why-rotable" aria-labelledby="benefits-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
-          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE} grid items-start gap-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12`}>
+        <section id="offline" aria-labelledby="offline-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <p className="text-sm font-bold text-brand-700">오프라인 로테이블</p>
+            <h2 id="offline-title" className={`mt-2 ${H2}`}>오프라인에서 먼저 만남을 이어 온 로테이블</h2>
+            <p className={LEAD}>
+              로테이블은 오프라인에서 1:1 로테이션 소개팅과 와인파티를 직접 운영하고 있어요. 참가자를 맞이하고 만남을 이어 온 그 운영진이 온라인 소개도 맡아요.
+            </p>
+
+            <div className={`${BLOCK_GAP} grid gap-4 md:grid-cols-2 [&>*]:min-w-0`}>
+              {OFFLINE_EVENTS.map((event) => (
+                <article key={event.title} className={`${CARD} min-w-0`}>
+                  <h3 className="text-xl font-extrabold break-keep text-zinc-900">{event.title}</h3>
+                  <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">{event.body}</p>
+                  <div className="mt-4">
+                    <PhotoSwiper photos={event.photos} sizes="(min-width: 1152px) 520px, (min-width: 768px) 45vw, calc(100vw - 4.5rem)" />
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <div className={BLOCK_GAP}>
+              <h3 className="text-xl font-extrabold break-keep text-zinc-900">오프라인 행사 참가 후기</h3>
+              <p className="mt-2 text-sm break-keep text-zinc-500">오프라인 행사에 참가한 분들이 남긴 실제 후기 캡처예요. 이름과 프로필 사진은 가렸어요.</p>
+              <div className="mt-4 w-full min-w-0">
+                <PhotoSwiper photos={REVIEW_PHOTOS} ratio="aspect-[16/9]" fit="contain" perView={{ md: 2, lg: 3 }} sizes="(min-width: 1024px) 360px, (min-width: 768px) 45vw, calc(100vw - 2rem)" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="why-rotable" aria-labelledby="benefits-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-section-soft`}>
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE} grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12`}>
             <div>
-              <h2 id="benefits-title" className="text-3xl font-extrabold tracking-tight text-balance break-keep text-zinc-900 sm:text-4xl">
-                로테이블은 이렇게 소개해요
-              </h2>
-              <div className="mt-4 rounded-3xl border border-brand-100 bg-brand-50 p-4 sm:mt-5 sm:p-5">
+              <h2 id="benefits-title" className={H2}>로테이블은 이렇게 소개해요</h2>
+              <div className={`mt-6 ${CARD}`}>
                 <p className="text-sm font-bold text-brand-700">중요하게 보는 조건 예시</p>
                 <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold text-zinc-700">
-                  <span className="rounded-full bg-white px-3 py-2">가까운 지역</span>
-                  <span className="rounded-full bg-white px-3 py-2">선호하는 나이대</span>
-                  <span className="rounded-full bg-white px-3 py-2">비흡연</span>
+                  <span className="rounded-full bg-brand-50 px-3 py-2">가까운 지역</span>
+                  <span className="rounded-full bg-brand-50 px-3 py-2">선호하는 나이대</span>
+                  <span className="rounded-full bg-brand-50 px-3 py-2">비흡연</span>
                 </div>
               </div>
             </div>
             <dl className="divide-y divide-brand-100">
               {BENEFITS.map((item) => (
-                <div key={item.title} className="py-4 first:pt-0 last:pb-0 sm:py-5">
+                <div key={item.title} className="py-5 first:pt-0 last:pb-0">
                   <dt className="text-lg font-extrabold break-keep text-zinc-900 sm:text-xl">{item.title}</dt>
                   <dd className="mt-2 max-w-xl text-base leading-relaxed text-pretty break-keep text-zinc-600">{item.body}</dd>
                 </div>
@@ -159,65 +210,65 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="how-it-works" aria-labelledby="steps-title" className={`${SECTION_SCROLL} ${CONTENT_WIDTH} ${SECTION_SPACE}`}>
-          <h2 id="steps-title" className="text-3xl font-extrabold tracking-tight text-balance break-keep text-zinc-900 sm:text-4xl">가입부터 만남까지</h2>
-          <ol className="mt-5 grid gap-3 sm:mt-6 sm:grid-cols-2 lg:grid-cols-5">
-            {STEPS.map((step, index) => (
-              <li key={step.title} className="flex gap-3 rounded-3xl border border-brand-100 bg-white p-4 sm:p-5 lg:flex-col lg:gap-4">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-extrabold text-brand-700" aria-hidden="true">
-                  {index + 1}
-                </span>
-                <div>
-                  <h3 className="text-lg font-extrabold break-keep text-zinc-900">{step.title}</h3>
-                  <p className="mt-1.5 text-base leading-relaxed text-pretty break-keep text-zinc-600">{step.body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+        <section id="how-it-works" aria-labelledby="steps-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <h2 id="steps-title" className={H2}>가입부터 만남까지</h2>
+            <ol className={`${BLOCK_GAP} grid gap-4 sm:grid-cols-2 lg:grid-cols-5`}>
+              {STEPS.map((step, index) => (
+                <li key={step.title} className={`${CARD} flex gap-3 lg:flex-col lg:gap-4`}>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-extrabold text-brand-700" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-extrabold break-keep text-zinc-900">{step.title}</h3>
+                    <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">{step.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
         </section>
 
-        <section id="passes" aria-labelledby="passes-title" className={`${SECTION_SCROLL} border-y border-brand-100 bg-brand-50/60`}>
+        <section id="passes" aria-labelledby="passes-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-section-soft`}>
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
-            <h2 id="passes-title" className="text-3xl font-extrabold tracking-tight text-balance break-keep text-zinc-900 sm:text-4xl">언제 비용이 드나요?</h2>
-            <p className="mt-3 max-w-xl text-base leading-relaxed text-pretty break-keep text-zinc-600">
-              프로필을 등록하고 가입 심사를 받는 데는 결제가 필요 없어요.
-            </p>
-            <div className="mt-5 rounded-2xl border border-brand-200 bg-white p-4 sm:p-5">
-              <p className="text-sm font-bold text-brand-700">오픈 기념 이벤트</p>
-              <h3 className="mt-1 text-xl font-extrabold break-keep text-zinc-900">{OPEN_EVENT_OFFER}</h3>
-              <p className="mt-2 text-base leading-relaxed break-keep text-zinc-600">
-                가입 승인 시 이벤트가 적용되면 첫 Basic 이용권을 한 번 무료로 드려요. 소개를 8회 받을 수 있고, 지역이나 흡연 여부 등 원하는 선호 조건 중 {PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 고를 수 있어요. 서로 매칭을 희망한 뒤 구매하는 매칭권은 별도예요.
-              </p>
-            </div>
-            <div className="mt-5 grid gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4">
-              <article className="rounded-3xl border border-brand-100 bg-white p-5 sm:p-7">
-                <p className="text-sm font-bold break-keep text-brand-700">소개받고 싶을 때</p>
-                <h3 className="mt-2 text-2xl font-extrabold text-zinc-900">이용권</h3>
-                <p className="mt-3 text-base leading-relaxed text-pretty break-keep text-zinc-600">
-                  이용권에 따라 소개받을 인원과 고를 수 있는 중요 조건 수가 달라져요. 가입이 승인되면 주문 화면에서 이용권 종류와 가격을 확인할 수 있어요.
+            <h2 id="passes-title" className={H2}>언제 비용이 드나요?</h2>
+            <p className={LEAD}>프로필을 등록하고 가입 심사를 받는 데는 결제가 필요 없어요.</p>
+            <div className={`${BLOCK_GAP} grid gap-4`}>
+              <div className={`${CARD} border-brand-200`}>
+                <p className="text-sm font-bold text-brand-700">오픈 기념 이벤트</p>
+                <h3 className="mt-2 text-xl font-extrabold break-keep text-zinc-900">{OPEN_EVENT_OFFER}</h3>
+                <p className="mt-2 text-base leading-relaxed break-keep text-zinc-600">
+                  가입 승인 시 이벤트가 적용되면 첫 Basic 이용권을 한 번 무료로 드려요. 소개를 8회 받을 수 있고, 지역이나 흡연 여부 등 원하는 선호 조건 중 {PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 고를 수 있어요. 서로 매칭을 희망한 뒤 구매하는 매칭권은 별도예요.
                 </p>
-              </article>
-              <article className="rounded-3xl border border-brand-100 bg-white p-5 sm:p-7">
-                <p className="text-sm font-bold break-keep text-brand-700">서로 만나고 싶을 때</p>
-                <h3 className="mt-2 text-2xl font-extrabold text-zinc-900">매칭권</h3>
-                <p className="mt-3 text-base leading-relaxed text-pretty break-keep text-zinc-600">
-                  두 분 모두 매칭을 희망한 경우에만 구매할 수 있어요. 각자 매칭권을 구매하고 운영진이 두 분의 입금을 확인하면 연락처를 공개해요.
-                </p>
-              </article>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <article className={CARD}>
+                  <p className="text-sm font-bold break-keep text-brand-700">소개받고 싶을 때</p>
+                  <h3 className="mt-2 text-2xl font-extrabold text-zinc-900">이용권</h3>
+                  <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">
+                    이용권에 따라 소개받을 인원과 고를 수 있는 중요 조건 수가 달라져요. 가입이 승인되면 주문 화면에서 이용권 종류와 가격을 확인할 수 있어요.
+                  </p>
+                </article>
+                <article className={CARD}>
+                  <p className="text-sm font-bold break-keep text-brand-700">서로 만나고 싶을 때</p>
+                  <h3 className="mt-2 text-2xl font-extrabold text-zinc-900">매칭권</h3>
+                  <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">
+                    두 분 모두 매칭을 희망한 경우에만 구매할 수 있어요. 각자 매칭권을 구매하고 운영진이 두 분의 입금을 확인하면 연락처를 공개해요.
+                  </p>
+                </article>
+              </div>
             </div>
           </div>
         </section>
 
-        <section id="faq" aria-labelledby="faq-title" className={`${SECTION_SCROLL} bg-white`}>
-          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE} grid items-start gap-5 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12`}>
-            <div>
-              <h2 id="faq-title" className="text-3xl font-extrabold tracking-tight text-balance break-keep text-zinc-900 sm:text-4xl">가입 전 궁금한 점</h2>
-            </div>
+        <section id="faq" aria-labelledby="faq-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE} grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12`}>
+            <h2 id="faq-title" className={H2}>가입 전 궁금한 점</h2>
             <div>
               <div className="divide-y divide-brand-100 border-y border-brand-100">
                 {FAQS.map((item) => (
                   <details key={item.question} className="group">
-                    <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 py-3 font-bold break-keep text-zinc-900 [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-4 font-bold break-keep text-zinc-900 [&::-webkit-details-marker]:hidden">
                       {item.question}
                       <span className="shrink-0 text-lg text-brand-700 group-open:rotate-45" aria-hidden="true">＋</span>
                     </summary>
@@ -225,27 +276,35 @@ export default function Home() {
                   </details>
                 ))}
               </div>
-              <div className="mt-6 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-6">
-                <p className="mb-8 text-base break-keep text-zinc-600 sm:mb-0">더 궁금한 점은 운영진에게 물어보세요.</p>
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                <p className="text-base break-keep text-zinc-600">더 궁금한 점은 운영진에게 물어보세요.</p>
                 <KakaoSupportButton outline className="sm:w-auto sm:shrink-0" />
               </div>
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="signup-title" className="bg-white">
-          <div className={`${CONTENT_WIDTH} pb-10 sm:pb-12 lg:pb-16`}>
-            <div className="rounded-3xl border border-brand-100 bg-brand-50 px-5 py-7 text-center sm:px-8 sm:py-9">
-              <h2 id="signup-title" className="text-3xl font-extrabold tracking-tight text-balance break-keep text-zinc-900 sm:text-4xl">프로필부터 시작해 볼까요?</h2>
-              <p className="mx-auto mt-3 max-w-lg text-base leading-relaxed text-pretty break-keep text-zinc-600">나를 소개하고, 만나고 싶은 분의 조건을 알려 주세요.</p>
-              <Link href="/signup" className={`${primaryButtonClass} mt-5 inline-flex justify-center sm:w-auto sm:px-8`}>회원가입</Link>
+        <section aria-labelledby="signup-title" className="border-t border-brand-100 bg-section-soft">
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <div className="card-soft rounded-3xl border border-brand-100 bg-white px-5 py-8 text-center sm:px-8 sm:py-10">
+              <h2 id="signup-title" className={H2}>프로필부터 시작해 볼까요?</h2>
+              <p className={`${LEAD} mx-auto`}>나를 소개하고, 만나고 싶은 분의 조건을 알려 주세요.</p>
+              <Link href="/signup" className={`${primaryButtonClass} mt-6 inline-flex justify-center sm:w-auto sm:px-8`}>회원가입</Link>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-brand-100 bg-white pb-[env(safe-area-inset-bottom)]">
-        <div className={`${CONTENT_WIDTH} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4`}>
+      {/* 모바일 하단 고정 버튼(로그인·회원가입). 화면을 내려도 계속 보인다. 넓은 화면은 상단 헤더에 있어 숨긴다. 아래 footer 는 이 버튼에 가리지 않게 여백을 둔다. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-100 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-2 gap-2">
+          <Link href="/login" className={`${secondaryButtonClass} py-3`}>로그인</Link>
+          <Link href="/signup" className={`${primaryButtonClass} py-3 text-center`}>회원가입</Link>
+        </div>
+      </div>
+
+      <footer className="border-t border-brand-100 bg-white pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-[env(safe-area-inset-bottom)]">
+        <div className={`${CONTENT_WIDTH} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-6`}>
           <Brand size={34} compact />
           <p className="text-sm text-zinc-500">© Rotable Online</p>
         </div>

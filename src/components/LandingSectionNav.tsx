@@ -47,14 +47,15 @@ export function LandingSectionNav({ sections }: { sections: { id: string; label:
     };
   }, [sections]);
 
+  // 모바일: 항목 수만큼 한 줄로 같은 폭 칸을 나눈다(줄바꿈 없음). 아주 좁은 화면에서 칸이 모자라면 줄바꿈 대신 옆으로 밀어 볼 수 있다.
   return (
-    <nav ref={navRef} aria-label="서비스 목차" className="col-span-2 grid grid-cols-4 border-t border-brand-100 md:col-span-1 md:col-start-2 md:row-start-1 md:flex md:justify-center md:gap-3 md:border-t-0 lg:gap-6">
+    <nav ref={navRef} aria-label="서비스 목차" className="col-span-2 grid auto-cols-fr grid-flow-col max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden border-t border-brand-100 md:col-span-1 md:col-start-2 md:row-start-1 md:flex md:justify-center md:gap-3 md:border-t-0 lg:gap-6">
       {sections.map(({ id, label }) => (
         <a
           key={id}
           href={`#${id}`}
           aria-current={activeId === id ? "location" : undefined}
-          className="flex min-h-11 items-center justify-center rounded-xl px-1 text-center text-sm font-semibold whitespace-nowrap text-zinc-600 decoration-brand-500 decoration-2 underline-offset-8 transition-colors hover:text-brand-700 focus-visible:outline-brand-700 aria-[current=location]:text-brand-700 aria-[current=location]:underline md:px-3"
+          className="flex min-h-11 items-center justify-center rounded-xl px-0.5 text-center text-[13px] font-semibold sm:text-sm whitespace-nowrap text-zinc-600 decoration-brand-500 decoration-2 underline-offset-8 transition-colors hover:text-brand-700 focus-visible:outline-brand-700 aria-[current=location]:text-brand-700 aria-[current=location]:underline md:px-3"
         >
           {label}
         </a>
