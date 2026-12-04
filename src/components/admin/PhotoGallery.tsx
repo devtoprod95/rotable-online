@@ -66,19 +66,20 @@ export function PhotoViewer({ label, photos, index, setIndex }: {
       <div className="modal modal-blur fade show d-block" tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={() => setIndex(null)}>
         <div className="modal-dialog modal-lg modal-dialog-centered" role="document" onClick={(e) => e.stopPropagation()}>
           <div className="modal-content adm-viewer">
-            <div className="modal-header">
-              <h5 className="modal-title">
-                {kind ? <span className={`badge me-2 ${kind === "face" ? "bg-pink-lt" : "bg-azure-lt"}`}>{title}</span> : title}
-                <span className="text-secondary">{index + 1} / {photos.length}</span>
-              </h5>
-              <button type="button" className="btn-close" aria-label="닫기" onClick={() => setIndex(null)} />
+            <div className="adm-viewer-head">
+              <div className="d-flex align-items-center gap-2 min-w-0">
+                {kind ? <span className={`adm-viewer-kind ${kind === "face" ? "is-face" : "is-style"}`}>{title}</span> : <span className="adm-viewer-title">{title}</span>}
+                <span className="adm-viewer-count">{index + 1} / {photos.length}</span>
+              </div>
+              <button type="button" className="adm-viewer-close" aria-label="닫기" onClick={() => setIndex(null)}>
+                <i className="ti ti-x" />
+              </button>
             </div>
             <div className="modal-body p-0 position-relative">
               <Swiper
-                modules={[Pagination, Keyboard, A11y]}
+                modules={[Keyboard, A11y]}
                 initialSlide={index}
                 onSwiper={setSwiper}
-                pagination={{ clickable: true }}
                 keyboard={{ enabled: true }}
                 rewind
                 grabCursor
@@ -105,6 +106,16 @@ export function PhotoViewer({ label, photos, index, setIndex }: {
                 </>
               ) : null}
             </div>
+            {photos.length > 1 ? (
+              <div className="adm-viewer-thumbs">
+                {photos.map((photo, i) => (
+                  <button key={photo.id} type="button" className={`adm-viewer-thumb${i === index ? " active" : ""}`} aria-label={`${i + 1}번째 사진`} aria-current={i === index} onClick={() => swiper?.slideTo(i)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/api/photos/${photo.id}`} alt="" loading="lazy" draggable={false} />
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
@@ -116,7 +127,8 @@ export function PhotoViewer({ label, photos, index, setIndex }: {
 
 /**
  * 회원 사진 줄. 사진을 누르면 PhotoViewer 로 크게 보인다.
- * small 이면 목록용 작은 사진이고, 사진이 없을 때 글 대신 기본 이미지를 보여 준다.
+ * 상세 화면 사진은 옆으로 밀어 넘기는 줄(Swiper)이라 모바일에서도 한 줄로 크게 보인다. 마우스로도 끌어 넘길 수 있다.
+ * small 이면 목록용 작은 사진(줄바꿈 배치)이고, 사진이 없을 때 글 대신 기본 이미지를 보여 준다.
  */
 export function PhotoGallery({ label, photos, small = false }: { label: string; photos: GalleryPhoto[]; small?: boolean }) {
   const [index, setIndex] = useState<number | null>(null);
@@ -129,14 +141,60 @@ export function PhotoGallery({ label, photos, small = false }: { label: string; 
           <span className="adm-photo adm-photo-sm adm-photo-empty" role="img" aria-label="사진 없음"><i className="ti ti-user" /></span>
         ) : <div className="text-secondary">사진이 없어요.</div>
       ) : null}
-      <div className="d-flex flex-wrap gap-2">
+      {small ? (
+        <div className="d-flex flex-wrap gap-2">
+          {photos.map((photo, i) => (
+            <button key={photo.id} type="button" className="adm-photo-btn" onClick={() => setIndex(i)} aria-label={`${label} ${i + 1} 크게 보기`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/photos/${photo.id}`} alt={`${label} ${i + 1}`} className="adm-photo adm-photo-sm" />
+            </button>
+          ))}
+        </div>
+      ) : photos.length > 0 ? (
+        <div className="adm-photo-strip">
+          <Swiper modules={[A11y]} slidesPerView="auto" spaceBetween={8} grabCursor a11y={{ prevSlideMessage: "이전 사진", nextSlideMessage: "다음 사진" }}>
+            {photos.map((photo, i) => (
+              <SwiperSlide key={photo.id}>
+                <button type="button" className="adm-photo-btn" onClick={() => setIndex(i)} aria-label={`${label} ${i + 1} 크게 보기`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/photos/${photo.id}`} alt={`${label} ${i + 1}`} className="adm-photo" draggable={false} />
+                </button>
+              </SwiperSlide>
+            ))}
+          </Swiper>
+        </div>
+      ) : null}
+
+      <PhotoViewer label={label} photos={photos} index={index} setIndex={setIndex} />
+    </div>
+  );
+}
+
+/**
+ * 회원 상세의 프로필 사진(얼굴 → 스타일 순). 한 번에 한 장만 크게 보이고 옆으로 밀어 넘긴다.
+ * 사진마다 얼굴·스타일 표시와 몇 번째인지 겹쳐 보이고, 누르면 PhotoViewer 로 크게 본다. 점은 사진 아래 따로 둔다.
+ */
+export function ProfilePhotoCarousel({ label, photos }: { label: string; photos: GalleryPhoto[] }) {
+  const [index, setIndex] = useState<number | null>(null);
+
+  if (photos.length === 0) {
+    return <div className="text-secondary">사진이 없어요.</div>;
+  }
+
+  return (
+    <div className="adm-profile-photos">
+      <Swiper modules={[Pagination, A11y]} pagination={{ clickable: true }} spaceBetween={12} grabCursor a11y={{ prevSlideMessage: "이전 사진", nextSlideMessage: "다음 사진" }}>
         {photos.map((photo, i) => (
-          <button key={photo.id} type="button" className="adm-photo-btn" onClick={() => setIndex(i)} aria-label={`${label} ${i + 1} 크게 보기`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/photos/${photo.id}`} alt={`${label} ${i + 1}`} className={small ? "adm-photo adm-photo-sm" : "adm-photo"} />
-          </button>
+          <SwiperSlide key={photo.id}>
+            <button type="button" className="adm-profile-photo" onClick={() => setIndex(i)} aria-label={`${label} ${i + 1} 크게 보기`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/photos/${photo.id}`} alt={`${label} ${i + 1}`} draggable={false} />
+              {photo.kind ? <span className={`adm-viewer-kind ${photo.kind === "face" ? "is-face" : "is-style"}`}>{PHOTO_KIND_LABEL[photo.kind]}</span> : null}
+              <span className="adm-viewer-count">{i + 1} / {photos.length}</span>
+            </button>
+          </SwiperSlide>
         ))}
-      </div>
+      </Swiper>
 
       <PhotoViewer label={label} photos={photos} index={index} setIndex={setIndex} />
     </div>

@@ -130,7 +130,7 @@ function MemberActions({ member, canIntroduce }: { member: { id: number; name: s
   const manage = canImpersonate(member.status);
 
   return (
-    <div className="adm-btn-grid mt-2 mt-md-0">
+    <div className="adm-btn-grid">
       <Link href={`/admin/members/${member.id}`} className="btn btn-primary btn-sm text-nowrap">
         <i className="ti ti-edit me-1" aria-hidden="true" />수정
       </Link>
@@ -278,11 +278,11 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
         <div className="list-group list-group-flush d-md-none">
           {members.map((m) => (
             <div key={m.id} className="list-group-item">
-              <div className="d-flex align-items-center gap-3">
+              <div className="d-flex align-items-start gap-3">
                 <MemberPhotoPreview name={m.name} photos={m.photos} />
-                <Link href={`/admin/members/${m.id}`} className="d-flex align-items-center gap-3 flex-fill text-reset text-decoration-none" style={{ minWidth: 0 }}>
+                <Link href={`/admin/members/${m.id}`} className="d-flex align-items-start gap-2 flex-fill text-reset text-decoration-none" style={{ minWidth: 0 }}>
                   <div className="flex-fill" style={{ minWidth: 0 }}>
-                    <div className="d-flex align-items-center gap-2">
+                    <div className="d-flex align-items-center flex-wrap gap-1">
                       <GenderBadge gender={m.gender} />
                       <span className="fw-bold text-reset text-truncate">{m.name}</span>
                       <MemberStatusBadge status={m.status} />

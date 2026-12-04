@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/components/admin/AdminModal";
-import { IntroductionCandidatePicker } from "@/components/admin/IntroductionCandidatePicker";
+import { MemberIntroductionButton } from "@/components/admin/MemberIntroductionButton";
 import { Section } from "@/components/admin/ui";
 import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, QUOTA_ADJUST, type IntroResponse } from "@/domain/payment";
 import { adminFetch } from "@/lib/admin-fetch";
 import { formatDateTime } from "@/lib/format-date";
-import type { AdminIntroduction, IntroCandidateList } from "@/server/repositories/introduction";
+import type { AdminIntroduction } from "@/server/repositories/introduction";
 import type { Quota, QuotaAdjustmentRow } from "@/server/repositories/payment";
 
 const RESPONSE_LABEL: Record<IntroResponse, { label: string; color: string }> = {
@@ -18,25 +18,27 @@ const RESPONSE_LABEL: Record<IntroResponse, { label: string; color: string }> = 
 };
 
 /**
- * 회원 상세의 소개 관리(승인된 회원). 이용권의 남은 소개 수를 보여 주고, 이성 후보 중에서 골라 소개한다.
- * 소개할 때마다 소개 수가 하나씩 줄고, 남은 수가 0 이면 서버가 막는다.
+ * 회원 상세의 소개 관리(승인된 회원). 남은 소개 수·소개한 분·소개 수 조정을 보여 준다.
+ * 상대를 고르는 화면은 회원 목록과 같은 [소개하기] 버튼(MemberIntroductionButton)으로 따로 연다. 회원이 고른 중요 선호 조건은 그 화면 맨 위에 보인다.
  */
 export function IntroductionManager({
   memberId,
   quota,
   introductions,
-  candidateList,
   adjustments,
   year,
   canIntroduce,
+  canOpenPicker,
+  memberName,
 }: {
   memberId:      number;
   quota:         Quota;
   introductions: AdminIntroduction[];
-  candidateList: IntroCandidateList;
   adjustments:   QuotaAdjustmentRow[];
   year:          number;
   canIntroduce:  boolean;
+  canOpenPicker: boolean; // 승인 완료이고 매칭권 미구매로 묶이지 않았을 때만 소개할 수 있다
+  memberName:    string;
 }) {
   const router                    = useRouter();
   const [busy, setBusy]           = useState(false);
@@ -75,31 +77,36 @@ export function IntroductionManager({
     <Section title="소개 관리" icon="heart-handshake">
       <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? "처리했어요" : "처리할 수 없어요"} message={notice?.message} onClose={() => setNotice(null)} />
 
-      <div className="d-flex flex-wrap gap-2 mb-3">
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
         <span className="badge bg-blue-lt">받을 수 있는 수 {quota.granted}</span>
         <span className="badge bg-secondary-lt">받은 수 {quota.used}</span>
         <span className={"badge " + (quota.remaining > 0 ? "bg-green-lt" : "bg-red-lt")}>남은 수 {quota.remaining}</span>
         {quota.adjusted !== 0 ? <span className="badge bg-purple-lt">운영진 조정 {quota.adjusted > 0 ? `+${quota.adjusted}` : quota.adjusted}</span> : null}
       </div>
+      {canIntroduce && canOpenPicker ? (
+        <div className="adm-intro-cta mb-3">
+          <MemberIntroductionButton memberId={memberId} memberName={memberName} />
+        </div>
+      ) : null}
       {quota.remaining === 0 ? <p className="text-secondary">남은 소개 수가 없어요. 회원이 이용권을 결제하고 입금을 확인하면 소개할 수 있어요.</p> : null}
 
       <div className="text-secondary small mb-1">소개한 분</div>
       {introductions.length === 0 ? (
         <div className="text-secondary mb-3">아직 소개한 분이 없어요.</div>
       ) : (
-        <div className="table-responsive mb-3">
-          <table className="table table-vcenter">
-            <tbody>
-              {introductions.map((i) => (
-                <tr key={i.id}>
-                  <td className="fw-bold">{i.name}</td>
-                  <td className="text-secondary">{year - i.birthYear}세 · {i.region}</td>
-                  <td><span className={`badge ${RESPONSE_LABEL[i.response].color}`}>{RESPONSE_LABEL[i.response].label}</span></td>
-                  <td className="text-secondary">{formatDateTime(i.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="list-group list-group-flush mb-3">
+          {introductions.map((i) => (
+            <div key={i.id} className="list-group-item px-0 d-flex flex-wrap align-items-center gap-1 gap-md-3">
+              <div className="d-flex align-items-center gap-2 flex-fill" style={{ minWidth: 0 }}>
+                <span className="fw-bold text-truncate">{i.name}</span>
+                <span className="text-secondary small text-nowrap">{year - i.birthYear}세 · {i.region}</span>
+              </div>
+              <div className="d-flex align-items-center gap-2 ms-auto">
+                <span className={`badge ${RESPONSE_LABEL[i.response].color}`}>{RESPONSE_LABEL[i.response].label}</span>
+                <span className="text-secondary small text-nowrap">{formatDateTime(i.createdAt)}</span>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
@@ -150,7 +157,6 @@ export function IntroductionManager({
             </div>
           ) : null}
 
-          <IntroductionCandidatePicker key={`${candidateList.total}-${candidateList.recommended.map((c) => c.id).join(",")}`} memberId={memberId} {...candidateList} remaining={quota.remaining} year={year} />
         </>
       ) : null}
     </Section>

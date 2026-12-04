@@ -1,4 +1,3 @@
-import { VISIBILITY_FIELDS } from "@/domain/profile-visibility";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -10,15 +9,14 @@ import { MemberDetailForm } from "@/components/admin/MemberEditor";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { MatchTicketHoldBadge } from "@/components/admin/MatchTicketHoldBadge";
 import { getMatchTicketHold } from "@/server/repositories/introduction";
-import { PhotoGallery } from "@/components/admin/PhotoGallery";
+import { PhotoGallery, ProfilePhotoCarousel } from "@/components/admin/PhotoGallery";
 import { AdminPage, Section, TableSkeleton } from "@/components/admin/ui";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { MEMBER_STATUS, PHOTO_KIND, type Gender } from "@/domain/member-options";
-import { PREF_ITEMS } from "@/domain/pref-items";
+import { MEMBER_STATUS, PHOTO_KIND } from "@/domain/member-options";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
 import { IntroductionManager } from "@/components/admin/IntroductionManager";
 import { MemberScoreManager } from "@/components/admin/MemberScoreManager";
-import { INTRO_PAGE_SIZE, listIntroCandidates, listIntroductionsForAdmin } from "@/server/repositories/introduction";
+import { listIntroductionsForAdmin } from "@/server/repositories/introduction";
 import { findMemberForAdmin } from "@/server/repositories/member";
 import { getPaymentSettings, getQuota, listQuotaAdjustments } from "@/server/repositories/payment";
 import { getMemberScore } from "@/server/repositories/score";
@@ -104,55 +102,30 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           <span className="text-secondary">
             {member.gender === "M" ? "남자" : "여자"} · {member.birthYear}년생 · {member.region} · {member.phone}
           </span>
-          {/* 소개 상대에게 보이는지(관리자는 공개 여부와 관계없이 모두 본다). 원본은 member_profiles.public_fields */}
-          <span className="d-inline-flex flex-wrap gap-1" title="소개 상대에게 공개 여부">
-            {VISIBILITY_FIELDS.map((field) => (
-              <span key={field.key} className={`badge ${member.profile.publicFields.includes(field.key) ? "bg-green-lt" : "bg-secondary-lt"}`}>
-                {field.label} {member.profile.publicFields.includes(field.key) ? "공개" : "비공개"}
-              </span>
-            ))}
-          </span>
           {member.status === MEMBER_STATUS.SUSPENDED || member.status === MEMBER_STATUS.WITHDRAWN ? null : (
-            <span className="ms-auto d-flex gap-2">
+            <span className="adm-head-actions">
               <PushTestButton memberId={member.id} devices={push} />
               <ImpersonateButton memberId={member.id} />
             </span>
           )}
         </div>
         <div className="d-flex flex-column gap-3">
-          <PhotoGallery label="얼굴 사진" photos={faces} />
-          <PhotoGallery label="스타일 사진" photos={styles} />
+          <ProfilePhotoCarousel label="프로필 사진" photos={[...faces, ...styles]} />
           <PhotoGallery label="신분증 (본인 확인용)" photos={idCards} />
           <PhotoGallery label="직업 증명 (명함·재직 증명 등)" photos={jobProofs} />
         </div>
       </Section>
-
-      {member.status === MEMBER_STATUS.ACTIVE ? (
-        <Section title="회원이 고른 중요 선호 조건" icon="list-check">
-          {member.prefPicks.length === 0 ? (
-            <p className="mb-0 text-secondary">아직 고르지 않았어요. 이용권 결제가 확인되면 기본 {member.prefPickLimit}개(이용권과 함께 추가하면 최대 6개) 안에서 회원이 직접 골라요.</p>
-          ) : (
-            <div className="d-flex flex-wrap gap-2">
-              {PREF_ITEMS.filter((item) => member.prefPicks.includes(item.key)).map((item) => (
-                <span key={item.key} className="adm-chip">
-                  <i className="ti ti-check" />
-                  {item.label}
-                </span>
-              ))}
-            </div>
-          )}
-        </Section>
-      ) : null}
 
       {quota !== null ? (
         <IntroductionManager
           memberId={member.id}
           quota={quota}
           introductions={await listIntroductionsForAdmin(member.id)}
-          candidateList={canAccess(admin, ADMIN_PAGE.INTRODUCE) ? await listIntroCandidates(member.id, p.gender as Gender, quota.remaining) : { seekerPicks: [], recommended: [], candidates: [], total: 0, page: 1, pageSize: INTRO_PAGE_SIZE }}
           adjustments={await listQuotaAdjustments(member.id)}
           year={new Date().getFullYear()}
           canIntroduce={canAccess(admin, ADMIN_PAGE.INTRODUCE)}
+          canOpenPicker={member.status === MEMBER_STATUS.ACTIVE && hold === null}
+          memberName={member.name}
         />
       ) : null}
 
@@ -164,6 +137,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         initial={form}
         status={member.status}
         rejectReason={member.rejectReason}
+        publicFields={member.profile.publicFields}
         suspendReason={member.suspendReason}
         suspendedAt={member.suspendedAt ? formatDateTime(member.suspendedAt) : null}
         reapplyMessage={member.reapplyMessage}

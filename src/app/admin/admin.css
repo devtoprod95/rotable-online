@@ -232,18 +232,53 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 
 /* ───────── 사진 크게 보기 ───────── */
 .adm-photo-btn         { padding: 0; border: 0; background: none; cursor: zoom-in; }
+
+/* 회원 상세 사진 줄(옆으로 밀어 넘기는 Swiper). 모바일은 한 화면에 두 장 반쯤 보여 더 있다는 걸 알 수 있게 한다. */
+.adm-photo-strip                     { min-width: 0; }
+.adm-photo-strip .swiper-slide       { width: auto; }
+.adm-photo-strip .adm-photo          { display: block; width: 9rem; height: 12rem; }
+@media (max-width: 575.98px) { .adm-photo-strip .adm-photo { width: 40vw; height: auto; aspect-ratio: 3 / 4; } }
+
+/* 회원 상세 머리글의 작업 버튼(테스트 알림·대행 로그인). 모바일은 한 줄을 똑같이 나눠 가진다. */
+.adm-head-actions                    { display: flex; gap: 0.5rem; margin-inline-start: auto; }
+@media (max-width: 767.98px) {
+  .adm-head-actions                  { width: 100%; margin-inline-start: 0; }
+  .adm-head-actions > *              { flex: 1 1 0; min-width: 0; }
+  .adm-head-actions .btn             { width: 100%; justify-content: center; }
+}
 .adm-photo-btn:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: 2px; border-radius: var(--adm-radius); }
 
 /* ───────── 사진 크게 보기(Swiper) ───────── */
 .adm-viewer-layer .modal          { z-index: 1075; } /* 소개하기 같은 다른 모달 위에 뜬다 */
 .adm-viewer-layer .modal-backdrop { z-index: 1070; }
-.adm-viewer            { overflow: hidden; }
-.adm-viewer-swiper     { --swiper-theme-color: var(--adm-primary); --swiper-pagination-bullet-inactive-color: #fff; --swiper-pagination-bullet-inactive-opacity: 0.6; background: #111827; }
-.adm-viewer-swiper .swiper-slide { display: flex; align-items: center; justify-content: center; height: min(75vh, 44rem); }
+.adm-viewer            { overflow: hidden; border: 0; border-radius: 1rem; background: #0b1020; color: #fff; box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.5); }
+.adm-viewer-head       { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 0.75rem 0.75rem 1rem; }
+.adm-viewer-title      { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-viewer-kind       { padding: 0.25rem 0.75rem; border-radius: 999px; color: #fff; font-size: var(--adm-fs-sm, 0.8125rem); font-weight: 600; white-space: nowrap; }
+.adm-viewer-kind.is-face  { background: #ec4899; }
+.adm-viewer-kind.is-style { background: #3b82f6; }
+.adm-viewer-count      { padding: 0.125rem 0.625rem; border-radius: 999px; background: rgba(255, 255, 255, 0.14); font-size: var(--adm-fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adm-viewer-close      { display: flex; align-items: center; justify-content: center; flex: none; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: var(--adm-fs-lg); cursor: pointer; }
+.adm-viewer-close:hover { background: rgba(255, 255, 255, 0.28); }
+.adm-viewer-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.adm-viewer-swiper     { --swiper-theme-color: #fff; --swiper-pagination-bullet-inactive-color: #fff; --swiper-pagination-bullet-inactive-opacity: 0.4; --swiper-pagination-bottom: 0.5rem; background: #0b1020; }
+.adm-viewer-swiper .swiper-slide { display: flex; align-items: center; justify-content: center; height: min(66vh, 40rem); padding: 0 1rem; }
+.adm-viewer-thumbs     { display: flex; gap: 0.5rem; overflow-x: auto; padding: 1rem 1rem 1.25rem; }
+.adm-viewer-thumb      { flex: none; width: 3rem; height: 4rem; padding: 0; border: 2px solid transparent; border-radius: 0.5rem; overflow: hidden; background: #1f2937; opacity: 0.55; cursor: pointer; transition: opacity 0.15s, border-color 0.15s; }
+.adm-viewer-thumb:first-child { margin-left: auto; }  /* 적으면 가운데, 많아 넘치면 왼쪽부터 스크롤(justify-content: center 는 넘칠 때 왼쪽이 잘린다) */
+.adm-viewer-thumb:last-child  { margin-right: auto; }
+.adm-viewer-thumb.active { border-color: #fff; opacity: 1; }
+.adm-viewer-thumb img  { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 575.98px) {
+  .adm-viewer-layer .modal-dialog { margin: 0; max-width: none; min-height: 100%; align-items: flex-end; } /* 모바일은 아래에서 올라오는 시트 */
+  .adm-viewer-layer .adm-viewer   { width: 100%; border-radius: 1rem 1rem 0 0; }
+  .adm-viewer-swiper .swiper-slide { height: min(72vh, 36rem); }
+  .adm-viewer-thumbs { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+}
 .adm-viewer-img        { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; }
-.adm-viewer-nav        { position: absolute; top: 50%; z-index: 10; display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; margin-top: -1.375rem; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--adm-ink); font-size: var(--adm-fs-xl); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); cursor: pointer; }
-.adm-viewer-nav:hover  { background: #fff; color: var(--adm-primary); }
-.adm-viewer-nav:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: 2px; }
+.adm-viewer-nav        { position: absolute; top: 50%; z-index: 10; display: flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; margin-top: -1.25rem; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: var(--adm-fs-lg); backdrop-filter: blur(6px); cursor: pointer; transition: background 0.15s; }
+.adm-viewer-nav:hover  { background: rgba(255, 255, 255, 0.3); }
+.adm-viewer-nav:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .adm-viewer-prev       { left: 0.75rem; }
 .adm-viewer-next       { right: 0.75rem; }
 @media (max-width: 575.98px) { .adm-viewer-nav { display: none; } } /* 모바일은 밀어서 넘긴다 */
@@ -252,6 +287,10 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 .adm-btn-grid          { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; width: 100%; min-width: 14rem; max-width: 18rem; }
 .adm-btn-grid > *      { display: block; min-width: 0; }
 .adm-btn-grid .btn     { display: inline-flex; align-items: center; justify-content: center; width: 100%; }
+@media (max-width: 767.98px) {
+  .adm-btn-grid                       { min-width: 0; max-width: none; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--adm-line); } /* 모바일 카드: 정보 아래에 가로 전체로 */
+  .adm-btn-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } /* 버튼이 홀수면 마지막이 한 줄을 다 쓴다 */
+}
 
 /* ───────── 화면 아래 버튼 줄(버튼이 줄 전체를 똑같이 나눠 가진다) ───────── */
 .adm-actions           { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
@@ -303,3 +342,25 @@ fieldset:disabled .adm-range { cursor: default; opacity: 0.6; pointer-events: no
   80%      { transform: translateX(4px); }
 }
 @media (prefers-reduced-motion: reduce) { .adm-login-alert { animation: none; } }
+
+/* ───────── 회원 상세 프로필 사진(한 장씩 넘김) ───────── */
+.adm-profile-photos                  { width: 100%; max-width: 20rem; margin: 0 auto; --swiper-theme-color: var(--adm-primary); --swiper-pagination-bullet-inactive-color: var(--adm-muted); --swiper-pagination-bullet-size: 0.5rem; --swiper-pagination-bullet-horizontal-gap: 0.3125rem; }
+.adm-profile-photos .swiper          { padding-bottom: 2.25rem; } /* 점은 사진 아래 따로 */
+.adm-profile-photos .swiper-pagination { bottom: 0.5rem; display: flex; justify-content: center; align-items: center; }
+.adm-profile-photo                   { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 1rem; overflow: hidden; background: #f1f3f8; box-shadow: 0 0.25rem 0.75rem rgba(15, 23, 42, 0.12); cursor: zoom-in; }
+.adm-profile-photo img               { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
+.adm-profile-photo .adm-viewer-kind  { position: absolute; top: 0.625rem; left: 0.625rem; }
+.adm-profile-photo .adm-viewer-count { position: absolute; top: 0.625rem; right: 0.625rem; background: rgba(15, 23, 42, 0.6); color: #fff; }
+
+/* 소개 관리의 [소개하기]: 모바일은 가로 전체 큰 버튼 */
+.adm-intro-cta                       { display: flex; justify-content: flex-end; }
+@media (max-width: 767.98px) {
+  .adm-intro-cta                     { display: block; }
+  .adm-intro-cta .btn                { width: 100%; padding: 0.625rem 1rem; font-size: var(--adm-fs-lg); }
+}
+
+/* 맨 위·맨 아래 이동 플로팅 버튼 */
+.adm-fab                             { position: fixed; right: 0.875rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 1030; display: flex; flex-direction: column; gap: 0.5rem; }
+.adm-fab-btn                         { display: flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: 999px; background: var(--adm-primary); color: #fff; font-size: var(--adm-fs-lg); box-shadow: 0 0.25rem 0.75rem rgba(15, 23, 42, 0.35); cursor: pointer; }
+.adm-fab-btn:hover                   { filter: brightness(0.9); }
+.adm-fab-btn:focus-visible           { outline: 2px solid var(--adm-primary); outline-offset: 2px; }

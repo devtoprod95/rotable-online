@@ -4,6 +4,7 @@ import { AdminBrand } from "@/components/admin/AdminBrand";
 import { AdminPresence } from "@/components/admin/AdminPresence";
 import { AdminFooter } from "@/components/admin/AdminShell";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { ScrollFab } from "@/components/admin/ScrollFab";
 import { ADMIN_MENU, visibleMenu } from "@/domain/admin-pages";
 import { getCurrentAdmin } from "@/server/services/admin-session";
 
@@ -25,6 +26,7 @@ export default function AdminPanelLayout({ children }: { children: ReactNode }) 
           <NavigationLoading variant="admin" />
         </Suspense>
         <AdminFooter />
+        <ScrollFab />
         <Suspense fallback={null}>
           <AdminPresence />
         </Suspense>
