@@ -300,16 +300,16 @@ export async function closeIntroductionsWith(db: IntroDb, memberId: number, reas
   return toMe.count + fromMe.count;
 }
 
-/** 승인 완료 회원들을 정지하고 사유를 남긴 뒤, 그 회원과 끝나지 않은 다른 회원의 소개를 정리한다(closeIntroductionsWith). 실제로 정지한 회원 수를 돌려준다. 정지는 모두 이 함수로 한다. */
-export async function suspendMembers(memberIds: number[], reason: string): Promise<number> {
-  let suspended = 0;
+/** 승인 완료 회원들을 정지하고 사유를 남긴 뒤, 그 회원과 끝나지 않은 다른 회원의 소개를 정리한다(closeIntroductionsWith). 실제로 정지한 회원을 돌려준다(정지 알림용). 정지는 모두 이 함수로 한다. */
+export async function suspendMembers(memberIds: number[], reason: string): Promise<number[]> {
+  const suspended: number[] = [];
 
   for (const id of [...new Set(memberIds)]) {
     await prisma.$transaction(async (tx) => {
       const now       = new Date();
       const { count } = await tx.memberAccount.updateMany({ where: { id, status: MEMBER_STATUS.ACTIVE }, data: { status: MEMBER_STATUS.SUSPENDED, suspendReason: reason, suspendedAt: now } });
       if (count > 0) {
-        suspended += 1;
+        suspended.push(id);
         await closeIntroductionsWith(tx, id, INTRO_RETURN.SUSPENDED, now);
       }
     });
@@ -318,12 +318,12 @@ export async function suspendMembers(memberIds: number[], reason: string): Promi
   return suspended;
 }
 
-/** 예약 작업: 결제 기한이 지난 매칭권 미구매 회원을 정지하고 사유를 남긴다. 정지한 회원 수를 돌려준다. */
-export async function suspendUnpaidMatchMembers(): Promise<number> {
+/** 예약 작업: 결제 기한이 지난 매칭권 미구매 회원을 정지하고 사유를 남긴다. 정지한 회원을 돌려준다. */
+export async function suspendUnpaidMatchMembers(): Promise<number[]> {
   const cutoff = Date.now() - MATCH_TICKET_DEADLINE_DAYS * 86_400_000;
   const ids    = [...(await findUnpaidMutualSince(null)).entries()].filter(([, since]) => since.getTime() <= cutoff).map(([id]) => id);
 
-  return ids.length === 0 ? 0 : suspendMembers(ids, SUSPEND_REASON_MATCH_UNPAID);
+  return ids.length === 0 ? [] : suspendMembers(ids, SUSPEND_REASON_MATCH_UNPAID);
 }
 
 /**
@@ -396,12 +396,12 @@ async function findReceivedNoReplyRows(memberId: number | null = null): Promise<
  * 예약 작업: 기한이 지난 무응답 소개를 정리한다. 보낸 쪽의 소개 행을 반환 표시해(returned_at) 소개 수를 돌려주고(운영진 소개였을 때 1 늘어난다, 주문 내역에 기록),
  * 받은 쪽을 정지하고 사유를 남긴다. 받은 쪽이 매칭권 미구매로 묶여 답할 수 없으면 정지하지 않는다. 소개 수를 돌려받은 회원 목록을 돌려준다(알림용).
  */
-export async function expireNoReplyIntroductions(): Promise<{ restored: number[]; suspended: number }> {
+export async function expireNoReplyIntroductions(): Promise<{ restored: number[]; suspended: number[] }> {
   const cutoff   = Date.now() - NO_REPLY_DAYS * 86_400_000;
   const rows     = (await findNoReplyRows()).filter((r) => r.responded_at.getTime() <= cutoff);
   const received = (await findReceivedNoReplyRows()).filter((r) => r.created_at.getTime() <= cutoff).map((r) => Number(r.member_id)); // 받은 소개에 답하지 않은 회원(소개 수는 돌려주지 않는다)
   if (rows.length === 0 && received.length === 0) {
-    return { restored: [], suspended: 0 };
+    return { restored: [], suspended: [] };
   }
 
   const held     = await findMatchTicketHolds([...new Set([...rows.map((r) => Number(r.target_id)), ...received])]);

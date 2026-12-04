@@ -2,6 +2,7 @@ import "server-only";
 import { PREF_PICK_LIMIT } from "@/domain/member-options";
 import { GRANT_LIMITS, ORDER_KIND } from "@/domain/payment";
 import { grantToMembers } from "@/server/repositories/payment";
+import { notifyGrantResult } from "@/server/services/grant-notify";
 
 /** 승인과 함께 지급할 내용(승인 API 의 body.grant). */
 export interface ApproveGrantInput {
@@ -45,10 +46,14 @@ export async function applyApproveGrant(memberIds: number[], grant: ApproveGrant
     if (result === "no_plan") {
       return false;
     }
+    await notifyGrantResult(result);
   }
 
   if (grant.matchQuantity !== undefined) {
-    await grantToMembers(memberIds, { kind: ORDER_KIND.MATCH, quantity: grant.matchQuantity }, grant.reason, adminId);
+    const result = await grantToMembers(memberIds, { kind: ORDER_KIND.MATCH, quantity: grant.matchQuantity }, grant.reason, adminId);
+    if (result !== "no_plan") {
+      await notifyGrantResult(result);
+    }
   }
 
   return true;

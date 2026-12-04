@@ -7,6 +7,7 @@ import { guardMember } from "@/lib/member-api";
 import { MATCH_TICKET_HOLD_LABEL } from "@/domain/match-ticket";
 import { getMatchTicketHold, isMutualWith, respondToIntroduction } from "@/server/repositories/introduction";
 import { applyHeldTickets } from "@/server/repositories/payment";
+import { notifyAppliedTickets } from "@/server/services/grant-notify";
 import { pushAfterResponse } from "@/server/push";
 import { publishToMember } from "@/server/realtime";
 
@@ -44,7 +45,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const mutual = response === INTRO_RESPONSE.OK && (await isMutualWith(member.id, targetId));
   if (response === INTRO_RESPONSE.OK) {
     // 서로 매칭 희망이 되었다면 두 분 모두 보유 매칭권이 있을 때 한 장씩 쓴다(없으면 아무 일도 없다).
-    await Promise.all([applyHeldTickets(member.id), applyHeldTickets(targetId)]);
+    await notifyAppliedTickets((await Promise.all([applyHeldTickets(member.id), applyHeldTickets(targetId)])).flat()); // 쓰였으면 매칭권 확인·연락처 공개를 알린다
     await publishToMember(targetId, MEMBER_EVENT.MATCH);
     pushAfterResponse(targetId, mutual ? PUSH_KIND.MUTUAL : PUSH_KIND.CHOSEN_ME); // 상대의 "서로 매칭 희망" 또는 "나를 선택한 분"에 생긴다
   }

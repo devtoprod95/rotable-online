@@ -7,13 +7,14 @@
 
 | 경로 | 조건 | 사유(`member_accounts.suspend_reason`) | 코드 |
 |---|---|---|---|
-| 매칭권 미구매 | 서로 매칭 희망이 된 뒤 7일 안에 매칭권이 없음 | `SUSPEND_REASON_MATCH_UNPAID` | 예약 작업 `suspend-unpaid-match`(매시 정각) |
+| 매칭권 미구매 | 서로 매칭 희망이 된 뒤 2일 안에 매칭권이 없음(답하는 기한과 같은 `NO_REPLY_DAYS`) | `SUSPEND_REASON_MATCH_UNPAID` | 예약 작업 `suspend-unpaid-match`(매시 정각) |
 | 무응답(나를 선택한 분) | 매칭 희망을 받고 2일 안에 답하지 않음 | `SUSPEND_REASON_NO_REPLY` | 예약 작업 `expire-no-reply`(매시 10분) |
 | 무응답(받은 소개) | 운영진 소개를 받고 2일 안에 답하지 않음 | `SUSPEND_REASON_NO_REPLY` | 예약 작업 `expire-no-reply` |
 | 운영진 | 회원 목록 상태 일괄 변경(승인 완료 → 정지), 사유 직접 입력 | 입력한 사유 | `changeMemberStatus` |
 
 - 매칭권 미구매로 묶여 답할 수 없는 회원(`findMatchTicketHolds`)은 무응답으로 정지하지 않는다.
 - 하루 전 알림: 매칭권 기한 `remind-unpaid-match`, 무응답 기한 `remind-no-reply`.
+- 정지되면 그 회원에게 "이용이 정지되었어요" 푸시를 보낸다(예약 작업·운영진 상태 변경 모두). 사유는 로그인 화면에서 본다.
 
 ## 2. 정지·탈퇴 회원 X 와 다른 회원 O 사이의 처리
 

@@ -13,9 +13,12 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
     return `기록 ${logs}건, 실행 기록 ${runs}건을 지웠어요.`;
   },
   "suspend-unpaid-match": async () => {
-    const count = await suspendUnpaidMatchMembers();
+    const ids = await suspendUnpaidMatchMembers();
+    for (const id of ids) {
+      await sendPushToMember(id, PUSH_KIND.SUSPENDED);
+    }
 
-    return `매칭권 미구매 회원 ${count}명을 정지했어요.`;
+    return `매칭권 미구매 회원 ${ids.length}명을 정지했어요.`;
   },
   "remind-unpaid-match": async () => {
     const ids = await findMembersNearMatchDeadline();
@@ -30,8 +33,11 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
     for (const id of restored) {
       await sendPushToMember(id, PUSH_KIND.NO_REPLY_BACK);
     }
+    for (const id of suspended) {
+      await sendPushToMember(id, PUSH_KIND.SUSPENDED);
+    }
 
-    return `무응답으로 ${suspended}명을 정지하고, ${restored.length}명에게 소개 수를 돌려줬어요.`;
+    return `무응답으로 ${suspended.length}명을 정지하고, ${restored.length}명에게 소개 수를 돌려줬어요.`;
   },
   "remind-no-reply": async () => {
     const ids = await findMembersNearNoReplyDeadline();

@@ -48,6 +48,7 @@ export interface AdminMenuItem {
 export const ADMIN_MENU: AdminMenuItem[] = [
   // section 이 없는 항목은 사이드바에서 대시보드 바로 아래에 제목 없이 붙는다.
   { label: "서버 대시보드", icon: "server-2", href: "/admin/server", superOnly: true },
+  { label: "운영 정책 안내", icon: "book-2",   href: "/admin/policy" }, // 모든 관리자
   { section: "회원 · 소개", label: "회원 관리",   icon: "users",           href: "/admin/members",       page: ADMIN_PAGE.MEMBERS },
   { section: "회원 · 소개", label: "소개 이력",   icon: "heart-handshake", href: "/admin/introductions", page: ADMIN_PAGE.INTRODUCE },
   { section: "결제",        label: "결제 관리",   icon: "credit-card",     href: "/admin/payments",      page: ADMIN_PAGE.PAYMENTS },

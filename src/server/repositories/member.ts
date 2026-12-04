@@ -633,7 +633,7 @@ export async function changeMemberStatus(id: number, target: MemberStatus, { lim
   }
 
   const { count } = target === "suspended"
-    ? { count: await suspendMembers([id], reason) } // 정지는 소개 정리까지 함께 한다
+    ? { count: (await suspendMembers([id], reason)).length } // 정지는 소개 정리까지 함께 한다
     : await prisma.memberAccount.updateMany({ where: { id, status: "rejected" }, data: { status: "pending", rejectReason: "", rejectedAt: null } });
 
   return count > 0 ? "changed" : false;

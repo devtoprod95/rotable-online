@@ -401,7 +401,15 @@ async function createPlanGrant(tx: Prisma.TransactionClient, memberId: number, p
  * 승인 완료·심사 대기 회원들에게 지급한다(그 밖의 회원은 건너뛴다. 심사 대기 회원은 승인된 뒤에 쓴다). 지급한 수와 건너뛴 수를 돌려준다. 이용권이 없으면 "no_plan".
  * 매칭권은 지급 뒤 바로 보유분을 써서, 이미 서로 매칭 희망인데 매칭권이 없어 묶여 있던 회원을 풀어 준다.
  */
-export async function grantToMembers(memberIds: number[], input: GrantInput, reason: string, adminId: number): Promise<{ granted: number; skipped: number } | "no_plan"> {
+/** 지급 결과. planMembers: 이용권을 받은 회원, applied: 지급한 매칭권이 바로 쓰인 매칭(알림용). */
+export interface GrantResult {
+  granted:     number;
+  skipped:     number;
+  planMembers: number[];
+  applied:     AppliedTicket[];
+}
+
+export async function grantToMembers(memberIds: number[], input: GrantInput, reason: string, adminId: number): Promise<GrantResult | "no_plan"> {
   const plan = input.kind === ORDER_KIND.PLAN ? await findPlan(input.planId) : null;
   if (input.kind === ORDER_KIND.PLAN && plan === null) {
     return "no_plan";
@@ -419,13 +427,14 @@ export async function grantToMembers(memberIds: number[], input: GrantInput, rea
     }
   });
 
+  const applied: AppliedTicket[] = [];
   if (input.kind === ORDER_KIND.MATCH) {
     for (const memberId of active) {
-      await applyHeldTickets(memberId);
+      applied.push(...(await applyHeldTickets(memberId)));
     }
   }
 
-  return { granted: active.length, skipped: memberIds.length - active.length };
+  return { granted: active.length, skipped: memberIds.length - active.length, planMembers: input.kind === ORDER_KIND.PLAN ? active : [], applied };
 }
 
 export interface MatchTicketBalance {
@@ -447,14 +456,20 @@ export async function getMatchTicketBalance(memberId: number): Promise<MatchTick
 
 /**
  * 보유 매칭권을 쓴다. 서로 매칭 희망인데 내 매칭권 결제가 없는 소개(오래된 순)마다 보유분 한 장으로 0원·결제 완료 주문을 만든다.
- * 쓴 장수를 돌려준다.
+ * 쓴 매칭(상대)을 돌려준다.
  * 서로 매칭 희망이 된 직후와 매칭권을 지급한 직후에 부른다. 여러 번 불러도 같은 소개에 두 번 쓰지 않는다.
  */
-export async function applyHeldTickets(memberId: number): Promise<number> {
+/** 보유 매칭권이 쓰인 서로 매칭 희망 한 건(memberId 의 매칭권이 partnerId 와의 매칭에 쓰였다). 알림을 고를 때 쓴다(notifyAppliedTickets). */
+export interface AppliedTicket {
+  memberId:  number;
+  partnerId: number;
+}
+
+export async function applyHeldTickets(memberId: number): Promise<AppliedTicket[]> {
   return prisma.$transaction(async (tx) => {
     const member = await tx.memberAccount.findUnique({ where: { id: memberId }, select: { status: true } });
     if (member?.status !== MEMBER_STATUS.ACTIVE) {
-      return 0;
+      return [];
     }
 
     const grants = await tx.paymentGrant.findMany({
@@ -465,7 +480,7 @@ export async function applyHeldTickets(memberId: number): Promise<number> {
     const free = grants.map((g) => ({ id: g.id, left: g.quantity - g._count.orders })).filter((g) => g.left > 0);
     const left = free.reduce((sum, g) => sum + g.left, 0);
     if (left === 0) {
-      return 0;
+      return [];
     }
 
     // 상대가 나를 매칭 희망한 행(b)마다 나도 상대를 매칭 희망했고, 내 매칭권이 결제 완료·환불이 아닌 것. 상대가 탈퇴·정지했으면 뺀다.
@@ -479,7 +494,7 @@ export async function applyHeldTickets(memberId: number): Promise<number> {
       },
       orderBy: [{ respondedAt: "asc" }, { id: "asc" }],
       take:    left,
-      select:  { id: true },
+      select:  { id: true, memberId: true },
     });
 
     const now = new Date();
@@ -494,7 +509,7 @@ export async function applyHeldTickets(memberId: number): Promise<number> {
       }
     }
 
-    return intros.length;
+    return intros.map((intro) => ({ memberId, partnerId: Number(intro.memberId) }));
   });
 }
 
@@ -535,4 +550,13 @@ export async function listReturnedIntroductions(memberId: number, take = 200): P
   });
 
   return rows.map((r) => ({ id: Number(r.id), reason: r.returnedReason as IntroReturn, returnedAt: r.returnedAt! }));
+}
+
+/** partnerId 와의 서로 매칭 희망에서 memberId 의 매칭권이 확인됐는가(결제 완료). memberId 의 주문은 partnerId→memberId 소개 행을 가리킨다. */
+export async function isMatchPaid(memberId: number, partnerId: number): Promise<boolean> {
+  const count = await prisma.paymentOrder.count({
+    where: { memberId, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED, introduction: { memberId: partnerId, targetId: memberId } },
+  });
+
+  return count > 0;
 }

@@ -62,6 +62,8 @@ export async function POST(request: Request) {
       pushAfterResponse(id, PUSH_KIND.APPROVED);
     } else if (target === "rejected") {
       pushAfterResponse(id, PUSH_KIND.REJECTED);
+    } else if (target === "suspended") {
+      pushAfterResponse(id, PUSH_KIND.SUSPENDED);
     }
   }
 

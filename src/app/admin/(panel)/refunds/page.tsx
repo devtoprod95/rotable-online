@@ -12,6 +12,9 @@ import { PAGE_SIZE, buildQuery, parsePage, pick } from "@/lib/pagination";
 import { listRefundCandidates, listRefunds, type RefundSort } from "@/server/repositories/payment";
 import { requireAdminPage } from "@/server/services/admin-session";
 
+/** 매칭권 금액 표시. 운영진이 지급한 보유 매칭권으로 쓴 주문은 0원이라 금액 대신 "매칭권 1장"(환불하면 보유 매칭권이 1장 돌아간다). 실제 돈 환불은 운영진이 따로 한다. */
+const matchTicketText = (amount: number): string => (amount > 0 ? formatPrice(amount) : "매칭권 1장");
+
 export const metadata: Metadata = { title: "매칭권 환불" };
 
 /** 환불 이력 정렬. 첫 항목(최신순)이 기본값이다. */
@@ -89,11 +92,11 @@ async function RefundsBody({ searchParams }: { searchParams: Promise<Record<stri
                         </div>
                       </td>
                       <td>
-                        <div>{formatPrice(c.order.amount)}</div>
+                        <div>{matchTicketText(c.order.amount)}</div>
                         <div className="text-secondary small">{c.order.confirmedAt ? `${formatDateTime(c.order.confirmedAt)} · ${days}일째` : "-"}</div>
                       </td>
                       <td>
-                        <RefundButton orderId={c.order.id} summary={`${c.order.memberName}님 · 매칭권(상대: ${c.partnerName}) · ${formatPrice(c.order.amount)}`} />
+                        <RefundButton orderId={c.order.id} summary={`${c.order.memberName}님 · 매칭권(상대: ${c.partnerName}) · ${matchTicketText(c.order.amount)}`} />
                       </td>
                     </tr>
                   );
@@ -133,7 +136,7 @@ async function RefundsBody({ searchParams }: { searchParams: Promise<Record<stri
                       <Link href={`/admin/members/${r.memberId}`} className="fw-bold">{r.memberName}</Link>
                       <div className="text-secondary small">상대: {r.counterpart ?? "-"} · 주문 #{r.orderId}</div>
                     </td>
-                    <td>{formatPrice(r.amount)}</td>
+                    <td>{matchTicketText(r.amount)}</td>
                     <td className="text-wrap" style={{ maxWidth: "28rem", whiteSpace: "pre-wrap" }}>{r.reason}</td>
                     <td>
                       <div>{r.adminName ?? "삭제된 관리자"}</div>

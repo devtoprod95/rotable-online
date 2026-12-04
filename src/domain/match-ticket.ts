@@ -1,3 +1,4 @@
+import { NO_REPLY_DAYS } from "@/domain/introduction-rules";
 import { ORDER_STATUS, type OrderStatus } from "@/domain/payment";
 
 /**
@@ -22,7 +23,7 @@ export const MATCH_TICKET_HOLD_LABEL: Record<MatchTicketHold, string> = {
 };
 
 /** 서로 매칭 희망이 된 뒤 매칭권을 결제해야 하는 기한(일). 지나면 정지한다(suspend-unpaid-match). */
-export const MATCH_TICKET_DEADLINE_DAYS = 7;
+export const MATCH_TICKET_DEADLINE_DAYS = NO_REPLY_DAYS; // 답하는 기한과 같은 기한을 쓴다(한 곳에서 바꾼다)
 
 /** 기한 안에 매칭권을 결제하지 않아 정지할 때 남기는 사유(member_accounts.suspend_reason). */
 export const SUSPEND_REASON_MATCH_UNPAID = `서로 매칭 희망이 된 뒤 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권을 구매하지 않아 이용이 정지되었어요.`;
