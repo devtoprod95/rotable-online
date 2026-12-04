@@ -13,7 +13,7 @@
 | **Primary** | `--adm-primary` | `#ff2d8a` | 주요 버튼(저장·승인·추가), 활성 메뉴, 링크, 포커스 링, 체크·스위치 |
 | Primary 진하게 | `--adm-primary-strong` | `#e0147a` | 활성 메뉴 글씨, pretitle, 칩 글씨 |
 | Primary 연하게 | `--adm-primary-soft` | `#fff0f7` | 활성 메뉴 배경, 표 행 hover, 선택된 권한 항목 배경 |
-| **Secondary** | `--adm-secondary` | `#64748b` (슬레이트) | 보조 버튼(목록·취소), 보조 글씨, 아이콘, 헤더 글씨 |
+| **Secondary** | `--adm-secondary` | `#475569` (진한 슬레이트, 흐린 회색은 잘 안 보여 쓰지 않는다) | 보조 버튼(목록·취소), 보조 글씨, 아이콘, 헤더 글씨 |
 | 제목·강조 글씨 | `--adm-ink` | `#0f172a` | 제목, 이름, 숫자 |
 | 본문 글씨 | `--adm-text` | `#334155` | 본문, 표 |
 | 구분선 | `--adm-line` | `#e8eaf0` | 카드·표·입력 테두리 |

@@ -27,13 +27,13 @@ export interface QuickFilter {
 }
 
 /**
- * 회원 목록 검색. 모든 조건은 주소(?q=&status=…)에 담겨 새로고침·공유해도 유지되고, 바꾸면 1쪽으로 돌아간다.
+ * 목록 검색(회원 목록·소개 이력). 모든 조건은 주소(?q=&status=…)에 담겨 새로고침·공유해도 유지되고, 바꾸면 1쪽으로 돌아간다.
  * - 검색창 하나: 이름·휴대폰·#회원번호를 섞어 여러 개(쉼표·띄어쓰기). 모양으로 구분한다(서버 searchTermWhere).
  * - 빠른 필터: 자주 쓰는 조건을 버튼 한 번으로 켜고 끈다(모바일은 가로로 밀어 본다).
  * - 상세 필터: 항목마다 선택지를 알약 버튼으로 모두 펼쳐 보여 준다(드롭다운 없이 한눈에). 모바일은 아래에서 올라오는 시트로 연다.
  * - 적용된 조건: 켜진 조건을 목록 위에 보여 주고 하나씩 끈다.
  */
-export function MemberSearch({ action, values, groups, quick }: { action: string; values: Record<string, string>; groups: FilterGroup[]; quick: QuickFilter[] }) {
+export function MemberSearch({ action, values, groups, quick, placeholder = "이름 · 휴대폰 · #회원번호 (여러 명은 쉼표로)" }: { action: string; values: Record<string, string>; groups: FilterGroup[]; quick: QuickFilter[]; placeholder?: string }) {
   const router                     = useRouter();
   const [pending, startTransition] = useTransition();
   const [query, setQuery]          = useState(values.q ?? "");
@@ -100,7 +100,7 @@ export function MemberSearch({ action, values, groups, quick }: { action: string
               className="form-control"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="이름 · 휴대폰 · #회원번호 (여러 명은 쉼표로)"
+              placeholder={placeholder}
               aria-label="회원 검색"
               maxLength={50}
             />

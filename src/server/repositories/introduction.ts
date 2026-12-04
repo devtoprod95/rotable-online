@@ -7,6 +7,7 @@ import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, t
 import { Prisma } from "@/generated/prisma/client";
 import { clampPage } from "@/lib/pagination";
 import { getSchema, prisma } from "@/server/prisma";
+import { searchTermWhere, splitSearchTerms } from "@/server/repositories/member-search";
 import { computeQuota, getActiveTicketRemaining } from "@/server/repositories/payment";
 
 /**
@@ -921,10 +922,13 @@ export async function createIntroductions(memberId: number, targetIds: number[],
 }
 
 export interface IntroHistoryQuery {
-  searchType:  "member" | "target"; // q 가 소개받은 회원 이름인지 소개된 상대 이름인지
-  q:           string;
+  searchType:  "any" | "member" | "target"; // q 를 어느 쪽에서 찾나(any = 소개받은 회원·소개된 상대 둘 다)
+  q:           string;                      // 이름·휴대폰·#회원번호 여러 개(searchTermWhere)
   response:    IntroResponse | null; // 소개받은 회원의 응답
   matchedOnly: boolean;              // 매칭 성사(서로 OK)만
+  returned?:   "all" | "no" | IntroReturn; // 반환: no = 반환 안 됨, 사유 = 그 사유로 반환된 것
+  source?:     "all" | "admin" | "reply";   // 소개 경로: 운영진 소개 / 나를 선택한 분에게 직접 답함
+  sinceDays?:  number | null;               // 최근 N일 안의 소개(0 = 오늘)
   memberId?:   number;               // 이 회원이 소개받은 기록만(회원별 이력)
   targetId?:   number;               // 이 회원이 소개된 기록만(회원별 이력)
   sort:        "newest" | "oldest";
@@ -937,14 +941,19 @@ export interface IntroHistoryRow {
   createdAt:       Date;
   memberId:        number;
   memberName:      string;
+  memberGender:    Gender | null;         // 탈퇴했으면 null
   targetId:        number;
   targetName:      string;
+  targetGender:    Gender | null;
   response:        IntroResponse;
   respondedAt:     Date | null;
-  reverseResponse: IntroResponse | null; // 상대가 이 회원을 소개받은 적이 있으면 그 응답. NULL = 소개받은 적 없음
+  reverseResponse: IntroResponse | null; // 상대가 이 회원을 소개받은 적이 있으면 그 응답. NULL = 소개받은 적 없음(상대 쪽 기록이 없음)
+  reverseRespondedAt: Date | null;       // 상대가 답한 시각. NULL = 아직 답하지 않음 또는 기록 없음
   matched:         boolean;              // 서로 OK: 이 소개와 반대 방향 소개가 모두 ok
   orderStatus:     OrderStatus | null;   // 이 소개로 만든 매칭권 주문의 상태. NULL = 주문 없음
   adminName:       string | null;        // 소개한 관리자. NULL = 기록 없음(이전 기록·계정 삭제)
+  returned:        IntroReturn | null;   // 소개 수를 돌려준 사유. NULL = 반환 안 됨
+  source:          "admin" | "reply";    // admin = 운영진 소개, reply = 나를 선택한 분에게 직접 답함
 }
 
 /**
@@ -954,9 +963,28 @@ export interface IntroHistoryRow {
 export async function listIntroductionHistory(query: IntroHistoryQuery): Promise<{ items: IntroHistoryRow[]; total: number; page: number; size: number }> {
   const and: Prisma.MatchIntroductionWhereInput[] = [];
 
-  if (query.q !== "") {
-    const name = { profile: { is: { name: { contains: query.q, mode: "insensitive" as const } } } };
-    and.push(query.searchType === "member" ? { member: name } : { target: name });
+  const terms = splitSearchTerms(query.q);
+  if (terms.length > 0) {
+    const who = terms.map(searchTermWhere);
+    and.push({
+      OR: [
+        ...(query.searchType !== "target" ? who.map((w) => ({ member: w })) : []),
+        ...(query.searchType !== "member" ? who.map((w) => ({ target: w })) : []),
+      ],
+    });
+  }
+
+  if (query.returned !== undefined && query.returned !== "all") {
+    and.push(query.returned === "no" ? { returnedAt: null } : { returnedReason: query.returned });
+  }
+
+  if (query.source !== undefined && query.source !== "all") {
+    and.push({ source: query.source });
+  }
+
+  if (query.sinceDays !== undefined && query.sinceDays !== null) {
+    const since = query.sinceDays === 0 ? new Date(new Date().setHours(0, 0, 0, 0)) : new Date(Date.now() - query.sinceDays * 86_400_000);
+    and.push({ createdAt: { gte: since } });
   }
 
   if (query.response !== null) {
@@ -986,8 +1014,8 @@ export async function listIntroductionHistory(query: IntroHistoryQuery): Promise
   const rows  = await prisma.matchIntroduction.findMany({
     where,
     include: {
-      member: { select: { profile: { select: { name: true } } } },
-      target: { select: { profile: { select: { name: true } } } },
+      member: { select: { profile: { select: { name: true, gender: true } } } },
+      target: { select: { profile: { select: { name: true, gender: true } } } },
       admin:  { select: { name: true } },
       orders: { select: { status: true }, orderBy: { id: "desc" }, take: 1 },
     },
@@ -999,26 +1027,32 @@ export async function listIntroductionHistory(query: IntroHistoryQuery): Promise
   // 이 쪽 소개의 반대 방향 소개(상대가 회원을 소개받은 기록)를 한 번에 가져온다.
   const reverse = rows.length === 0 ? [] : await prisma.matchIntroduction.findMany({
     where:  { OR: rows.map((r) => ({ memberId: r.targetId, targetId: r.memberId })) },
-    select: { memberId: true, targetId: true, response: true },
+    select: { memberId: true, targetId: true, response: true, respondedAt: true },
   });
-  const reverseOf = new Map(reverse.map((r) => [`${r.memberId}-${r.targetId}`, r.response as IntroResponse]));
+  const reverseOf = new Map(reverse.map((r) => [`${r.memberId}-${r.targetId}`, r]));
 
   const items = rows.map((r) => {
-    const back = reverseOf.get(`${r.targetId}-${r.memberId}`) ?? null;
+    const backRow = reverseOf.get(`${r.targetId}-${r.memberId}`);
+    const back    = backRow ? (backRow.response as IntroResponse) : null;
 
     return {
       id:              Number(r.id),
       createdAt:       r.createdAt,
       memberId:        Number(r.memberId),
       memberName:      r.member.profile?.name ?? WITHDRAWN_NAME,
+      memberGender:    (r.member.profile?.gender ?? null) as Gender | null,
       targetId:        Number(r.targetId),
       targetName:      r.target.profile?.name ?? WITHDRAWN_NAME,
+      targetGender:    (r.target.profile?.gender ?? null) as Gender | null,
       response:        r.response as IntroResponse,
       respondedAt:     r.respondedAt,
       reverseResponse: back,
+      reverseRespondedAt: backRow?.respondedAt ?? null,
       matched:         r.response === INTRO_RESPONSE.OK && back === INTRO_RESPONSE.OK,
       orderStatus:     (r.orders[0]?.status ?? null) as OrderStatus | null,
       adminName:       r.admin?.name ?? null,
+      returned:        r.returnedAt === null ? null : (r.returnedReason as IntroReturn),
+      source:          r.source as "admin" | "reply",
     };
   });
 

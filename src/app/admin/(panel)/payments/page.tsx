@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { MemberNameLink } from "@/components/admin/MemberNameLink";
 import { PaymentSettingsForm } from "@/components/admin/PaymentSettingsForm";
 import { SortSelect } from "@/components/admin/SortSelect";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
@@ -102,7 +103,7 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
                     <tr key={o.id}>
                       <td className="text-secondary">#{o.id}</td>
                       <td>
-                        <Link href={`/admin/members/${o.memberId}`} className="fw-bold">{o.memberName}</Link>
+                        <MemberNameLink id={o.memberId} name={o.memberName} />
                         <div className="text-secondary small">{o.memberPhone}</div>
                       </td>
                       <td>

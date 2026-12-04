@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { IntroHistoryLegend } from "@/components/admin/IntroHistoryLegend";
 import { IntroHistoryTable } from "@/components/admin/IntroHistoryTable";
+import { GenderBadge } from "@/components/admin/GenderBadge";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { SortSelect } from "@/components/admin/SortSelect";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
@@ -75,7 +77,9 @@ async function MemberHistory({ params, searchParams }: { params: Promise<{ id: s
       size:        PAGE_SIZE,
     }),
   ]);
-  const base = `/admin/members/${id}/history`;
+  const base   = `/admin/members/${id}/history`;
+  const offset = (result.page - 1) * result.size;
+  const rowNo  = (index: number): number => (sort === "newest" ? result.total - offset - index : offset + index + 1);
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -83,7 +87,8 @@ async function MemberHistory({ params, searchParams }: { params: Promise<{ id: s
         <div className="card-body d-flex flex-wrap align-items-center gap-2">
           <span className="fs-3 fw-bold">{member.name}</span>
           <MemberStatusBadge status={member.status} />
-          <span className="text-secondary">{member.gender === "M" ? "남" : "여"} · {member.birthYear}년생 · {member.region}</span>
+          <GenderBadge gender={member.gender} />
+          <span>{member.birthYear}년생 · {member.region}</span>
           <Link href={`/admin/members/${id}`} className="btn btn-outline-secondary btn-sm ms-auto">
             <i className="ti ti-user me-1" />회원 상세
           </Link>
@@ -101,8 +106,9 @@ async function MemberHistory({ params, searchParams }: { params: Promise<{ id: s
       </div>
 
       <div className="card">
-        <div className="card-header">
-          <ul className="nav nav-tabs card-header-tabs">
+        {/* PC: 탭 오른쪽에 정렬. 모바일: 탭(3개를 같은 폭으로) 아래에 정렬 한 줄 */}
+        <div className="card-header adm-list-head">
+          <ul className="nav nav-tabs card-header-tabs adm-history-tabs">
             {TABS.map((t) => (
               <li key={t.value} className="nav-item">
                 <Link href={`${base}${buildQuery({ tab: t.value === "received" ? undefined : t.value, sort: sort === "newest" ? undefined : sort })}`} className={`nav-link${tab === t.value ? " active" : ""}`}>
@@ -111,14 +117,15 @@ async function MemberHistory({ params, searchParams }: { params: Promise<{ id: s
               </li>
             ))}
           </ul>
-          <div className="card-actions d-flex justify-content-end">
-            <SortSelect action={base} value={sort} options={SORT_FILTER} />
+          <div className="adm-list-actions">
+            <IntroHistoryLegend />
+            <div className="adm-list-sort"><SortSelect action={base} value={sort} options={SORT_FILTER} /></div>
           </div>
         </div>
         {result.items.length === 0 ? (
           <div className="card-body"><EmptyState title="이력이 없어요" /></div>
         ) : (
-          <IntroHistoryTable items={result.items} hide={tab === "introduced" ? "target" : "member"} />
+          <IntroHistoryTable items={result.items} hide={tab === "introduced" ? "target" : "member"} rowNo={rowNo} />
         )}
         <Pagination page={result.page} total={result.total} size={result.size} hrefFor={(n) => `${base}${buildQuery({ tab: tab === "received" ? undefined : tab, sort: sort === "newest" ? undefined : sort, page: n > 1 ? n : undefined })}`} />
       </div>

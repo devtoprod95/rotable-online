@@ -8,6 +8,7 @@ import { DummyMembersCard } from "@/components/admin/DummyMembersCard";
 import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
 import { MemberIntroductionButton } from "@/components/admin/MemberIntroductionButton";
 import { MemberPhotoPreview } from "@/components/admin/MemberPhotoPreview";
+import { GenderBadge } from "@/components/admin/GenderBadge";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { MemberSearch, type FilterGroup, type QuickFilter } from "@/components/admin/MemberSearch";
 import { SortSelect } from "@/components/admin/SortSelect";
@@ -133,11 +134,6 @@ function MemberActivity({ createdAt, lastLoginAt, lastActiveAt }: { createdAt: D
       <div>최근 활동 {formatDateTime(lastActiveAt)}</div>
     </div>
   );
-}
-
-/** 성별을 색 배지로 보여 준다(남 파랑, 여 분홍). */
-function GenderBadge({ gender }: { gender: Gender }) {
-  return <span className={"badge " + (gender === "M" ? "bg-blue-lt" : "bg-pink-lt")}>{gender === "M" ? "남" : "여"}</span>;
 }
 
 type IntroInfoMember = { status: MemberStatus; remaining: number; lastIntroAt: Date | null; needsIntro: boolean; score: number; ticketHold: MatchTicketHold | null; suspension: { at: Date; cause: SuspensionCause } | null; matchTickets: number; planName: string | null };

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
+import { MemberNameLink } from "@/components/admin/MemberNameLink";
 import { RefundButton } from "@/components/admin/RefundButton";
 import { SortSelect } from "@/components/admin/SortSelect";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
@@ -81,11 +81,11 @@ async function RefundsBody({ searchParams }: { searchParams: Promise<Record<stri
                   return (
                     <tr key={c.order.id}>
                       <td>
-                        <Link href={`/admin/members/${c.order.memberId}`} className="fw-bold">{c.order.memberName}</Link>
+                        <MemberNameLink id={c.order.memberId} name={c.order.memberName} />
                         <div className="text-secondary small">{c.order.memberPhone} · 주문 #{c.order.id}</div>
                       </td>
                       <td>
-                        <Link href={`/admin/members/${c.partnerId}`} className="fw-bold">{c.partnerName}</Link>
+                        <MemberNameLink id={c.partnerId} name={c.partnerName} />
                         <div className="small">
                           {c.partnerStatus === MEMBER_STATUS.WITHDRAWN ? <span className="badge bg-red-lt me-1">{MEMBER_STATUS_LABEL[MEMBER_STATUS.WITHDRAWN]}</span> : null}
                           <span className="text-secondary">매칭권 {c.partnerOrder === null ? "주문 없음" : ORDER_STATUS_LABEL[c.partnerOrder]}</span>
@@ -133,7 +133,7 @@ async function RefundsBody({ searchParams }: { searchParams: Promise<Record<stri
                 {refunds.items.map((r) => (
                   <tr key={r.id}>
                     <td>
-                      <Link href={`/admin/members/${r.memberId}`} className="fw-bold">{r.memberName}</Link>
+                      <MemberNameLink id={r.memberId} name={r.memberName} />
                       <div className="text-secondary small">상대: {r.counterpart ?? "-"} · 주문 #{r.orderId}</div>
                     </td>
                     <td>{matchTicketText(r.amount)}</td>

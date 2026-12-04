@@ -10,6 +10,7 @@ import { getSchema, isUniqueViolation, prisma } from "@/server/prisma";
 import type { MatchTicketHold } from "@/domain/match-ticket";
 import { closeIntroductionsWith, findAtRiskMemberIds, findMatchTicketHolds, getSuspensionDeadlines, suspendMembers } from "@/server/repositories/introduction";
 import { applyHeldTickets, computeQuotas, findMemberIdsWithMatchTickets, getCurrentPlan, getMatchTicketBalances, type MemberQuota } from "@/server/repositories/payment";
+import { searchTermWhere, splitSearchTerms } from "@/server/repositories/member-search";
 import type { MemberEditInput } from "@/server/validators/member-edit";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
 import type { ParsedPreferences, ReapplyInput, SignupInput } from "@/server/validators/signup";
@@ -420,21 +421,6 @@ const MEMBER_ORDER: Record<Exclude<MemberSort, "intro">, Prisma.MemberAccountOrd
 const AGE_RANGE: Record<Exclude<MemberAgeGroup, "all">, [number, number]> = { "20": [20, 29], "30": [30, 39], "40": [40, 49], "50": [50, 150] };
 
 /** 가입한 회원 목록(검색·필터·정렬·쪽 나누기). 쪽이 범위를 넘으면 마지막 쪽으로 맞춘다. */
-/**
- * 검색어 한 개의 조건. "#123" 은 회원번호, 숫자만(3자리 이상)이면 휴대폰 번호 일부, 그 밖은 이름 일부.
- * 휴대폰은 하이픈을 빼고 비교한다(010-1234 도 찾는다).
- */
-function searchTermWhere(term: string): Prisma.MemberAccountWhereInput {
-  const id     = /^#(\d{1,15})$/.exec(term);
-  const digits = term.replace(/-/g, "");
-
-  if (id) {
-    return { id: BigInt(id[1]) };
-  }
-
-  return /^\d{3,}$/.test(digits) ? { phone: { contains: digits } } : { profile: { is: { name: { contains: term, mode: "insensitive" } } } };
-}
-
 export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged<AdminMemberListItem>> {
   const now = new Date();
   const and: Prisma.MemberAccountWhereInput[] = [{ profile: { isNot: null } }];
@@ -444,7 +430,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
   }
 
   // 쉼표·공백·줄바꿈으로 나눈 검색어 여러 개 중 하나라도 맞으면 찾는다(여러 명을 한 번에 검색).
-  const terms = query.q.split(/[,\s]+/).filter((term) => term !== "");
+  const terms = splitSearchTerms(query.q);
 
   if (terms.length > 0) {
     and.push({ OR: terms.map(searchTermWhere) });
