@@ -1,7 +1,8 @@
 import "server-only";
-import { LIMITS, PHOTO_KIND } from "@/domain/member-options";
-import { hashPassword, verifyPassword } from "@/server/password";
-import { applyPhotoPlans, findPasswordHash, updatePasswordHash, withdrawMember } from "@/server/repositories/member";
+import { LIMITS, MEMBER_STATUS, PHOTO_KIND } from "@/domain/member-options";
+import { normalizePhone } from "@/domain/phone";
+import { burnPasswordCheck, hashPassword, verifyPassword } from "@/server/password";
+import { applyPhotoPlans, findAccountByPhone, findPasswordHash, recordLoginFailure, updatePasswordHash, withdrawMember } from "@/server/repositories/member";
 import { storePhotos } from "@/server/services/auth";
 import { deletePhotos } from "@/server/storage/photo-storage";
 
@@ -100,6 +101,36 @@ export async function withdraw(memberId: number, password: string): Promise<Edit
   const result = await withdrawMember(memberId);
   // 기록은 이미 지워졌으므로 파일 삭제가 실패해도 탈퇴는 끝난 것으로 본다.
   await deletePhotos(result.fileKeys).catch((error) => console.error("탈퇴 회원 사진 파일 삭제 실패", error));
+
+  return { ok: true };
+}
+
+/**
+ * 정지된 회원의 탈퇴. 정지된 회원은 로그인할 수 없어 내 정보의 탈퇴를 쓸 수 없으므로, 로그인 화면의 정지 안내에서 휴대폰 번호·비밀번호로 직접 탈퇴한다.
+ * 정지된 계정만 된다(그 밖의 회원은 로그인한 뒤 내 정보에서 탈퇴한다). 비밀번호가 틀리면 로그인 실패처럼 기록한다.
+ */
+export async function withdrawSuspended(phoneInput: string, password: string): Promise<EditResult> {
+  const phone   = normalizePhone(phoneInput);
+  const account = phone === null ? null : await findAccountByPhone(phone);
+
+  if (account === null || account.status !== MEMBER_STATUS.SUSPENDED) {
+    if (account === null) {
+      await burnPasswordCheck(password);
+    }
+
+    return { ok: false, message: "정지된 계정만 이곳에서 탈퇴할 수 있어요.", status: 409 };
+  }
+
+  if (account.lockedUntil !== null && account.lockedUntil.getTime() > Date.now()) {
+    return { ok: false, message: "로그인 시도가 많아 잠시 막아 두었어요. 10분 뒤에 다시 시도해 주세요.", status: 429 };
+  }
+
+  const result = await withdraw(account.id, password);
+  if (!result.ok) {
+    await recordLoginFailure(account.id);
+
+    return { ok: false, message: result.message, status: result.status };
+  }
 
   return { ok: true };
 }

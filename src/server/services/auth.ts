@@ -15,9 +15,15 @@ import type { ReapplyInput, SignupInput } from "@/server/validators/signup";
 import { MEMBER_STATUS } from "@/domain/member-options";
 import { createSession } from "@/server/services/session";
 
+/** 정지된 계정의 안내(로그인 화면이 사유를 따로 보여 준다). at 은 정지한 날짜 문구. */
+export interface SuspendedInfo {
+  reason: string;
+  at:     string | null;
+}
+
 export type AuthResult =
   | { ok: true }
-  | { ok: false; message: string; status: number };
+  | { ok: false; message: string; status: number; suspended?: SuspendedInfo };
 
 const LOGIN_FAILED = "휴대폰 번호 또는 비밀번호를 다시 확인해 주세요.";
 
@@ -42,7 +48,15 @@ export async function login(phoneInput: string, password: string): Promise<AuthR
   }
 
   if (account.status === MEMBER_STATUS.SUSPENDED) {
-    return { ok: false, message: `${account.suspendReason !== "" ? account.suspendReason : "지금은 이용이 제한된 계정이에요."} 운영팀에 문의해 주세요.`, status: 403 };
+    return {
+      ok:        false,
+      message:   "이용이 정지된 계정이에요. 운영팀에 문의해 주세요.",
+      status:    403,
+      suspended: {
+        reason: account.suspendReason !== "" ? account.suspendReason : "운영 정책에 따라 이용이 제한되었어요.",
+        at:     account.suspendedAt ? account.suspendedAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : null,
+      },
+    };
   }
 
   await recordLoginSuccess(account.id);
@@ -150,3 +164,4 @@ export async function reapply(memberId: number, phone: string, input: ReapplyInp
 
   return { ok: true };
 }
+

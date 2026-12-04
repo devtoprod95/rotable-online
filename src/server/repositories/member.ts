@@ -27,6 +27,7 @@ export interface AccountRow {
   failedLoginCount: number;
   lockedUntil:      Date | null;
   suspendReason:    string; // 정지 사유. 빈 문자열=정지된 적 없음(로그인 안내에 보여 준다)
+  suspendedAt:      Date | null; // 정지한 시각. NULL=정지된 적 없음
 }
 
 export interface SessionMember {
@@ -63,6 +64,7 @@ export async function findAccountByPhone(phone: string): Promise<AccountRow | nu
         failedLoginCount: row.failedLoginCount,
         lockedUntil:      row.lockedUntil,
         suspendReason:    row.suspendReason,
+        suspendedAt:      row.suspendedAt,
       }
     : null;
 }

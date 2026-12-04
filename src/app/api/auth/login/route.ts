@@ -1,4 +1,4 @@
-import { apiFail, apiSuccess } from "@/lib/api-response";
+import { apiFail, apiRes, apiSuccess } from "@/lib/api-response";
 import { login } from "@/server/services/auth";
 
 export async function POST(request: Request) {
@@ -12,5 +12,10 @@ export async function POST(request: Request) {
 
   const result = await login(phone, password);
 
-  return result.ok ? apiSuccess(null, "로그인되었습니다.") : apiFail(result.message, result.status);
+  if (result.ok) {
+    return apiSuccess(null, "로그인되었습니다.");
+  }
+
+  // 정지된 계정은 사유를 함께 돌려줘 로그인 화면이 따로 보여 준다.
+  return result.suspended ? apiRes(false, result.message, { suspended: result.suspended }, result.status) : apiFail(result.message, result.status);
 }
