@@ -69,14 +69,28 @@ export function GrantSelectionProvider({ plans, children }: { plans: GrantPlan[]
   );
 }
 
-/** 회원 한 명 선택. 승인 완료가 아니면(지급할 수 없으면) 비활성이다. */
-export function MemberCheck({ id, name, disabled = false }: { id: number; name: string; disabled?: boolean }) {
+/** 지금 고른 회원 번호와 선택 해제. 일괄 승인 같은 다른 일괄 작업이 같은 선택을 쓴다. */
+export function useSelectedIds(): { ids: number[]; clear: () => void } | null {
+  const sel = useContext(SelectionContext);
+
+  return sel === null ? null : { ids: [...sel.selected], clear: sel.clear };
+}
+
+/** 회원 한 명 선택. 승인 완료가 아니면(지급할 수 없으면) 비활성이다. children(번호 등)을 주면 번호 아래에 체크박스를 두고 한 라벨로 묶어 번호를 눌러도 선택된다. */
+export function MemberCheck({ id, name, disabled = false, children }: { id: number; name: string; disabled?: boolean; children?: ReactNode }) {
   const sel = useContext(SelectionContext);
   if (sel === null) {
-    return null;
+    return children === undefined ? null : <span>{children}</span>;
   }
 
-  return <input type="checkbox" className="form-check-input m-0 flex-none" checked={sel.selected.has(id)} disabled={disabled} onChange={() => sel.toggle(id)} aria-label={`${name} 선택`} onClick={(e) => e.stopPropagation()} />;
+  const box = <input type="checkbox" className="form-check-input m-0 flex-none" checked={sel.selected.has(id)} disabled={disabled} onChange={() => sel.toggle(id)} aria-label={`${name} 선택`} onClick={(e) => e.stopPropagation()} />;
+
+  return children === undefined ? box : (
+    <label className={`d-flex flex-column align-items-start gap-1 m-0 ${disabled ? "" : "cursor-pointer"}`}>
+      <span>{children}</span>
+      {box}
+    </label>
+  );
 }
 
 /** 이 목록(현재 쪽)의 지급 가능한 회원 전체 선택. */

@@ -7,6 +7,8 @@ import { useState, type ReactNode } from "react";
 import { AdminBackButton } from "@/components/admin/AdminBackButton";
 import { AdminRangeSlider, type AdminRange } from "@/components/admin/AdminRangeSlider";
 import { AdminAlert, AdminConfirm } from "@/components/admin/AdminModal";
+import { ApproveGrantFields, approveGrantPayload, EMPTY_APPROVE_GRANT, type ApproveGrant } from "@/components/admin/ApproveGrantFields";
+import type { GrantPlan } from "@/components/admin/GrantForm";
 import { ActionBar, FormField, Section } from "@/components/admin/ui";
 import {
   ASSET_OPTIONS,
@@ -54,6 +56,7 @@ export function MemberDetailForm({
   canEdit,
   canApprove,
   openEventDefault,
+  plans,
   year,
 }: {
   memberId:         number;
@@ -69,6 +72,7 @@ export function MemberDetailForm({
   prefPickLimit:    number;
   canEdit:          boolean;
   canApprove:       boolean;
+  plans:            GrantPlan[];   // 승인과 함께 지급할 이용권 목록
   openEventDefault: boolean; // 승인 화면의 "오픈 기념 이벤트 적용" 처음 값(결제 설정의 기본값)
   year:             number; // 선호 나이 ↔ 출생연도 변환에 쓰는 올해(서버가 요청 시점에 계산해 넘긴다)
 }) {
@@ -77,10 +81,13 @@ export function MemberDetailForm({
   const [limit, setLimit]         = useState(String(PREF_PICK_LIMIT.DEFAULT));
   const [openEvent, setOpenEvent] = useState(openEventDefault); // 이 회원에게 오픈 기념 이벤트(첫 이용권 무료)를 적용할지
   const [reason, setReason]       = useState("");
+  const [grant, setGrant]         = useState<ApproveGrant>(EMPTY_APPROVE_GRANT); // 승인과 함께 지급할 이용권·매칭권
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy]     = useState(false);
   const [notice, setNotice] = useState<{ title: string; message: string; ok: boolean } | null>(null);
 
+  const grantPayload = approveGrantPayload(grant);
+  const grantSummary = grantPayload === null ? "없음" : [grantPayload.planId === undefined ? "" : `이용권 ${plans.find((p) => p.id === grantPayload.planId)?.name ?? ""}${grantPayload.pickCount ? ` + 선호 조건 ${grantPayload.pickCount}개` : ""}`, grantPayload.matchQuantity === undefined ? "" : `매칭권 ${grantPayload.matchQuantity}장`].filter(Boolean).join(" · ") + ` (${grantPayload.reason})`;
   const reviewing = canApprove && status === MEMBER_STATUS.PENDING;
   const canSave   = canEdit && status !== MEMBER_STATUS.REJECTED; // 승인 거절된 회원은 고치지 않는다(회원이 다시 요청할 때까지 그대로 둔다)
 
@@ -126,7 +133,7 @@ export function MemberDetailForm({
   async function approve() {
     setBusy(true);
 
-    if ((!canEdit || (await saveProfile())) && (await call(`/api/admin/members/${memberId}/approve`, "POST", { limit: Number(limit), openEvent }, "승인할 수 없어요"))) {
+    if ((!canEdit || (await saveProfile())) && (await call(`/api/admin/members/${memberId}/approve`, "POST", { limit: Number(limit), openEvent, grant: approveGrantPayload(grant) ?? undefined }, "승인할 수 없어요"))) {
       setDialog(null);
       setNotice({ title: "승인되었습니다.", message: openEvent ? `오픈 기념 이벤트로 첫 이용권(선호 조건 기본 ${limit}개 포함)을 무료로 지급했어요. 이미 이용권을 받은 적이 있으면 지급하지 않아요.` : `이용권에 선호 조건 기본 ${limit}개가 포함돼요. 회원이 이용권을 결제하면 소개가 시작돼요.`, ok: true });
       router.refresh();
@@ -184,7 +191,7 @@ export function MemberDetailForm({
       <AdminConfirm
         open={dialog === "approve"}
         title={`${name}님을 ${canEdit ? "저장 후 " : ""}승인할까요?`}
-        message={`이용권에 선호 조건 기본 ${limit}개가 포함돼요. 오픈 기념 이벤트: ${openEvent ? "적용(첫 이용권 무료 지급)" : "적용 안 함(회원이 직접 결제)"}`}
+        message={`이용권에 선호 조건 기본 ${limit}개가 포함돼요. 함께 지급: ${grantSummary}. 오픈 기념 이벤트: ${openEvent ? "적용(첫 이용권 무료 지급)" : "적용 안 함"}`}
         confirmText={busy ? "처리 중…" : "승인"}
         busy={busy}
         onConfirm={approve}
@@ -285,7 +292,9 @@ export function MemberDetailForm({
               <span className="form-check-label">{openEvent ? "이 회원에게 적용" : "적용 안 함"}</span>
             </label>
           </FormField>
-        ) : (
+        ) : null}
+        {reviewing ? <ApproveGrantFields plans={plans} value={grant} onChange={setGrant} /> : null}
+        {reviewing ? null : (
           <p className="mb-0">
             {status === MEMBER_STATUS.ACTIVE
               ? `승인 완료 · 선호 조건 기본 ${prefPickLimit}개`

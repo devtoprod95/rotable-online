@@ -14,6 +14,8 @@ import { AdminPage, Section, TableSkeleton } from "@/components/admin/ui";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
 import { MEMBER_STATUS, PHOTO_KIND } from "@/domain/member-options";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
+import { GrantForm } from "@/components/admin/GrantForm";
+import { GrantHistory } from "@/components/admin/GrantHistory";
 import { IntroductionManager } from "@/components/admin/IntroductionManager";
 import { MemberScoreManager } from "@/components/admin/MemberScoreManager";
 import { listIntroductionsForAdmin } from "@/server/repositories/introduction";
@@ -116,6 +118,20 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </Section>
 
+      {member.status === MEMBER_STATUS.PENDING && canAccess(admin, ADMIN_PAGE.PAYMENTS) ? (
+        <Section title="이용권·매칭권 지급" icon="gift">
+          <div className="row g-4">
+            <div className="col-12 col-lg-5">
+              <GrantForm plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount }))} memberIds={[member.id]} />
+            </div>
+            <div className="col-12 col-lg-7">
+              <div className="text-secondary small mb-1">지급 내역 (승인 뒤에 쓸 수 있어요)</div>
+              <GrantHistory grants={await listGrantsForMember(member.id)} />
+            </div>
+          </div>
+        </Section>
+      ) : null}
+
       {quota !== null ? (
         <IntroductionManager
           memberId={member.id}
@@ -150,6 +166,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         canEdit={canAccess(admin, ADMIN_PAGE.MEMBER_EDIT)}
         canApprove={canAccess(admin, ADMIN_PAGE.MEMBER_APPROVE)}
         openEventDefault={(await getPaymentSettings()).openEventEnabled}
+        plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount }))}
         year={new Date().getFullYear()}
       />
     </div>

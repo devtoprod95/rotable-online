@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
+import { BulkApproveButton } from "@/components/admin/BulkApproveButton";
 import { GrantButton, GrantSelectionProvider, MemberCheck, SelectAllCheck } from "@/components/admin/GrantSelection";
 import { DummyMembersCard } from "@/components/admin/DummyMembersCard";
 import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
@@ -20,7 +21,7 @@ import { PREF_ITEMS } from "@/domain/pref-items";
 import { formatDateTime } from "@/lib/format-date";
 import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
 import { listMembersForAdmin, type MemberAgeGroup, type MemberSort } from "@/server/repositories/member";
-import { listPlans } from "@/server/repositories/payment";
+import { getPaymentSettings, listPlans } from "@/server/repositories/payment";
 import { canAccess, requireAdminPage } from "@/server/services/admin-session";
 
 export const metadata: Metadata = { title: "회원 관리" };
@@ -160,6 +161,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const admin        = await requireAdminPage(ADMIN_PAGE.MEMBERS);
   const canIntroduce = canAccess(admin, ADMIN_PAGE.INTRODUCE);
   const canGrant     = canAccess(admin, ADMIN_PAGE.PAYMENTS);
+  const canApprove   = canAccess(admin, ADMIN_PAGE.MEMBER_APPROVE);
 
   const params  = await searchParams;
   const type    = pick(params.type, SEARCH_TYPES.map((t) => t.value), "name");
@@ -194,8 +196,12 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     size:       PAGE_SIZE,
   });
   const members  = result.items;
-  const plans    = await listPlans();
-  const pickable = members.filter((m) => m.status === MEMBER_STATUS.ACTIVE).map((m) => m.id); // 지급할 수 있는 회원은 승인 완료뿐
+  const [plans, settings] = await Promise.all([listPlans(), getPaymentSettings()]);
+  // 번호(No): 가입 최신순이면 가장 최근 가입이 가장 큰 번호가 되도록 내림차순, 그 밖의 정렬은 보이는 순서대로 오름차순.
+  const offset   = (result.page - 1) * result.size;
+  const rowNo    = (index: number): number => (sort === "newest" ? result.total - offset - index : offset + index + 1);
+  const selectable = (status: MemberStatus): boolean => status === MEMBER_STATUS.ACTIVE || status === MEMBER_STATUS.PENDING; // 지급·승인 대상: 승인 완료(지급), 심사 대기(지급·승인)
+  const pickable = members.filter((m) => selectable(m.status)).map((m) => m.id);
   const filters  = { type, q, sort, status, gender, region, intro, quota, age, reapply, picked, pref: prefKey, hold };
 
   return (
@@ -227,6 +233,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
         <div className="card-header">
           <h3 className="card-title">회원 목록</h3>
           <div className="card-actions d-flex justify-content-end align-items-center gap-2">
+            {canApprove ? <BulkApproveButton openEventDefault={settings.openEventEnabled} plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount }))} /> : null}
             {canGrant ? <GrantButton /> : null}
             <SortSelect action="/admin/members" value={sort} options={SORT_FILTER} />
           </div>
@@ -241,7 +248,12 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
           <table className="table table-hover table-vcenter card-table">
             <thead>
               <tr>
-                {canGrant ? <th className="w-1"><SelectAllCheck ids={pickable} /></th> : null}
+                <th className="w-1">
+                  <div className="d-flex flex-column align-items-start gap-1">
+                    No
+                    {canGrant || canApprove ? <SelectAllCheck ids={pickable} /> : null}
+                  </div>
+                </th>
                 <th>회원</th>
                 <th>휴대폰 · 활동</th>
                 <th>소개</th>
@@ -250,9 +262,11 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
               </tr>
             </thead>
             <tbody>
-              {members.map((m) => (
+              {members.map((m, index) => (
                 <tr key={m.id}>
-                  {canGrant ? <td><MemberCheck id={m.id} name={m.name} disabled={m.status !== MEMBER_STATUS.ACTIVE} /></td> : null}
+                  <td className="text-secondary">
+                    {canGrant || canApprove ? <MemberCheck id={m.id} name={m.name} disabled={!selectable(m.status)}>{rowNo(index)}</MemberCheck> : rowNo(index)}
+                  </td>
                   <td>
                     <div className="d-flex align-items-center gap-2">
                       <MemberPhotoPreview name={m.name} photos={m.photos} />
@@ -284,14 +298,15 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
 
         {/* 좁은 화면에서는 표 대신 카드 목록으로 보여 준다 */}
         <div className="list-group list-group-flush d-md-none">
-          {members.map((m) => (
+          {members.map((m, index) => (
             <div key={m.id} className="list-group-item">
               <div className="d-flex align-items-start gap-3">
-                {canGrant ? <span className="pt-1"><MemberCheck id={m.id} name={m.name} disabled={m.status !== MEMBER_STATUS.ACTIVE} /></span> : null}
+                {canGrant || canApprove ? <span className="pt-1"><MemberCheck id={m.id} name={m.name} disabled={!selectable(m.status)} /></span> : null}
                 <MemberPhotoPreview name={m.name} photos={m.photos} />
                 <Link href={`/admin/members/${m.id}`} className="d-flex align-items-start gap-2 flex-fill text-reset text-decoration-none" style={{ minWidth: 0 }}>
                   <div className="flex-fill" style={{ minWidth: 0 }}>
                     <div className="d-flex align-items-center flex-wrap gap-1">
+                      <span className="text-secondary small">No.{rowNo(index)}</span>
                       <GenderBadge gender={m.gender} />
                       <span className="fw-bold text-reset text-truncate">{m.name}</span>
                       <MemberStatusBadge status={m.status} />

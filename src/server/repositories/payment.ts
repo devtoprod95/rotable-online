@@ -399,7 +399,7 @@ async function createPlanGrant(tx: Prisma.TransactionClient, memberId: number, p
 }
 
 /**
- * 승인 완료 회원들에게 지급한다(승인 완료가 아닌 회원은 건너뛴다). 지급한 수와 건너뛴 수를 돌려준다. 이용권이 없으면 "no_plan".
+ * 승인 완료·심사 대기 회원들에게 지급한다(그 밖의 회원은 건너뛴다. 심사 대기 회원은 승인된 뒤에 쓴다). 지급한 수와 건너뛴 수를 돌려준다. 이용권이 없으면 "no_plan".
  * 매칭권은 지급 뒤 바로 보유분을 써서, 이미 서로 매칭 희망인데 매칭권이 없어 묶여 있던 회원을 풀어 준다.
  */
 export async function grantToMembers(memberIds: number[], input: GrantInput, reason: string, adminId: number): Promise<{ granted: number; skipped: number } | "no_plan"> {
@@ -408,7 +408,7 @@ export async function grantToMembers(memberIds: number[], input: GrantInput, rea
     return "no_plan";
   }
 
-  const active = (await prisma.memberAccount.findMany({ where: { id: { in: memberIds }, status: MEMBER_STATUS.ACTIVE }, select: { id: true } })).map((m) => Number(m.id));
+  const active = (await prisma.memberAccount.findMany({ where: { id: { in: memberIds }, status: { in: [MEMBER_STATUS.ACTIVE, MEMBER_STATUS.PENDING] } }, select: { id: true } })).map((m) => Number(m.id));
 
   await prisma.$transaction(async (tx) => {
     for (const memberId of active) {

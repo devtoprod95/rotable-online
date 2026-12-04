@@ -38,4 +38,4 @@ COMMENT ON COLUMN payment_frip_requests.grant_id     IS '이 요청을 완료한
 COMMENT ON COLUMN payment_frip_requests.cancelled_at IS '회원이 취소한 시각. NULL=취소하지 않음';
 
 -- 3) 소개 수 조정(match_quota_adjustments)은 이용권 지급으로 대신하므로 없앤다. 소개 수는 결제 완료된 이용권 주문의 합으로만 계산한다.
-DROP TABLE match_quota_adjustments;
+DROP TABLE IF EXISTS match_quota_adjustments; -- 운영 DB 는 032 에서 이미 지웠을 수 있다
