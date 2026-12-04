@@ -64,9 +64,6 @@ export const FRIP_REASON = "프립 구매";
  */
 export const GRANT_REASONS = [BANK_REASON, FRIP_REASON, "이벤트 보상", "오류·불편 보상", "환불 대체", "신규 가입 혜택"] as const;
 
-/** 오픈 기념 이벤트로 승인할 때 주는 첫 이용권의 명목. */
-export const OPEN_EVENT_REASON = "오픈 기념 이벤트";
-
 export const GRANT_LIMITS = {
   REASON_MAX:   100, // payment_grants.reason VARCHAR(100)
   QUANTITY_MAX: 50,  // 매칭권 한 번에 줄 수 있는 장수

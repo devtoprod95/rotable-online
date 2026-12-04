@@ -62,7 +62,7 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
     <>
       <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? "만들었어요" : "만들 수 없어요"} message={notice?.message} onClose={() => setNotice(null)} />
       <CollapsibleCard
-        title="더미 회원 추가 (로컬 전용)"
+        title="더미 회원 추가"
         icon={<i className="ti ti-flask me-2 text-warning" aria-hidden="true" />}
         storageKey="admin.card.dummy-members"
         className="border-warning"

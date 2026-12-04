@@ -1,7 +1,7 @@
 import "server-only";
 import { MEMBER_STATUS, WITHDRAWN_NAME } from "@/domain/member-options";
 import { PAID_MATCH_STATUSES } from "@/domain/match-ticket";
-import { ORDER_KIND, ORDER_STATUS, INTRO_RESPONSE, INTRO_SOURCE, OPEN_EVENT_REASON, type OrderKind, type OrderStatus } from "@/domain/payment";
+import { ORDER_KIND, ORDER_STATUS, INTRO_RESPONSE, INTRO_SOURCE, type OrderKind, type OrderStatus } from "@/domain/payment";
 import type { Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
 import { prisma } from "@/server/prisma";
@@ -25,7 +25,6 @@ export interface PaymentSettings {
   bankHolder:       string;
   prefPickPrice:    number;  // 선호 조건 1개 추가 가격(원)
   fripUrl:          string;  // 프립 구매 링크. 빈 문자열이면 프립 구매 버튼을 보여 주지 않는다(프립의 가격·옵션은 프립 사이트가 원본)
-  openEventEnabled: boolean; // 오픈 기념 이벤트: 승인할 때 첫 이용권(Basic)을 무료로 자동 지급
 }
 
 export interface OrderRow {
@@ -93,7 +92,7 @@ export async function findPlan(id: number): Promise<PlanRow | null> {
 export async function getPaymentSettings(): Promise<PaymentSettings> {
   const row = await prisma.paymentSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
 
-  return { matchTicketPrice: row.matchTicketPrice, bankName: row.bankName, bankAccount: row.bankAccount, bankHolder: row.bankHolder, prefPickPrice: row.prefPickPrice, fripUrl: row.fripUrl, openEventEnabled: row.openEventEnabled };
+  return { matchTicketPrice: row.matchTicketPrice, bankName: row.bankName, bankAccount: row.bankAccount, bankHolder: row.bankHolder, prefPickPrice: row.prefPickPrice, fripUrl: row.fripUrl };
 }
 
 /** 결제 설정과 이용권 가격을 한 번에 저장한다. */
@@ -215,8 +214,8 @@ export async function getCurrentPlan(memberId: number): Promise<CurrentPlan | nu
   return current ? { name: current.name, pickCount: current.pickCount } : null;
 }
 
-export async function listOrdersForMember(memberId: number): Promise<OrderRow[]> {
-  const rows = await prisma.paymentOrder.findMany({ where: { memberId }, include: ORDER_INCLUDE, orderBy: { id: "desc" }, take: 30 });
+export async function listOrdersForMember(memberId: number, take = 200): Promise<OrderRow[]> {
+  const rows = await prisma.paymentOrder.findMany({ where: { memberId }, include: ORDER_INCLUDE, orderBy: { id: "desc" }, take });
 
   return rows.map(toOrderRow);
 }
@@ -389,7 +388,7 @@ export interface GrantRow {
 /** 이용권 지급 한 건: 지급 행과 0원·결제 완료 주문을 함께 만든다. 소개 수·선호 조건 개수는 기존처럼 주문으로 계산된다. */
 async function createPlanGrant(tx: Prisma.TransactionClient, memberId: number, plan: PlanRow, pickCount: number, reason: string, adminId: number | null): Promise<void> {
   const grant = await tx.paymentGrant.create({
-    data:   { memberId, kind: ORDER_KIND.PLAN, planId: plan.id, pickCount, reason, adminId },
+    data:   { memberId, kind: ORDER_KIND.PLAN, reason, adminId },
     select: { id: true },
   });
 
@@ -427,27 +426,6 @@ export async function grantToMembers(memberIds: number[], input: GrantInput, rea
   }
 
   return { granted: active.length, skipped: memberIds.length - active.length };
-}
-
-/**
- * 오픈 기념 이벤트 지급: 이용권 주문이 한 번도 없는 회원에게 첫 번째 이용권(정렬 순서가 가장 앞, Basic)을 지급한다(명목 OPEN_EVENT_REASON, 지급자 없음).
- * 이미 이용권 주문이 있거나(최초 1회) 이용권이 없으면 아무것도 하지 않고 false. 같은 회원에게 두 번 지급되지 않도록 한 트랜잭션에서 확인한다.
- */
-export async function grantOpenEventPlan(memberId: number): Promise<boolean> {
-  return prisma.$transaction(async (tx) => {
-    if ((await tx.paymentOrder.count({ where: { memberId, kind: ORDER_KIND.PLAN } })) > 0) {
-      return false;
-    }
-
-    const plan = await tx.ticketPlan.findFirst({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
-    if (plan === null) {
-      return false;
-    }
-
-    await createPlanGrant(tx, memberId, { id: Number(plan.id), name: plan.name, profileCount: plan.profileCount, price: plan.price }, 0, OPEN_EVENT_REASON, null);
-
-    return true;
-  });
 }
 
 export interface MatchTicketBalance {
@@ -523,7 +501,7 @@ export async function applyHeldTickets(memberId: number): Promise<number> {
 export async function listGrantsForMember(memberId: number, take = 30): Promise<GrantRow[]> {
   const rows = await prisma.paymentGrant.findMany({
     where:   { memberId },
-    include: { plan: { select: { name: true } }, admin: { select: { name: true } } },
+    include: { admin: { select: { name: true } }, orders: { take: 1, select: { pickCount: true, plan: { select: { name: true } } } } }, // 이용권 지급의 내용은 연결된 주문이 원본이다
     orderBy: { id: "desc" },
     take,
   });
@@ -531,8 +509,8 @@ export async function listGrantsForMember(memberId: number, take = 30): Promise<
   return rows.map((r) => ({
     id:        Number(r.id),
     kind:      r.kind as OrderKind,
-    planName:  r.plan?.name ?? null,
-    pickCount: r.pickCount,
+    planName:  r.orders[0]?.plan?.name ?? null,
+    pickCount: r.orders[0]?.pickCount ?? 0,
     quantity:  r.quantity,
     reason:    r.reason,
     adminName: r.admin?.name ?? null,

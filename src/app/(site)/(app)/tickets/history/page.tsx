@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { LoadingMark } from "@/components/NavigationLoading";
+import { Suspense } from "react";
+import { BackLink } from "@/components/app/BackLink";
+import { ListPager } from "@/components/app/ListPager";
+import { MEMBER_STATUS } from "@/domain/member-options";
+import { ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL, grantPriceLabel, orderPriceLabel } from "@/domain/payment";
+import { buildQuery, parsePage, totalPagesOf } from "@/lib/pagination";
+import { listGrantsForMember, listOrdersForMember } from "@/server/repositories/payment";
+import { getCurrentMember } from "@/server/services/session";
+
+const formatWhen = (date: Date): string => date.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
+
+export const metadata: Metadata = { title: "주문 내역" };
+
+/** 주문 내역(주문 탭의 [주문 내역] 버튼). 운영진이 지급해 생긴 주문과 지급받은 매칭권을 시간순(최신순)으로 10개씩 보여 준다. 승인된 회원만 쓴다. */
+const PAGE_SIZE = 10;
+
+export default function OrderHistoryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  return (
+    <>
+      <h1 className="text-2xl font-extrabold text-zinc-900">주문 내역</h1>
+      <Suspense fallback={<LoadingMark />}>
+        <HistoryBody searchParams={searchParams} />
+      </Suspense>
+      <BackLink fallbackHref="/tickets" />
+    </>
+  );
+}
+
+async function HistoryBody({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const member = await getCurrentMember();
+  if (member === null) {
+    redirect("/login");
+  }
+
+  if (member.status !== MEMBER_STATUS.ACTIVE) {
+    redirect("/tickets");
+  }
+
+  const [orders, grants] = await Promise.all([listOrdersForMember(member.id), listGrantsForMember(member.id, 200)]);
+
+  // 주문에 더해, 아직 주문으로 바뀌지 않은 운영진 지급 매칭권(보유분)도 같은 목록에 시간순으로 보여 준다. 이용권 지급은 주문으로 이미 들어 있다.
+  const history = [
+    ...orders.map((order) => ({ type: "order" as const, at: order.createdAt, order })),
+    ...grants.filter((grant) => grant.kind === ORDER_KIND.MATCH).map((grant) => ({ type: "grant" as const, at: grant.createdAt, grant })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
+
+  // 쪽 나누기: 주문과 매칭권 지급을 시간순으로 섞은 목록이라 모아서 자른다(회원 한 명의 기록이라 많지 않다).
+  const pages = totalPagesOf(history.length, PAGE_SIZE);
+  const page  = Math.min(parsePage((await searchParams).page), pages);
+  const rows  = history.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  return (
+    <section className="card-soft rounded-3xl bg-white p-5">
+      {history.length === 0 ? (
+        <p className="rounded-2xl bg-zinc-50 py-6 text-center text-sm text-zinc-400">아직 주문이 없어요</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-zinc-100">
+          {rows.map((item) => item.type === "grant" ? (
+            <li key={`grant-${item.grant.id}`} className="flex items-center justify-between gap-3 py-3">
+              <div>
+                <p className="text-sm font-bold text-zinc-900">{ORDER_KIND_LABEL[item.grant.kind]} {item.grant.quantity}장</p>
+                <p className="text-xs text-zinc-500">{formatWhen(item.grant.createdAt)} · {grantPriceLabel(item.grant.reason)}</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">운영진 지급</span>
+            </li>
+          ) : (
+            <li key={item.order.id} className="flex items-center justify-between gap-3 py-3">
+              <div>
+                <p className="text-sm font-bold text-zinc-900">
+                  {ORDER_KIND_LABEL[item.order.kind]}
+                  {item.order.kind === ORDER_KIND.PLAN ? ` · ${item.order.planName}${item.order.pickCount > 0 ? ` + 선호 조건 ${item.order.pickCount}개` : ""}` : item.order.grantReason !== null ? " · 보유 매칭권 사용" : ""}
+                </p>
+                <p className="text-xs text-zinc-500">{formatWhen(item.order.createdAt)} · {orderPriceLabel(item.order)}</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">{ORDER_STATUS_LABEL[item.order.status]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ListPager page={page} pages={pages} hrefFor={(n) => `/tickets/history${buildQuery({ page: n > 1 ? n : undefined })}`} />
+    </section>
+  );
+}

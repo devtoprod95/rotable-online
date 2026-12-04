@@ -1,24 +1,27 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoadingMark } from "@/components/NavigationLoading";
 import { Suspense } from "react";
 import { BackLink } from "@/components/app/BackLink";
 import { PlanPurchase } from "@/components/app/PlanPurchase";
 import { MEMBER_STATUS, PREF_PICK_LIMIT } from "@/domain/member-options";
-import { ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL, grantPriceLabel, orderPriceLabel } from "@/domain/payment";
 import { findPrefPickBase } from "@/server/repositories/member";
-import { getMatchTicketBalance, getPaymentSettings, getQuota, listGrantsForMember, listOrdersForMember, listPlanTickets, listPlans } from "@/server/repositories/payment";
+import { getMatchTicketBalance, getPaymentSettings, getQuota, listPlanTickets, listPlans } from "@/server/repositories/payment";
 import { getCurrentMember } from "@/server/services/session";
-
-const formatWhen = (date: Date): string => date.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
 
 export const metadata: Metadata = { title: "주문" };
 
-/** 주문(하단 탭). 이용권 구매 안내(계좌이체·프립)와 주문 내역. 구매는 안내만 하고, 운영진이 오픈채팅에서 확인해 지급하면 주문 내역에 생긴다. 승인된 회원만 쓴다. */
+/** 주문(하단 탭). 이용권 구매 안내(계좌이체·프립). 구매는 안내만 하고, 운영진이 오픈채팅에서 확인해 지급하면 주문 내역(/tickets/history, 위쪽 [주문 내역] 버튼)에 생긴다. 승인된 회원만 쓴다. */
 export default function TicketsPage() {
   return (
     <>
-      <h1 className="text-2xl font-extrabold text-zinc-900">주문</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold text-zinc-900">주문</h1>
+        <Link href="/tickets/history" className="rounded-full border border-brand-300 bg-white px-4 py-2 text-sm font-bold text-brand-600 transition hover:bg-brand-50">
+          주문 내역
+        </Link>
+      </div>
       <Suspense fallback={<LoadingMark />}>
         <TicketsBody />
       </Suspense>
@@ -43,23 +46,15 @@ async function TicketsBody() {
     );
   }
 
-  const [plans, quota, orders, settings, base, tickets, balance, grants] = await Promise.all([
+  const [plans, quota, settings, base, tickets, balance] = await Promise.all([
     listPlans(),
     getQuota(member.id),
-    listOrdersForMember(member.id),
     getPaymentSettings(),
     findPrefPickBase(member.id),
     listPlanTickets(member.id),
     getMatchTicketBalance(member.id),
-    listGrantsForMember(member.id),
   ]);
 
-
-  // 주문 내역: 주문에 더해, 아직 주문으로 바뀌지 않은 운영진 지급 매칭권(보유분)도 같은 목록에 시간순으로 보여 준다. 이용권 지급은 주문으로 이미 들어 있다.
-  const history = [
-    ...orders.map((order) => ({ type: "order" as const, at: order.createdAt, order })),
-    ...grants.filter((grant) => grant.kind === ORDER_KIND.MATCH).map((grant) => ({ type: "grant" as const, at: grant.createdAt, grant })),
-  ].sort((a, b) => b.at.getTime() - a.at.getTime());
 
   return (
     <>
@@ -99,42 +94,10 @@ async function TicketsBody() {
         <h2 className="text-base font-bold text-zinc-900">
           보유 매칭권 <span className="ml-1 text-sm font-bold text-brand-600">{balance.remaining}장</span>
         </h2>
-        <p className="mt-2 text-[13px] leading-relaxed text-zinc-500">서로 매칭 희망이 되면 보유한 매칭권을 한 장씩 써서 바로 연결돼요. 받은 내역은 맨 아래 주문 내역에서 볼 수 있어요.</p>
+        <p className="mt-2 text-[13px] leading-relaxed text-zinc-500">서로 매칭 희망이 되면 보유한 매칭권을 한 장씩 써서 바로 연결돼요. 받은 내역은 위쪽 [주문 내역]에서 볼 수 있어요.</p>
       </section>
 
       <PlanPurchase plans={plans} base={base} room={Math.max(0, PREF_PICK_LIMIT.MAX - base)} pickPrice={settings.prefPickPrice} bank={{ name: settings.bankName, account: settings.bankAccount, holder: settings.bankHolder }} fripUrl={settings.fripUrl} />
-
-      <section className="card-soft rounded-3xl bg-white p-5">
-        <h2 className="text-base font-bold text-zinc-900">주문 내역</h2>
-        {history.length === 0 ? (
-          <p className="mt-3 rounded-2xl bg-zinc-50 py-6 text-center text-sm text-zinc-400">아직 주문이 없어요</p>
-        ) : (
-          <ul className="mt-3 flex flex-col divide-y divide-zinc-100">
-            {history.map((item) => item.type === "grant" ? (
-              <li key={`grant-${item.grant.id}`} className="flex items-center justify-between gap-3 py-3">
-                <div>
-                  <p className="text-sm font-bold text-zinc-900">{ORDER_KIND_LABEL[item.grant.kind]} {item.grant.quantity}장</p>
-                  <p className="text-xs text-zinc-500">{formatWhen(item.grant.createdAt)} · {grantPriceLabel(item.grant.reason)}</p>
-                </div>
-                <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">운영진 지급</span>
-              </li>
-            ) : (
-              <li key={item.order.id}>
-                <div className="flex items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="text-sm font-bold text-zinc-900">
-                      {ORDER_KIND_LABEL[item.order.kind]}
-                      {item.order.kind === ORDER_KIND.PLAN ? ` · ${item.order.planName}${item.order.pickCount > 0 ? ` + 선호 조건 ${item.order.pickCount}개` : ""}` : item.order.grantReason !== null ? " · 보유 매칭권 사용" : ""}
-                    </p>
-                    <p className="text-xs text-zinc-500">{formatWhen(item.order.createdAt)} · {orderPriceLabel(item.order)}</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">{ORDER_STATUS_LABEL[item.order.status]}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </>
   );
 }

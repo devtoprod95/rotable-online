@@ -20,7 +20,7 @@ import { IntroductionManager } from "@/components/admin/IntroductionManager";
 import { MemberScoreManager } from "@/components/admin/MemberScoreManager";
 import { listIntroductionsForAdmin } from "@/server/repositories/introduction";
 import { findMemberForAdmin } from "@/server/repositories/member";
-import { getMatchTicketBalance, getPaymentSettings, getQuota, listGrantsForMember, listPlans } from "@/server/repositories/payment";
+import { getMatchTicketBalance, getQuota, listGrantsForMember, listPlans } from "@/server/repositories/payment";
 import { getMemberScore } from "@/server/repositories/score";
 import { canAccess, requireAdminPage } from "@/server/services/admin-session";
 
@@ -165,7 +165,6 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         prefPickLimit={member.prefPickLimit}
         canEdit={canAccess(admin, ADMIN_PAGE.MEMBER_EDIT)}
         canApprove={canAccess(admin, ADMIN_PAGE.MEMBER_APPROVE)}
-        openEventDefault={(await getPaymentSettings()).openEventEnabled}
         plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount }))}
         year={new Date().getFullYear()}
       />

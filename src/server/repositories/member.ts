@@ -598,6 +598,43 @@ export async function rejectMember(id: number, reason: string): Promise<boolean>
   return count > 0;
 }
 
+/**
+ * 목록 일괄 상태 변경 한 명분. 현재 상태가 BULK_STATUS_FROM 에 맞지 않으면 false 로 건너뛴다.
+ * - active: 심사 대기는 승인(approveMember), 승인 거절·정지는 복구(거절·정지 기록을 지우고, 선호 조건 기본 개수가 아직 0 이면 limit 로 정한다).
+ * - rejected: 심사 대기만(rejectMember). suspended: 승인 완료만(사유·시각 기록). pending: 승인 거절만 심사 대기로 되돌린다.
+ * 돌려주는 값: "approved"(심사 대기를 승인함) | "changed"(그 밖의 변경) | false(건너뜀).
+ */
+export async function changeMemberStatus(id: number, target: MemberStatus, { limit, reason }: { limit: number; reason: string }): Promise<"approved" | "changed" | false> {
+  if (target === "active") {
+    if (await approveMember(id, limit)) {
+      return "approved";
+    }
+
+    const { count } = await prisma.memberAccount.updateMany({
+      where: { id, status: { in: ["rejected", "suspended"] } },
+      data:  { status: "active", rejectReason: "", rejectedAt: null, reapplyMessage: "", reappliedAt: null, suspendReason: "", suspendedAt: null },
+    });
+    if (count === 0) {
+      return false;
+    }
+
+    await prisma.memberAccount.updateMany({ where: { id, prefPickLimit: 0 }, data: { prefPickLimit: limit } });
+    await prisma.memberAccount.updateMany({ where: { id, approvedAt: null }, data: { approvedAt: new Date() } });
+
+    return "changed";
+  }
+
+  if (target === "rejected") {
+    return (await rejectMember(id, reason)) ? "changed" : false;
+  }
+
+  const { count } = target === "suspended"
+    ? await prisma.memberAccount.updateMany({ where: { id, status: "active" }, data: { status: "suspended", suspendReason: reason, suspendedAt: new Date() } })
+    : await prisma.memberAccount.updateMany({ where: { id, status: "rejected" }, data: { status: "pending", rejectReason: "", rejectedAt: null } });
+
+  return count > 0 ? "changed" : false;
+}
+
 /** 소개 상대에게 공개한 항목(member_profiles.public_fields). 프로필이 없으면 null. */
 export async function findPublicFields(memberId: number): Promise<VisibilityKey[] | null> {
   const p = await prisma.memberProfile.findUnique({ where: { memberId }, select: { publicFields: true } });

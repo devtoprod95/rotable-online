@@ -184,7 +184,6 @@ model TicketPlan {
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   orders PaymentOrder[]
-  grants PaymentGrant[]
 
   @@map("ticket_plans")
 }
@@ -197,7 +196,6 @@ model PaymentSetting {
   bankHolder       String   @default(dbgenerated("''")) @map("bank_holder") @db.VarChar(30)
   prefPickPrice    Int      @default(dbgenerated("5000")) @map("pref_pick_price")
   fripUrl          String   @default(dbgenerated("'https://www.frip.co.kr/products/193812'")) @map("frip_url") @db.VarChar(300)
-  openEventEnabled Boolean  @default(dbgenerated("false")) @map("open_event_enabled")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("payment_settings")
@@ -272,17 +270,14 @@ model PaymentGrant {
   id        BigInt   @id @default(autoincrement())
   memberId  BigInt   @map("member_id")
   kind      String   @db.VarChar(5)
-  planId    BigInt?  @map("plan_id")
-  pickCount Int      @default(dbgenerated("0")) @map("pick_count") @db.SmallInt
   quantity  Int      @default(dbgenerated("1")) @db.SmallInt
   reason    String   @db.VarChar(100)
   adminId   BigInt?  @map("admin_id")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   member MemberAccount  @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  plan   TicketPlan?    @relation(fields: [planId], references: [id], onDelete: Restrict)
   admin  AdminAccount?  @relation(fields: [adminId], references: [id], onDelete: SetNull)
-  orders       PaymentOrder[]
+  orders PaymentOrder[]
 
   @@index([memberId, id(sort: Desc)], map: "payment_grants_member_idx")
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "payment_grants_created_idx")

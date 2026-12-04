@@ -221,7 +221,7 @@ export function SignupForm({
           onClick={fillDummy}
           className="rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-700"
         >
-          🧪 테스트 데이터 채우기 (로컬 전용)
+          🧪 테스트 데이터 채우기
         </button>
       ) : null}
       <AlertModal

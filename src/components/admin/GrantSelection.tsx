@@ -116,7 +116,6 @@ export function GrantButton() {
 
   return (
     <div className="d-flex align-items-center gap-2">
-      {count > 0 ? <button type="button" className="btn btn-sm btn-link text-secondary" onClick={sel.clear}>선택 해제</button> : null}
       <button type="button" className="btn btn-sm btn-primary text-nowrap" disabled={count === 0} onClick={sel.open} title={count === 0 ? "지급할 회원을 먼저 골라 주세요" : undefined}>
         <i className="ti ti-gift me-1" aria-hidden="true" />지급하기{count > 0 ? ` (${count}명)` : ""}
       </button>

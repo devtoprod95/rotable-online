@@ -131,6 +131,20 @@ export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
 /** 탈퇴한 회원을 다른 회원·관리자 화면에 보여 줄 때의 이름(프로필이 지워져 이름이 없다). */
 export const WITHDRAWN_NAME = "탈퇴 회원";
 
+/**
+ * 목록 일괄 상태 변경: 바꿀 상태 → 그 상태로 바꿀 수 있는 현재 상태. 여기에 없는 회원은 건너뛴다.
+ * 승인 완료로 바꾸면 심사 대기는 승인(선호 조건 기본 개수 설정)이고, 승인 거절·정지는 복구다. 탈퇴는 회원 본인만 할 수 있어 바꾸지 않는다.
+ */
+export const BULK_STATUS_FROM: Partial<Record<MemberStatus, MemberStatus[]>> = {
+  [MEMBER_STATUS.ACTIVE]:    [MEMBER_STATUS.PENDING, MEMBER_STATUS.REJECTED, MEMBER_STATUS.SUSPENDED],
+  [MEMBER_STATUS.REJECTED]:  [MEMBER_STATUS.PENDING],
+  [MEMBER_STATUS.SUSPENDED]: [MEMBER_STATUS.ACTIVE],
+  [MEMBER_STATUS.PENDING]:   [MEMBER_STATUS.REJECTED],
+};
+
+/** 일괄 상태 변경에서 사유를 적어야 하는 상태(회원도 사유를 본다). */
+export const STATUS_NEEDS_REASON: readonly MemberStatus[] = [MEMBER_STATUS.REJECTED, MEMBER_STATUS.SUSPENDED];
+
 /** 운영 화면에서 고를 수 있는 상태(탈퇴는 회원 본인만 할 수 있어 목록 필터·더미 생성에서 뺀다). */
 export const SELECTABLE_MEMBER_STATUSES = Object.values(MEMBER_STATUS).filter((s) => s !== MEMBER_STATUS.WITHDRAWN);
 

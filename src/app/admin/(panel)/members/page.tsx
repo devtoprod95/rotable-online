@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
-import { BulkApproveButton } from "@/components/admin/BulkApproveButton";
+import { BulkStatusButton } from "@/components/admin/BulkStatusButton";
 import { GrantButton, GrantSelectionProvider, MemberCheck, SelectAllCheck } from "@/components/admin/GrantSelection";
 import { DummyMembersCard } from "@/components/admin/DummyMembersCard";
 import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
@@ -21,7 +21,7 @@ import { PREF_ITEMS } from "@/domain/pref-items";
 import { formatDateTime } from "@/lib/format-date";
 import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/lib/pagination";
 import { listMembersForAdmin, type MemberAgeGroup, type MemberSort } from "@/server/repositories/member";
-import { getPaymentSettings, listPlans } from "@/server/repositories/payment";
+import { listPlans } from "@/server/repositories/payment";
 import { canAccess, requireAdminPage } from "@/server/services/admin-session";
 
 export const metadata: Metadata = { title: "회원 관리" };
@@ -196,7 +196,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     size:       PAGE_SIZE,
   });
   const members  = result.items;
-  const [plans, settings] = await Promise.all([listPlans(), getPaymentSettings()]);
+  const plans    = await listPlans();
   // 번호(No): 가입 최신순이면 가장 최근 가입이 가장 큰 번호가 되도록 내림차순, 그 밖의 정렬은 보이는 순서대로 오름차순.
   const offset   = (result.page - 1) * result.size;
   const rowNo    = (index: number): number => (sort === "newest" ? result.total - offset - index : offset + index + 1);
@@ -233,7 +233,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
         <div className="card-header">
           <h3 className="card-title">회원 목록</h3>
           <div className="card-actions d-flex justify-content-end align-items-center gap-2">
-            {canApprove ? <BulkApproveButton openEventDefault={settings.openEventEnabled} plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount }))} /> : null}
+            {canApprove ? <BulkStatusButton plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount }))} /> : null}
             {canGrant ? <GrantButton /> : null}
             <SortSelect action="/admin/members" value={sort} options={SORT_FILTER} />
           </div>

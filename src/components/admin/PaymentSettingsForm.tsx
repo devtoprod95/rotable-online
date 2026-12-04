@@ -13,7 +13,6 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
   const router                = useRouter();
   const [matchPrice, setMatch] = useState(String(settings.matchTicketPrice));
   const [pickPrice, setPick]  = useState(String(settings.prefPickPrice));
-  const [openEvent, setEvent] = useState(settings.openEventEnabled);
   const [prices, setPrices]   = useState<Record<number, string>>(Object.fromEntries(plans.map((p) => [p.id, String(p.price)])));
   const [bankName, setBank]   = useState(settings.bankName);
   const [account, setAccount] = useState(settings.bankAccount);
@@ -32,7 +31,6 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
         body:    JSON.stringify({
           matchTicketPrice: Number(matchPrice),
           prefPickPrice:    Number(pickPrice),
-          openEventEnabled: openEvent,
           bankName,
           bankAccount:      account,
           bankHolder:       holder,
@@ -64,16 +62,6 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
       }
     >
       <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? "저장했어요" : "저장할 수 없어요"} message={notice?.message} onClose={() => setNotice(null)} />
-
-      <div className="mb-3">
-        <label className="form-check form-switch">
-          <input type="checkbox" className="form-check-input" checked={openEvent} onChange={(e) => setEvent(e.target.checked)} />
-          <span className="form-check-label fw-bold">오픈 기념 이벤트 기본값</span>
-        </label>
-        <small className="form-hint">
-          회원별로 승인 화면에서 적용 여부를 정해요. 여기서는 승인 화면 스위치의 처음 값만 정해요. 적용하면 {plans[0]?.name ?? "첫"} 이용권(선호 조건 기본 개수 포함)을 0원 결제 완료로 지급해요(최초 1회).
-        </small>
-      </div>
 
       <div className="row">
         {plans.map((plan) => (
