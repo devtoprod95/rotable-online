@@ -152,3 +152,12 @@ docker compose down                        # 업로드 사진 볼륨은 유지. 
 - Railway 서비스 변수에 넣을 값: `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SCHEMA`, `DB_SSLMODE=require`, `PHOTO_STORAGE=s3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, (선택) `S3_PREFIX`. `PORT` 는 Railway 가 넣는다.
 - 마이그레이션은 배포 때 자동 실행하지 않는다. 운영 이미지에도 `scripts/`, `db/`, `pg` 가 들어 있어서 Railway 컨테이너 셸(`railway ssh` 또는 대시보드 Shell)에서 `npm run db:migrate` 로 실행한다. (rotable 의 `artisan migrate` 와 같은 용도, 환경변수는 Railway 서비스 변수를 쓴다.) 로컬 컨테이너에서는 `docker compose exec app npm run db:migrate`.
 - 도메인이 정해지면 HTTPS 에서 쿠키 `secure` 가 적용된다(`NODE_ENV=production`).
+
+## 오류 처리와 운영진 알림(텔레그램)
+
+- 사용자 잘못(입력·조건·권한)은 `apiFail(메시지, 4xx)` 로 돌려준다. 텔레그램으로 보내지 않는다.
+- 예상하지 못한 서버 오류는 **잡지 말고 던진다**. 전역 훅(`src/instrumentation.ts` 의 `onRequestError`)이 받아 `reportError` 로 보낸다.
+- 꼭 잡아서 친절한 500 안내를 돌려줘야 하면 `catch (error) { return apiServerError(error, { route, label, message }); }`(`src/server/api-error.ts`) 한 줄로 쓴다. 로그·텔레그램·500 응답을 한 번에 한다.
+- 화면 오류는 `error.tsx`·`global-error.tsx` 에서 `reportClientError(error)`(`src/lib/client-error.ts`). 고장이 아닌 오류(배포 직후 파일 못 불러옴·확장 프로그램·네트워크)는 `src/lib/error-filter.ts` 규칙으로 거른다.
+- 예약 작업·작업 큐·처리되지 않은 비동기 오류는 이미 연결돼 있다(`system-job.ts`, `queue.ts`, `process-errors.ts`). 새 서비스마다 따로 연결하지 않는다.
+- 보내는 형식·운영 전용·폭주 방지(같은 오류 10분 1회, 시간당 30건)는 `src/server/error-report.ts` 한 곳에서 정한다.

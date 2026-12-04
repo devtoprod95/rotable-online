@@ -1,3 +1,4 @@
+import { isIgnorableClientError } from "@/lib/error-filter";
 import { reportError } from "@/server/error-report";
 
 /**
@@ -13,10 +14,8 @@ export async function POST(request: Request) {
   const digest  = text(body?.digest, 50);
   const area    = body?.area === "admin" ? "관리자 화면" : "회원 화면";
 
-  if (message !== "") {
-    const error = new Error(message);
-    error.name  = "ClientError";
-    error.stack = "";
+  const error = Object.assign(new Error(message), { name: "ClientError", stack: "", digest });
+  if (message !== "" && !isIgnorableClientError(error)) {
     await reportError(error, { where: area, path, extra: digest ? `digest ${digest}` : undefined });
   }
 

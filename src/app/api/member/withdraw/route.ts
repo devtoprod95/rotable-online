@@ -1,5 +1,5 @@
 import { apiFail, apiSuccess } from "@/lib/api-response";
-import { reportError } from "@/server/error-report";
+import { apiServerError } from "@/server/api-error";
 import { getCurrentMember, destroySession } from "@/server/services/session";
 import { withdraw } from "@/server/services/member-profile";
 
@@ -22,10 +22,7 @@ export async function POST(request: Request) {
       return apiFail(result.message, result.status);
     }
   } catch (error) {
-    console.error("회원 탈퇴 실패", error);
-    await reportError(error, { where: "요청", route: "/api/member/withdraw", extra: "회원 탈퇴 실패" });
-
-    return apiFail("탈퇴를 처리하지 못했어요. 잠시 후 다시 시도해 주세요.", 500);
+    return apiServerError(error, { route: "/api/member/withdraw", label: "회원 탈퇴 실패", message: "탈퇴를 처리하지 못했어요. 잠시 후 다시 시도해 주세요." });
   }
 
   await destroySession();

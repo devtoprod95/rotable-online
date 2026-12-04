@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/client-error";
 import { StatusScreen } from "@/components/StatusScreen";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
 
@@ -9,14 +10,7 @@ import { primaryButtonClass, secondaryButtonClass } from "@/components/form-ui";
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
-    // 운영진에게 알린다(서버가 같은 오류는 한 번만 보낸다). 실패해도 화면에는 영향이 없다.
-    const err = error instanceof Error ? error : new Error(String(error));
-    void fetch("/api/errors", {
-      method:    "POST",
-      headers:   { "Content-Type": "application/json" },
-      body:      JSON.stringify({ message: err.message, digest: (err as Error & { digest?: string }).digest, path: window.location.pathname, area: "site" }),
-      keepalive: true,
-    }).catch(() => undefined);
+    reportClientError(error, "site"); // 운영진에게 알린다(고장이 아닌 오류는 거른다)
   }, [error]);
 
   return (

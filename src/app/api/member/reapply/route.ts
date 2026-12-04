@@ -1,5 +1,5 @@
 import { ADMIN_PUSH } from "@/domain/admin-push";
-import { reportError } from "@/server/error-report";
+import { apiServerError } from "@/server/api-error";
 import { apiFail, apiRes, apiSuccess } from "@/lib/api-response";
 import { adminPushAfterResponse } from "@/server/push";
 import { reapply } from "@/server/services/auth";
@@ -54,9 +54,6 @@ export async function POST(request: Request) {
 
     return result.ok ? apiSuccess(null, "다시 승인을 요청했어요.") : apiFail(result.message, result.status);
   } catch (error) {
-    console.error("재등록 실패", error);
-    await reportError(error, { where: "요청", route: "/api/member/reapply", extra: "재등록 실패" });
-
-    return apiFail("요청을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", 500);
+    return apiServerError(error, { route: "/api/member/reapply", label: "재등록 실패", message: "요청을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." });
   }
 }

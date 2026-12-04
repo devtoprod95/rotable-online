@@ -2,20 +2,14 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/client-error";
 import { AdminCenterShell } from "@/components/admin/AdminShell";
 
 /** 관리자 화면을 그리다 예상하지 못한 오류가 나면 빈 화면 대신 이 화면을 보여 준다. (Next 16 은 reset 대신 retry) */
 export default function AdminError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
-    // 운영진에게 알린다(서버가 같은 오류는 한 번만 보낸다). 실패해도 화면에는 영향이 없다.
-    const err = error instanceof Error ? error : new Error(String(error));
-    void fetch("/api/errors", {
-      method:    "POST",
-      headers:   { "Content-Type": "application/json" },
-      body:      JSON.stringify({ message: err.message, digest: (err as Error & { digest?: string }).digest, path: window.location.pathname, area: "admin" }),
-      keepalive: true,
-    }).catch(() => undefined);
+    reportClientError(error, "admin"); // 운영진에게 알린다(고장이 아닌 오류는 거른다)
   }, [error]);
 
   return (

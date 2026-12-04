@@ -1,5 +1,5 @@
 import { MEMBER_STATUS } from "@/domain/member-options";
-import { reportError } from "@/server/error-report";
+import { apiServerError } from "@/server/api-error";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardMember } from "@/lib/member-api";
 import { changePhotos, type PhotoChange } from "@/server/services/member-profile";
@@ -48,9 +48,6 @@ export async function PUT(request: Request) {
 
     return result.ok ? apiSuccess(null, "사진을 저장했어요.") : apiFail(result.message, result.status);
   } catch (error) {
-    console.error("사진 수정 실패", error);
-    await reportError(error, { where: "요청", route: "/api/member/photos", extra: "사진 수정 실패" });
-
-    return apiFail("저장하지 못했어요. 잠시 후 다시 시도해 주세요.", 500);
+    return apiServerError(error, { route: "/api/member/photos", label: "사진 수정 실패", message: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." });
   }
 }

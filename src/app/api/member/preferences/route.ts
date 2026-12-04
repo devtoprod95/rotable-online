@@ -1,5 +1,5 @@
 import { MEMBER_STATUS } from "@/domain/member-options";
-import { reportError } from "@/server/error-report";
+import { apiServerError } from "@/server/api-error";
 import { apiFail, apiRes, apiSuccess } from "@/lib/api-response";
 import { guardMember } from "@/lib/member-api";
 import { updateMemberPreferences } from "@/server/repositories/member";
@@ -27,9 +27,6 @@ export async function PUT(request: Request) {
 
     return apiSuccess(null, "선호 조건을 저장했어요.");
   } catch (error) {
-    console.error("선호 조건 수정 실패", error);
-    await reportError(error, { where: "요청", route: "/api/member/preferences", extra: "선호 조건 수정 실패" });
-
-    return apiFail("저장하지 못했어요. 잠시 후 다시 시도해 주세요.", 500);
+    return apiServerError(error, { route: "/api/member/preferences", label: "선호 조건 수정 실패", message: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." });
   }
 }
