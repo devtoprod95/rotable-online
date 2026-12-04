@@ -91,7 +91,7 @@ export function IntroductionManager({
               <MemberIntroductionButton memberId={memberId} memberName={memberName} />
             </div>
           ) : null}
-          {quota.remaining === 0 ? <p className="text-secondary">남은 소개 수가 없어요. 회원이 이용권을 결제하고 입금을 확인하면 소개할 수 있어요.</p> : null}
+          {quota.remaining === 0 ? <p className="text-secondary">남은 소개 수가 없어요. 회원이 이용권을 구매하면 확인해서 지급하면 소개할 수 있어요.</p> : null}
           {introductions.length === 0 ? (
             <div className="text-secondary">아직 소개한 분이 없어요.</div>
           ) : (

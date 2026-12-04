@@ -10,8 +10,7 @@ import { HOME_PROGRESS_STEP_COUNT, JOURNEY_STEPS, resolveJourneyStep } from "@/d
 import { MATCH_TAB_PATH } from "@/domain/match-tabs";
 import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL, matchTicketDeadlineText } from "@/domain/match-ticket";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
-import { ORDER_STATUS } from "@/domain/payment";
-import { findOpenPlanOrder, getCurrentPlan, getMatchTicketBalance, getQuota } from "@/server/repositories/payment";
+import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/server/repositories/payment";
 import { getMatchTicketDeadline, getMatchTicketHold } from "@/server/repositories/introduction";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
@@ -72,9 +71,8 @@ async function MemberStatus() {
   const active   = member?.status === MEMBER_STATUS.ACTIVE;
   const pick     = active ? await getPrefPickState(member.id) : null;
   const plan     = active ? await getCurrentPlan(member.id) : null;
-  const openPlan = active ? await findOpenPlanOrder(member.id) : null;
   const paid     = plan !== null;
-  const hold     = active ? await getMatchTicketHold(member.id) : null; // 매칭권 미구매·확인 중
+  const hold     = active ? await getMatchTicketHold(member.id) : null; // 매칭권 미구매
   const deadline = active && hold === MATCH_TICKET_HOLD.UNPAID ? await getMatchTicketDeadline(member.id) : null; // 지나면 정지된다
   const picked   = pick?.done ? pick.items.filter((item) => pick.picks.includes(item.key)) : []; // 고른 선호 조건(이름과 정한 값)
   const full     = active && paid; // 승인 완료 + 결제 완료: 매칭 현황을 맨 위에 두는 홈
@@ -182,19 +180,15 @@ async function MemberStatus() {
         </section>
       )}
 
-      {/* 승인 완료 뒤 이용권 결제 전: 결제하러 가거나, 이미 주문했다면 그 주문의 입금 안내로 보낸다. */}
+      {/* 승인 완료 뒤 이용권 구매 전: 구매 안내로 보낸다(계좌이체·프립으로 구매하고 오픈채팅에 남기면 운영진이 지급한다). */}
       {active && !paid ? (
         <section className="card-soft rounded-3xl bg-white p-5">
-          <h2 className="text-base font-bold text-zinc-900">
-            {openPlan?.status === ORDER_STATUS.REPORTED ? "운영진이 결제를 확인하고 있어요" : openPlan ? "결제를 마무리해 주세요" : "이용권을 결제해 주세요"}
-          </h2>
+          <h2 className="text-base font-bold text-zinc-900">이용권을 구매해 주세요</h2>
           <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
-            {openPlan?.status === ORDER_STATUS.REPORTED
-              ? "결제가 확인되면 선호 조건을 고르고 소개를 받을 수 있어요."
-              : "이용권과 함께 고를 선호 조건 수를 정해 결제해 주세요. 결제가 확인되면 소개가 시작돼요."}
+            이용권과 함께 고를 선호 조건 수를 정해 구매해 주세요. 운영진이 확인하면 소개가 시작돼요.
           </p>
-          <Link href={openPlan ? `/tickets/${openPlan.id}` : "/tickets"} className={primaryButtonClass + " block text-center"}>
-            {openPlan?.status === ORDER_STATUS.REPORTED ? "주문 보기" : openPlan ? "입금 안내 보기" : "이용권 보러 가기"}
+          <Link href="/tickets" className={primaryButtonClass + " block text-center"}>
+            이용권 보러 가기
           </Link>
         </section>
       ) : null}

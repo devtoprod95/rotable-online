@@ -8,7 +8,7 @@ import { PAYMENT_LIMITS } from "@/domain/payment";
 import { adminFetch } from "@/lib/admin-fetch";
 import type { PaymentSettings, PlanRow } from "@/server/repositories/payment";
 
-/** 결제 설정: 이용권 가격, 매칭권 가격, 입금 계좌. 가격 0 은 "아직 정하지 않음"이라 회원이 구매할 수 없다. */
+/** 결제 설정: 이용권·매칭권 가격(안내용), 입금 계좌, 프립 링크. 가격 0 은 "아직 정하지 않음"이라 계좌이체 안내를 보여 주지 않는다. */
 export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSettings; plans: PlanRow[] }) {
   const router                = useRouter();
   const [matchPrice, setMatch] = useState(String(settings.matchTicketPrice));
@@ -18,6 +18,7 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
   const [bankName, setBank]   = useState(settings.bankName);
   const [account, setAccount] = useState(settings.bankAccount);
   const [holder, setHolder]   = useState(settings.bankHolder);
+  const [fripUrl, setFripUrl] = useState(settings.fripUrl);
   const [busy, setBusy]       = useState(false);
   const [notice, setNotice]   = useState<{ message: string; ok: boolean } | null>(null);
 
@@ -35,6 +36,7 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
           bankName,
           bankAccount:      account,
           bankHolder:       holder,
+          fripUrl,
           plans:            plans.map((p) => ({ id: p.id, price: Number(prices[p.id]) })),
         }),
       });
@@ -108,6 +110,11 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
             <input className="form-control" maxLength={PAYMENT_LIMITS.BANK_HOLDER_MAX} value={holder} onChange={(e) => setHolder(e.target.value)} />
           </FormField>
         </div>
+      </div>
+      <div className="border-top pt-3 mt-2">
+        <FormField label="프립 구매 링크" hint="https:// 로 시작하는 주소. 이용권·매칭권 구매 화면의 [프립으로 구매]가 새 창으로 이 주소를 열어요. 프립의 가격·옵션은 프립 사이트 기준이에요. 회원이 구매하고 카카오톡으로 리뷰를 인증하면 회원 상세의 지급(명목 ‘프립 구매’)으로 이용권·매칭권을 주세요. 비우면 프립 버튼이 보이지 않아요.">
+          <input type="url" className="form-control" maxLength={PAYMENT_LIMITS.FRIP_URL_MAX} value={fripUrl} onChange={(e) => setFripUrl(e.target.value)} />
+        </FormField>
       </div>
     </Section>
   );

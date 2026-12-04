@@ -1,31 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { copyText } from "@/lib/copy-text";
 
 /** 숫자만 저장된 휴대폰 번호를 010-1234-5678 모양으로 보여 준다. */
 const formatPhone = (phone: string): string => phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3");
 
 const TOAST_MS = 1800;
-
-/** clipboard API 를 못 쓰는 환경(http 등)에서는 숨긴 textarea 로 복사한다(rotable 의 번호 복사와 같다). */
-async function copyText(text: string): Promise<void> {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-
-  const ta          = document.createElement("textarea");
-  ta.value          = text;
-  ta.style.position = "fixed";
-  ta.style.left     = "-9999px";
-  document.body.appendChild(ta);
-  ta.select();
-  try {
-    document.execCommand("copy");
-  } finally {
-    document.body.removeChild(ta);
-  }
-}
 
 /**
  * 서로 매칭 희망 카드 맨 위의 상대 연락처. 누르면 번호를 복사하고, 이 영역 오른쪽 위에 작은 토스트로 알린다(rotable 의 번호 복사 토스트와 같은 모양).

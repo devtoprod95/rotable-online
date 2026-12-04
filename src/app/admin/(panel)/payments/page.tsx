@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PaymentOrderActions } from "@/components/admin/PaymentOrderActions";
 import { PaymentSettingsForm } from "@/components/admin/PaymentSettingsForm";
 import { SortSelect } from "@/components/admin/SortSelect";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
@@ -27,10 +26,7 @@ const SORTS: { value: OrderSort; label: string }[] = [
 ];
 
 const BADGE: Record<OrderStatus, string> = {
-  [ORDER_STATUS.WAITING]:   "bg-yellow-lt",
-  [ORDER_STATUS.REPORTED]:  "bg-blue-lt",
   [ORDER_STATUS.CONFIRMED]: "bg-green-lt",
-  [ORDER_STATUS.CANCELLED]: "bg-secondary-lt",
   [ORDER_STATUS.REFUNDED]:  "bg-orange-lt",
 };
 
@@ -58,6 +54,11 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
 
   return (
     <div className="d-flex flex-column gap-3">
+      <div className="alert alert-info mb-0" role="note">
+        계좌이체·프립 구매는 서비스에 저장되지 않아요. 회원이 카카오톡 오픈채팅에 남긴 입금자명·구매한 상품(프립은 리뷰 인증)을 확인한 뒤,
+        회원 상세의 <b>소개 · 이용권 관리 &gt; 지급</b>에서 이용권·매칭권을 넣어 주세요(명목: 계좌이체 구매 / 프립 구매). 지급하면 아래 주문 목록에 생겨요.
+      </div>
+
       <PaymentSettingsForm settings={settings} plans={plans} />
 
       <div className="card">
@@ -89,7 +90,6 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
                   <th>금액</th>
                   <th>상태</th>
                   <th>주문 시각</th>
-                  <th className="w-1" />
                 </tr>
               </thead>
               <tbody>
@@ -112,14 +112,8 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
                       <td>{orderPriceLabel(o)}</td>
                       <td>
                         <span className={`badge ${BADGE[o.status]}`}>{ORDER_STATUS_LABEL[o.status]}</span>
-                        {o.cancelledAt ? <div className="text-secondary small">{formatDateTime(o.cancelledAt)}</div> : null}
                       </td>
                       <td className="text-secondary">{formatDateTime(o.createdAt)}</td>
-                      <td>
-                        {o.status === ORDER_STATUS.WAITING || o.status === ORDER_STATUS.REPORTED ? (
-                          <PaymentOrderActions orderId={o.id} summary={`${o.memberName}님 · ${product} · ${orderPriceLabel(o)}`} />
-                        ) : null}
-                      </td>
                     </tr>
                   );
                 })}

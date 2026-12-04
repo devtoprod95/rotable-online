@@ -89,7 +89,7 @@ export async function changePassword(memberId: number, current: string, next: st
 
 /**
  * 회원 탈퇴. 비밀번호를 다시 확인한 뒤 지울 수 있는 정보를 모두 지우고(withdrawMember), 사진 파일을 저장소에서 지운다.
- * 다른 회원에게 보이는 소개 기록은 남아 "탈퇴 회원"으로 보인다. 결제 확인 중인 내 주문이 있으면 탈퇴를 막는다.
+ * 다른 회원에게 보이는 소개 기록은 남아 "탈퇴 회원"으로 보인다.
  */
 export async function withdraw(memberId: number, password: string): Promise<EditResult> {
   const hash = await findPasswordHash(memberId);
@@ -98,14 +98,6 @@ export async function withdraw(memberId: number, password: string): Promise<Edit
   }
 
   const result = await withdrawMember(memberId);
-  if (!result.ok) {
-    return {
-      ok:      false,
-      message: "결제 확인 중인 주문이 있어 지금은 탈퇴할 수 없어요. 확인이 끝난 뒤에 다시 시도하거나 문의해 주세요.",
-      status:  409,
-    };
-  }
-
   // 기록은 이미 지워졌으므로 파일 삭제가 실패해도 탈퇴는 끝난 것으로 본다.
   await deletePhotos(result.fileKeys).catch((error) => console.error("탈퇴 회원 사진 파일 삭제 실패", error));
 

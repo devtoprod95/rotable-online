@@ -196,6 +196,7 @@ model PaymentSetting {
   bankAccount      String   @default(dbgenerated("''")) @map("bank_account") @db.VarChar(40)
   bankHolder       String   @default(dbgenerated("''")) @map("bank_holder") @db.VarChar(30)
   prefPickPrice    Int      @default(dbgenerated("5000")) @map("pref_pick_price")
+  fripUrl          String   @default(dbgenerated("'https://www.frip.co.kr/products/193812'")) @map("frip_url") @db.VarChar(300)
   openEventEnabled Boolean  @default(dbgenerated("false")) @map("open_event_enabled")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -251,10 +252,8 @@ model PaymentOrder {
   profileCount   Int       @default(dbgenerated("0")) @map("profile_count") @db.SmallInt
   pickCount      Int       @default(dbgenerated("0")) @map("pick_count") @db.SmallInt
   amount         Int
-  status         String    @default(dbgenerated("'waiting'")) @db.VarChar(10)
-  reportedAt     DateTime? @map("reported_at") @db.Timestamptz(6)
+  status         String    @default(dbgenerated("'confirmed'")) @db.VarChar(10)
   confirmedAt    DateTime? @map("confirmed_at") @db.Timestamptz(6)
-  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(6)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -283,7 +282,7 @@ model PaymentGrant {
   member MemberAccount  @relation(fields: [memberId], references: [id], onDelete: Cascade)
   plan   TicketPlan?    @relation(fields: [planId], references: [id], onDelete: Restrict)
   admin  AdminAccount?  @relation(fields: [adminId], references: [id], onDelete: SetNull)
-  orders PaymentOrder[]
+  orders       PaymentOrder[]
 
   @@index([memberId, id(sort: Desc)], map: "payment_grants_member_idx")
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "payment_grants_created_idx")

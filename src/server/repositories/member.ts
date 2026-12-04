@@ -385,7 +385,7 @@ export interface MemberListQuery {
   quota:      "all" | "has" | "none"; // 남은 소개 수가 있는 회원 / 없는 회원
   picked:     "all" | "yes" | "no"; // 중요 선호 조건을 고른 회원 / 아직 하나도 고르지 않은 회원(member_pref_picks 에 행이 있는가)
   prefKey:    string | null;        // 이 항목(PREF_ITEMS 의 key)을 중요 선호 조건으로 고른 회원만
-  ticketHold: boolean;              // 매칭권 미구매·확인 중으로 묶인 회원만(src/domain/match-ticket.ts)
+  ticketHold: boolean;              // 매칭권 미구매로 묶인 회원만(src/domain/match-ticket.ts)
   page:       number;
   size:       number;
 }
@@ -396,7 +396,7 @@ export interface AdminMemberListItem extends AdminMemberSummary {
   remaining:   number;                 // 남은 소개 수
   lastIntroAt: Date | null;            // 마지막으로 소개받은 시각. NULL = 소개받은 적 없음
   needsIntro:  boolean;                // 매칭권 미구매로 묶였으면 false(소개할 수 없다)
-  ticketHold:  MatchTicketHold | null; // 매칭권 미구매·확인 중. 묶이지 않았으면 null
+  ticketHold:  MatchTicketHold | null; // 매칭권 미구매. 묶이지 않았으면 null
 }
 
 /** intro(마지막 소개 오래된순)는 소개 정보를 계산한 뒤 코드에서 정렬하므로 여기에는 없다(같은 시각·소개 없음끼리는 가입 오래된순). */
@@ -782,31 +782,22 @@ export async function updatePasswordHash(memberId: number, passwordHash: string)
   await prisma.memberAccount.update({ where: { id: memberId }, data: { passwordHash } });
 }
 
-export type WithdrawResult = { ok: true; fileKeys: string[] } | { ok: false; reason: "paying" };
+export type WithdrawResult = { fileKeys: string[] };
 
 /**
  * 회원 탈퇴. 지울 수 있는 것은 모두 지우고, 다른 회원 화면에 보이는 기록만 남겨 "탈퇴 회원"으로 보이게 한다. 한 트랜잭션이다.
  * - 지움: 프로필, 사진 기록(파일 키를 돌려주면 호출한 쪽이 파일을 지운다), 세션, 약관 동의, 고른 조건, 내 주문,
  *         내가 받은 소개 중 상대에게 보이지 않는 것(아직 답하지 않음·패스).
  * - 남김(상대에게 보임): 상대가 받은 소개(나를 소개받음), 내가 OK 해서 상대의 "나를 선택한 분"에 있는 소개, 상대의 매칭권 주문.
- *   상대의 결제 대기 매칭권 주문은 취소한다(탈퇴한 회원과는 이어질 수 없다). 결제 확인 중·결제 완료 주문은 운영진이 처리하도록 그대로 둔다.
+ *   상대의 결제 완료 매칭권 주문은 운영진이 환불 처리하도록 그대로 둔다(탈퇴한 회원과는 이어질 수 없다).
  * - 계정 행: status=withdrawn, 휴대폰 번호는 w+id(같은 번호로 다시 가입 가능), 비밀번호 해시는 비운다(로그인 불가).
- * 내 주문 중 결제 확인 중인 것이 있으면 돈이 오가는 중이라 탈퇴를 막는다("paying").
  */
 export async function withdrawMember(memberId: number): Promise<WithdrawResult> {
   return prisma.$transaction(async (tx) => {
-    if ((await tx.paymentOrder.count({ where: { memberId, status: "reported" } })) > 0) {
-      return { ok: false as const, reason: "paying" as const };
-    }
-
     const photos = await tx.memberPhoto.findMany({ where: { memberId }, select: { fileKey: true } });
     const now    = new Date();
 
     await tx.paymentOrder.deleteMany({ where: { memberId } });
-    await tx.paymentOrder.updateMany({
-      where: { kind: "match", status: "waiting", introduction: { is: { memberId } } },
-      data:  { status: "cancelled", cancelledAt: now },
-    });
     await tx.matchIntroduction.deleteMany({ where: { memberId, response: { not: "ok" } } });
     await tx.memberPhoto.deleteMany({ where: { memberId } });
     await tx.memberSession.deleteMany({ where: { memberId } });
@@ -828,6 +819,6 @@ export async function withdrawMember(memberId: number): Promise<WithdrawResult> 
       },
     });
 
-    return { ok: true as const, fileKeys: photos.map((p) => p.fileKey) };
+    return { fileKeys: photos.map((p) => p.fileKey) };
   });
 }

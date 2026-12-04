@@ -6,13 +6,12 @@ import { IntroductionCard } from "@/components/app/IntroductionCard";
 import { MatchTicketPolicy } from "@/components/app/MatchTicketPolicy";
 import { PartnerPhoneCopy } from "@/components/app/PartnerPhoneCopy";
 import { IntroductionCarousel, ProfileCarousel } from "@/components/app/IntroductionCarousel";
-import { OrderButton } from "@/components/app/OrderButton";
-import { primaryButtonClass } from "@/components/form-ui";
-import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, matchTicketDeadlineText, mutualProgressText, type MatchTicketHold } from "@/domain/match-ticket";
+import { PurchaseGuide, type BankInfo } from "@/components/app/PurchaseGuide";
+import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, matchTicketDeadlineText, type MatchTicketHold } from "@/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/domain/member-options";
-import { MUTUAL_LABEL, ORDER_KIND, ORDER_STATUS, type OrderStatus } from "@/domain/payment";
+import { MUTUAL_LABEL, ORDER_STATUS, type OrderStatus } from "@/domain/payment";
 import { getMatchTicketDeadline, getMatchTicketHold, listChosenMe, listMyChoices, listNewIntroductions, listVisibleMutuals, type ChosenMe } from "@/server/repositories/introduction";
-import { getQuota } from "@/server/repositories/payment";
+import { getPaymentSettings, getQuota } from "@/server/repositories/payment";
 
 /**
  * 매칭 탭(/matches/mutual · received · chosen · mine)마다 하나씩 쓰는 내용. 한 사람은 한 탭에만 나온다.
@@ -48,7 +47,7 @@ function Withdrawn({ message }: { message: string }) {
   );
 }
 
-/** 매칭권 미구매로 묶였을 때 탭 맨 위에 보여 주는 안내. 미구매면 정지되는 기한도 함께 알린다(확인 중은 정지하지 않는다). */
+/** 매칭권 미구매로 묶였을 때 탭 맨 위에 보여 주는 안내. 미구매면 정지되는 기한도 함께 알린다. */
 async function HoldNotice({ hold, memberId }: { hold: MatchTicketHold; memberId: number }) {
   const deadline = hold === MATCH_TICKET_HOLD.UNPAID ? await getMatchTicketDeadline(memberId) : null;
 
@@ -61,10 +60,9 @@ async function HoldNotice({ hold, memberId }: { hold: MatchTicketHold; memberId:
   );
 }
 
-/** 서로 매칭 희망 카드 아래: 내 매칭권 상태에 따라 구매·입금 안내·확인 중·상대 결제 대기·연결 안내 중 하나. */
-function MutualAction({ item }: { item: ChosenMe }) {
+/** 서로 매칭 희망 카드 아래: 내 매칭권 상태에 따라 구매 안내·상대 결제 대기·연결 안내 중 하나. */
+function MutualAction({ item, pay }: { item: ChosenMe; pay: { price: number; bank: BankInfo; fripUrl: string } }) {
   const status: OrderStatus | null = item.orderStatus;
-  const progress                   = mutualProgressText(status, item.partnerPaid);
 
   if (item.partnerSuspended) {
     return (
@@ -81,21 +79,8 @@ function MutualAction({ item }: { item: ChosenMe }) {
           서로 매칭 희망이 되었어요. 매칭권을 구매해야 서비스를 계속 이용할 수 있어요. 두 분 모두 매칭권을 구매하면 서로의 휴대폰 번호가 공개돼요.
         </p>
         <MatchTicketPolicy />
-        <OrderButton
-          body={{ kind: ORDER_KIND.MATCH, introductionId: item.id }}
-          label="매칭권 구매하기"
-          confirmTitle="매칭권을 구매할까요?"
-          confirmMessage="두 분 모두 매칭권 결제가 확인되면 서로의 휴대폰 번호가 공개돼요. 구매 후 상대가 답장하지 않는 등의 경우 1일 이내에만 환불할 수 있고, 그 외에는 환불되지 않아요. 귀책사유가 본인에게 있으면 이유를 불문하고 서비스 이용이 제한돼요."
-        />
+        <PurchaseGuide product="매칭권 1장" amount={pay.price} bank={pay.bank} fripUrl={pay.fripUrl} />
       </div>
-    );
-  }
-
-  if (status === ORDER_STATUS.WAITING || status === ORDER_STATUS.REPORTED) {
-    return (
-      <Link href={`/tickets/${item.orderId}`} className={primaryButtonClass + " block text-center"}>
-        {status === ORDER_STATUS.WAITING ? "입금 안내 보기" : progress}
-      </Link>
     );
   }
 
@@ -116,8 +101,9 @@ function MutualAction({ item }: { item: ChosenMe }) {
 /** 서로 매칭 희망: 두 분이 서로 매칭 희망한 분. 매칭권 구매와 만남 안내가 여기서만 이뤄진다. */
 export async function MutualSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
-  const [mutual, hold] = await Promise.all([listVisibleMutuals(memberId), getMatchTicketHold(memberId)]); // 연락처 공개 3일 뒤에는 숨긴다
-  const year           = new Date().getFullYear();
+  const [mutual, hold, settings] = await Promise.all([listVisibleMutuals(memberId), getMatchTicketHold(memberId), getPaymentSettings()]); // 연락처 공개 3일 뒤에는 숨긴다
+  const year                           = new Date().getFullYear();
+  const pay                            = { price: settings.matchTicketPrice, bank: { name: settings.bankName, account: settings.bankAccount, holder: settings.bankHolder }, fripUrl: settings.fripUrl };
 
   return (
     <Section title={MUTUAL_LABEL} description="두 분이 서로 매칭 희망했어요. 두 분 모두 매칭권을 구매하면 서로의 연락처가 공개돼요.">
@@ -135,7 +121,7 @@ export async function MutualSection({ memberId }: { memberId: number }) {
                 {item.partnerPhone !== null ? <PartnerPhoneCopy phone={item.partnerPhone} /> : null}
                 {item.isNew ? <p className="text-sm font-bold text-zinc-900"><NewMark /> 💞 {MUTUAL_LABEL}이 되었어요</p> : null}
                 <IntroProfileView profile={item.profile} year={year} />
-                <MutualAction item={item} />
+                <MutualAction item={item} pay={pay} />
               </div>
             ),
           }))}

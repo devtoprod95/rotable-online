@@ -13,22 +13,19 @@ export const ORDER_KIND_LABEL: Record<OrderKind, string> = {
   [ORDER_KIND.MATCH]: "매칭권",
 };
 
-/** 주문 상태 (payment_orders.status) */
+/**
+ * 주문 상태 (payment_orders.status). 주문은 운영진이 지급(payment_grants)하거나 보유 매칭권을 쓸 때만 생기므로 처음부터 결제 완료다.
+ * 회원이 따로 주문을 만들지 않는다(계좌이체·프립은 안내만 하고, 운영진이 확인해 지급한다).
+ */
 export const ORDER_STATUS = {
-  WAITING:   "waiting",   // 결제 대기(아직 입금 완료를 누르지 않음)
-  REPORTED:  "reported",  // 결제 확인 중(회원이 입금 완료를 누름, 운영진 확인 대기)
-  CONFIRMED: "confirmed", // 운영진이 입금 확인
-  CANCELLED: "cancelled", // 취소
+  CONFIRMED: "confirmed", // 결제 완료(지급됨)
   REFUNDED:  "refunded",  // 환불 완료(매칭권. 사유는 payment_refunds)
 } as const;
 
 export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
-  [ORDER_STATUS.WAITING]:   "결제 대기",
-  [ORDER_STATUS.REPORTED]:  "결제 확인 중",
   [ORDER_STATUS.CONFIRMED]: "결제 완료",
-  [ORDER_STATUS.CANCELLED]: "취소",
   [ORDER_STATUS.REFUNDED]:  "환불 완료",
 };
 
@@ -57,11 +54,15 @@ export const INTRO_SOURCE = {
 /** 서로 매칭 희망(양쪽 행이 모두 ok)을 부르는 이름. 회원·관리자 화면이 같이 쓴다. */
 export const MUTUAL_LABEL = "서로 매칭 희망";
 
+/** 구매 방법별 지급 명목. 회원이 계좌이체·프립으로 구매해 운영진이 확인한 뒤 지급할 때 쓴다. 주문 화면에는 "무료 ·" 없이 이 이름만 보여 준다. */
+export const BANK_REASON = "계좌이체 구매";
+export const FRIP_REASON = "프립 구매";
+
 /**
  * 운영진 직접 지급(payment_grants). 이용권은 선호 조건 개수까지 묶어 주고, 매칭권은 보유 수로 준다.
  * 명목은 아래 정해진 항목이나 직접 입력한 문구다(회원이 주문 화면에서 본다).
  */
-export const GRANT_REASONS = ["이벤트 보상", "오류·불편 보상", "환불 대체", "신규 가입 혜택"] as const;
+export const GRANT_REASONS = [BANK_REASON, FRIP_REASON, "이벤트 보상", "오류·불편 보상", "환불 대체", "신규 가입 혜택"] as const;
 
 /** 오픈 기념 이벤트로 승인할 때 주는 첫 이용권의 명목. */
 export const OPEN_EVENT_REASON = "오픈 기념 이벤트";
@@ -74,6 +75,7 @@ export const GRANT_LIMITS = {
 
 export const PAYMENT_LIMITS = {
   PRICE_MAX:         10_000_000,
+  FRIP_URL_MAX:      300, // payment_settings.frip_url VARCHAR(300)
   BANK_NAME_MAX:     30,
   BANK_ACCOUNT_MAX:  40,
   BANK_HOLDER_MAX:   30,
@@ -85,7 +87,10 @@ export const formatPrice = (price: number): string => (price > 0 ? `${price.toLo
 
 /** 주문 금액 표시. 운영진이 지급한 주문(grantReason 이 있음)은 0원이라 "무료 · 명목"으로 보여 준다. */
 export const orderPriceLabel = (order: { amount: number; grantReason: string | null }): string =>
-  order.grantReason === null ? formatPrice(order.amount) : `무료 · ${order.grantReason}`;
+  order.grantReason === null ? formatPrice(order.amount) : grantPriceLabel(order.grantReason);
+
+/** 지급의 금액 칸 표시. 구매 확인 지급(계좌이체·프립)은 이름만, 그 밖의 지급은 "무료 · 명목". */
+export const grantPriceLabel = (reason: string): string => (reason === FRIP_REASON || reason === BANK_REASON ? reason : `무료 · ${reason}`);
 
 /** 출생연도를 "30대 초반"처럼 대략적인 나이대로 바꾼다. 나를 선택한 분을 매칭권 구매 전에 알려 줄 때 쓴다. */
 export function ageBand(birthYear: number, year: number): string {
@@ -94,17 +99,4 @@ export function ageBand(birthYear: number, year: number): string {
   const unit = age % 10;
 
   return `${tens}대 ${unit <= 3 ? "초반" : unit <= 6 ? "중반" : "후반"}`;
-}
-
-/**
- * 이용권을 지금 살 수 없는 이유. 살 수 있으면 null. 주문 API 와 이용권 화면이 같은 판정을 쓴다.
- * - 남은 소개 수가 있으면: 다 받은 뒤에 살 수 있다.
- * - 결제 확인 중인 이용권 주문이 있으면: 확인이 끝날 때까지 기다린다. (결제 대기 주문은 새 주문으로 대체되므로 막지 않는다)
- */
-export function planPurchaseBlock(remaining: number, openPlanStatus: OrderStatus | null): string | null {
-  if (remaining > 0) {
-    return `남은 소개 ${remaining}명을 모두 받은 뒤에 이용권을 다시 구매할 수 있어요.`;
-  }
-
-  return openPlanStatus === ORDER_STATUS.REPORTED ? "운영진이 결제를 확인하고 있어요. 확인이 끝난 뒤에 다시 구매할 수 있어요." : null;
 }

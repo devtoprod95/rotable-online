@@ -69,7 +69,7 @@ const FAQS = [
   },
   {
     question: "서로 매칭을 희망한 뒤에는 어떻게 되나요?",
-    answer:   `두 분 모두 매칭권을 구매할 수 있어요. 입금 확인 전에는 새 소개와 응답이 제한될 수 있어요. 서로 매칭 희망이 된 시점부터 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 결제하지 않으면 이용이 정지될 수 있어요. 정확한 기한은 매칭 화면에서 확인할 수 있어요.`,
+    answer:   `두 분 모두 매칭권을 구매할 수 있어요. 매칭권이 확인되기 전에는 새 소개와 응답이 제한될 수 있어요. 서로 매칭 희망이 된 시점부터 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 결제하지 않으면 이용이 정지될 수 있어요. 정확한 기한은 매칭 화면에서 확인할 수 있어요.`,
   },
   {
     question: "저만 매칭권을 결제하면 어떻게 되나요?",
@@ -253,7 +253,7 @@ export default function Home() {
                   <p className="text-sm font-bold break-keep text-brand-700">서로 만나고 싶을 때</p>
                   <h3 className="mt-2 text-2xl font-extrabold text-zinc-900">매칭권</h3>
                   <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">
-                    두 분 모두 매칭을 희망한 경우에만 구매할 수 있어요. 각자 매칭권을 구매하고 운영진이 두 분의 입금을 확인하면 연락처를 공개해요.
+                    두 분 모두 매칭을 희망한 경우에만 구매할 수 있어요. 각자 매칭권을 구매하고 운영진이 두 분의 구매를 확인하면 연락처를 공개해요.
                   </p>
                 </article>
               </div>

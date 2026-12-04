@@ -67,7 +67,7 @@ export interface ChosenMe {
   partnerPhone:     string | null;          // 상대 휴대폰 번호(숫자만). 두 분 모두 결제가 확인된(confirmed) 서로 매칭 희망일 때만 채운다. NULL = 아직 공개하지 않음(원본은 member_accounts.phone)
   revealedAt:       Date | null;            // 연락처가 공개된 시각(두 분 중 나중에 결제가 확인된 시각). NULL = 아직 공개하지 않음. 목록 표시 기간은 isMutualVisible
   partnerSuspended: boolean;                // 상대가 정지됨(매칭권 미구매 등). 이 매칭으로는 연결되지 않는다
-  hold:             MatchTicketHold | null; // 서로 매칭 희망인데 내가 아직 사지 않음(매칭권 미구매·확인 중)
+  hold:             MatchTicketHold | null; // 서로 매칭 희망인데 내가 아직 사지 않음(매칭권 미구매)
   profile:          IntroProfile | null;    // 탈퇴했으면 null
 }
 
@@ -137,7 +137,7 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
     where:   { targetId: memberId, response: INTRO_RESPONSE.OK },
     include: {
       member: { include: PROFILE_INCLUDE },
-      orders: { where: { memberId, kind: ORDER_KIND.MATCH, status: { not: ORDER_STATUS.CANCELLED } }, orderBy: { id: "desc" }, take: 1 },
+      orders: { where: { memberId, kind: ORDER_KIND.MATCH }, orderBy: { id: "desc" }, take: 1 },
     },
     orderBy: { id: "desc" },
   });
@@ -196,7 +196,7 @@ export async function listVisibleMutuals(memberId: number): Promise<ChosenMe[]> 
 
 /**
  * 매칭권 미구매로 묶인 회원(서로 매칭 희망인데 내 매칭권을 사지 않음). memberIds 가 null 이면 전체에서 찾는다.
- * 저장하지 않고 계산한다(규칙은 src/domain/match-ticket.ts). 회원 → 묶임(미구매가 하나라도 있으면 미구매, 아니면 확인 중).
+ * 저장하지 않고 계산한다(규칙은 src/domain/match-ticket.ts). 회원 → 묶임(미구매인 서로 매칭 희망이 하나라도 있으면 미구매).
  */
 export async function findMatchTicketHolds(memberIds: number[] | null): Promise<Map<number, MatchTicketHold>> {
   if (memberIds !== null && memberIds.length === 0) {
@@ -206,12 +206,8 @@ export async function findMatchTicketHolds(memberIds: number[] | null): Promise<
   // Raw SQL 은 어댑터의 schema 옵션(search_path)이 적용되지 않으므로 스키마 이름을 직접 붙인다. (getSchema 는 식별자 형식을 검증한다)
   const schema = Prisma.raw(`"${getSchema()}"`);
   const only   = memberIds === null ? Prisma.empty : Prisma.sql`AND a.member_id = ANY(${memberIds}::bigint[])`;
-  const rows   = await prisma.$queryRaw<{ member_id: bigint; unpaid: boolean }[]>`
-    SELECT a.member_id,
-           bool_or(NOT EXISTS (
-             SELECT 1 FROM ${schema}.payment_orders o
-              WHERE o.member_id = a.member_id AND o.kind = ${ORDER_KIND.MATCH} AND o.introduction_id = b.id AND o.status = ${ORDER_STATUS.REPORTED}
-           )) AS unpaid
+  const rows   = await prisma.$queryRaw<{ member_id: bigint }[]>`
+    SELECT a.member_id
       FROM ${schema}.match_introductions a
       JOIN ${schema}.match_introductions b ON b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK}
       JOIN ${schema}.member_accounts t     ON t.id = a.target_id AND t.status NOT IN (${MEMBER_STATUS.WITHDRAWN}, ${MEMBER_STATUS.SUSPENDED})
@@ -224,12 +220,12 @@ export async function findMatchTicketHolds(memberIds: number[] | null): Promise<
      GROUP BY a.member_id
   `;
 
-  return new Map(rows.map((r) => [Number(r.member_id), r.unpaid ? MATCH_TICKET_HOLD.UNPAID : MATCH_TICKET_HOLD.CHECKING]));
+  return new Map(rows.map((r) => [Number(r.member_id), MATCH_TICKET_HOLD.UNPAID]));
 }
 
 /**
- * 매칭권 미구매(주문 없음·입금 대기)인 서로 매칭 희망 중 가장 먼저 서로 매칭 희망이 된 시각. 회원 → 시각.
- * 서로 매칭 희망이 된 시각은 두 소개 행 중 나중에 답한 시각이다(저장하지 않고 계산한다). 확인 중(reported)·결제 완료·환불은 빼고, 상대가 탈퇴·정지했으면 뺀다.
+ * 매칭권 미구매(매칭권이 지급되지 않음)인 서로 매칭 희망 중 가장 먼저 서로 매칭 희망이 된 시각. 회원 → 시각.
+ * 서로 매칭 희망이 된 시각은 두 소개 행 중 나중에 답한 시각이다(저장하지 않고 계산한다). 결제 완료·환불은 빼고, 상대가 탈퇴·정지했으면 뺀다.
  * memberIds 가 null 이면 승인 완료 회원 전체에서 찾는다. 결제 기한 안내와 정지 예약 작업(suspendUnpaidMatchMembers)이 같이 쓴다.
  */
 async function findUnpaidMutualSince(memberIds: number[] | null): Promise<Map<number, Date>> {
@@ -246,7 +242,7 @@ async function findUnpaidMutualSince(memberIds: number[] | null): Promise<Map<nu
        AND NOT EXISTS (
          SELECT 1 FROM ${schema}.payment_orders o
           WHERE o.member_id = a.member_id AND o.kind = ${ORDER_KIND.MATCH} AND o.introduction_id = b.id
-            AND o.status IN (${Prisma.join([ORDER_STATUS.REPORTED, ...PAID_MATCH_STATUSES])})
+            AND o.status IN (${Prisma.join([...PAID_MATCH_STATUSES])})
        )
      GROUP BY a.member_id
   `;

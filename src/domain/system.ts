@@ -19,7 +19,7 @@ export const SYSTEM_JOBS = [
     label:       "매칭권 미구매 회원 정지",
     cron:        "0 * * * *",
     when:        "매시 정각",
-    description: "서로 매칭 희망이 된 뒤 7일 안에 매칭권을 구매하지 않은(입금 대기·주문 없음) 회원을 정지하고 사유를 남겨요.",
+    description: "서로 매칭 희망이 된 뒤 7일 안에 매칭권을 구매하지 않은(매칭권이 지급되지 않은) 회원을 정지하고 사유를 남겨요.",
   },
   {
     key:         "remind-unpaid-match",

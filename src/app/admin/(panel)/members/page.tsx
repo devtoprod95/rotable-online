@@ -73,10 +73,10 @@ const PICKED_FILTER = [
   { value: "no",  label: "아직 안 고름" },
 ];
 
-/** 매칭권 미구매·확인 중으로 묶인 회원만. */
+/** 매칭권 미구매로 묶인 회원만. */
 const HOLD_FILTER = [
   { value: "all",  label: "전체" },
-  { value: "held", label: "매칭권 미구매 · 확인 중" },
+  { value: "held", label: "매칭권 미구매" },
 ];
 
 /** 이 항목을 중요 선호 조건으로 고른 회원. 항목 목록의 원본은 PREF_ITEMS. */

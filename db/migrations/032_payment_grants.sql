@@ -54,6 +54,3 @@ BEGIN
         UPDATE payment_orders SET grant_id = gid WHERE id = r.id;
     END LOOP;
 END $$;
-
--- 소개 수 조정(match_quota_adjustments)은 이용권 지급으로 대신하므로 없앤다. 소개 수는 결제 완료된 이용권 주문의 합으로만 계산한다.
-DROP TABLE match_quota_adjustments;

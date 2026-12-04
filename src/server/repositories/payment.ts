@@ -24,6 +24,7 @@ export interface PaymentSettings {
   bankAccount:      string;
   bankHolder:       string;
   prefPickPrice:    number;  // 선호 조건 1개 추가 가격(원)
+  fripUrl:          string;  // 프립 구매 링크. 빈 문자열이면 프립 구매 버튼을 보여 주지 않는다(프립의 가격·옵션은 프립 사이트가 원본)
   openEventEnabled: boolean; // 오픈 기념 이벤트: 승인할 때 첫 이용권(Basic)을 무료로 자동 지급
 }
 
@@ -43,9 +44,7 @@ export interface OrderRow {
   introductionId: number | null;
   grantReason:    string | null; // 운영진이 지급한 주문의 명목. NULL = 회원이 직접 산 주문
   createdAt:      Date;
-  reportedAt:     Date | null;
   confirmedAt:    Date | null;
-  cancelledAt:    Date | null;
 }
 
 const ORDER_INCLUDE = {
@@ -74,9 +73,7 @@ function toOrderRow(row: OrderWithRelations): OrderRow {
     introductionId: row.introductionId === null ? null : Number(row.introductionId),
     grantReason:    row.grant?.reason ?? null,
     createdAt:      row.createdAt,
-    reportedAt:     row.reportedAt,
     confirmedAt:    row.confirmedAt,
-    cancelledAt:    row.cancelledAt,
   };
 }
 
@@ -96,7 +93,7 @@ export async function findPlan(id: number): Promise<PlanRow | null> {
 export async function getPaymentSettings(): Promise<PaymentSettings> {
   const row = await prisma.paymentSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
 
-  return { matchTicketPrice: row.matchTicketPrice, bankName: row.bankName, bankAccount: row.bankAccount, bankHolder: row.bankHolder, prefPickPrice: row.prefPickPrice, openEventEnabled: row.openEventEnabled };
+  return { matchTicketPrice: row.matchTicketPrice, bankName: row.bankName, bankAccount: row.bankAccount, bankHolder: row.bankHolder, prefPickPrice: row.prefPickPrice, fripUrl: row.fripUrl, openEventEnabled: row.openEventEnabled };
 }
 
 /** 결제 설정과 이용권 가격을 한 번에 저장한다. */
@@ -218,99 +215,10 @@ export async function getCurrentPlan(memberId: number): Promise<CurrentPlan | nu
   return current ? { name: current.name, pickCount: current.pickCount } : null;
 }
 
-/** 아직 끝나지 않은(결제 대기·결제 확인 중) 가장 최근 이용권 주문. 없으면 null. 홈의 결제 상태 표시에 쓴다. */
-export async function findOpenPlanOrder(memberId: number): Promise<{ id: number; status: OrderStatus } | null> {
-  const row = await prisma.paymentOrder.findFirst({
-    where:   { memberId, kind: ORDER_KIND.PLAN, status: { in: [ORDER_STATUS.WAITING, ORDER_STATUS.REPORTED] } },
-    orderBy: { id: "desc" },
-    select:  { id: true, status: true },
-  });
-
-  return row ? { id: Number(row.id), status: row.status as OrderStatus } : null;
-}
-
-/** 결제 대기(아직 입금 완료를 누르지 않은) 이용권 주문을 모두 취소한다. 새 이용권을 주문할 때 예전 주문을 정리한다. 취소한 수를 돌려준다. */
-export async function cancelWaitingPlanOrders(memberId: number): Promise<number> {
-  const { count } = await prisma.paymentOrder.updateMany({
-    where: { memberId, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.WAITING },
-    data:  { status: ORDER_STATUS.CANCELLED, cancelledAt: new Date() },
-  });
-
-  return count;
-}
-
-/** 이용권 주문을 만든다(선호 조건 추가 개수 포함). 금액·소개 수·추가 개수는 이 시점 값을 남긴다. */
-export async function createPlanOrder(memberId: number, plan: PlanRow, pickCount: number, amount: number): Promise<number> {
-  const row = await prisma.paymentOrder.create({
-    data:   { memberId, kind: ORDER_KIND.PLAN, planId: plan.id, profileCount: plan.profileCount, pickCount, amount },
-    select: { id: true },
-  });
-
-  return Number(row.id);
-}
-
-/**
- * 매칭권 주문을 만든다. 서로 매칭 희망일 때만 살 수 있다: introductionId 는 상대가 나를 매칭 희망한 행이고, 나도 상대를 매칭 희망했어야 한다.
- * 이미 취소되지 않은 주문이 있으면 그 주문 id 를 돌려준다. 내가 살 수 없는 소개면 "invalid".
- */
-export async function createMatchOrder(memberId: number, introductionId: number, amount: number): Promise<number | "invalid"> {
-  // 탈퇴한 회원과는 이어질 수 없으므로 매칭권을 팔지 않는다.
-  const intro = await prisma.matchIntroduction.findFirst({
-    where:  {
-      id:       introductionId,
-      targetId: memberId,
-      response: INTRO_RESPONSE.OK,
-      member:   { status: { not: MEMBER_STATUS.WITHDRAWN }, introducedTo: { some: { memberId, response: INTRO_RESPONSE.OK } } }, // 나도 매칭 희망함(서로 매칭 희망)
-    },
-    select: { id: true },
-  });
-  if (intro === null) {
-    return "invalid";
-  }
-
-  const existing = await prisma.paymentOrder.findFirst({
-    where:  { memberId, kind: ORDER_KIND.MATCH, introductionId, status: { not: ORDER_STATUS.CANCELLED } },
-    select: { id: true },
-  });
-  if (existing !== null) {
-    return Number(existing.id);
-  }
-
-  const row = await prisma.paymentOrder.create({ data: { memberId, kind: ORDER_KIND.MATCH, introductionId, amount }, select: { id: true } });
-
-  return Number(row.id);
-}
-
-export async function findOrderForMember(orderId: number, memberId: number): Promise<OrderRow | null> {
-  const row = await prisma.paymentOrder.findFirst({ where: { id: orderId, memberId }, include: ORDER_INCLUDE });
-
-  return row ? toOrderRow(row) : null;
-}
-
 export async function listOrdersForMember(memberId: number): Promise<OrderRow[]> {
   const rows = await prisma.paymentOrder.findMany({ where: { memberId }, include: ORDER_INCLUDE, orderBy: { id: "desc" }, take: 30 });
 
   return rows.map(toOrderRow);
-}
-
-/** 회원이 입금 완료를 누른다. 입금 대기 상태일 때만 바뀐다. */
-export async function reportOrder(orderId: number, memberId: number): Promise<boolean> {
-  const { count } = await prisma.paymentOrder.updateMany({
-    where: { id: orderId, memberId, status: ORDER_STATUS.WAITING },
-    data:  { status: ORDER_STATUS.REPORTED, reportedAt: new Date() },
-  });
-
-  return count > 0;
-}
-
-/** 회원이 아직 입금하지 않은 주문을 취소한다. */
-export async function cancelOrderForMember(orderId: number, memberId: number): Promise<boolean> {
-  const { count } = await prisma.paymentOrder.updateMany({
-    where: { id: orderId, memberId, status: ORDER_STATUS.WAITING },
-    data:  { status: ORDER_STATUS.CANCELLED, cancelledAt: new Date() },
-  });
-
-  return count > 0;
 }
 
 /** 주문 목록 정렬 (기본 newest). amount 는 금액이 큰 순. */
@@ -335,53 +243,6 @@ export async function listOrdersForAdmin(query: { status: OrderStatus | null; so
   });
 
   return { items: rows.map(toOrderRow), total, page, size: query.size };
-}
-
-/** 운영진이 입금을 확인한다(입금 대기·입금 확인 중 → 결제 완료). 이미 확인·취소된 주문이면 null. 알림용으로 주문을 돌려준다. */
-export async function confirmOrder(orderId: number): Promise<OrderRow | null> {
-  const { count } = await prisma.paymentOrder.updateMany({
-    where: { id: orderId, status: { in: [ORDER_STATUS.WAITING, ORDER_STATUS.REPORTED] } },
-    data:  { status: ORDER_STATUS.CONFIRMED, confirmedAt: new Date() },
-  });
-  if (count === 0) {
-    return null;
-  }
-
-  const row = await prisma.paymentOrder.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
-
-  return row ? toOrderRow(row) : null;
-}
-
-/**
- * 매칭권 주문(order)의 상대도 이 매칭에서 매칭권 결제가 확인됐는가(두 분 모두 결제 → 연락처 공개).
- * 상대의 주문은 내 소개 행(member=나, target=상대)을 가리킨다. 결제 확인 알림을 고를 때 쓴다.
- */
-export async function isCounterpartMatchPaid(order: OrderRow): Promise<boolean> {
-  if (order.kind !== ORDER_KIND.MATCH || order.counterpartId === null) {
-    return false;
-  }
-
-  const count = await prisma.paymentOrder.count({
-    where: { memberId: order.counterpartId, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED, introduction: { memberId: order.memberId, targetId: order.counterpartId } },
-  });
-
-  return count > 0;
-}
-
-/** 운영진이 주문을 취소한다. 결제 완료된 주문은 취소하지 않는다. */
-export async function cancelOrder(orderId: number): Promise<boolean> {
-  const { count } = await prisma.paymentOrder.updateMany({
-    where: { id: orderId, status: { in: [ORDER_STATUS.WAITING, ORDER_STATUS.REPORTED] } },
-    data:  { status: ORDER_STATUS.CANCELLED, cancelledAt: new Date() },
-  });
-
-  return count > 0;
-}
-
-export async function findOrderById(orderId: number): Promise<OrderRow | null> {
-  const row = await prisma.paymentOrder.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
-
-  return row ? toOrderRow(row) : null;
 }
 
 // ───────────── 매칭권 환불 ─────────────
@@ -409,7 +270,7 @@ export async function listRefundCandidates(): Promise<RefundCandidate[]> {
   const pairs = orders.flatMap((o) => (o.introduction ? [{ me: o.memberId, partner: o.introduction.memberId }] : []));
   const rows  = await prisma.matchIntroduction.findMany({
     where:  { OR: pairs.map((p) => ({ memberId: p.me, targetId: p.partner })) },
-    select: { memberId: true, targetId: true, orders: { where: { kind: ORDER_KIND.MATCH, status: { not: ORDER_STATUS.CANCELLED } }, orderBy: { id: "desc" }, take: 1, select: { status: true } } },
+    select: { memberId: true, targetId: true, orders: { where: { kind: ORDER_KIND.MATCH }, orderBy: { id: "desc" }, take: 1, select: { status: true } } },
   });
   const partnerOrder = new Map(rows.map((r) => [`${r.memberId}-${r.targetId}`, r.orders[0] ? (r.orders[0].status as OrderStatus) : null]));
 
@@ -608,7 +469,7 @@ export async function getMatchTicketBalance(memberId: number): Promise<MatchTick
 
 /**
  * 보유 매칭권을 쓴다. 서로 매칭 희망인데 내 매칭권 결제가 없는 소개(오래된 순)마다 보유분 한 장으로 0원·결제 완료 주문을 만든다.
- * 입금 대기 주문이 이미 있으면 그 주문을 보유분 주문으로 바꾼다(결제 확인 중인 주문은 그대로 둔다). 쓴 장수를 돌려준다.
+ * 쓴 장수를 돌려준다.
  * 서로 매칭 희망이 된 직후와 매칭권을 지급한 직후에 부른다. 여러 번 불러도 같은 소개에 두 번 쓰지 않는다.
  */
 export async function applyHeldTickets(memberId: number): Promise<number> {
@@ -629,29 +490,24 @@ export async function applyHeldTickets(memberId: number): Promise<number> {
       return 0;
     }
 
-    // 상대가 나를 매칭 희망한 행(b)마다 나도 상대를 매칭 희망했고, 내 매칭권이 결제 확인 중·결제 완료·환불이 아닌 것. 상대가 탈퇴·정지했으면 뺀다.
+    // 상대가 나를 매칭 희망한 행(b)마다 나도 상대를 매칭 희망했고, 내 매칭권이 결제 완료·환불이 아닌 것. 상대가 탈퇴·정지했으면 뺀다.
     const intros = await tx.matchIntroduction.findMany({
       where: {
         targetId: memberId,
         response: INTRO_RESPONSE.OK,
         member:   { status: { notIn: [MEMBER_STATUS.WITHDRAWN, MEMBER_STATUS.SUSPENDED] }, introducedTo: { some: { memberId, response: INTRO_RESPONSE.OK } } },
-        orders:   { none: { memberId, kind: ORDER_KIND.MATCH, status: { in: [ORDER_STATUS.REPORTED, ...PAID_MATCH_STATUSES] } } },
+        orders:   { none: { memberId, kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } } },
       },
       orderBy: [{ respondedAt: "asc" }, { id: "asc" }],
       take:    left,
-      select:  { id: true, orders: { where: { memberId, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.WAITING }, take: 1, select: { id: true } } },
+      select:  { id: true },
     });
 
     const now = new Date();
     for (const intro of intros) {
       const grant = free[0];
-      const data  = { grantId: grant.id, amount: 0, status: ORDER_STATUS.CONFIRMED, confirmedAt: now };
 
-      if (intro.orders[0]) {
-        await tx.paymentOrder.update({ where: { id: intro.orders[0].id }, data });
-      } else {
-        await tx.paymentOrder.create({ data: { memberId, kind: ORDER_KIND.MATCH, introductionId: intro.id, ...data } });
-      }
+      await tx.paymentOrder.create({ data: { memberId, kind: ORDER_KIND.MATCH, introductionId: intro.id, grantId: grant.id, amount: 0, status: ORDER_STATUS.CONFIRMED, confirmedAt: now } });
 
       grant.left -= 1;
       if (grant.left === 0) {

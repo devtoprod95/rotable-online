@@ -30,7 +30,6 @@
 | 승인 거절 | `bg-orange-lt` |
 | 정지 | `bg-red-lt` |
 | 매칭권 미구매(서로 매칭 희망 뒤 미결제) | `bg-red-lt` |
-| 매칭권 확인 중 | `bg-blue-lt` |
 | 주문 환불 완료 | `bg-orange-lt` |
 | 기본(시스템) 권한 | `bg-secondary-lt` |
 | 역할 표시 | `bg-blue-lt` |
