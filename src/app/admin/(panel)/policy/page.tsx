@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Fragment, type ReactNode } from "react";
-import { AdminPage } from "@/components/admin/ui";
+import { Fragment, Suspense, type ReactNode } from "react";
+import { AdminPage, TableSkeleton } from "@/components/admin/ui";
 import { INTRO_INTERVAL_HOURS, MAX_INTRODUCE, NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY } from "@/domain/introduction-rules";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MUTUAL_VISIBLE_DAYS, SUSPEND_REASON_MATCH_UNPAID } from "@/domain/match-ticket";
 import { PREF_PICK_LIMIT } from "@/domain/member-options";
@@ -38,11 +38,22 @@ const X_O_ROWS: { situation: string; auto: string; admin: string | null }[] = [
   { situation: "서로 매칭 희망, O 매칭권 있음",         auto: "그대로 둠",                        admin: "매칭권 환불 메뉴에서 환불" },
 ];
 
-export default async function PolicyPage() {
+export default function PolicyPage() {
+  // 로그인 확인(쿠키)은 요청 때만 할 수 있으므로 Suspense 안에서 한다(Cache Components: 밖에서 하면 빌드가 막힌다).
+  return (
+    <AdminPage title="운영 정책 안내" breadcrumb={[{ label: "안내" }, { label: "운영 정책 안내" }]}>
+      <Suspense fallback={<TableSkeleton />}>
+        <PolicyBody />
+      </Suspense>
+    </AdminPage>
+  );
+}
+
+async function PolicyBody() {
   await requireAdminPage(null);
 
   return (
-    <AdminPage title="운영 정책 안내" breadcrumb={[{ label: "안내" }, { label: "운영 정책 안내" }]}>
+    <>
       {/* 모바일: 위쪽에 붙는 가로 목차 */}
       <nav className="adm-policy-chips d-lg-none" aria-label="목차">
         {TOC.map((item) => (
@@ -220,7 +231,7 @@ export default async function PolicyPage() {
           </a>
         </div>
       </div>
-    </AdminPage>
+    </>
   );
 }
 
