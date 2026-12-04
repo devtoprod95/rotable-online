@@ -786,7 +786,7 @@ export type WithdrawResult = { ok: true; fileKeys: string[] } | { ok: false; rea
 
 /**
  * 회원 탈퇴. 지울 수 있는 것은 모두 지우고, 다른 회원 화면에 보이는 기록만 남겨 "탈퇴 회원"으로 보이게 한다. 한 트랜잭션이다.
- * - 지움: 프로필, 사진 기록(파일 키를 돌려주면 호출한 쪽이 파일을 지운다), 세션, 약관 동의, 고른 조건, 소개 수 조정, 내 주문,
+ * - 지움: 프로필, 사진 기록(파일 키를 돌려주면 호출한 쪽이 파일을 지운다), 세션, 약관 동의, 고른 조건, 내 주문,
  *         내가 받은 소개 중 상대에게 보이지 않는 것(아직 답하지 않음·패스).
  * - 남김(상대에게 보임): 상대가 받은 소개(나를 소개받음), 내가 OK 해서 상대의 "나를 선택한 분"에 있는 소개, 상대의 매칭권 주문.
  *   상대의 결제 대기 매칭권 주문은 취소한다(탈퇴한 회원과는 이어질 수 없다). 결제 확인 중·결제 완료 주문은 운영진이 처리하도록 그대로 둔다.
@@ -813,7 +813,6 @@ export async function withdrawMember(memberId: number): Promise<WithdrawResult> 
     await tx.memberPushSubscription.deleteMany({ where: { memberId } }); // 탈퇴하면 모든 기기의 알림을 끊는다
     await tx.memberConsent.deleteMany({ where: { memberId } });
     await tx.memberPrefPick.deleteMany({ where: { memberId } });
-    await tx.matchQuotaAdjustment.deleteMany({ where: { memberId } });
     await tx.memberProfile.deleteMany({ where: { memberId } });
     await tx.memberAccount.update({
       where: { id: memberId },

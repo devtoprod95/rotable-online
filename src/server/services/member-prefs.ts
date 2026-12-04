@@ -7,9 +7,9 @@ import { getCurrentPlan } from "@/server/repositories/payment";
 export interface PrefPickState {
   base:     number;           // 이용권에 포함된 기본 개수(운영진이 승인할 때 정한 값). 0 이면 아직 승인 전
   paid:     boolean;          // 결제가 확인된 이용권이 있는가. 없으면 아직 고를 수 없다
-  limit:    number;           // 고를 수 있는 개수 = 기본 + 지금 이용권과 함께 산 추가 개수(최대 PREF_PICK_LIMIT.MAX). 결제 전이면 0
-  required: number;           // 반드시 골라야 하는 수(기본 개수와 후보 수 중 작은 쪽). 이만큼 골라야 선택이 끝난다
-  max:      number;           // 고를 수 있는 가장 많은 수(limit 과 후보 수 중 작은 쪽)
+  limit:    number;           // 고를 수 있는 개수 = 기본 + 지금 쓰는 이용권의 추가 개수(최대 PREF_PICK_LIMIT.MAX). 결제 전이면 0
+  required: number;           // 반드시 골라야 하는 수(limit 과 후보 수 중 작은 쪽). 이용권이 바뀌어 개수가 늘면 그만큼 다시 골라야 선택이 끝난다
+  max:      number;           // 고를 수 있는 가장 많은 수. required 와 같다
   items:    ActivePrefItem[]; // 후보: 회원이 "상관없음"이 아니라 제한을 건 선호 조건
   picks:    string[];         // 지금 고른 항목 키(후보에 없는 것은 뺀다)
   done:     boolean;          // 선호 선택을 마쳤는가
@@ -18,7 +18,7 @@ export interface PrefPickState {
 /**
  * 회원의 선호 선택 상태. "마쳤는가"의 판정은 여기 한 곳에서만 한다(홈·매칭·선택 화면이 같이 쓴다).
  * 선호 조건은 이용권 결제가 확인된 뒤에 고른다. 고를 수 있는 개수는 저장하지 않고 계산한다:
- * 기본 개수 + 지금 이용권(입금 확인된 가장 최근 이용권 주문)의 추가 개수, 최대 PREF_PICK_LIMIT.MAX. 이용권을 다시 사면 그 주문의 개수로 바뀐다.
+ * 기본 개수 + 지금 쓰는 이용권의 추가 개수(이용권마다 따로이고, 먼저 받은 이용권의 소개를 다 쓰면 다음 이용권의 개수로 바뀐다), 최대 PREF_PICK_LIMIT.MAX.
  * 올해 값이 필요하므로 요청이 들어온 뒤(getCurrentMember 이후)에 불러야 한다.
  */
 export async function getPrefPickState(memberId: number): Promise<PrefPickState | null> {
@@ -33,7 +33,7 @@ export async function getPrefPickState(memberId: number): Promise<PrefPickState 
   const base     = data.limit;
   const paid     = plan !== null;
   const limit    = base === 0 || !paid ? 0 : Math.min(PREF_PICK_LIMIT.MAX, base + plan.pickCount);
-  const required = paid ? requiredPickCount(base, items.length) : 0;
+  const required = paid ? requiredPickCount(limit, items.length) : 0;
   const max      = requiredPickCount(limit, items.length);
 
   return {

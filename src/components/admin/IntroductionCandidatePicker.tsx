@@ -10,7 +10,8 @@ import type { ApiBody } from "@/lib/api-response";
 import type { IntroCandidate, IntroCandidateList } from "@/server/repositories/introduction";
 
 export interface IntroductionCandidateData extends IntroCandidateList {
-  remaining: number;
+  remaining: number; // 지금 쓰는 이용권의 남은 소개 수(한 번에 소개할 수 있는 최대)
+  later:     number; // 다음 이용권들의 소개 수(지금 이용권을 다 쓴 뒤에 소개한다)
   year:      number;
 }
 
@@ -23,7 +24,7 @@ type Tab = "chosen" | "others";
  * - "다른 후보"는 쪽(15명)별로 서버에서 불러온다. 카드(IntroCandidateCard)에서 사진을 넘겨 보고 프로필을 펼친다.
  * - 아래: "선택한 N명 소개하기"(전체 너비). 소개한 분은 다음 목록에서 빠진다.
  */
-export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended: recommendedList, candidates: firstPage, total: firstTotal, page: firstPageNo, pageSize, remaining, year, dialog }: IntroductionCandidateData & {
+export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended: recommendedList, candidates: firstPage, total: firstTotal, page: firstPageNo, pageSize, remaining, later, year, dialog }: IntroductionCandidateData & {
   memberId: number;
   dialog?:  { memberName: string; onClose: () => void };
 }) {
@@ -216,8 +217,16 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended
 
   const action = (
     <div className="w-100">
+      {later > 0 ? (
+        <div className="alert alert-info py-2 px-3 mb-2 d-flex align-items-start gap-2" role="note">
+          <i className="ti ti-info-circle mt-1" aria-hidden="true" />
+          <div>
+            지금 이용권으로 <b>{remaining}명</b>까지 소개할 수 있어요. 다음 이용권({later}명)은 이 이용권을 다 쓴 뒤에 소개해요.
+          </div>
+        </div>
+      ) : null}
       <div className="d-flex justify-content-between small text-secondary mb-2">
-        <span>선택 {selected.size}명 / 최대 {maxPick}명 (남은 소개 {remaining}명)</span>
+        <span>선택 {selected.size}명 / 최대 {maxPick}명</span>
         <span>추천 {recommendedList.length}명</span>
       </div>
       <button type="button" className="btn btn-primary w-100" disabled={selected.size === 0 || selected.size > maxPick || busy} onClick={() => setConfirm(true)}>

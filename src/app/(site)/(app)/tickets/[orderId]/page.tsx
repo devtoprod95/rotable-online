@@ -69,7 +69,8 @@ async function OrderBody({ params, searchParams }: { params: Promise<{ orderId: 
           <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">{ORDER_STATUS_LABEL[order.status]}</span>
         </div>
         <p className="mt-3 text-3xl font-extrabold text-zinc-900">{orderPriceLabel(order)}</p>
-        {STATUS_NOTE[order.status] ? <p className="mt-2 text-sm text-zinc-600">{STATUS_NOTE[order.status]}</p> : null}
+        {order.grantReason !== null ? <p className="mt-2 text-sm text-zinc-600">운영진이 지급한 {order.kind === ORDER_KIND.PLAN ? "이용권" : "매칭권"}이에요. 명목: {order.grantReason}</p> : null}
+        {order.grantReason === null && STATUS_NOTE[order.status] ? <p className="mt-2 text-sm text-zinc-600">{STATUS_NOTE[order.status]}</p> : null}
         <p className="mt-2 text-xs text-zinc-500">주문한 시각: {order.createdAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" })}</p>
         {order.cancelledAt ? <p className="mt-1 text-xs text-zinc-500">취소한 시각: {order.cancelledAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" })}</p> : null}
       </section>

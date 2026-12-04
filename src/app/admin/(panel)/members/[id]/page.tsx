@@ -18,7 +18,7 @@ import { IntroductionManager } from "@/components/admin/IntroductionManager";
 import { MemberScoreManager } from "@/components/admin/MemberScoreManager";
 import { listIntroductionsForAdmin } from "@/server/repositories/introduction";
 import { findMemberForAdmin } from "@/server/repositories/member";
-import { getPaymentSettings, getQuota, listQuotaAdjustments } from "@/server/repositories/payment";
+import { getMatchTicketBalance, getPaymentSettings, getQuota, listGrantsForMember, listPlans } from "@/server/repositories/payment";
 import { getMemberScore } from "@/server/repositories/score";
 import { canAccess, requireAdminPage } from "@/server/services/admin-session";
 
@@ -121,11 +121,15 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           memberId={member.id}
           quota={quota}
           introductions={await listIntroductionsForAdmin(member.id)}
-          adjustments={await listQuotaAdjustments(member.id)}
           year={new Date().getFullYear()}
           canIntroduce={canAccess(admin, ADMIN_PAGE.INTRODUCE)}
           canOpenPicker={member.status === MEMBER_STATUS.ACTIVE && hold === null}
           memberName={member.name}
+          balance={await getMatchTicketBalance(member.id)}
+          grants={await listGrantsForMember(member.id)}
+          plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount }))}
+          canGrant={canAccess(admin, ADMIN_PAGE.PAYMENTS)}
+          prefBase={member.prefPickLimit}
         />
       ) : null}
 

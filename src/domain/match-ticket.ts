@@ -9,6 +9,7 @@ import { ORDER_STATUS, type OrderStatus } from "@/domain/payment";
  * - 상대가 탈퇴했으면 그 매칭으로는 묶지 않는다(매칭권을 살 수 없다).
  * - 서로 매칭 희망이 된 뒤(두 분 중 나중에 답한 시각) MATCH_TICKET_DEADLINE_DAYS 일 안에 결제하지 않으면(주문 없음·입금 대기) 예약 작업이 회원을 정지한다.
  *   입금 완료를 누르고 확인을 기다리는 회원(확인 중)은 정지하지 않는다. 상대가 정지되면 그 매칭으로는 묶지 않는다(탈퇴와 같다).
+ * - 운영진이 지급한 보유 매칭권(payment_grants)이 있으면 서로 매칭 희망이 되는 순간 한 장을 써서 0원·결제 완료 주문을 만든다(applyHeldTickets). 그래서 묶이지 않는다.
  * 이 상태는 저장하지 않는다. 양쪽 소개 행의 response 와 매칭권 주문 상태로 계산한다(findMatchTicketHolds).
  */
 export const MATCH_TICKET_HOLD = {

@@ -57,10 +57,19 @@ export const INTRO_SOURCE = {
 /** 서로 매칭 희망(양쪽 행이 모두 ok)을 부르는 이름. 회원·관리자 화면이 같이 쓴다. */
 export const MUTUAL_LABEL = "서로 매칭 희망";
 
-/** 운영진의 소개 수 조정 한도(match_quota_adjustments). */
-export const QUOTA_ADJUST = {
-  MAX:        50,
-  REASON_MAX: 200,
+/**
+ * 운영진 직접 지급(payment_grants). 이용권은 선호 조건 개수까지 묶어 주고, 매칭권은 보유 수로 준다.
+ * 명목은 아래 정해진 항목이나 직접 입력한 문구다(회원이 주문 화면에서 본다).
+ */
+export const GRANT_REASONS = ["이벤트 보상", "오류·불편 보상", "환불 대체", "신규 가입 혜택"] as const;
+
+/** 오픈 기념 이벤트로 승인할 때 주는 첫 이용권의 명목. */
+export const OPEN_EVENT_REASON = "오픈 기념 이벤트";
+
+export const GRANT_LIMITS = {
+  REASON_MAX:   100, // payment_grants.reason VARCHAR(100)
+  QUANTITY_MAX: 50,  // 매칭권 한 번에 줄 수 있는 장수
+  MEMBERS_MAX:  200, // 일괄 지급 한 번에 고를 수 있는 회원 수
 } as const;
 
 export const PAYMENT_LIMITS = {
@@ -74,12 +83,9 @@ export const PAYMENT_LIMITS = {
 /** 금액 표시. 예) 29,000원. 0 은 아직 정하지 않은 가격이다. */
 export const formatPrice = (price: number): string => (price > 0 ? `${price.toLocaleString("ko-KR")}원` : "가격 준비 중");
 
-/**
- * 주문 금액 표시. 0원 이용권 주문은 오픈 기념 이벤트로 지급한 것이라 "무료 (오픈 기념 이벤트)"로 보여 준다.
- * (회원이 직접 하는 이용권 주문은 0원이면 받지 않으므로, 0원 이용권 주문은 이벤트 지급뿐이다.)
- */
-export const orderPriceLabel = (order: { kind: OrderKind; amount: number }): string =>
-  order.kind === ORDER_KIND.PLAN && order.amount === 0 ? "무료 (오픈 기념 이벤트)" : formatPrice(order.amount);
+/** 주문 금액 표시. 운영진이 지급한 주문(grantReason 이 있음)은 0원이라 "무료 · 명목"으로 보여 준다. */
+export const orderPriceLabel = (order: { amount: number; grantReason: string | null }): string =>
+  order.grantReason === null ? formatPrice(order.amount) : `무료 · ${order.grantReason}`;
 
 /** 출생연도를 "30대 초반"처럼 대략적인 나이대로 바꾼다. 나를 선택한 분을 매칭권 구매 전에 알려 줄 때 쓴다. */
 export function ageBand(birthYear: number, year: number): string {

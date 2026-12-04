@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/components/admin/ui";
+import { GrantButton, GrantSelectionProvider, MemberCheck, SelectAllCheck } from "@/components/admin/GrantSelection";
 import { DummyMembersCard } from "@/components/admin/DummyMembersCard";
 import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
 import { MemberIntroductionButton } from "@/components/admin/MemberIntroductionButton";
@@ -158,6 +159,7 @@ export default function AdminMembersPage({ searchParams }: { searchParams: Promi
 async function MemberList({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const admin        = await requireAdminPage(ADMIN_PAGE.MEMBERS);
   const canIntroduce = canAccess(admin, ADMIN_PAGE.INTRODUCE);
+  const canGrant     = canAccess(admin, ADMIN_PAGE.PAYMENTS);
 
   const params  = await searchParams;
   const type    = pick(params.type, SEARCH_TYPES.map((t) => t.value), "name");
@@ -191,12 +193,15 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     page:       parsePage(params.page),
     size:       PAGE_SIZE,
   });
-  const members = result.items;
-  const filters = { type, q, sort, status, gender, region, intro, quota, age, reapply, picked, pref: prefKey, hold };
+  const members  = result.items;
+  const plans    = await listPlans();
+  const pickable = members.filter((m) => m.status === MEMBER_STATUS.ACTIVE).map((m) => m.id); // 지급할 수 있는 회원은 승인 완료뿐
+  const filters  = { type, q, sort, status, gender, region, intro, quota, age, reapply, picked, pref: prefKey, hold };
 
   return (
+    <GrantSelectionProvider plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount }))}>
     <div className="d-flex flex-column gap-3">
-      {process.env.NODE_ENV !== "production" || admin.isSuper ? <DummyMembersCard plans={await listPlans()} /> : null}
+      {process.env.NODE_ENV !== "production" || admin.isSuper ? <DummyMembersCard plans={plans} /> : null}
       <SearchForm
         action="/admin/members"
         searchTypes={[...SEARCH_TYPES]}
@@ -221,7 +226,8 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
       <div className="card">
         <div className="card-header">
           <h3 className="card-title">회원 목록</h3>
-          <div className="card-actions d-flex justify-content-end">
+          <div className="card-actions d-flex justify-content-end align-items-center gap-2">
+            {canGrant ? <GrantButton /> : null}
             <SortSelect action="/admin/members" value={sort} options={SORT_FILTER} />
           </div>
         </div>
@@ -235,6 +241,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
           <table className="table table-hover table-vcenter card-table">
             <thead>
               <tr>
+                {canGrant ? <th className="w-1"><SelectAllCheck ids={pickable} /></th> : null}
                 <th>회원</th>
                 <th>휴대폰 · 활동</th>
                 <th>소개</th>
@@ -245,6 +252,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
             <tbody>
               {members.map((m) => (
                 <tr key={m.id}>
+                  {canGrant ? <td><MemberCheck id={m.id} name={m.name} disabled={m.status !== MEMBER_STATUS.ACTIVE} /></td> : null}
                   <td>
                     <div className="d-flex align-items-center gap-2">
                       <MemberPhotoPreview name={m.name} photos={m.photos} />
@@ -279,6 +287,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
           {members.map((m) => (
             <div key={m.id} className="list-group-item">
               <div className="d-flex align-items-start gap-3">
+                {canGrant ? <span className="pt-1"><MemberCheck id={m.id} name={m.name} disabled={m.status !== MEMBER_STATUS.ACTIVE} /></span> : null}
                 <MemberPhotoPreview name={m.name} photos={m.photos} />
                 <Link href={`/admin/members/${m.id}`} className="d-flex align-items-start gap-2 flex-fill text-reset text-decoration-none" style={{ minWidth: 0 }}>
                   <div className="flex-fill" style={{ minWidth: 0 }}>
@@ -307,5 +316,6 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
       <Pagination page={result.page} total={result.total} size={result.size} hrefFor={(n) => `/admin/members${buildQuery({ ...filters, page: n > 1 ? n : undefined })}`} />
     </div>
     </div>
+    </GrantSelectionProvider>
   );
 }

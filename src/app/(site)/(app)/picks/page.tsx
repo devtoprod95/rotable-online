@@ -65,8 +65,7 @@ async function PicksBody() {
       <section className="card-soft rounded-3xl bg-white p-5">
         <p className="text-sm leading-relaxed text-zinc-600">
           내가 정한 선호 조건 중에서 가장 중요하게 보는 조건을 <b className="text-brand-600">{state.required}개</b> 골라 주세요.
-          {state.max > state.required ? ` 이용권과 함께 추가한 만큼 최대 ${state.max}개까지 고를 수 있어요.` : ""}
-          {state.items.length < state.base ? ` 정해 둔 조건이 ${state.items.length}개라서 모두 고르면 돼요.` : ""}
+          {state.items.length < state.limit ? ` 정해 둔 조건이 ${state.items.length}개라서 모두 고르면 돼요.` : ""}
         </p>
       </section>
       <PrefPickForm items={state.items} picks={state.picks} required={state.required} max={state.max} />

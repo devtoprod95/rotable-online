@@ -7,7 +7,7 @@ import { INTRO_RESPONSE, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type IntroRespo
 import { Prisma } from "@/generated/prisma/client";
 import { clampPage } from "@/lib/pagination";
 import { getSchema, prisma } from "@/server/prisma";
-import { computeQuota } from "@/server/repositories/payment";
+import { computeQuota, getActiveTicketRemaining } from "@/server/repositories/payment";
 
 /**
  * 소개 저장소(Prisma). 테이블명(match_*)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다.
@@ -648,7 +648,7 @@ export async function listIntroCandidates(
   };
 }
 
-export type CreateIntroResult = "ok" | "no_quota" | "invalid" | "duplicate" | "ticket_hold";
+export type CreateIntroResult = "ok" | "no_quota" | "over_ticket" | "invalid" | "duplicate" | "ticket_hold";
 
 /**
  * 운영진이 회원에게 상대 여러 명을 한 번에 소개한다. 이용권의 남은 소개 수가 상대 수 이상이어야 하고,
@@ -685,6 +685,11 @@ export async function createIntroductions(memberId: number, targetIds: number[],
 
     if ((await computeQuota(tx, memberId)).remaining < ids.length) {
       return "no_quota" as const;
+    }
+
+    // 한 번에 지금 쓰는 이용권의 남은 소개 수까지만 소개한다. 다음 이용권은 지금 이용권을 다 쓴 뒤에 소개한다.
+    if (ids.length > (await getActiveTicketRemaining(memberId))) {
+      return "over_ticket" as const;
     }
 
     await tx.matchIntroduction.createMany({ data: ids.map((targetId) => ({ memberId, targetId, adminId })) });

@@ -13,8 +13,8 @@ inclusion: always
 | 회원(계정·프로필·사진·세션) | `member_` | `member_accounts`, `member_profiles` |
 | 관리자(계정·역할·권한·세션) | `admin_` | `admin_accounts`, `admin_roles` |
 | 이용권 종류 | `ticket_` | `ticket_plans` |
-| 결제(설정·주문) | `payment_` | `payment_settings`, `payment_orders` |
-| 소개·응답·소개 수 조정 | `match_` | `match_introductions`, `match_quota_adjustments` |
+| 결제(설정·주문·지급) | `payment_` | `payment_settings`, `payment_orders`, `payment_grants` |
+| 소개·응답 | `match_` | `match_introductions`, `match_score_entries` |
 | 서버 운영 기록(예약 작업 실행, 느린 쿼리·오류) | `system_` | `system_job_runs`, `system_logs` |
 
 - 새 테이블은 도메인을 먼저 정하고 prefix 를 붙인다. 새 prefix 를 만들면 이 표를 갱신한다.

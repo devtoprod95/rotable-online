@@ -47,7 +47,7 @@ model MemberAccount {
   introductions MatchIntroduction[] @relation("IntroductionMember")
   introducedTo  MatchIntroduction[] @relation("IntroductionTarget")
   orders        PaymentOrder[]
-  quotaChanges  MatchQuotaAdjustment[]
+  grants        PaymentGrant[]
   scoreEntries  MatchScoreEntry[]
 
   @@index([matchScore(sort: Desc)], map: "member_accounts_match_score_idx")
@@ -184,6 +184,7 @@ model TicketPlan {
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   orders PaymentOrder[]
+  grants PaymentGrant[]
 
   @@map("ticket_plans")
 }
@@ -224,21 +225,6 @@ model MatchIntroduction {
   @@map("match_introductions")
 }
 
-model MatchQuotaAdjustment {
-  id        BigInt   @id @default(autoincrement())
-  memberId  BigInt   @map("member_id")
-  amount    Int      @db.SmallInt
-  reason    String   @db.VarChar(200)
-  adminId   BigInt?  @map("admin_id")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  admin  AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
-
-  @@index([memberId], map: "match_quota_adjustments_member_idx")
-  @@map("match_quota_adjustments")
-}
-
 model MatchScoreEntry {
   id        BigInt   @id @default(autoincrement())
   memberId  BigInt   @map("member_id")
@@ -261,6 +247,7 @@ model PaymentOrder {
   kind           String    @db.VarChar(5)
   planId         BigInt?   @map("plan_id")
   introductionId BigInt?   @map("introduction_id")
+  grantId        BigInt?   @map("grant_id")
   profileCount   Int       @default(dbgenerated("0")) @map("profile_count") @db.SmallInt
   pickCount      Int       @default(dbgenerated("0")) @map("pick_count") @db.SmallInt
   amount         Int
@@ -274,11 +261,33 @@ model PaymentOrder {
   member       MemberAccount      @relation(fields: [memberId], references: [id], onDelete: Cascade)
   plan         TicketPlan?        @relation(fields: [planId], references: [id], onDelete: Restrict)
   introduction MatchIntroduction? @relation(fields: [introductionId], references: [id], onDelete: Restrict)
+  grant        PaymentGrant?      @relation(fields: [grantId], references: [id], onDelete: Restrict)
   refund       PaymentRefund?
 
   @@index([memberId], map: "payment_orders_member_idx")
   @@index([status], map: "payment_orders_status_idx")
   @@map("payment_orders")
+}
+
+model PaymentGrant {
+  id        BigInt   @id @default(autoincrement())
+  memberId  BigInt   @map("member_id")
+  kind      String   @db.VarChar(5)
+  planId    BigInt?  @map("plan_id")
+  pickCount Int      @default(dbgenerated("0")) @map("pick_count") @db.SmallInt
+  quantity  Int      @default(dbgenerated("1")) @db.SmallInt
+  reason    String   @db.VarChar(100)
+  adminId   BigInt?  @map("admin_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member MemberAccount  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  plan   TicketPlan?    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  admin  AdminAccount?  @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  orders PaymentOrder[]
+
+  @@index([memberId, id(sort: Desc)], map: "payment_grants_member_idx")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "payment_grants_created_idx")
+  @@map("payment_grants")
 }
 
 model PaymentRefund {
@@ -312,10 +321,10 @@ model AdminAccount {
 
   roles        AdminAccountRole[]
   sessions     AdminSession[]
-  quotaChanges MatchQuotaAdjustment[]
   scoreEntries MatchScoreEntry[]
   introduced   MatchIntroduction[]
   refunds      PaymentRefund[]
+  grants       PaymentGrant[]
 
   @@map("admin_accounts")
 }

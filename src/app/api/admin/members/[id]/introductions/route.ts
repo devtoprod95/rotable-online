@@ -7,10 +7,20 @@ import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardAdmin } from "@/lib/admin-api";
 import { createIntroductions, getMatchTicketHold, listIntroCandidates } from "@/server/repositories/introduction";
 import { findMemberForAdmin } from "@/server/repositories/member";
-import { getQuota } from "@/server/repositories/payment";
+import { getActiveTicketRemaining, getQuota } from "@/server/repositories/payment";
+import { getPrefPickState } from "@/server/services/member-prefs";
 import { canAccess } from "@/server/services/admin-session";
 import { pushAfterResponse } from "@/server/push";
 import { publishToMember } from "@/server/realtime";
+
+/** 선호 조건을 (다시) 골라야 하면 그 안내. 이용권이 바뀌어 고를 수 있는 개수가 달라졌을 때도 회원이 새로 고른 뒤에 소개한다. 아니면 null. */
+async function pickPendingMessage(memberId: number): Promise<string | null> {
+  const pick = await getPrefPickState(memberId);
+
+  return pick !== null && pick.paid && !pick.done
+    ? `회원이 선호 조건 ${pick.required}개를 아직 고르지 않았어요. 회원이 선택을 마치면 소개할 수 있어요.`
+    : null;
+}
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await guardAdmin(ADMIN_PAGE.INTRODUCE);
@@ -31,14 +41,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return apiFail("매칭권 미구매 회원이에요. 매칭권 결제가 확인될 때까지 소개할 수 없어요.", 409);
   }
 
+  const pending = await pickPendingMessage(member.id);
+  if (pending !== null) {
+    return apiFail(pending, 409);
+  }
+
   const quota  = await getQuota(member.id);
+  const ticket = await getActiveTicketRemaining(member.id); // 한 번에 지금 쓰는 이용권의 남은 소개 수까지만 소개한다
   const query  = new URL(request.url).searchParams;
-  const list   = await listIntroCandidates(member.id, member.gender, quota.remaining, {
+  const list   = await listIntroCandidates(member.id, member.gender, ticket, {
     page:        Number(query.get("page") ?? 1),
     onlyMatched: query.get("matched") !== "0",
   });
 
-  return apiSuccess({ ...list, remaining: quota.remaining, year: new Date().getFullYear() });
+  return apiSuccess({ ...list, remaining: ticket, later: quota.remaining - ticket, year: new Date().getFullYear() });
 }
 
 /** 회원에게 상대 여러 명을 소개한다. body: { targetIds }. 이용권의 남은 소개 수가 상대 수 이상이어야 한다. */
@@ -59,11 +75,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return apiFail(`소개할 분을 1~${MAX_INTRODUCE}명 골라 주세요.`, 400);
   }
 
+  const pending = await pickPendingMessage(id);
+  if (pending !== null) {
+    return apiFail(pending, 409);
+  }
+
   const result = await createIntroductions(id, targetIds, admin.adminId);
   const fails  = {
     invalid:     ["승인된 이성 회원끼리만 소개할 수 있어요.", 409],
     duplicate:   ["이미 소개한 분이 있어요. 목록을 새로 불러와 주세요.", 409],
     no_quota:    ["이용권의 남은 소개 수가 모자라요. 소개할 인원을 줄이거나 회원이 이용권을 결제해야 해요.", 409],
+    over_ticket: ["지금 쓰는 이용권의 남은 소개 수보다 많이 소개할 수 없어요. 다음 이용권은 이 이용권을 다 쓴 뒤에 소개해 주세요.", 409],
     ticket_hold: ["매칭권 미구매 회원이 있어요. 서로 매칭 희망 뒤 매칭권을 사지 않은 회원은 소개받거나 소개될 수 없어요.", 409],
   } as const;
 

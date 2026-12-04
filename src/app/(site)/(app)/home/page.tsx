@@ -11,7 +11,7 @@ import { MATCH_TAB_PATH } from "@/domain/match-tabs";
 import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL, matchTicketDeadlineText } from "@/domain/match-ticket";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/domain/member-options";
 import { ORDER_STATUS } from "@/domain/payment";
-import { findOpenPlanOrder, getCurrentPlan, getQuota } from "@/server/repositories/payment";
+import { findOpenPlanOrder, getCurrentPlan, getMatchTicketBalance, getQuota } from "@/server/repositories/payment";
 import { getMatchTicketDeadline, getMatchTicketHold } from "@/server/repositories/introduction";
 import { getPrefPickState } from "@/server/services/member-prefs";
 import { getCurrentMember } from "@/server/services/session";
@@ -81,8 +81,8 @@ async function MemberStatus() {
   const current  = member === null ? 0 : resolveJourneyStep(member.status, paid, pick?.done ?? false);
   const step     = JOURNEY_STEPS[current];
 
-  // 승인 완료 회원의 인사 카드에는 지금 이용권 등급과 남은 소개 수를 함께 보여 준다.
-  const ticket = active && paid ? { plan: plan.name, remaining: (await getQuota(member.id)).remaining } : null;
+  // 승인 완료 회원의 인사 카드에는 지금 이용권 등급과 남은 소개 수, 보유 매칭권을 함께 보여 준다.
+  const ticket = active && paid ? { plan: plan.name, remaining: (await getQuota(member.id)).remaining, matchTickets: (await getMatchTicketBalance(member.id)).remaining } : null;
 
   return (
     <>
@@ -102,11 +102,13 @@ async function MemberStatus() {
       <InstallAppCard />
 
       {/* 승인 완료 + 결제 완료 회원의 우선순위: (매칭권 미구매 안내) > 서로 매칭 희망 > 새로 도착한 소개 = 나를 선택한 분 > 인삿말 = 진행 안내. 선호 조건을 아직 못 골랐다면 그 안내가 먼저다. */}
-      {pick !== null && pick.paid && !pick.done && pick.picks.length === 0 ? (
+      {pick !== null && pick.paid && !pick.done ? (
         <section className="card-soft rounded-3xl bg-white p-5">
-          <h2 className="text-base font-bold text-zinc-900">중요하게 보는 선호 조건을 골라 주세요</h2>
+          <h2 className="text-base font-bold text-zinc-900">{pick.picks.length === 0 ? "중요하게 보는 선호 조건을 골라 주세요" : "선호 조건을 다시 골라 주세요"}</h2>
           <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
-            내가 정한 선호 조건 중에서 가장 중요한 {pick.required}개를 골라 주세요. 고르면 소개가 시작돼요.
+            {pick.picks.length === 0
+              ? `내가 정한 선호 조건 중에서 가장 중요한 ${pick.required}개를 골라 주세요. 고르면 소개가 시작돼요.`
+              : `이용권이 바뀌어 고를 수 있는 선호 조건이 ${pick.required}개가 됐어요. ${pick.required}개를 다시 골라 주세요. 고르면 소개가 이어져요.`}
           </p>
           <Link href="/picks" className={primaryButtonClass + " block text-center"}>
             선호 조건 고르기
@@ -143,6 +145,10 @@ async function MemberStatus() {
                   <span className="text-sm font-extrabold text-zinc-900">{picked.length}개 · 보기 ›</span>
                 </Link>
               )}
+              <Link href="/tickets" className="col-span-2 flex items-center justify-between rounded-2xl bg-brand-50/70 px-3 py-2.5">
+                <span className="text-[11px] font-semibold text-zinc-500">보유 매칭권</span>
+                <span className="text-sm font-extrabold text-zinc-900">{ticket.matchTickets}장</span>
+              </Link>
             </div>
           ) : null}
           {picked.length > 0 ? (
@@ -164,7 +170,7 @@ async function MemberStatus() {
           {ticket ? (
             <div className="mt-4 flex flex-col gap-2">
               <Link href="/tickets" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
-                <span>{ticket.plan} 이용권 · 남은 소개 {ticket.remaining}명</span>
+                <span>{ticket.plan} 이용권 · 남은 소개 {ticket.remaining}명 · 매칭권 {ticket.matchTickets}장</span>
                 <span aria-hidden="true">›</span>
               </Link>
               <Link href="/picks" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">

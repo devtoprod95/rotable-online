@@ -6,6 +6,7 @@ import { MEMBER_EVENT } from "@/domain/realtime";
 import { apiFail, apiSuccess } from "@/lib/api-response";
 import { guardMember } from "@/lib/member-api";
 import { getMatchTicketHold, respondToChosen } from "@/server/repositories/introduction";
+import { applyHeldTickets } from "@/server/repositories/payment";
 import { pushAfterResponse } from "@/server/push";
 import { publishToMember } from "@/server/realtime";
 
@@ -42,6 +43,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   // 매칭 희망은 바로 서로 매칭 희망이 된다(상대가 이미 나를 매칭 희망했다). 상대 화면도 바로 바뀌어야 한다.
   if (response === INTRO_RESPONSE.OK) {
+    // 서로 매칭 희망이 되었으니 두 분 모두 보유 매칭권이 있을 때 한 장씩 쓴다(없으면 아무 일도 없다).
+    await Promise.all([applyHeldTickets(member.id), applyHeldTickets(result.partnerId)]);
     await publishToMember(result.partnerId, MEMBER_EVENT.MATCH);
     pushAfterResponse(result.partnerId, PUSH_KIND.MUTUAL); // 나는 화면에서 바로 안내받는다
   }
