@@ -50,11 +50,24 @@ export const MINE_VISIBLE_NOTICE = `매칭 희망을 보낸 뒤 ${NO_REPLY_DAYS}
 /** 정지 예정 원인(getSuspensionDeadline). 무엇을 하지 않으면 정지되는지와 그 일을 하는 화면. 홈·내 정보가 같이 쓴다. */
 export type SuspensionCause = "match_unpaid" | "no_reply_chosen" | "no_reply_received";
 
-export const SUSPENSION_INFO: Record<SuspensionCause, { text: string; href: string; action: string }> = {
-  match_unpaid:      { text: "매칭권을 구매하지 않으면 정지돼요.",         href: MATCH_TAB_PATH.MUTUAL,   action: "매칭권 구매하러 가기" },
-  no_reply_chosen:   { text: "나를 선택한 분에게 답하지 않으면 정지돼요.", href: MATCH_TAB_PATH.CHOSEN,   action: "나를 선택한 분에게 답하기" },
-  no_reply_received: { text: "받은 소개에 답하지 않으면 정지돼요.",       href: MATCH_TAB_PATH.RECEIVED, action: "받은 소개에 답하기" },
+export const SUSPENSION_INFO: Record<SuspensionCause, { text: string; short: string; href: string; action: string }> = {
+  match_unpaid:      { text: "매칭권을 구매하지 않으면 정지돼요.",         short: "매칭권 미구매",         href: MATCH_TAB_PATH.MUTUAL,   action: "매칭권 구매하러 가기" },
+  no_reply_chosen:   { text: "나를 선택한 분에게 답하지 않으면 정지돼요.", short: "나를 선택한 분 무응답", href: MATCH_TAB_PATH.CHOSEN,   action: "나를 선택한 분에게 답하기" },
+  no_reply_received: { text: "받은 소개에 답하지 않으면 정지돼요.",       short: "받은 소개 무응답",     href: MATCH_TAB_PATH.RECEIVED, action: "받은 소개에 답하기" },
 };
+
+/** 남은 시간을 짧게(관리자 목록용). 예: 1일 5시간, 3시간, 40분. 지났으면 "곧". */
+export function shortTimeLeft(at: Date, now: Date = new Date()): string {
+  const minutes = Math.floor((at.getTime() - now.getTime()) / 60_000);
+  if (minutes <= 0) {
+    return "곧";
+  }
+
+  const days  = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+
+  return days > 0 ? `${days}일 ${hours}시간` : hours > 0 ? `${hours}시간` : `${minutes}분`;
+}
 
 /** 내가 선택한 분·나를 선택한 분 탭의 무응답 안내. */
 export const NO_REPLY_NOTICE = {

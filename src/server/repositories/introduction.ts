@@ -346,9 +346,9 @@ export async function findMembersNearMatchDeadline(): Promise<number[]> {
  * 무응답 소개: 내가 매칭 희망(ok)을 보냈는데 상대가 아직 답하지 않은 소개 행(상대→나 행이 없거나 답 대기). 두 회원 모두 승인 완료일 때만.
  * 기한은 내가 답한 시각(responded_at) + NO_REPLY_DAYS 일이다. 저장하지 않고 계산한다(규칙 src/domain/introduction-rules.ts).
  */
-async function findNoReplyRows(targetId: number | null = null): Promise<{ id: bigint; member_id: bigint; target_id: bigint; responded_at: Date }[]> {
+async function findNoReplyRows(targetIds: number[] | null = null): Promise<{ id: bigint; member_id: bigint; target_id: bigint; responded_at: Date }[]> {
   const schema = Prisma.raw(`"${getSchema()}"`);
-  const only   = targetId === null ? Prisma.empty : Prisma.sql`AND a.target_id = ${targetId}`; // 이 회원이 답해야 하는 것만
+  const only   = targetIds === null ? Prisma.empty : Prisma.sql`AND a.target_id = ANY(${targetIds}::bigint[])`; // 이 회원들이 답해야 하는 것만
 
   return prisma.$queryRaw`
     SELECT a.id, a.member_id, a.target_id, a.responded_at
@@ -372,9 +372,9 @@ async function findNoReplyRows(targetId: number | null = null): Promise<{ id: bi
  * 상대가 나를 먼저 매칭 희망했다면 그 소개는 "나를 선택한 분"에서 답하므로 여기서 빼고 그쪽 규칙(상대가 매칭 희망한 시각 기준)을 따른다.
  * 기한은 소개받은 시각(created_at) + NO_REPLY_DAYS 일이다.
  */
-async function findReceivedNoReplyRows(memberId: number | null = null): Promise<{ member_id: bigint; created_at: Date }[]> {
+async function findReceivedNoReplyRows(memberIds: number[] | null = null): Promise<{ member_id: bigint; created_at: Date }[]> {
   const schema = Prisma.raw(`"${getSchema()}"`);
-  const only   = memberId === null ? Prisma.empty : Prisma.sql`AND a.member_id = ${memberId}`;
+  const only   = memberIds === null ? Prisma.empty : Prisma.sql`AND a.member_id = ANY(${memberIds}::bigint[])`;
 
   return prisma.$queryRaw`
     SELECT a.member_id, a.created_at
@@ -450,20 +450,50 @@ export async function findMembersNearNoReplyDeadline(): Promise<number[]> {
  * 매칭권 미구매로 묶였으면 매칭권 기한만 본다(묶인 동안은 무응답으로 정지하지 않는다). 아니면 받은 소개·나를 선택한 분의 무응답 기한 중 가장 이른 것.
  */
 export async function getSuspensionDeadline(memberId: number): Promise<{ at: Date; cause: SuspensionCause } | null> {
-  if ((await getMatchTicketHold(memberId)) !== null) {
-    const at = await getMatchTicketDeadline(memberId);
+  return (await getSuspensionDeadlines([memberId])).get(memberId) ?? null;
+}
 
-    return at === null ? null : { at, cause: "match_unpaid" };
+/** getSuspensionDeadline 을 여러 회원에 대해 한 번에(회원 목록 한 쪽). 정지 예정이 없는 회원은 Map 에 없다. */
+export async function getSuspensionDeadlines(memberIds: number[]): Promise<Map<number, { at: Date; cause: SuspensionCause }>> {
+  const result = new Map<number, { at: Date; cause: SuspensionCause }>();
+  if (memberIds.length === 0) {
+    return result;
   }
 
-  const [chosen, received] = await Promise.all([findNoReplyRows(memberId), findReceivedNoReplyRows(memberId)]);
-  const starts             = [
-    ...chosen.map((r) => ({ start: r.responded_at.getTime(), cause: "no_reply_chosen" as const })),
-    ...received.map((r) => ({ start: r.created_at.getTime(), cause: "no_reply_received" as const })),
-  ].sort((a, b) => a.start - b.start);
-  const first              = starts[0];
+  const [held, unpaid, chosen, received] = await Promise.all([
+    findMatchTicketHolds(memberIds),
+    findUnpaidMutualSince(memberIds),
+    findNoReplyRows(memberIds),
+    findReceivedNoReplyRows(memberIds),
+  ]);
 
-  return first === undefined ? null : { at: new Date(first.start + NO_REPLY_DAYS * 86_400_000), cause: first.cause };
+  // 매칭권 미구매로 묶였으면 매칭권 기한만 본다.
+  for (const id of held.keys()) {
+    const since = unpaid.get(id);
+    if (since !== undefined) {
+      result.set(id, { at: new Date(since.getTime() + MATCH_TICKET_DEADLINE_DAYS * 86_400_000), cause: "match_unpaid" });
+    }
+  }
+
+  const starts = [
+    ...chosen.map((r) => ({ id: Number(r.target_id), start: r.responded_at.getTime(), cause: "no_reply_chosen" as const })),
+    ...received.map((r) => ({ id: Number(r.member_id), start: r.created_at.getTime(), cause: "no_reply_received" as const })),
+  ].sort((a, b) => a.start - b.start);
+
+  for (const s of starts) {
+    if (!held.has(s.id) && !result.has(s.id)) {
+      result.set(s.id, { at: new Date(s.start + NO_REPLY_DAYS * 86_400_000), cause: s.cause });
+    }
+  }
+
+  return result;
+}
+
+/** 지금 정지 예정인 회원 전체(매칭권 미구매로 묶였거나, 받은 소개·나를 선택한 분에 답할 기한이 진행 중). 회원 목록의 "정지 예정" 필터가 쓴다. 규칙은 getSuspensionDeadline 과 같다. */
+export async function findAtRiskMemberIds(): Promise<Set<number>> {
+  const [held, chosen, received] = await Promise.all([findMatchTicketHolds(null), findNoReplyRows(), findReceivedNoReplyRows()]);
+
+  return new Set([...held.keys(), ...chosen.map((r) => Number(r.target_id)), ...received.map((r) => Number(r.member_id))]);
 }
 
 /** 한 회원의 매칭권 묶임. 묶이지 않았으면 null. */

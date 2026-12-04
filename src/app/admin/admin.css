@@ -394,3 +394,44 @@ fieldset:disabled .adm-range { cursor: default; opacity: 0.6; pointer-events: no
 .adm-policy-deadline     { display: grid; grid-template-columns: 1fr; gap: 0.375rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--adm-line); }
 .adm-policy-deadline:last-child { padding-bottom: 0; border-bottom: 0; }
 @media (min-width: 768px) { .adm-policy-deadline { grid-template-columns: 14rem minmax(0, 1fr) 13rem; align-items: center; gap: 1rem; padding-bottom: 0; border-bottom: 0; } }
+
+/* ───────── 회원 목록 검색(MemberSearch) ───────── */
+.adm-ms-quick      { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+/* 모바일도 줄바꿈해서 화면 폭 안에 모두 보이게 한다(가로 스크롤은 넘치는 것처럼 보인다) */
+@media (max-width: 767.98px) { .adm-ms-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .adm-ms-quick .btn { width: 100%; justify-content: center; white-space: normal; } }
+.adm-ms-section    { margin-bottom: 0.5rem; color: var(--adm-primary); font-size: var(--adm-fs-xs); font-weight: 700; letter-spacing: 0.02em; }
+.adm-ms-row        { display: grid; grid-template-columns: 1fr; gap: 0.375rem; }
+@media (min-width: 768px) { .adm-ms-row { grid-template-columns: 7rem minmax(0, 1fr); align-items: start; } }
+.adm-ms-label      { padding-top: 0.25rem; color: var(--adm-ink); font-weight: 600; }
+.adm-ms-backdrop   { position: fixed; inset: 0; z-index: 1040; background: rgba(15, 23, 42, 0.45); }
+.adm-ms-sheet      { position: fixed; inset-inline: 0; bottom: 0; z-index: 1045; display: flex; flex-direction: column; max-height: 85vh; padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); border-radius: 1rem 1rem 0 0; background: var(--adm-surface); box-shadow: 0 -0.5rem 1.5rem rgba(15, 23, 42, 0.2); }
+.adm-ms-sheet-body { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0.5rem; }
+
+/* 회원 목록 모바일 카드: 접어 둔 활동 정보 */
+.adm-m-more                 { margin-top: 0.5rem; padding-left: 2.75rem; }
+.adm-m-more > summary       { color: var(--adm-muted); font-size: var(--adm-fs-xs); cursor: pointer; list-style: none; }
+.adm-m-more > summary::-webkit-details-marker { display: none; }
+.adm-m-more > summary::before { content: "▸ "; }
+.adm-m-more[open] > summary::before { content: "▾ "; }
+/* 말풍선이 좁은 화면 밖으로 나가지 않게 */
+@media (max-width: 575.98px) { .adm-tip-body { max-width: min(16rem, 70vw); } }
+
+/* 목록 카드 머리: PC 는 제목 오른쪽에 버튼, 모바일은 제목 아래에 버튼 반씩 + 정렬 한 줄 */
+.adm-list-head    { flex-wrap: wrap; gap: 0.5rem; }
+.adm-list-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+@media (max-width: 767.98px) {
+  .adm-list-actions              { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; margin-left: 0; }
+  .adm-list-actions .btn         { width: 100%; justify-content: center; }
+  .adm-list-actions .adm-grant-btn { width: 100%; }
+  .adm-list-sort                 { grid-column: 1 / -1; }
+  .adm-list-sort .form-select    { width: 100% !important; }
+  .adm-list-sort > div           { width: 100%; }
+}
+
+/* 회원 상세 사진 세 묶음(프로필·신분증·직업 증명): 같은 폭·같은 비율로 줄을 맞춘다 */
+.adm-photo-cols .adm-profile-photos { max-width: none; margin: 0; }
+@media (max-width: 767.98px) { .adm-photo-cols > .col-12 .adm-profile-photos { max-width: 20rem; margin: 0 auto; } }
+.adm-photo-col-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; min-height: 2.5rem; margin-bottom: 0.5rem; color: var(--adm-ink); font-weight: 700; }
+.adm-photo-col-title > span { font-size: var(--adm-fs-xs); }
+.adm-profile-photo-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.375rem; aspect-ratio: 3 / 4; color: var(--adm-muted); font-size: var(--adm-fs-sm); cursor: default; box-shadow: none; border: 1px dashed var(--adm-line); }
+.adm-profile-photo-empty i { font-size: 2rem; }

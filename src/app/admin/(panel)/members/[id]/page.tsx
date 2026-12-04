@@ -9,7 +9,7 @@ import { MemberDetailForm } from "@/components/admin/MemberEditor";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
 import { MatchTicketHoldBadge } from "@/components/admin/MatchTicketHoldBadge";
 import { getMatchTicketHold } from "@/server/repositories/introduction";
-import { PhotoGallery, ProfilePhotoCarousel } from "@/components/admin/PhotoGallery";
+import { ProfilePhotoCarousel } from "@/components/admin/PhotoGallery";
 import { AdminPage, Section, TableSkeleton } from "@/components/admin/ui";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
 import { MEMBER_STATUS, PHOTO_KIND } from "@/domain/member-options";
@@ -112,9 +112,21 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           )}
         </div>
         <div className="d-flex flex-column gap-3">
-          <ProfilePhotoCarousel label="프로필 사진" photos={[...faces, ...styles]} />
-          <PhotoGallery label="신분증 (본인 확인용)" photos={idCards} />
-          <PhotoGallery label="직업 증명 (명함·재직 증명 등)" photos={jobProofs} />
+          {/* 세 묶음을 같은 크기·같은 줄로 맞춘다. PC: 세 칸 나란히. 모바일: 프로필 사진 한 줄 전체, 신분증·직업 증명은 반씩 */}
+          <div className="row g-3 adm-photo-cols">
+            <div className="col-12 col-md-4">
+              <div className="adm-photo-col-title">프로필 사진 <span className="text-secondary fw-normal">얼굴 → 스타일 · {faces.length + styles.length}장</span></div>
+              <ProfilePhotoCarousel label="프로필 사진" photos={[...faces, ...styles]} />
+            </div>
+            <div className="col-6 col-md-4">
+              <div className="adm-photo-col-title">신분증 <span className="text-secondary fw-normal">본인 확인용 · {idCards.length}장</span></div>
+              <ProfilePhotoCarousel label="신분증" photos={idCards.map((ph) => ({ id: ph.id }))} />
+            </div>
+            <div className="col-6 col-md-4">
+              <div className="adm-photo-col-title">직업 증명 <span className="text-secondary fw-normal">명함·재직 증명 · {jobProofs.length}장</span></div>
+              <ProfilePhotoCarousel label="직업 증명" photos={jobProofs.map((ph) => ({ id: ph.id }))} />
+            </div>
+          </div>
         </div>
       </Section>
 

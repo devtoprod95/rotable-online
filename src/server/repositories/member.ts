@@ -1,15 +1,15 @@
 import "server-only";
 import { connection } from "next/server";
 import type { Gender, MemberStatus, PhotoKind } from "@/domain/member-options";
-import { needsIntroduction } from "@/domain/introduction-rules";
+import { needsIntroduction, type SuspensionCause } from "@/domain/introduction-rules";
 import { CONSENT_VERSION } from "@/domain/consents";
 import { normalizeVisibility, type VisibilityKey } from "@/domain/profile-visibility";
 import type { MemberProfile, Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/lib/pagination";
 import { getSchema, isUniqueViolation, prisma } from "@/server/prisma";
 import type { MatchTicketHold } from "@/domain/match-ticket";
-import { closeIntroductionsWith, findMatchTicketHolds, suspendMembers } from "@/server/repositories/introduction";
-import { applyHeldTickets, computeQuotas, type MemberQuota } from "@/server/repositories/payment";
+import { closeIntroductionsWith, findAtRiskMemberIds, findMatchTicketHolds, getSuspensionDeadlines, suspendMembers } from "@/server/repositories/introduction";
+import { applyHeldTickets, computeQuotas, findMemberIdsWithMatchTickets, getCurrentPlan, getMatchTicketBalances, type MemberQuota } from "@/server/repositories/payment";
 import type { MemberEditInput } from "@/server/validators/member-edit";
 import type { MemberProfileForm } from "@/domain/member-profile-form";
 import type { ParsedPreferences, ReapplyInput, SignupInput } from "@/server/validators/signup";
@@ -375,9 +375,8 @@ export type MemberSort = "newest" | "oldest" | "name" | "login" | "score" | "int
 export type MemberAgeGroup = "all" | "20" | "30" | "40" | "50";
 
 export interface MemberListQuery {
-  searchType: "name" | "phone"; // q 가 이름인지 휴대폰 번호인지
   sort:       MemberSort;
-  q:          string;
+  q:          string;           // 이름·휴대폰·#회원번호를 섞어 여러 개(쉼표·공백으로 구분). 항목마다 모양으로 구분한다(searchTermWhere)
   status:     MemberStatus | null;
   gender:     Gender | null;
   region:     string | null;    // 시·도(REGION_OPTIONS)
@@ -388,6 +387,11 @@ export interface MemberListQuery {
   picked:     "all" | "yes" | "no"; // 중요 선호 조건을 고른 회원 / 아직 하나도 고르지 않은 회원(member_pref_picks 에 행이 있는가)
   prefKey:    string | null;        // 이 항목(PREF_ITEMS 의 key)을 중요 선호 조건으로 고른 회원만
   ticketHold: boolean;              // 매칭권 미구매로 묶인 회원만(src/domain/match-ticket.ts)
+  atRisk:     boolean;              // 정지 예정(매칭권 미구매 또는 무응답 기한 진행 중)인 회원만(findAtRiskMemberIds)
+  tickets:    "all" | "has" | "none"; // 보유 매칭권이 있는 / 없는 회원
+  plan:       "all" | "none" | number; // 이 이용권(ticket_plans.id)을 받은 적 있는 회원 / 이용권을 받은 적 없는 회원
+  joinedDays: number | null;        // 최근 N일 안에 가입한 회원만
+  login:      "all" | "today" | "7" | "30" | "inactive"; // 최근 로그인: 오늘·7일·30일 안 / inactive = 30일 넘게 로그인 안 함(기록 없음 포함)
   page:       number;
   size:       number;
 }
@@ -399,6 +403,9 @@ export interface AdminMemberListItem extends AdminMemberSummary {
   lastIntroAt: Date | null;            // 마지막으로 소개받은 시각. NULL = 소개받은 적 없음
   needsIntro:  boolean;                // 매칭권 미구매로 묶였으면 false(소개할 수 없다)
   ticketHold:  MatchTicketHold | null; // 매칭권 미구매. 묶이지 않았으면 null
+  suspension:  { at: Date; cause: SuspensionCause } | null; // 정지 예정(원인·시각). 없으면 null(getSuspensionDeadlines)
+  matchTickets: number;                // 보유 매칭권
+  planName:    string | null;          // 지금 쓰는 이용권 이름. 없으면 null
 }
 
 /** intro(마지막 소개 오래된순)는 소개 정보를 계산한 뒤 코드에서 정렬하므로 여기에는 없다(같은 시각·소개 없음끼리는 가입 오래된순). */
@@ -413,6 +420,21 @@ const MEMBER_ORDER: Record<Exclude<MemberSort, "intro">, Prisma.MemberAccountOrd
 const AGE_RANGE: Record<Exclude<MemberAgeGroup, "all">, [number, number]> = { "20": [20, 29], "30": [30, 39], "40": [40, 49], "50": [50, 150] };
 
 /** 가입한 회원 목록(검색·필터·정렬·쪽 나누기). 쪽이 범위를 넘으면 마지막 쪽으로 맞춘다. */
+/**
+ * 검색어 한 개의 조건. "#123" 은 회원번호, 숫자만(3자리 이상)이면 휴대폰 번호 일부, 그 밖은 이름 일부.
+ * 휴대폰은 하이픈을 빼고 비교한다(010-1234 도 찾는다).
+ */
+function searchTermWhere(term: string): Prisma.MemberAccountWhereInput {
+  const id     = /^#(\d{1,15})$/.exec(term);
+  const digits = term.replace(/-/g, "");
+
+  if (id) {
+    return { id: BigInt(id[1]) };
+  }
+
+  return /^\d{3,}$/.test(digits) ? { phone: { contains: digits } } : { profile: { is: { name: { contains: term, mode: "insensitive" } } } };
+}
+
 export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged<AdminMemberListItem>> {
   const now = new Date();
   const and: Prisma.MemberAccountWhereInput[] = [{ profile: { isNot: null } }];
@@ -425,15 +447,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
   const terms = query.q.split(/[,\s]+/).filter((term) => term !== "");
 
   if (terms.length > 0) {
-    and.push({
-      OR: terms.map((term): Prisma.MemberAccountWhereInput => {
-        const termDigits = term.replace(/\D/g, "");
-
-        return query.searchType === "phone"
-          ? { phone: { contains: termDigits === "" ? term : termDigits } }
-          : { profile: { is: { name: { contains: term, mode: "insensitive" } } } };
-      }),
-    });
+    and.push({ OR: terms.map(searchTermWhere) });
   }
 
   if (query.gender !== null) {
@@ -463,6 +477,29 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
 
   if (query.ticketHold) {
     and.push({ id: { in: [...(await findMatchTicketHolds(null)).keys()].map(BigInt) } });
+  }
+
+  if (query.atRisk) {
+    and.push({ id: { in: [...(await findAtRiskMemberIds())].map(BigInt) } });
+  }
+
+  if (query.tickets !== "all") {
+    const ids = [...(await findMemberIdsWithMatchTickets())].map(BigInt);
+    and.push(query.tickets === "has" ? { id: { in: ids } } : { id: { notIn: ids } });
+  }
+
+  if (query.plan !== "all") {
+    const confirmedPlan = { kind: "plan", status: "confirmed" } as const;
+    and.push(query.plan === "none" ? { orders: { none: confirmedPlan } } : { orders: { some: { ...confirmedPlan, planId: query.plan } } });
+  }
+
+  if (query.joinedDays !== null) {
+    and.push({ createdAt: { gte: new Date(now.getTime() - query.joinedDays * 86_400_000) } });
+  }
+
+  if (query.login !== "all") {
+    const since = query.login === "today" ? new Date(new Date(now).setHours(0, 0, 0, 0)) : new Date(now.getTime() - (query.login === "7" ? 7 : 30) * 86_400_000);
+    and.push(query.login === "inactive" ? { OR: [{ lastLoginAt: null }, { lastLoginAt: { lt: since } }] } : { lastLoginAt: { gte: since } });
   }
 
   const where: Prisma.MemberAccountWhereInput = { AND: and };
@@ -507,7 +544,13 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
     stats = await computeQuotas(prisma, rows.map((r) => Number(r.id)));
   }
 
-  const holds = await findMatchTicketHolds(rows.map((r) => Number(r.id)));
+  const rowIds = rows.map((r) => Number(r.id));
+  const [holds, suspensions, balances, plans] = await Promise.all([
+    findMatchTicketHolds(rowIds),
+    getSuspensionDeadlines(rowIds),
+    getMatchTicketBalances(rowIds),
+    Promise.all(rowIds.map(async (id) => [id, (await getCurrentPlan(id))?.name ?? null] as const)).then((pairs) => new Map(pairs)),
+  ]);
   const items = rows.flatMap((row) =>
     row.profile
       ? [{
@@ -529,6 +572,9 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           lastIntroAt:   stats.get(Number(row.id))?.lastIntroAt ?? null,
           needsIntro:    !holds.has(Number(row.id)) && needsIntroduction({ status: row.status, remaining: stats.get(Number(row.id))?.remaining ?? 0, lastIntroAt: stats.get(Number(row.id))?.lastIntroAt ?? null }, now),
           ticketHold:    holds.get(Number(row.id)) ?? null,
+          suspension:    suspensions.get(Number(row.id)) ?? null,
+          matchTickets:  balances.get(Number(row.id)) ?? 0,
+          planName:      plans.get(Number(row.id)) ?? null,
         }]
       : [],
   );

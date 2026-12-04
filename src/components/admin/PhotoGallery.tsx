@@ -178,7 +178,14 @@ export function ProfilePhotoCarousel({ label, photos }: { label: string; photos:
   const [index, setIndex] = useState<number | null>(null);
 
   if (photos.length === 0) {
-    return <div className="text-secondary">사진이 없어요.</div>;
+    return (
+      <div className="adm-profile-photos">
+        <div className="adm-profile-photo adm-profile-photo-empty" role="img" aria-label={`${label} 없음`}>
+          <i className="ti ti-photo-off" aria-hidden="true" />
+          <span>사진이 없어요</span>
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -9,10 +9,10 @@ import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
 import { MemberIntroductionButton } from "@/components/admin/MemberIntroductionButton";
 import { MemberPhotoPreview } from "@/components/admin/MemberPhotoPreview";
 import { MemberStatusBadge } from "@/components/admin/MemberStatusBadge";
-import { SearchForm } from "@/components/admin/SearchForm";
+import { MemberSearch, type FilterGroup, type QuickFilter } from "@/components/admin/MemberSearch";
 import { SortSelect } from "@/components/admin/SortSelect";
 import { ADMIN_PAGE } from "@/domain/admin-pages";
-import { INTRO_NEEDED_HINT } from "@/domain/introduction-rules";
+import { INTRO_NEEDED_HINT, SUSPENSION_INFO, shortTimeLeft, type SuspensionCause } from "@/domain/introduction-rules";
 import { HintTip } from "@/components/admin/HintTip";
 import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, REGION_OPTIONS, SELECTABLE_MEMBER_STATUSES, type Gender, type MemberStatus } from "@/domain/member-options";
 import { MatchTicketHoldBadge } from "@/components/admin/MatchTicketHoldBadge";
@@ -25,11 +25,6 @@ import { listPlans } from "@/server/repositories/payment";
 import { canAccess, requireAdminPage } from "@/server/services/admin-session";
 
 export const metadata: Metadata = { title: "회원 관리" };
-
-const SEARCH_TYPES = [
-  { value: "name",  label: "이름" },
-  { value: "phone", label: "휴대폰 번호" },
-] as const;
 
 /** 상태 필터. 첫 항목(전체)이 기본값이다. */
 const STATUS_FILTER: { value: string; label: string }[] = [
@@ -77,7 +72,7 @@ const PICKED_FILTER = [
 /** 매칭권 미구매로 묶인 회원만. */
 const HOLD_FILTER = [
   { value: "all",  label: "전체" },
-  { value: "held", label: "매칭권 미구매" },
+  { value: "held", label: "묶인 회원만" },
 ];
 
 /** 이 항목을 중요 선호 조건으로 고른 회원. 항목 목록의 원본은 PREF_ITEMS. */
@@ -86,6 +81,42 @@ const PREF_KEY_FILTER = [{ value: "all", label: "전체" }, ...PREF_ITEMS.map((i
 const REAPPLY_FILTER = [
   { value: "all", label: "전체" },
   { value: "yes", label: "재요청만" },
+];
+
+const TICKETS_FILTER = [
+  { value: "all",  label: "전체" },
+  { value: "has",  label: "있음" },
+  { value: "none", label: "없음" },
+];
+
+const JOINED_FILTER = [
+  { value: "all", label: "전체" },
+  { value: "7",   label: "7일 안" },
+  { value: "30",  label: "30일 안" },
+  { value: "90",  label: "90일 안" },
+];
+
+const LOGIN_FILTER = [
+  { value: "all",      label: "전체" },
+  { value: "today",    label: "오늘" },
+  { value: "7",        label: "7일 안" },
+  { value: "30",       label: "30일 안" },
+  { value: "inactive", label: "30일 넘게 안 함" },
+];
+
+const RISK_FILTER = [
+  { value: "all", label: "전체" },
+  { value: "yes", label: "정지 예정" },
+];
+
+/** 빠른 필터(자주 쓰는 조건). 상세 필터와 같은 주소 값을 켜고 끈다. */
+const QUICK_FILTERS: QuickFilter[] = [
+  { name: "status",  value: MEMBER_STATUS.PENDING, label: "심사 대기",       icon: "hourglass" },
+  { name: "reapply", value: "yes",                 label: "재승인 요청",     icon: "refresh" },
+  { name: "intro",   value: "needed",              label: "소개 필요",       icon: "heart-handshake" },
+  { name: "hold",    value: "held",                label: "매칭권 미구매",   icon: "ticket-off" },
+  { name: "risk",    value: "yes",                 label: "정지 예정",       icon: "alarm" },
+  { name: "picked",  value: "no",                  label: "선호 조건 미선택", icon: "list-check" },
 ];
 
 /** 대행 로그인은 회원 화면에 들어갈 수 있는 회원(정지·탈퇴 제외)만 된다. */
@@ -109,21 +140,89 @@ function GenderBadge({ gender }: { gender: Gender }) {
   return <span className={"badge " + (gender === "M" ? "bg-blue-lt" : "bg-pink-lt")}>{gender === "M" ? "남" : "여"}</span>;
 }
 
-/** 마지막 소개 표시. 소개받은 적이 없으면 "소개 없음". 승인 완료 회원만 보여 준다. */
-function MemberIntroInfo({ member, now }: { member: { status: MemberStatus; remaining: number; lastIntroAt: Date | null; needsIntro: boolean; score: number; ticketHold: MatchTicketHold | null }; now: Date }) {
+type IntroInfoMember = { status: MemberStatus; remaining: number; lastIntroAt: Date | null; needsIntro: boolean; score: number; ticketHold: MatchTicketHold | null; suspension: { at: Date; cause: SuspensionCause } | null; matchTickets: number; planName: string | null };
+
+/** 이용 요약 배지: 지금 이용권 · 남은 소개 · 보유 매칭권(0 이면 회색). PC 표와 모바일 카드가 같이 쓴다. */
+function UsageBadges({ member }: { member: IntroInfoMember }) {
+  return (
+    <div className="d-flex flex-wrap gap-1">
+      <span className="badge bg-blue-lt" title="지금 쓰는 이용권"><i className="ti ti-ticket me-1" aria-hidden="true" />{member.planName ?? "이용권 없음"}</span>
+      <span className={`badge ${member.remaining > 0 ? "bg-green-lt" : "bg-secondary-lt"}`} title="남은 소개 수">소개 {member.remaining}</span>
+      <span className={`badge ${member.matchTickets > 0 ? "bg-purple-lt" : "bg-secondary-lt"}`} title="보유 매칭권"><i className="ti ti-hearts me-1" aria-hidden="true" />매칭권 {member.matchTickets}</span>
+    </div>
+  );
+}
+
+/** 마지막 소개가 몇 시간·며칠 전인지. */
+function introAgo(lastIntroAt: Date | null, now: Date): string {
+  const hours = lastIntroAt === null ? null : Math.floor((now.getTime() - lastIntroAt.getTime()) / 3_600_000);
+
+  return hours === null ? "소개 없음" : hours < 24 ? `${hours}시간 전` : `${Math.floor(hours / 24)}일 전`;
+}
+
+/**
+ * 모바일 카드의 이용 정보. 말풍선(HintTip)은 터치에서 쓰기 어렵고 카드 링크와 겹치므로 쓰지 않고,
+ * 정지 예정은 원인·남은 시간·정지 시각을 눈에 띄는 상자로 바로 보여 준다.
+ */
+function MemberMobileInfo({ member, now }: { member: IntroInfoMember; now: Date }) {
+  const info = member.suspension ? SUSPENSION_INFO[member.suspension.cause] : null;
+
+  return (
+    <div className="d-flex flex-column gap-1 mt-2">
+      {member.suspension && info ? (
+        <div className="rounded bg-red-lt px-2 py-1 small">
+          <b>⏰ {info.short}</b> · {shortTimeLeft(member.suspension.at, now)} 남음
+          <div className="text-secondary">{formatDateTime(member.suspension.at)} 정지 예정</div>
+        </div>
+      ) : null}
+      <UsageBadges member={member} />
+      {member.needsIntro || member.ticketHold ? (
+        <div className="d-flex flex-wrap gap-1">
+          {member.needsIntro ? <span className="badge bg-orange-lt">소개 필요</span> : null}
+          <MatchTicketHoldBadge hold={member.ticketHold} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** 정지 예정 배지: 원인과 남은 시간을 짧게 보여 주고, 마우스를 올리거나 누르면 정지 시각과 할 일을 보여 준다. */
+function SuspensionBadge({ suspension, now }: { suspension: { at: Date; cause: SuspensionCause } | null; now: Date }) {
+  if (suspension === null) {
+    return null;
+  }
+
+  const info = SUSPENSION_INFO[suspension.cause];
+
+  return (
+    <HintTip text={`${formatDateTime(suspension.at)}에 정지 예정 · ${info.text}`}>
+      <span className="badge bg-red-lt text-wrap text-start">⏰ {info.short} · {shortTimeLeft(suspension.at, now)}</span>
+    </HintTip>
+  );
+}
+
+/**
+ * 소개·이용 정보. 승인 완료 회원만 보여 준다.
+ * 한 줄 요약(이용권 · 남은 소개 · 매칭권)을 먼저 두고, 상태 배지(소개 필요 · 매칭권 미구매 · 정지 예정)를 그 아래에, 마지막 소개·점수는 작은 글씨로 둔다.
+ */
+function MemberIntroInfo({ member, now }: { member: IntroInfoMember; now: Date }) {
   if (member.status !== MEMBER_STATUS.ACTIVE) {
     return <span className="text-secondary">-</span>;
   }
 
-  const hours = member.lastIntroAt === null ? null : Math.floor((now.getTime() - member.lastIntroAt.getTime()) / 3_600_000);
-  const ago   = hours === null ? "소개 없음" : hours < 24 ? `${hours}시간 전` : `${Math.floor(hours / 24)}일 전`;
+  const ago = introAgo(member.lastIntroAt, now);
 
   return (
-    <div className="small">
-      <div className="text-secondary">마지막 소개 {ago}</div>
-      <div className="text-secondary">남은 소개 {member.remaining} · 점수 {member.score}</div>
-      {member.needsIntro ? <HintTip text={INTRO_NEEDED_HINT}><span className="badge bg-orange-lt">소개 필요</span></HintTip> : null}
-      <MatchTicketHoldBadge hold={member.ticketHold} />
+    <div className="d-flex flex-column gap-1 small">
+      <UsageBadges member={member} />
+      {member.needsIntro || member.ticketHold || member.suspension ? (
+        <div className="d-flex flex-wrap gap-1">
+          {member.needsIntro ? <HintTip text={INTRO_NEEDED_HINT}><span className="badge bg-orange-lt">소개 필요</span></HintTip> : null}
+          <MatchTicketHoldBadge hold={member.ticketHold} />
+          <SuspensionBadge suspension={member.suspension} now={now} />
+        </div>
+      ) : null}
+      <div className="text-secondary">마지막 소개 {ago} · 점수 {member.score}</div>
     </div>
   );
 }
@@ -164,7 +263,6 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const canApprove   = canAccess(admin, ADMIN_PAGE.MEMBER_APPROVE);
 
   const params  = await searchParams;
-  const type    = pick(params.type, SEARCH_TYPES.map((t) => t.value), "name");
   const q       = parseQuery(params.q);
   const sort    = pick(params.sort, SORT_FILTER.map((f) => f.value), "newest");
   const status  = pick(params.status, STATUS_FILTER.map((f) => f.value), "all");
@@ -177,9 +275,15 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const picked  = pick(params.picked, PICKED_FILTER.map((f) => f.value), "all");
   const prefKey = pick(params.pref, PREF_KEY_FILTER.map((f) => f.value), "all");
   const hold    = pick(params.hold, HOLD_FILTER.map((f) => f.value), "all");
+  const risk    = pick(params.risk, RISK_FILTER.map((f) => f.value), "all");
+  const tickets = pick(params.tickets, TICKETS_FILTER.map((f) => f.value), "all");
+  const joined  = pick(params.joined, JOINED_FILTER.map((f) => f.value), "all");
+  const login   = pick(params.login, LOGIN_FILTER.map((f) => f.value), "all");
+  const plans   = await listPlans();
+  const PLAN_FILTER = [{ value: "all", label: "전체" }, { value: "none", label: "받은 적 없음" }, ...plans.map((pl) => ({ value: String(pl.id), label: pl.name }))];
+  const plan    = pick(params.plan, PLAN_FILTER.map((f) => f.value), "all");
   const now     = new Date();
   const result  = await listMembersForAdmin({
-    searchType: type,
     q,
     sort,
     status:     status === "all" ? null : (status as MemberStatus),
@@ -192,50 +296,55 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     picked:     picked as "all" | "yes" | "no",
     prefKey:    prefKey === "all" ? null : prefKey,
     ticketHold: hold === "held",
+    atRisk:     risk === "yes",
+    tickets:    tickets as "all" | "has" | "none",
+    plan:       plan === "all" || plan === "none" ? plan : Number(plan),
+    joinedDays: joined === "all" ? null : Number(joined),
+    login:      login as "all" | "today" | "7" | "30" | "inactive",
     page:       parsePage(params.page),
     size:       PAGE_SIZE,
   });
   const members  = result.items;
-  const plans    = await listPlans();
   // 번호(No): 가입 최신순이면 가장 최근 가입이 가장 큰 번호가 되도록 내림차순, 그 밖의 정렬은 보이는 순서대로 오름차순.
   const offset   = (result.page - 1) * result.size;
   const rowNo    = (index: number): number => (sort === "newest" ? result.total - offset - index : offset + index + 1);
   const selectable = (status: MemberStatus): boolean => status === MEMBER_STATUS.ACTIVE || status === MEMBER_STATUS.PENDING; // 지급·승인 대상: 승인 완료(지급), 심사 대기(지급·승인)
   const pickable = members.filter((m) => selectable(m.status)).map((m) => m.id);
-  const filters  = { type, q, sort, status, gender, region, intro, quota, age, reapply, picked, pref: prefKey, hold };
+  const filters  = { q, sort, status, gender, region, intro, quota, age, reapply, picked, pref: prefKey, hold, risk, tickets, plan, joined, login };
+  // 상세 필터 항목(빠른 필터와 같은 주소 값). 첫 옵션이 기본값이다.
+  const groups: FilterGroup[] = [
+    { name: "status",  label: "상태",         options: STATUS_FILTER,   section: "기본 정보" },
+    { name: "gender",  label: "성별",         options: GENDER_FILTER,   section: "기본 정보" },
+    { name: "age",     label: "연령대",       options: AGE_FILTER,      section: "기본 정보" },
+    { name: "region",  label: "지역",         options: REGION_FILTER,   section: "기본 정보" },
+    { name: "intro",   label: "소개 필요",    options: INTRO_FILTER,    section: "이용 현황" },
+    { name: "quota",   label: "남은 소개",    options: QUOTA_FILTER,    section: "이용 현황" },
+    { name: "tickets", label: "보유 매칭권",  options: TICKETS_FILTER,  section: "이용 현황" },
+    { name: "plan",    label: "이용권",       options: PLAN_FILTER,     section: "이용 현황" },
+    { name: "hold",    label: "매칭권 미구매", options: HOLD_FILTER,    section: "이용 현황" },
+    { name: "risk",    label: "정지 예정",    options: RISK_FILTER,     section: "이용 현황" },
+    { name: "joined",  label: "가입일",       options: JOINED_FILTER,   section: "활동" },
+    { name: "login",   label: "최근 로그인",  options: LOGIN_FILTER,    section: "활동" },
+    { name: "reapply", label: "재승인 요청",  options: REAPPLY_FILTER,  section: "활동" },
+    { name: "picked",  label: "선호 선택",    options: PICKED_FILTER,   section: "선호" },
+    { name: "pref",    label: "중요 조건",    options: PREF_KEY_FILTER, section: "선호" },
+  ];
+  const values = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
 
   return (
     <GrantSelectionProvider plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount }))}>
     <div className="d-flex flex-column gap-3">
       {process.env.NODE_ENV !== "production" || admin.isSuper ? <DummyMembersCard plans={plans} /> : null}
-      <SearchForm
-        action="/admin/members"
-        searchTypes={[...SEARCH_TYPES]}
-        type={type}
-        q={q}
-        placeholder="검색어 (여러 명은 쉼표·띄어쓰기로 구분)"
-        filters={[
-          { name: "status",  label: "상태",        value: status,  options: STATUS_FILTER,   select: true },
-          { name: "gender",  label: "성별",        value: gender,  options: GENDER_FILTER,   select: true },
-          { name: "region",  label: "지역",        value: region,  options: REGION_FILTER,   select: true },
-          { name: "age",     label: "연령대",      value: age,     options: AGE_FILTER,      select: true },
-          { name: "intro",   label: "소개 필요",   value: intro,   options: INTRO_FILTER,    select: true, hint: INTRO_NEEDED_HINT },
-          { name: "quota",   label: "남은 소개",   value: quota,   options: QUOTA_FILTER,    select: true },
-          { name: "picked",  label: "선호 선택",   value: picked,  options: PICKED_FILTER,   select: true },
-          { name: "pref",    label: "중요 조건",   value: prefKey, options: PREF_KEY_FILTER, select: true },
-          { name: "hold",    label: "매칭권",      value: hold,    options: HOLD_FILTER,     select: true },
-          { name: "reapply", label: "재승인 요청", value: reapply, options: REAPPLY_FILTER,  select: true },
-        ]}
-        sort={sort === "newest" ? undefined : sort}
-      />
+      <MemberSearch action="/admin/members" values={values} groups={groups} quick={QUICK_FILTERS} />
 
       <div className="card">
-        <div className="card-header">
-          <h3 className="card-title">회원 목록</h3>
-          <div className="card-actions d-flex justify-content-end align-items-center gap-2">
+        {/* PC: 제목 오른쪽에 [상태 변경] [지급하기] [정렬]. 모바일: 제목 아래에 버튼 두 개를 반씩, 정렬은 한 줄 전체 */}
+        <div className="card-header adm-list-head">
+          <h3 className="card-title">회원 목록 <span className="text-secondary fw-normal">{result.total}명</span></h3>
+          <div className="adm-list-actions">
             {canApprove ? <BulkStatusButton plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount }))} /> : null}
             {canGrant ? <GrantButton /> : null}
-            <SortSelect action="/admin/members" value={sort} options={SORT_FILTER} />
+            <div className="adm-list-sort"><SortSelect action="/admin/members" value={sort} options={SORT_FILTER} /></div>
           </div>
         </div>
       {members.length === 0 ? (
@@ -301,28 +410,31 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
         <div className="list-group list-group-flush d-xl-none">
           {members.map((m, index) => (
             <div key={m.id} className="list-group-item">
-              <div className="d-flex align-items-start gap-3">
-                {canGrant || canApprove ? <span className="pt-1"><MemberCheck id={m.id} name={m.name} disabled={!selectable(m.status)} /></span> : null}
+              <div className="d-flex align-items-start gap-2">
+                {canGrant || canApprove ? (
+                  <span className="pt-1">
+                    <MemberCheck id={m.id} name={m.name} disabled={!selectable(m.status)}><span className="small">{rowNo(index)}</span></MemberCheck>
+                  </span>
+                ) : <span className="text-secondary small pt-1">{rowNo(index)}</span>}
                 <MemberPhotoPreview name={m.name} photos={m.photos} />
-                <Link href={`/admin/members/${m.id}`} className="d-flex align-items-start gap-2 flex-fill text-reset text-decoration-none" style={{ minWidth: 0 }}>
-                  <div className="flex-fill" style={{ minWidth: 0 }}>
-                    <div className="d-flex align-items-center flex-wrap gap-1">
-                      <span className="text-secondary small">No.{rowNo(index)}</span>
-                      <GenderBadge gender={m.gender} />
-                      <span className="fw-bold text-reset text-truncate">{m.name}</span>
-                      <MemberStatusBadge status={m.status} />
-                      {m.reapplied ? <span className="badge bg-blue-lt">재요청</span> : null}
-                    </div>
-                    <div className="text-secondary small">
-                      {m.birthYear}년생 · {m.region}
-                    </div>
-                    <div className="text-secondary small">{m.phone}</div>
-                    <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} lastActiveAt={m.lastActiveAt} />
-                    {m.status === MEMBER_STATUS.ACTIVE ? <MemberIntroInfo member={m} now={now} /> : null}
+                <Link href={`/admin/members/${m.id}`} className="flex-fill text-reset text-decoration-none" style={{ minWidth: 0 }}>
+                  <div className="d-flex align-items-center flex-wrap gap-1">
+                    <GenderBadge gender={m.gender} />
+                    <span className="fw-bold text-truncate">{m.name}</span>
+                    <MemberStatusBadge status={m.status} />
+                    {m.reapplied ? <span className="badge bg-blue-lt">재요청</span> : null}
                   </div>
+                  <div className="text-secondary small">{m.birthYear}년생 · {m.region} · {m.phone}</div>
+                  {m.status === MEMBER_STATUS.ACTIVE ? <MemberMobileInfo member={m} now={now} /> : null}
                 </Link>
-                <i className="ti ti-chevron-right text-secondary" aria-hidden="true" />
+                <i className="ti ti-chevron-right text-secondary pt-1" aria-hidden="true" />
               </div>
+              {/* 자주 보지 않는 활동 정보는 접어 둔다 */}
+              <details className="adm-m-more">
+                <summary>활동 정보{m.status === MEMBER_STATUS.ACTIVE ? ` · 마지막 소개 ${introAgo(m.lastIntroAt, now)}` : ""}</summary>
+                <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} lastActiveAt={m.lastActiveAt} />
+                {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">점수 {m.score}</div> : null}
+              </details>
               <MemberActions member={m} canIntroduce={canIntroduce} />
             </div>
           ))}

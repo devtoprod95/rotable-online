@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "운영 정책 안내" };
 
 /**
  * 운영 정책 안내(모든 관리자). 관리자가 "지금 무엇을 해야 하나", "이 회원은 왜 이렇게 됐나"를 빨리 찾도록,
- * 핵심 숫자 → 할 일 → 흐름 → 기한·정지 → 정지·탈퇴 처리 → 계산 → 배치·알림 순서로 둔다. 목차로 바로 이동한다(PC 왼쪽 고정, 모바일 위쪽 가로 목차).
+ * 핵심 숫자 → 할 일 → 흐름 → 기한·정지 → 정지·탈퇴 처리 → 계산 → 배치·알림 순서로 둔다. 목차로 바로 이동한다(PC 오른쪽 고정, 모바일 위쪽 가로 목차).
  * 숫자·문구는 코드의 원본(src/domain/*)을 그대로 읽으므로 규칙을 바꾸면 이 화면도 함께 바뀐다. 자세한 설명은 docs/product/suspend-withdraw.md.
  */
 const TOC = [
@@ -53,8 +53,8 @@ export default async function PolicyPage() {
       </nav>
 
       <div className="row g-4">
-        {/* PC: 왼쪽에 고정된 목차 */}
-        <div className="col-lg-3 d-none d-lg-block">
+        {/* PC: 오른쪽에 고정된 목차(본문 뒤에 두되 order 로 오른쪽에 놓는다) */}
+        <div className="col-lg-3 d-none d-lg-block order-lg-2">
           <nav className="adm-policy-toc card" aria-label="목차">
             <div className="card-body p-2">
               <div className="text-secondary small fw-bold px-2 pt-1 pb-2">목차</div>
@@ -68,7 +68,7 @@ export default async function PolicyPage() {
           </nav>
         </div>
 
-        <div className="col-12 col-lg-9 d-flex flex-column gap-4">
+        <div className="col-12 col-lg-9 d-flex flex-column gap-4 order-lg-1">
           <p className="text-secondary mb-0">
             <i className="ti ti-info-circle me-1" aria-hidden="true" />
             숫자와 문구는 실제 동작하는 코드에서 그대로 읽어 와요. 규칙을 바꾸면 이 화면도 함께 바뀌어요.

@@ -560,3 +560,29 @@ export async function isMatchPaid(memberId: number, partnerId: number): Promise<
 
   return count > 0;
 }
+
+/** 보유 매칭권이 1장 이상인 회원(getMatchTicketBalance 와 같은 계산을 전체 회원에 대해 한 번에). 회원 목록의 "보유 매칭권" 필터가 쓴다. */
+export async function findMemberIdsWithMatchTickets(): Promise<Set<number>> {
+  const [granted, used] = await Promise.all([
+    prisma.paymentGrant.groupBy({ by: ["memberId"], where: { kind: ORDER_KIND.MATCH }, _sum: { quantity: true } }),
+    prisma.paymentOrder.groupBy({ by: ["memberId"], where: { kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED, grantId: { not: null } }, _count: { _all: true } }),
+  ]);
+  const usedBy = new Map(used.map((r) => [Number(r.memberId), r._count._all]));
+
+  return new Set(granted.filter((g) => (g._sum.quantity ?? 0) - (usedBy.get(Number(g.memberId)) ?? 0) > 0).map((g) => Number(g.memberId)));
+}
+
+/** 여러 회원의 보유 매칭권 수(getMatchTicketBalance 의 remaining 과 같은 계산). 회원 목록 한 쪽에 쓴다. */
+export async function getMatchTicketBalances(memberIds: number[]): Promise<Map<number, number>> {
+  if (memberIds.length === 0) {
+    return new Map();
+  }
+
+  const [granted, used] = await Promise.all([
+    prisma.paymentGrant.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: ORDER_KIND.MATCH }, _sum: { quantity: true } }),
+    prisma.paymentOrder.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED, grantId: { not: null } }, _count: { _all: true } }),
+  ]);
+  const usedBy = new Map(used.map((r) => [Number(r.memberId), r._count._all]));
+
+  return new Map(granted.map((g) => [Number(g.memberId), Math.max(0, (g._sum.quantity ?? 0) - (usedBy.get(Number(g.memberId)) ?? 0))]));
+}
