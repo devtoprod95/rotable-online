@@ -123,3 +123,42 @@ export const DEPENDENCY_RULES: string[] = [
   "기능끼리 서로 import 해 순환하지 않게 한다. 두 기능 이상이 쓰는 코드는 shared 로 올린다.",
   "새 기능은 features/<기능>/ 폴더를 만들고 components·domain·server 로 나눈다. 이 화면과 docs/dev-patterns.md 도 함께 고친다.",
 ];
+
+/** Next.js 에서 파일 이름이 뜻하는 것(라라벨 감각으로 옮긴 설명). */
+export const NEXT_BASICS: { name: string; meaning: string; laravel: string }[] = [
+  { name: "app/…/page.tsx",              meaning: "화면. 폴더 경로가 곧 주소다(app/me/visibility/page.tsx → /me/visibility). 기본은 서버에서 실행되어 DB 를 바로 읽고 HTML 로 내려보낸다.", laravel: "web.php 의 Route + 컨트롤러 index() + Blade 뷰를 한 파일에" },
+  { name: "app/api/…/route.ts",          meaning: "API. 파일 안의 GET·POST·PUT·DELETE 함수가 각각 그 메서드의 요청을 받는다. 폴더 경로가 곧 주소다.",                                laravel: "api.php 의 Route + 컨트롤러 메서드" },
+  { name: "layout.tsx",                  meaning: "하위 모든 화면을 감싸는 공통 틀(머리글·메뉴). 이동해도 다시 그려지지 않는다.",                                                 laravel: "Blade 레이아웃(@extends)" },
+  { name: "error.tsx · not-found.tsx",   meaning: "화면에서 오류가 났을 때 / 없는 주소일 때 보여 줄 화면.",                                                                       laravel: "resources/views/errors/500·404" },
+  { name: "(site) · (panel) 괄호 폴더",   meaning: "주소에는 나타나지 않고 레이아웃만 묶는 폴더. (site)=회원 사이트, (panel)=로그인 후 관리자 화면.",                               laravel: "Route::group(['middleware'=>…]) 로 묶음" },
+  { name: "[id] 대괄호 폴더",             meaning: "주소의 변수. members/[id]/page.tsx 는 /members/12 처럼 받는다. 값은 함수의 params 로 들어온다.",                               laravel: "Route 의 {id}" },
+  { name: "'use client' 파일",           meaning: "맨 위에 이 줄이 있으면 브라우저에서도 실행된다(클릭·입력·상태). 없으면 서버에서만 실행되는 서버 컴포넌트다. 버튼·폼 같은 말단에만 붙인다.", laravel: "서버에서 렌더링된 Blade 와, 그 위에 붙인 JS(Alpine·Vue) 의 구분과 비슷" },
+  { name: "src/proxy.ts",                meaning: "모든 요청이 화면·API 에 닿기 전에 한 번 거치는 곳.",                                                                           laravel: "전역 Middleware" },
+  { name: "src/instrumentation.ts",      meaning: "서버가 켜질 때 한 번 실행된다(예약 작업·큐 등록).",                                                                             laravel: "ServiceProvider::boot() · Kernel 스케줄 등록" },
+];
+
+/** 라라벨 계층과 이 프로젝트 위치의 대응. */
+export const LARAVEL_MAP: { laravel: string; here: string; where: string; note?: string }[] = [
+  { laravel: "routes/web.php · api.php",         here: "폴더 구조 자체",                       where: "src/app/",                                  note: "라우트 파일이 따로 없고 폴더·파일 이름이 주소가 된다." },
+  { laravel: "Controller 메서드",                 here: "route.ts 의 POST·PUT 함수 / page.tsx", where: "src/app/api/**/route.ts",                    note: "컨트롤러는 features 가 아니라 app 에 있다. 주소와 파일 위치가 붙어 있어야 해서다." },
+  { laravel: "Middleware(auth·can)",             here: "guardMember · guardAdmin · requireAdminPage", where: "features/auth/server · features/admin/server", note: "라우트에 선언하지 않고, 함수 맨 위에서 직접 부른다. 실패하면 응답을 돌려준다." },
+  { laravel: "FormRequest(검증)",                 here: "검증 함수",                            where: "features/*/server/*-validator.ts · member-edit.ts", note: "함수가 오류 목록을 돌려주면 route 가 400 으로 응답한다." },
+  { laravel: "Service",                          here: "서비스 함수",                          where: "features/*/server/*.ts",                    note: "여러 저장소·알림을 묶는 업무 흐름. 단순한 CRUD 는 서비스 없이 route 가 저장소를 바로 부르기도 한다." },
+  { laravel: "Eloquent Model · Repository",      here: "repository.ts",                        where: "features/*/server/repository.ts",           note: "Prisma 로 쿼리한다. 모델 클래스가 아니라 함수 모음이다." },
+  { laravel: "Model 상수·스코프·판정 메서드",       here: "domain 의 순수 함수·상수",               where: "features/*/domain/",                        note: "DB·프레임워크를 모르는 코드. 기한·인원·상태 이름." },
+  { laravel: "Blade 뷰 · 컴포넌트",                here: "page.tsx + React 컴포넌트",             where: "app/**/page.tsx · features/*/components/",  note: "page.tsx 가 데이터를 읽고, 컴포넌트가 그린다." },
+  { laravel: "config/*.php · .env",              here: "환경변수 + domain 상수",                where: ".env · features/*/domain/",                 note: "정책 숫자(기한 3일 등)는 domain 상수 한 곳에 둔다." },
+  { laravel: "Migration",                        here: "SQL 파일",                             where: "db/migrations/",                            note: "원본은 SQL. prisma/schema.prisma 는 그것을 옮긴 것(prisma migrate 는 쓰지 않는다)." },
+  { laravel: "Scheduler(Kernel schedule)·Queue",  here: "예약 작업·큐",                         where: "features/system/server/",                   note: "서버가 켜질 때 instrumentation.ts 가 등록한다." },
+  { laravel: "Service Container(DI)",            here: "없음 — 그냥 import",                    where: "—",                                         note: "클래스를 주입하지 않고 함수를 import 해서 부른다." },
+];
+
+/** 실제 화면 하나를 따라가 본 예(프로필 공개 설정). */
+export const EXAMPLE_FLOW: { step: string; file: string; does: string }[] = [
+  { step: "주소",         file: "app/(site)/(app)/me/visibility/page.tsx",                 does: "/me/visibility 로 들어오면 이 화면이 열린다. 서버에서 로그인 회원을 확인하고 현재 공개 설정을 DB 에서 읽는다." },
+  { step: "DB 읽기",      file: "features/member/server/repository.ts → findPublicFields",  does: "화면(page.tsx)이 저장소 함수를 바로 불러 값을 가져온다(서비스 없이)." },
+  { step: "그리기",       file: "features/member/components/VisibilityForm.tsx",            does: "'use client' 컴포넌트. 체크박스를 누르고 저장 버튼을 누르면 API 로 요청을 보낸다." },
+  { step: "API 주소",     file: "app/api/member/visibility/route.ts → PUT",                 does: "컨트롤러 역할. guardMember 로 회원·상태를 확인하고 받은 값을 정리한다." },
+  { step: "규칙",         file: "features/member/domain/profile-visibility.ts → normalizeVisibility", does: "공개 가능한 항목만 남기는 판정 규칙. DB 를 모르는 순수 함수다." },
+  { step: "DB 쓰기",      file: "features/member/server/repository.ts → updatePublicFields", does: "Prisma 로 member_profiles 를 고친다. 결과를 route 가 JSON 으로 응답한다." },
+];
