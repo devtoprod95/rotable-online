@@ -44,16 +44,16 @@ export function InstallAppCard() {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <PushToggle onStateChange={setPush} showNote={false} buttonClassName={APP_ACTION_BUTTON} />
         {mode === "prompt" ? (
-          <button type="button" onClick={() => void install()} className={primaryButtonClass + " " + APP_ACTION_BUTTON}>📲 앱으로 설치하기</button>
+          <button type="button" onClick={() => void install()} className={primaryButtonClass + " " + APP_ACTION_BUTTON}>📌 홈 화면에 추가</button>
         ) : mode === "installed" ? (
-          <span className={primaryButtonClass + " " + APP_ACTION_BUTTON + " cursor-default opacity-50"}>✅ 설치 완료</span>
+          <span className={primaryButtonClass + " " + APP_ACTION_BUTTON + " cursor-default opacity-50"}>✅ 추가 완료</span>
         ) : (
           // 아이폰·브라우저 메뉴 설치는 버튼으로 띄울 수 없어 방법 안내 화면으로 보낸다.
-          <Link href={APP_SETUP_PATH} className={primaryButtonClass + " " + APP_ACTION_BUTTON}>📲 앱으로 설치하기</Link>
+          <Link href={APP_SETUP_PATH} className={primaryButtonClass + " " + APP_ACTION_BUTTON}>📌 홈 화면에 추가</Link>
         )}
       </div>
 
-      <Link href={APP_SETUP_PATH} className="mt-2 block text-right text-xs font-semibold text-brand-600">설치 방법 · 알림 받는 조건 ›</Link>
+      <Link href={APP_SETUP_PATH} className="mt-2 block text-right text-xs font-semibold text-brand-600">추가 방법 · 알림 받는 조건 ›</Link>
     </section>
   );
 }

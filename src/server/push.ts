@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import webpush from "web-push";
 import { PUSH_MESSAGE, type PushKind } from "@/domain/push";
+import { countNewMatches } from "@/server/repositories/introduction";
 import { deleteExpiredPushSubscription, listPushSubscriptions } from "@/server/repositories/push";
 
 /**
@@ -53,7 +54,8 @@ export async function sendPushToMember(memberId: number, kind: PushKind): Promis
 
   try {
     const subs    = await listPushSubscriptions(memberId);
-    const payload = JSON.stringify({ ...PUSH_MESSAGE[kind], tag: kind });
+    // badge: 앱 아이콘 숫자 배지. 하단 매칭 탭의 새 알림 수와 같은 값(countNewMatches)을 보낼 때 함께 계산해 싣는다.
+    const payload = JSON.stringify({ ...PUSH_MESSAGE[kind], tag: kind, badge: subs.length > 0 ? await countNewMatches(memberId) : 0 });
     result.devices = subs.length;
 
     await Promise.all(

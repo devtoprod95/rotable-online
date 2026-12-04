@@ -2,10 +2,11 @@
  * Rotable Online 서비스 워커. 등록은 src/components/app/ServiceWorkerRegister.tsx(개발·운영 모두).
  * 회원마다 내용이 다른 화면·API·사진은 저장(캐시)하지 않는다. 공용 기기에서 다른 사람의 화면이 보이지 않게 하기 위해서다.
  * 인터넷이 끊겨 화면 이동이 실패할 때만 미리 받아 둔 오프라인 안내(/offline.html)를 보여 준다.
- * 웹 푸시: 서버(src/server/push.ts)가 보낸 { title, body, url, tag } 를 알림으로 띄우고, 누르면 url 을 연다(이미 열린 창이 있으면 그 창으로).
+ * 웹 푸시: 서버(src/server/push.ts)가 보낸 { title, body, url, tag, badge } 를 알림으로 띄우고, 누르면 url 을 연다(이미 열린 창이 있으면 그 창으로).
+ * badge 는 앱 아이콘 숫자 배지(새 알림 수)다. 지원하는 기기(iOS 16.4+ 설치 앱, 데스크톱 설치 앱)에서만 보인다.
  * 이 파일을 바꾸면 CACHE 이름의 숫자를 올린다(예전 저장분을 지운다).
  */
-const CACHE       = "rotable-offline-v3";
+const CACHE       = "rotable-offline-v4";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE    = [OFFLINE_URL, "/icon-192.png"];
 
@@ -36,6 +37,19 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+/** 앱 아이콘 숫자 배지를 맞춘다. 숫자가 없거나 지원하지 않는 기기에서는 아무것도 하지 않는다. */
+async function updateBadge(count) {
+  if (typeof count !== "number" || !self.navigator.setAppBadge) {
+    return;
+  }
+
+  try {
+    await (count > 0 ? self.navigator.setAppBadge(count) : self.navigator.clearAppBadge());
+  } catch {
+    // 권한이 없으면 배지 없이 둔다.
+  }
+}
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -43,6 +57,8 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { title: "Rotable Online", body: event.data ? event.data.text() : "" };
   }
+
+  event.waitUntil(updateBadge(data.badge));
 
   event.waitUntil(
     self.registration.showNotification(data.title || "Rotable Online", {

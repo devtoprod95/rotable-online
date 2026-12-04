@@ -13,10 +13,10 @@ export type InstallMode = "checking" | "prompt" | "ios" | "installed" | "manual"
 
 /** 설치 방법 안내 문구. 홈 카드와 앱 설치·알림 화면이 같이 쓴다. */
 export const INSTALL_GUIDE: Record<Exclude<InstallMode, "checking">, string> = {
-  prompt:    "버튼을 누르면 설치 창이 떠요. 설치는 10초면 끝나요.",
-  ios:       "공유 버튼(⬆️) → [홈 화면에 추가]를 눌러 주세요. 사파리는 화면 아래 가운데, 크롬은 주소창 오른쪽에 있어요.",
-  installed: "이미 앱으로 열었어요.",
-  manual:    "브라우저 메뉴(⋮)에서 [앱 설치] 또는 [홈 화면에 추가]를 눌러 주세요.",
+  prompt:    "버튼을 누르면 추가 창이 떠요. 10초면 끝나요.",
+  ios:       "아래 아이폰 순서를 따라 홈 화면에 추가해 주세요.",
+  installed: "이미 홈 화면에 추가했어요.",
+  manual:    "브라우저 메뉴(⋮)에서 [홈 화면에 추가]를 눌러 주세요. 기기에 따라 [앱 설치]로 보일 수 있어요.",
 };
 
 /** PWA 설치 상태와 설치 창 띄우기. */

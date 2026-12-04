@@ -13,7 +13,7 @@ export function PushConditions({ defaultOpen = false }: { defaultOpen?: boolean 
       </summary>
       <div className="mt-3 flex flex-col gap-4">
         {PUSH_CONDITIONS.map((c) => (
-          <div key={c.device} className="text-sm leading-relaxed">
+          <div key={c.id} id={c.id} className="scroll-mt-20 text-sm leading-relaxed">
             <p className="font-extrabold text-brand-700">{c.device}</p>
             <p className="mt-0.5 text-xs text-zinc-500">{c.summary}</p>
             <ol className="mt-2 flex flex-col gap-1.5">

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
+import { AppBadgeSync } from "@/components/app/AppBadgeSync";
 import { AppNav } from "@/components/app/AppNav";
 import { NavigationLoading } from "@/components/NavigationLoading";
 import { LiveRefresh } from "@/components/app/LiveRefresh";
@@ -54,11 +55,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   );
 }
 
-/** 하단 탭. 매칭 탭의 새 알림 표시는 확인하지 않은 새 소개·나를 선택한 분이 있을 때 켜진다. 실시간 알림으로 화면이 다시 읽히면 같이 바뀐다. */
+/** 하단 탭. 매칭 탭의 새 알림 표시는 확인하지 않은 새 소개·나를 선택한 분이 있을 때 켜진다. 실시간 알림으로 화면이 다시 읽히면 같이 바뀐다. 설치한 앱 아이콘의 숫자 배지도 같은 값으로 맞춘다. */
 async function AppNavWithBadge() {
   const member = await getCurrentMember();
+  const count  = member === null ? 0 : await countNewMatches(member.id);
 
-  return <AppNav matchesNew={member === null ? 0 : await countNewMatches(member.id)} />;
+  return (
+    <>
+      <AppNav matchesNew={count} />
+      <AppBadgeSync count={count} />
+    </>
+  );
 }
 
 async function HeaderMember() {

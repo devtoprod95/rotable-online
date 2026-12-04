@@ -21,7 +21,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     return apiFail("서버에 알림 키(VAPID_PUBLIC_KEY · VAPID_PRIVATE_KEY · VAPID_SUBJECT)가 없어요. 환경변수를 넣고 다시 배포해 주세요.", 503);
   }
   if (result.devices === 0) {
-    return apiFail("이 회원은 알림을 켠 기기가 없어요. 회원이 앱 설치 · 알림 설정에서 [알림 받기]를 눌러야 해요.", 409);
+    return apiFail("이 회원은 알림을 켠 기기가 없어요. 회원이 홈 화면 추가 · 알림 설정에서 [알림 받기]를 눌러야 해요.", 409);
   }
 
   const parts = [`기기 ${result.devices}대 중 ${result.sent}대로 보냈어요.`];
