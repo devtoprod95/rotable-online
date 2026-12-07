@@ -1,8 +1,28 @@
 "use client";
 
 import { adminFetch } from "@/features/admin/lib/admin-fetch";
-import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+
+/**
+ * "아이디와 비밀번호 저장"을 켜고 로그인한 아이디·비밀번호. 이 브라우저의 localStorage 에 평문으로 남는다(운영자 요청).
+ * 같은 PC 를 쓰는 사람이 읽을 수 있으므로, 공용 PC 에서는 체크를 끄고 로그인한다(끄고 로그인하면 지운다).
+ */
+const SAVED_LOGIN_KEY = "admin.login.saved";
+
+interface SavedLogin {
+  id:       string;
+  password: string;
+}
+
+function readSavedLogin(): SavedLogin | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_LOGIN_KEY) ?? "null") as Partial<SavedLogin> | null;
+
+    return typeof saved?.id === "string" && typeof saved.password === "string" ? { id: saved.id, password: saved.password } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** 로그인 실패 안내. 응답 상태(HTTP)에 따라 제목·아이콘·색을 달리해 무엇이 문제인지 바로 알아보게 한다. */
 interface Failure {
@@ -52,7 +72,6 @@ async function saveLoginCredentials(id: string, password: string) {
 }
 
 export function AdminLoginForm() {
-  const router                    = useRouter();
   const passwordRef               = useRef<HTMLInputElement>(null);
   const idRef                     = useRef<HTMLInputElement>(null);
   const [failure, setFailure]     = useState<Failure | null>(null);
@@ -61,6 +80,19 @@ export function AdminLoginForm() {
   const [showPw, setShowPw]       = useState(false);
   const [capsLock, setCapsLock]   = useState(false);
   const [saveLogin, setSaveLogin] = useState(false);
+
+  // 저장해 둔 로그인 정보가 있으면 체크박스를 켜고 아이디·비밀번호를 채운다.
+  useEffect(() => {
+    const saved = readSavedLogin();
+
+    if (saved === null || idRef.current === null || passwordRef.current === null) {
+      return;
+    }
+
+    setSaveLogin(true);
+    idRef.current.value       = saved.id;
+    passwordRef.current.value = saved.password;
+  }, []);
 
   function fail(next: Failure) {
     setFailure(next);
@@ -110,12 +142,17 @@ export function AdminLoginForm() {
       }
 
       if (saveLogin) {
-        // 브라우저가 저장을 거부해도 로그인은 완료한다.
+        localStorage.setItem(SAVED_LOGIN_KEY, JSON.stringify({ id, password } satisfies SavedLogin));
+        // 브라우저 비밀번호 관리자에도 저장해 둔다. 거부해도 로그인은 완료한다.
         await saveLoginCredentials(id, password).catch(() => {});
+      } else {
+        localStorage.removeItem(SAVED_LOGIN_KEY);
       }
 
-      router.replace("/admin");
-      router.refresh();
+      // 화면을 통째로 넘겨야 브라우저가 로그인 성공으로 보고 저장 안내를 띄운다.
+      window.location.replace("/admin");
+
+      return;
     } catch {
       fail(NETWORK_FAILURE);
     } finally {
@@ -129,7 +166,7 @@ export function AdminLoginForm() {
   const pwInvalid = failure?.field === "both" || failure?.field === "password";
 
   return (
-    <form method="post" onSubmit={onSubmit} className="adm-login-card card" autoComplete={saveLogin ? "on" : "off"} noValidate>
+    <form method="post" onSubmit={onSubmit} className="adm-login-card card" autoComplete="on" noValidate>
       <div className="card-body p-4 p-md-5">
         <h1 className="adm-login-title">운영진 로그인</h1>
         <p className="text-secondary text-center mb-4">허가된 관리자만 들어올 수 있어요.</p>
@@ -213,7 +250,7 @@ export function AdminLoginForm() {
             />
             <span className="form-check-label">아이디와 비밀번호 저장</span>
           </label>
-          <div id="admin-save-login-help" className="text-secondary small">저장과 자동 입력은 브라우저의 비밀번호 관리자 설정을 따라요.</div>
+          <div id="admin-save-login-help" className="text-secondary small">이 브라우저에 저장돼요. 공용 PC 에서는 체크하지 마세요.</div>
         </div>
 
         <button type="submit" disabled={pending} className="btn btn-primary btn-lg w-100 mt-2">

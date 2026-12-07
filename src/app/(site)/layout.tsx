@@ -50,7 +50,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css"
         />
       </head>
-      <body className="bg-app min-h-full flex flex-col">
+      {/* 브라우저 확장 프로그램이 body 에 속성을 붙여도 hydration 경고를 내지 않는다(body 자신의 속성에만 적용된다). */}
+      <body className="bg-app min-h-full flex flex-col" suppressHydrationWarning>
         {children}
         <ServiceWorkerRegister />
       </body>

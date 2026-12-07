@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { adminFetch } from "@/features/admin/lib/admin-fetch";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AdminBrand } from "@/features/admin/components/AdminBrand";
 import { AdminPushToggle } from "@/features/push/components/AdminPushToggle";
@@ -16,7 +16,6 @@ const FOLD_KEY = "admin.sidebar";
 /** 왼쪽 세로 메뉴(Tabler navbar-vertical). 데스크톱은 접을 수 있고, 작은 화면에서는 위쪽 버튼으로 펼친다. */
 export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]; name: string; username: string }) {
   const pathname              = usePathname();
-  const router                = useRouter();
   const [open, setOpen]       = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy]       = useState(false);
@@ -54,9 +53,13 @@ export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]
 
   async function logout() {
     setBusy(true);
-    await adminFetch("/api/admin/logout", { method: "POST" });
-    router.replace("/admin/login");
-    router.refresh();
+
+    try {
+      await adminFetch("/api/admin/logout", { method: "POST" });
+    } finally {
+      // 화면을 통째로 넘겨 확인 창이 "로그아웃 중…"으로 남지 않게 한다. 요청이 실패해도 로그인 화면으로 보낸다.
+      window.location.replace("/admin/login");
+    }
   }
 
   function renderItem(item: AdminMenuItem) {

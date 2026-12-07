@@ -6,6 +6,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile.local
     container_name: rotable-online-app
+    restart: unless-stopped
     user: "${UID:-1000}:${GID:-1000}"
     working_dir: /app
     command: sh -c "npm install && npm run dev -- -H 0.0.0.0"

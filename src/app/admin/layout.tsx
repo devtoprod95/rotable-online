@@ -72,7 +72,8 @@ export default function AdminRootLayout({ children }: { children: ReactNode }) {
         <link rel="preload" href="/fonts/lilita-one-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <style>{`:root{--tblr-font-sans-serif:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}`}</style>
       </head>
-      <body className="antialiased">
+      {/* 브라우저 확장 프로그램이 body 에 속성을 붙여도 hydration 경고를 내지 않는다(body 자신의 속성에만 적용된다). */}
+      <body className="antialiased" suppressHydrationWarning>
         {children}
         <AdminProgress />
       </body>
