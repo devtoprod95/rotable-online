@@ -1,7 +1,8 @@
 import { RECOMMEND_LIMITS, isRecommendSortKey } from "@/features/introduction/domain/recommend-settings";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
-import { updateRecommendSettings } from "@/features/introduction/server/recommend-settings";
+import { revalidateTag } from "next/cache";
+import { RECOMMEND_SETTINGS_TAG, updateRecommendSettings } from "@/features/introduction/server/recommend-settings";
 
 const inRange = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 
@@ -31,6 +32,7 @@ export async function PUT(request: Request) {
   }
 
   await updateRecommendSettings({ sortKeys, recentActiveDays: body.recentActiveDays, chosenPoints: body.chosenPoints }, admin.adminId);
+  revalidateTag(RECOMMEND_SETTINGS_TAG, { expire: 0 }); // 다음 소개 후보부터 새 순서
 
   return apiSuccess(null, "추천 설정을 저장했어요. 다음에 소개 후보를 열 때부터 적용돼요.");
 }

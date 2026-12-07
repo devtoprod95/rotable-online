@@ -1,13 +1,20 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { isRecommendSortKey, type RecommendSettings } from "@/features/introduction/domain/recommend-settings";
 import { prisma } from "@/shared/server/prisma";
 
 /** 추천 설정 저장소(match_settings 한 행). 행이 없으면 DB 기본값으로 만든다(기본값의 원본은 컬럼 DEFAULT). */
 
-type SettingsDb = Pick<typeof prisma, "matchSetting">;
+/** 추천 설정 캐시 태그. 저장 API 가 revalidateTag 로 지운다. */
+export const RECOMMEND_SETTINGS_TAG = "recommend-settings";
 
-export async function getRecommendSettings(db: SettingsDb = prisma): Promise<RecommendSettings & { updatedAt: Date; adminName: string | null }> {
-  const row = await db.matchSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 }, include: { admin: { select: { name: true } } } });
+/** 서버 메모리에 캐시한다(관리자만 바꾸는 값). 저장하면 바로 지워지고, DB 를 직접 고치면 최대 1시간 뒤 반영된다. */
+export async function getRecommendSettings(): Promise<RecommendSettings & { updatedAt: Date; adminName: string | null }> {
+  "use cache";
+  cacheTag(RECOMMEND_SETTINGS_TAG);
+  cacheLife("hours");
+
+  const row = await prisma.matchSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 }, include: { admin: { select: { name: true } } } });
 
   return {
     sortKeys:         row.sortKeys.filter(isRecommendSortKey), // 코드에서 없어진 키는 무시한다

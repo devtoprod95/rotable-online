@@ -2,7 +2,8 @@ import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 import { PAYMENT_LIMITS } from "@/features/payment/domain/payment";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
-import { listPlans, updatePaymentSettings } from "@/features/payment/server/repository";
+import { revalidateTag } from "next/cache";
+import { PAYMENT_SETTINGS_TAG, listPlans, updatePaymentSettings } from "@/features/payment/server/repository";
 
 const isPrice = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= PAYMENT_LIMITS.PRICE_MAX;
 const text    = (value: unknown, max: number): string | null => (typeof value === "string" && value.trim().length <= max ? value.trim() : null);
@@ -39,6 +40,7 @@ export async function PUT(request: Request) {
     { matchTicketPrice: body.matchTicketPrice, prefPickPrice: body.prefPickPrice, fripUrl, bankName, bankAccount, bankHolder },
     prices as { id: number; price: number }[],
   );
+  revalidateTag(PAYMENT_SETTINGS_TAG, { expire: 0 }); // 다음 요청부터 새 가격·계좌
 
   return apiSuccess(null, "결제 설정을 저장했어요.");
 }

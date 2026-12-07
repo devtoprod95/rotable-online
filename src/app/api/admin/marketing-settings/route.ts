@@ -1,7 +1,8 @@
 import { OFFLINE_EVENT_URL_MAX } from "@/features/marketing/domain/detail-page";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
-import { updateOfflineEventUrl } from "@/features/marketing/server/repository";
+import { revalidateTag } from "next/cache";
+import { MARKETING_SETTINGS_TAG, updateOfflineEventUrl } from "@/features/marketing/server/repository";
 
 /** 오프라인 홍보 링크 저장(최고관리자, 관리자 기타 > 홍보 설정). body: { offlineEventUrl: https 주소 또는 빈 문자열(홍보 카드 숨김) } */
 export async function PUT(request: Request) {
@@ -17,6 +18,7 @@ export async function PUT(request: Request) {
   }
 
   await updateOfflineEventUrl(url, admin.adminId);
+  revalidateTag(MARKETING_SETTINGS_TAG, { expire: 0 }); // 다음 요청부터 새 주소
 
   return apiSuccess(null, url === "" ? "오프라인 홍보 카드를 숨겼어요." : "오프라인 홍보 링크를 저장했어요.");
 }

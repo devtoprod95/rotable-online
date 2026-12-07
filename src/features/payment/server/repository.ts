@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { MEMBER_STATUS, WITHDRAWN_NAME } from "@/features/member/domain/member-options";
 import { MATCH_TICKET_DEADLINE_DAYS, PAID_MATCH_STATUSES, type MatchTicketReturnReason } from "@/features/payment/domain/match-ticket";
 import { ORDER_KIND, ORDER_STATUS, INTRO_RESPONSE, INTRO_SOURCE, type IntroReturn, type OrderKind, type OrderStatus } from "@/features/payment/domain/payment";
@@ -76,7 +77,15 @@ function toOrderRow(row: OrderWithRelations): OrderRow {
   };
 }
 
+/** 결제 설정·이용권 목록 캐시 태그. 결제 설정 저장 API 가 revalidateTag 로 지운다(이용권 가격도 같이 저장된다). */
+export const PAYMENT_SETTINGS_TAG = "payment-settings";
+
+/** 이용권 목록. 관리자만 바꾸는 값이라 서버 메모리에 캐시한다(저장하면 바로 지움, DB 를 직접 고치면 최대 1시간 뒤 반영). */
 export async function listPlans(): Promise<PlanRow[]> {
+  "use cache";
+  cacheTag(PAYMENT_SETTINGS_TAG);
+  cacheLife("hours");
+
   const rows = await prisma.ticketPlan.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
 
   return rows.map((r) => ({ id: Number(r.id), name: r.name, profileCount: r.profileCount, price: r.price }));
@@ -88,8 +97,12 @@ export async function findPlan(id: number): Promise<PlanRow | null> {
   return row ? { id: Number(row.id), name: row.name, profileCount: row.profileCount, price: row.price } : null;
 }
 
-/** 결제 설정(한 행). 행이 없으면 DB 기본값으로 만든다. */
+/** 결제 설정(한 행). 행이 없으면 DB 기본값으로 만든다. listPlans 와 같은 태그로 캐시한다. */
 export async function getPaymentSettings(): Promise<PaymentSettings> {
+  "use cache";
+  cacheTag(PAYMENT_SETTINGS_TAG);
+  cacheLife("hours");
+
   const row = await prisma.paymentSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
 
   return { matchTicketPrice: row.matchTicketPrice, bankName: row.bankName, bankAccount: row.bankAccount, bankHolder: row.bankHolder, prefPickPrice: row.prefPickPrice, fripUrl: row.fripUrl };

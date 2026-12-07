@@ -1,5 +1,6 @@
 import "server-only";
 import { DETAIL_LIMITS, isDetailPlatform, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/shared/server/prisma";
 
 /** 상세페이지 저장본 저장소(Prisma). 테이블명(marketing_detail_pages)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다. */
@@ -80,8 +81,18 @@ export async function deleteDetailPage(id: number): Promise<boolean> {
   return result.count > 0;
 }
 
-/** 홍보 설정(marketing_settings 한 행). 행이 없으면 DB 기본값으로 만든다(기본 주소의 원본은 컬럼 DEFAULT). */
+/** 홍보 설정 캐시 태그. 저장 API 가 revalidateTag 로 지운다. */
+export const MARKETING_SETTINGS_TAG = "marketing-settings";
+
+/**
+ * 홍보 설정(marketing_settings 한 행). 행이 없으면 DB 기본값으로 만든다(기본 주소의 원본은 컬럼 DEFAULT).
+ * 서버 메모리에 캐시한다(관리자만 바꾸는 값). 관리자가 저장하면 바로 지워지고, DB 를 직접 고쳤을 때는 최대 1시간 뒤 반영된다(cacheLife "hours").
+ */
 export async function getOfflineEventUrl(): Promise<string> {
+  "use cache";
+  cacheTag(MARKETING_SETTINGS_TAG);
+  cacheLife("hours");
+
   const row = await prisma.marketingSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
 
   return row.offlineEventUrl;
