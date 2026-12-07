@@ -9,7 +9,7 @@ import { PublicHeader } from "@/features/site/components/PublicHeader";
 import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
 import { MATCH_TICKET_DEADLINE_DAYS } from "@/features/payment/domain/match-ticket";
 import { OPEN_EVENT } from "@/features/payment/domain/payment";
-import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
+import { GENDER, JOIN_MIN_HEIGHT, PREF_PICK_LIMIT, joinAgeText } from "@/features/member/domain/member-options";
 import { SITE_DESCRIPTION } from "@/features/site/domain/site";
 import { getCurrentMember } from "@/features/auth/server/session";
 
@@ -25,16 +25,16 @@ const BENEFITS = [
   },
   {
     title: "누가 소개하는지 알고 싶어요",
-    body:  "오프라인 로테이션 소개팅을 직접 운영하는 로테이블이 온라인 소개도 맡아요. 운영진이 가입할 때 사진과 자기소개를 읽고 한 분씩 심사해요.",
+    body:  "오프라인 로테이션 소개팅을 직접 운영하는 로테이블이 온라인 소개도 맡아요. 운영진이 가입할 때 사진과 소개 글을 읽고 한 분씩 심사해요.",
   },
   {
     title: "내 연락처는 신중하게 공개하고 싶어요",
-    body:  "소개받은 분의 사진과 자기소개를 보고 매칭을 희망할지 결정해요. 두 분 모두 원하고 매칭권 결제까지 확인된 경우에만 연락처를 공개해요.",
+    body:  "소개받은 분의 사진과 성격·매력포인트·만나고 싶은 분을 보고 매칭을 희망할지 결정해요. 두 분 모두 원하고 매칭권 결제까지 확인된 경우에만 연락처를 공개해요.",
   },
 ];
 
 const STEPS = [
-  { title: "프로필 작성",   body: "사진과 자기소개를 등록하고, 어떤 분을 만나고 싶은지 알려 주세요." },
+  { title: "프로필 작성",   body: "사진을 등록하고, 나의 성격과 매력포인트, 만나고 싶은 분을 적어 주세요." },
   { title: "가입 결과 확인", body: "운영진이 사진과 프로필을 검토해요. 심사 결과는 로그인한 뒤 확인할 수 있어요." },
   { title: "소개 받기",    body: "승인 후 이용권을 마련하고 중요 조건을 고르면, 운영진이 어울리는 분을 소개해요." },
   { title: "마음 표현하기",  body: "소개받은 분의 프로필을 보고 매칭 희망 또는 패스를 선택해요." },
@@ -48,15 +48,15 @@ const FAQS = [
   },
   {
     question: "누가 가입할 수 있나요?",
-    answer:   "만 19세 이상이라면 가입을 신청할 수 있어요. 운영진이 사진과 작성한 프로필을 확인한 뒤 가입 승인 여부를 안내해요.",
+    answer:   `서울·경기·인천에 사는 미혼(결혼 경험 없음)인 분이 신청할 수 있어요. 나이는 연 나이 기준 남자 ${joinAgeText(GENDER.MALE)}${JOIN_MIN_HEIGHT[GENDER.MALE] ? `(키 ${JOIN_MIN_HEIGHT[GENDER.MALE]}cm 이상)` : ""}, 여자 ${joinAgeText(GENDER.FEMALE)}예요. 운영진이 사진과 작성한 프로필을 확인한 뒤 가입 승인 여부를 안내해요.`,
   },
   {
     question: "가입할 때 무엇을 준비해야 하나요?",
-    answer:   "본인 얼굴이 잘 보이는 사진 2장, 평소 스타일을 보여 주는 사진 2~4장, 그리고 자기소개를 준비해 주세요. 다른 사람의 사진이나 정보는 등록할 수 없어요.",
+    answer:   "본인 얼굴이 잘 보이는 사진 2장, 평소 스타일을 보여 주는 사진 2~4장, 그리고 성격 및 연애관·매력포인트·만나고 싶은 분 소개 글을 준비해 주세요. 다른 사람의 사진이나 정보는 등록할 수 없어요.",
   },
   {
     question: "가입이 승인되지 않으면 어떻게 하나요?",
-    answer:   "로그인하면 심사 결과와 사유를 확인할 수 있어요. 사진이나 자기소개를 보완해 다시 심사를 요청할 수 있어요.",
+    answer:   "로그인하면 심사 결과와 사유를 확인할 수 있어요. 사진이나 소개 글을 보완해 다시 심사를 요청할 수 있어요.",
   },
   {
     question: "가입 후 언제 소개받나요?",

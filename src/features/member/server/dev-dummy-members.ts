@@ -8,6 +8,7 @@ import {
   EDUCATION_OPTIONS,
   GENDER,
   HOBBY_OPTIONS,
+  JOIN_MIN_HEIGHT,
   INCOME_OPTIONS,
   MBTI_OPTIONS,
   MEMBER_STATUS,
@@ -15,6 +16,7 @@ import {
   PREF_PICK_LIMIT,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
+  joinBirthYears,
   type Gender,
   type LevelOption,
   type MemberStatus,
@@ -61,11 +63,31 @@ const DETAILS      = ["강남구", "마포구", "송파구", "성동구", "분�
 const JOBS         = ["개발자", "간호사", "교사", "디자이너", "회계사", "마케터", "공무원", "연구원", "약사", "엔지니어"];
 
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+
+/** 더미 회원의 소개 세 문항(PROFILE_TEXT_FIELDS). 화면을 시험할 수 있게 몇 가지를 섞어 고른다. */
+const DUMMY_PERSONALITY = [
+  "더미 회원입니다. 처음엔 조용하지만 친해지면 장난도 잘 치는 편이에요. 연애할 때는 작은 약속을 지키는 걸 중요하게 생각해요.",
+  "더미 회원입니다. 계획 세우는 걸 좋아하고 차분한 편이에요. 서로의 하루를 자주 나누는 연애가 편해요.",
+  "더미 회원입니다. 밝고 긍정적인 편이에요. 연애에서는 솔직하게 마음을 표현하고, 다툼이 생기면 그날 풀려고 해요.",
+] as const;
+
+const DUMMY_CHARM = [
+  "친구들은 저를 '잘 들어주는 사람'이라고 해요. 웃음이 많은 편이에요.",
+  "요리를 잘해서 집들이 때마다 메인 요리를 맡아요. 맛집 찾는 데도 자신 있어요.",
+  "운동을 꾸준히 해서 체력이 좋아요. 어디든 같이 걷고 여행하는 걸 좋아해요.",
+] as const;
+
+const DUMMY_IDEAL = [
+  "대화가 잘 통하고 서로 배려하는, 따뜻한 분이면 좋겠어요.",
+  "서로의 일을 응원해 주고, 주말엔 같이 소소한 데이트를 즐길 수 있는 분을 만나고 싶어요.",
+  "작은 일에도 고마움을 표현하고, 솔직하게 대화할 수 있는 분이면 좋겠어요.",
+] as const;
 const int  = (min: number, max: number): number => min + Math.floor(Math.random() * (max - min + 1));
 const some = <T,>(list: readonly T[], min: number, max: number): T[] => [...list].sort(() => Math.random() - 0.5).slice(0, int(min, max));
 
 function dummyProfile(gender: Gender, year: number): ProfileInput {
-  const birthYear = int(year - 42, year - 24);
+  const range     = joinBirthYears(gender, year); // 가입 조건(JOIN_AGE)과 같은 범위
+  const birthYear = int(range.from, range.to);
   const ageMin    = int(24, 32);
   const lo        = (options: { level: number }[]) => int(options[0].level, options[options.length - 1].level - 1);
 
@@ -73,7 +95,7 @@ function dummyProfile(gender: Gender, year: number): ProfileInput {
     name:             pick(SURNAMES) + pick(gender === GENDER.MALE ? MALE_NAMES : FEMALE_NAMES),
     gender,
     birthYear,
-    height:           gender === GENDER.MALE ? int(168, 188) : int(155, 173),
+    height:           gender === GENDER.MALE ? int(JOIN_MIN_HEIGHT[GENDER.MALE] ?? 168, 188) : int(155, 173),
     job:              pick(JOBS),
     region:           pick(REGION_OPTIONS.slice(0, 3)),
     regionDetail:     pick(DETAILS),
@@ -88,8 +110,9 @@ function dummyProfile(gender: Gender, year: number): ProfileInput {
     hasCar:           Math.random() < 0.5,
     ownsHome:         Math.random() < 0.3,
     publicFields:     VISIBILITY_FIELDS.map((f) => f.key).filter(() => Math.random() < 0.5), // 공개 설정을 섞어 소개 화면을 시험할 수 있게
-    intro:            "더미 회원입니다. 평일엔 일하고 주말엔 카페를 찾아다니거나 산책하는 걸 좋아해요. 편안하게 대화할 수 있는 분을 만나고 싶어요.",
-    idealType:        "대화가 잘 통하고 서로 배려하는, 따뜻한 분이면 좋겠어요.",
+    personality:      pick(DUMMY_PERSONALITY),
+    charm:            pick(DUMMY_CHARM),
+    idealType:        pick(DUMMY_IDEAL),
     prefBirthYearMin: birthYear - 8,
     prefBirthYearMax: birthYear + 8,
     prefHeightMin:    null,

@@ -15,10 +15,8 @@ export const GENDER_OPTIONS: { value: Gender; label: string }[] = [
   { value: GENDER.FEMALE, label: "여자" },
 ];
 
-export const REGION_OPTIONS = [
-  "서울", "경기", "인천", "부산", "대구", "대전", "광주", "울산", "세종",
-  "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주",
-] as const;
+/** 거주 지역(시·도). 가입 조건상 서울·경기·인천 거주자만 받으므로 가입·회원 정보·선호 지역·관리자 필터가 모두 이 세 곳만 쓴다. */
+export const REGION_OPTIONS = ["서울", "경기", "인천"] as const;
 
 export const MBTI_OPTIONS = [
   "ISTJ", "ISFJ", "INFJ", "INTJ", "ISTP", "ISFP", "INFP", "INTP",
@@ -179,7 +177,7 @@ export const LIMITS = {
   PREF_AGE_MAX:      60,
   PREF_HEIGHT_MIN:   150,     // 선호 키 슬라이더 범위. 끝값은 '제한 없음'을 뜻한다.
   PREF_HEIGHT_MAX:   190,
-  TEXT_MIN:          10,      // 자기소개·이상형 최소 글자 수
+  TEXT_MIN:          10,      // 소개 문항(PROFILE_TEXT_FIELDS) 최소 글자 수
   TEXT_MAX:          1000,
   PASSWORD_MIN:      8,
   PASSWORD_MAX:      64,
@@ -190,6 +188,67 @@ export const LIMITS = {
   JOB_PHOTO_COUNT:   1,
   PHOTO_MAX_BYTES:   5 * 1024 * 1024,
 } as const;
+/**
+ * 가입 조건. 단일 저장소: 가입 화면·가입 API·랜딩 FAQ·판매 플랫폼 상세페이지가 같이 쓴다.
+ * 나이는 연 나이(올해 - 출생연도)로 고정해 두고, 받는 출생연도는 해마다 1년씩 밀린다(예: 2026년 남성 1983~2002년생 → 2027년 1984~2003년생).
+ * 미혼(결혼 경험 없음)만 받는다. 저장하는 값이 없어 가입 동의 항목(consents.ts 의 single)으로 확인받는다.
+ */
+export const JOIN_AGE: Record<Gender, { min: number; max: number }> = {
+  M: { min: 24, max: 43 }, // 2026년 기준 1983~2002년생
+  F: { min: 22, max: 41 }, // 2026년 기준 1985~2004년생
+};
+
+/** 성별별 최소 키(cm). 없는 성별은 제한 없음(LIMITS.HEIGHT_MIN). */
+export const JOIN_MIN_HEIGHT: Partial<Record<Gender, number>> = { M: 171 };
+
+/** 올해 가입할 수 있는 출생연도 범위(from = 가장 이른 해, to = 가장 늦은 해). */
+export const joinBirthYears = (gender: Gender, year: number): { from: number; to: number } => ({ from: year - JOIN_AGE[gender].max, to: year - JOIN_AGE[gender].min });
+
+/** "24~43세"(연 나이). 해가 바뀌어도 그대로라, 빌드 때 고정되는 화면(랜딩)은 이 문구를 쓴다. */
+export const joinAgeText = (gender: Gender): string => `${JOIN_AGE[gender].min}~${JOIN_AGE[gender].max}세`;
+
+/** "1983~2002년생" */
+export const joinBirthYearText = (gender: Gender, year: number): string => {
+  const { from, to } = joinBirthYears(gender, year);
+
+  return `${from}~${to}년생`;
+};
+
+/**
+ * "나를 소개해 주세요" 세 문항. 단일 저장소: 가입·재심사·회원 정보 수정·관리자 상세·소개 화면·상세페이지 예시가 이 순서와 이름을 같이 쓴다.
+ * key 는 member_profiles 의 컬럼(personality, charm, ideal_type)과 같은 이름의 필드다. 각 문항은 LIMITS.TEXT_MIN~TEXT_MAX 자.
+ */
+export const PROFILE_TEXT_FIELDS = [
+  {
+    key:         "personality",
+    label:       "저의 성격 및 연애관은",
+    short:       "성격·연애관",
+    hint:        "평소 성격과 연애할 때의 모습, 연애에서 소중히 여기는 것을 적어 주세요.",
+    placeholder: "예) 처음엔 조용하지만 친해지면 장난도 잘 치는 편이에요. 연애할 때는 작은 약속을 잘 지키고, 하루 있었던 일을 나누는 시간을 소중히 여겨요.",
+    rows:        5,
+  },
+  {
+    key:         "charm",
+    label:       "저의 매력포인트는",
+    short:       "매력포인트",
+    hint:        "주변에서 자주 듣는 말이나 스스로 생각하는 장점을 적어 주세요.",
+    placeholder: "예) 친구들은 저를 '잘 들어주는 사람'이라고 해요. 웃음이 많고, 맛있는 빵집을 찾아내는 데 자신 있어요.",
+    rows:        4,
+  },
+  {
+    key:         "idealType",
+    label:       "제가 만나고 싶은 분은",
+    short:       "만나고 싶은 분",
+    hint:        "조건보다 함께하고 싶은 모습을 적으면 좋아요.",
+    placeholder: "예) 대화가 잘 통하고, 서로의 일을 응원해 줄 수 있는 분이면 좋겠어요.",
+    rows:        4,
+  },
+] as const;
+
+export type ProfileTextKey = (typeof PROFILE_TEXT_FIELDS)[number]["key"];
+
+export const PROFILE_TEXT_LABEL = Object.fromEntries(PROFILE_TEXT_FIELDS.map((f) => [f.key, f.label])) as Record<ProfileTextKey, string>;
+
 
 /** 선호 조건 중요 조건 개수의 범위. 운영진이 승인하면서 이용권에 포함되는 기본 개수를 정하고, 회원이 이용권을 살 때 함께 추가해 MAX 까지 늘린다. 조건 항목은 11가지(나이~자가)이고 0 은 아직 정하지 않음. */
 export const PREF_PICK_LIMIT = {

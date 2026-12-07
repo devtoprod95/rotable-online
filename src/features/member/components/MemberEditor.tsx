@@ -22,6 +22,7 @@ import {
   MEMBER_STATUS,
   PREF_PICK_LIMIT,
   PREF_SMOKER_OPTIONS,
+  PROFILE_TEXT_FIELDS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
   levelLabel,
@@ -405,16 +406,13 @@ function ProfileFields({ form, set, disabled, publicFields }: { form: MemberProf
       <Col wide>
         <Chips label="취미" hint={`1~${LIMITS.HOBBY_MAX_COUNT}개`} options={HOBBY_OPTIONS} value={form.hobbies} max={LIMITS.HOBBY_MAX_COUNT} onChange={(v) => set("hobbies", v)} />
       </Col>
-      <Col wide>
-        <FormField label="자기소개" hint={`${LIMITS.TEXT_MIN}~${LIMITS.TEXT_MAX}자`}>
-          <textarea rows={5} value={form.intro} maxLength={LIMITS.TEXT_MAX} onChange={(e) => set("intro", e.target.value)} className="form-control" />
-        </FormField>
-      </Col>
-      <Col wide>
-        <FormField label="이상형" hint={`${LIMITS.TEXT_MIN}~${LIMITS.TEXT_MAX}자`}>
-          <textarea rows={4} value={form.idealType} maxLength={LIMITS.TEXT_MAX} onChange={(e) => set("idealType", e.target.value)} className="form-control" />
-        </FormField>
-      </Col>
+      {PROFILE_TEXT_FIELDS.map((field) => (
+        <Col key={field.key} wide>
+          <FormField label={field.label} hint={`${LIMITS.TEXT_MIN}~${LIMITS.TEXT_MAX}자`}>
+            <textarea rows={field.rows} value={form[field.key]} maxLength={LIMITS.TEXT_MAX} onChange={(e) => set(field.key, e.target.value)} className="form-control" />
+          </FormField>
+        </Col>
+      ))}
     </fieldset>
   );
 }

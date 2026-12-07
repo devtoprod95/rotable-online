@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { GENDER_TONE } from "@/features/member/components/gender-tone";
 import { IntroPhotoSwiper } from "@/features/introduction/components/IntroPhotoSwiper";
-import { ASSET_OPTIONS, EDUCATION_OPTIONS, GENDER_OPTIONS, INCOME_OPTIONS, levelLabel } from "@/features/member/domain/member-options";
+import { ASSET_OPTIONS, EDUCATION_OPTIONS, GENDER_OPTIONS, INCOME_OPTIONS, PROFILE_TEXT_FIELDS, levelLabel } from "@/features/member/domain/member-options";
 import type { IntroProfile } from "@/features/introduction/server/repository";
 
 /** 이 글자 수를 넘는 값은 한 줄 전체를 쓴다. */
@@ -12,12 +12,10 @@ const WIDE_LENGTH = 8;
 /**
  * 소개받은 분의 프로필 보기. 소개 카드와 결제가 확인된 "나를 선택한 분"이 같이 쓴다.
  * 위: 사진(좌우로 넘김, 이름·나이·키는 사진 위). 아래: 프로필 정보를 이름표(작은 글씨)와 값으로 나눠 격자로 보여 주고,
- * 취미, 자기소개(길면 더 보기), 이상형을 따로 묶어 보여 준다. 제공에 동의한 항목(consents.ts)만 보여 준다. 휴대폰 번호는 없다.
+ * 취미와 소개 세 문항(PROFILE_TEXT_FIELDS: 성격 및 연애관 · 매력포인트 · 만나고 싶은 분, 길면 더 보기)을 따로 묶어 보여 준다. 빈 문항은 숨긴다. 제공에 동의한 항목(consents.ts)만 보여 준다. 휴대폰 번호는 없다.
  */
 /** actions 를 주면 사진 바로 아래에 둔다(긴 프로필을 끝까지 내리지 않아도 답할 수 있게). */
 export function IntroProfileView({ profile, year, actions }: { profile: IntroProfile; year: number; actions?: ReactNode }) {
-  const [more, setMore] = useState(false);
-
   const tone  = GENDER_TONE[profile.gender];
   const age   = year - profile.birthYear;
   // 학력·연봉·자산·자차·자가는 상대가 공개한 항목만 값이 온다(null = 비공개라 항목째 뺀다. profile-visibility.ts).
@@ -48,7 +46,6 @@ export function IntroProfileView({ profile, year, actions }: { profile: IntroPro
     ...shorts.map(([label, value], i) => ({ label, value, full: shorts.length % 2 === 1 && i === shorts.length - 1 })),
     ...wides.map(([label, value]) => ({ label, value, full: true })),
   ];
-  const longIntro = profile.intro.length > 90 || profile.intro.split("\n").length > 3;
 
   return (
     <div className="flex flex-col gap-4">
@@ -83,24 +80,29 @@ export function IntroProfileView({ profile, year, actions }: { profile: IntroPro
         </section>
       ) : null}
 
-      <section>
-        <h3 className="mb-2 text-xs font-bold text-zinc-500">자기소개</h3>
-        <div className="rounded-2xl bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700">
-          <p className={"whitespace-pre-wrap break-words" + (more || !longIntro ? "" : " line-clamp-3")}>{profile.intro}</p>
-          {longIntro ? (
-            <button type="button" onClick={() => setMore((v) => !v)} className="mt-2 text-xs font-bold text-brand-600" aria-expanded={more}>
-              {more ? "접기" : "더 보기"}
-            </button>
-          ) : null}
-        </div>
-      </section>
-
-      {profile.idealType !== "" ? (
-        <section>
-          <h3 className="mb-2 text-xs font-bold text-zinc-500">이런 사람을 만나고 싶어요</h3>
-          <p className={`whitespace-pre-wrap break-words rounded-2xl p-4 text-sm leading-relaxed text-zinc-700 ${tone.box}`}>{profile.idealType}</p>
-        </section>
-      ) : null}
+      {PROFILE_TEXT_FIELDS.filter((field) => profile[field.key] !== "").map((field) => (
+        <ProfileText key={field.key} label={field.label} text={profile[field.key]} box={field.key === "idealType" ? tone.box : "bg-zinc-50"} />
+      ))}
     </div>
+  );
+}
+
+/** 소개 문항 하나. 길면 세 줄까지 보여 주고 [더 보기]로 펼친다. */
+function ProfileText({ label, text, box }: { label: string; text: string; box: string }) {
+  const [more, setMore] = useState(false);
+  const long            = text.length > 90 || text.split("\n").length > 3;
+
+  return (
+    <section>
+      <h3 className="mb-2 text-xs font-bold text-zinc-500">{label}</h3>
+      <div className={`rounded-2xl p-4 text-sm leading-relaxed text-zinc-700 ${box}`}>
+        <p className={"whitespace-pre-wrap break-words" + (more || !long ? "" : " line-clamp-3")}>{text}</p>
+        {long ? (
+          <button type="button" onClick={() => setMore((v) => !v)} className="mt-2 text-xs font-bold text-brand-600" aria-expanded={more}>
+            {more ? "접기" : "더 보기"}
+          </button>
+        ) : null}
+      </div>
+    </section>
   );
 }

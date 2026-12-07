@@ -9,6 +9,7 @@ import {
   LIMITS,
   MBTI_OPTIONS,
   PREF_SMOKER_OPTIONS,
+  PROFILE_TEXT_LABEL,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
   type LevelOption,
@@ -112,8 +113,10 @@ export function validateMemberEdit(body: unknown): MemberEditResult {
         incomeLevel:    level("incomeLevel", "연봉", INCOME_OPTIONS),
         hasCar:         flag("hasCar"),
         ownsHome:       flag("ownsHome"),
-        intro:          text("intro", "자기소개", LIMITS.TEXT_MIN, LIMITS.TEXT_MAX),
-        idealType:      text("idealType", "이상형", LIMITS.TEXT_MIN, LIMITS.TEXT_MAX),
+        // 소개 세 문항. 이름의 원본은 PROFILE_TEXT_FIELDS
+        personality:    text("personality", PROFILE_TEXT_LABEL.personality, LIMITS.TEXT_MIN, LIMITS.TEXT_MAX),
+        charm:          text("charm", PROFILE_TEXT_LABEL.charm, LIMITS.TEXT_MIN, LIMITS.TEXT_MAX),
+        idealType:      text("idealType", PROFILE_TEXT_LABEL.idealType, LIMITS.TEXT_MIN, LIMITS.TEXT_MAX),
 
         prefBirthYearMin,
         prefBirthYearMax,

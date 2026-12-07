@@ -20,7 +20,8 @@ export interface MemberProfileForm {
   incomeLevel:      number;
   hasCar:           boolean;
   ownsHome:         boolean;
-  intro:            string;
+  personality:      string; // 소개 문항(PROFILE_TEXT_FIELDS)
+  charm:            string;
   idealType:        string;
   prefBirthYearMin: number;
   prefBirthYearMax: number;

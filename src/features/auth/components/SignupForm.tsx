@@ -24,9 +24,12 @@ import {
   GENDER_OPTIONS,
   HOBBY_OPTIONS,
   LIMITS,
+  JOIN_MIN_HEIGHT,
   MBTI_OPTIONS,
+  PROFILE_TEXT_FIELDS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
+  joinAgeText,
 } from "@/features/member/domain/member-options";
 import { CONSENT_ITEMS, REQUIRED_CONSENT_KINDS, type ConsentKind } from "@/features/auth/domain/consents";
 import type { ReapplyInitial } from "@/features/member/domain/member-profile-form";
@@ -76,6 +79,9 @@ export function SignupForm({
 }) {
   const reapply                          = mode === "reapply";
   const shift                            = reapply ? -1 : 0; // 계정 구역이 없으면 구역 번호가 하나씩 당겨진다
+  // 가입 조건(JOIN_AGE). 출생연도는 해마다 바뀌어 화면이 미리 그려질 때 고정되므로, 바뀌지 않는 연 나이로 안내한다(출생연도 범위는 가입 API 가 그해 기준으로 확인).
+  const joinHint                         = `연 나이 ${GENDER_OPTIONS.map((o) => `${o.label} ${joinAgeText(o.value)}`).join(" · ")}`;
+  const heightHint                       = GENDER_OPTIONS.flatMap((o) => (JOIN_MIN_HEIGHT[o.value] ? [`${o.label} ${JOIN_MIN_HEIGHT[o.value]}cm 이상`] : [])).join(" · ") || undefined;
   const router                           = useRouter();
   const photos                              = usePhotoLists(initialPhotos);
   const { face: facePhotos, setFace: setFacePhotos, style: stylePhotos, setStyle: setStylePhotos } = photos;
@@ -266,7 +272,7 @@ export function SignupForm({
           <li>• 얼굴 정면이 잘 보이지 않는 사진 (마스크·선글라스·과한 보정·뒷모습·단체 사진)</li>
           <li>• 본인이 아닌 사진이나 사실과 다른 정보</li>
           <li>• 신분증·직업 증명이 확인되지 않거나, 입력한 정보와 다른 경우</li>
-          <li>• 성의 없이 짧거나 내용이 부실한 자기소개</li>
+          <li>• 성의 없이 짧거나 내용이 부실한 소개 글</li>
         </ul>
         <p className="text-[13px] text-zinc-500">거절되면 이유를 안내해 드리고, 보완해서 다시 신청할 수 있어요.</p>
       </section>
@@ -299,10 +305,10 @@ export function SignupForm({
           </div>
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="출생연도" error={errors.birthYear} hint={`만 ${LIMITS.ADULT_AGE}세 이상`}>
+          <Field label="출생연도" error={errors.birthYear} hint={joinHint}>
             <input name="birthYear" type="number" inputMode="numeric" placeholder="1995" min={LIMITS.MIN_BIRTH_YEAR} required defaultValue={initial?.birthYear} className={inputClass} />
           </Field>
-          <Field label="키(cm)" error={errors.height}>
+          <Field label="키(cm)" error={errors.height} hint={heightHint}>
             <input name="height" type="number" inputMode="numeric" placeholder="170" min={LIMITS.HEIGHT_MIN} max={LIMITS.HEIGHT_MAX} required defaultValue={initial?.height} className={inputClass} />
           </Field>
         </div>
@@ -381,26 +387,18 @@ export function SignupForm({
             <li>• 연애에서 소중하게 여기는 것, 함께 해 보고 싶은 일</li>
           </ul>
         </div>
-        <Field label="자기소개" error={errors.intro} hint={`${LIMITS.TEXT_MIN}자 이상. 꾸밈없이, 나다운 말투로 적어 주세요.`}>
-          <textarea
-            name="intro"
-            rows={6}
-            maxLength={LIMITS.TEXT_MAX}
-            defaultValue={initial?.intro}
-            placeholder="예) 평일엔 병원에서 일하고, 주말엔 동네 빵집을 찾아다니는 걸 좋아해요. 친구들은 저를 '잘 들어주는 사람'이라고 해요. 소소한 하루를 함께 나눌 수 있는 분을 만나고 싶어요."
-            className={inputClass}
-          />
-        </Field>
-        <Field label="이런 사람을 만나고 싶어요" error={errors.idealType} hint={`${LIMITS.TEXT_MIN}자 이상. 조건보다 함께하고 싶은 모습을 적으면 좋아요.`}>
-          <textarea
-            name="idealType"
-            rows={4}
-            maxLength={LIMITS.TEXT_MAX}
-            defaultValue={initial?.idealType}
-            placeholder="예) 대화가 잘 통하고, 서로의 일을 응원해 줄 수 있는 분이면 좋겠어요."
-            className={inputClass}
-          />
-        </Field>
+        {PROFILE_TEXT_FIELDS.map((field) => (
+          <Field key={field.key} label={field.label} error={errors[field.key]} hint={`${LIMITS.TEXT_MIN}자 이상. ${field.hint}`}>
+            <textarea
+              name={field.key}
+              rows={field.rows}
+              maxLength={LIMITS.TEXT_MAX}
+              defaultValue={initial?.[field.key]}
+              placeholder={field.placeholder}
+              className={inputClass}
+            />
+          </Field>
+        ))}
       </Section>
 
       <Section step={4 + shift} title="선호 조건" description="운영진이 이 조건을 보고 어울리는 분을 직접 골라 소개해 드려요. 상관없는 항목은 그대로 두세요.">
@@ -444,7 +442,7 @@ export function SignupForm({
       {reapply ? (
         <Section step={7 + shift} title="운영진께 전할 말 (선택)" description="어떤 점을 보완했는지 알려 주시면 심사에 도움이 돼요.">
           <Field label="보완한 내용">
-            <textarea name="message" rows={4} maxLength={500} placeholder="예) 얼굴이 잘 보이는 사진으로 바꿨어요. 자기소개도 구체적으로 다시 썼어요." className={inputClass} />
+            <textarea name="message" rows={4} maxLength={500} placeholder="예) 얼굴이 잘 보이는 사진으로 바꿨어요. 소개 글도 구체적으로 다시 썼어요." className={inputClass} />
           </Field>
         </Section>
       ) : (

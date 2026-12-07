@@ -129,7 +129,8 @@ function profileData(input: ProfileInput) {
     hasCar:         input.hasCar,
     ownsHome:       input.ownsHome,
     publicFields:   input.publicFields,
-    intro:          input.intro,
+    personality:    input.personality,
+    charm:          input.charm,
     idealType:      input.idealType,
 
     prefRegions:      input.prefRegions,

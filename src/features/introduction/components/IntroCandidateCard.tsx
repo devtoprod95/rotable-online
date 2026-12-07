@@ -6,7 +6,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperInstance } from "swiper";
 import "swiper/css";
 import "swiper/css/pagination";
-import { EDUCATION_OPTIONS, PHOTO_KIND_LABEL } from "@/features/member/domain/member-options";
+import { EDUCATION_OPTIONS, PHOTO_KIND_LABEL, PROFILE_TEXT_FIELDS } from "@/features/member/domain/member-options";
 import type { IntroCandidate } from "@/features/introduction/server/repository";
 
 /**
@@ -99,7 +99,9 @@ export function IntroCandidateCard({ c, year, picked, recommended, disabled, add
                 {c.hobbies.map((h) => <span key={h} className="adm-chip adm-chip-off">{h}</span>)}
               </div>
             ) : null}
-            {c.intro !== "" ? <p className="adm-cand-intro mb-0">{c.intro}</p> : null}
+            {PROFILE_TEXT_FIELDS.filter((f) => c[f.key] !== "").map((f) => (
+              <p key={f.key} className="adm-cand-intro mb-1"><b>{f.short}</b> · {c[f.key]}</p>
+            ))}
           </div>
         ) : null}
       </div>

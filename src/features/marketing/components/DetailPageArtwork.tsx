@@ -1,0 +1,474 @@
+/* eslint-disable @next/next/no-img-element -- 이미지로 내보낼 그림이라 next/image(지연 로딩·srcset) 대신 원본 img 를 그대로 그린다 */
+import { Fragment } from "react";
+import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_WISH_WARNING } from "@/features/payment/domain/match-ticket";
+import { OPEN_EVENT } from "@/features/payment/domain/payment";
+import { MAX_INTRODUCE, NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
+import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, LIMITS, PREF_PICK_LIMIT, PROFILE_TEXT_FIELDS, REGION_OPTIONS, joinBirthYearText, type Gender, type ProfileTextKey } from "@/features/member/domain/member-options";
+import { PUSH_KIND, PUSH_MESSAGE, type PushKind } from "@/features/push/domain/push";
+import { DETAIL_PLATFORMS, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+
+export interface DetailPlan {
+  name:         string;
+  profileCount: number;
+}
+
+/**
+ * 그림에 들어가는 값. 외부 판매 플랫폼은 외부 경로 안내를 금지하므로 사이트 주소·오픈채팅 같은 연결 경로는 넣지 않는다.
+ * 구매하면 운영진이 직접 연락해 가입 방법과 안내를 전한다.
+ */
+export interface DetailPageData {
+  platform:  DetailPlatform;
+  plans:     DetailPlan[]; // 원본 ticket_plans (가격은 플랫폼 판매가라 쓰지 않는다)
+  prefItems: string[];     // 원본 PREF_ITEMS
+}
+
+const OFFLINE = "/images/offline";
+
+/**
+ * 프로필 미리보기 예시(왼쪽 남자, 오른쪽 여자). 실제 소개 화면(IntroProfileView, /me/preview)과 같은 구성·순서·성별 색으로 그린다:
+ * 사진(이름·출생·키·성별을 사진 위에) → 답하기 버튼 → 프로필 격자(출생은 한 줄 전체, 긴 값도 한 줄 전체) → 취미 → 소개 세 문항(만나고 싶은 분은 성별 색 상자).
+ * 사진은 실존 인물이 아닌 생성 이미지(storage/dummy-photos 에서 골라 public/images/detail 에 둠)이고, 얼굴은 파일에 모자이크해 두었다. 그림에 "예시 프로필"이라고 밝힌다.
+ */
+const SAMPLE_PROFILES: { gender: Gender; photo: string; name: string; birthYear: number; height: number; facts: [string, string][]; hobbies: string[]; texts: Record<ProfileTextKey, string> }[] = [
+  {
+    gender:    GENDER.MALE,
+    photo:     "/images/detail/sample-male-face.jpg",
+    name:      "이○○",
+    birthYear: 1991,
+    height:    178,
+    facts:     [["직업", "IT 기업 개발자"], ["사는 곳", "경기 성남시"], ["MBTI", "ISTJ"], ["종교", "무교"], ["흡연", "비흡연"], ["음주", "주 1번"]],
+    hobbies:   ["러닝", "요리", "여행"],
+    texts:     {
+      personality: "차분하고 계획적인 편이에요. 연애할 때는 표현을 아끼지 않고, 다툼이 생기면 그날 대화로 풀려고 해요.",
+      charm:       "주말 아침엔 한강을 달려서 체력이 좋아요. 직접 만든 요리를 나눠 먹는 걸 좋아해 요리 실력도 자신 있어요.",
+      idealType:   "서로의 하루를 궁금해하고, 작은 일에도 고마움을 표현하는 분을 만나고 싶어요.",
+    },
+  },
+  {
+    gender:    GENDER.FEMALE,
+    photo:     "/images/detail/sample-female-face.jpg",
+    name:      "김○○",
+    birthYear: 1994,
+    height:    163,
+    facts:     [["직업", "초등학교 교사"], ["사는 곳", "서울 마포구"], ["MBTI", "ENFJ"], ["종교", "무교"], ["흡연", "비흡연"], ["음주", "한 달에 1~2번"]],
+    hobbies:   ["필라테스", "카페 탐방", "전시 관람"],
+    texts:     {
+      personality: "아이들과 하루를 보내서인지 잘 웃고 대화하는 걸 좋아해요. 연애할 때는 작은 약속을 지키고, 하루 있었던 일을 나누는 시간을 소중히 여겨요.",
+      charm:       "주변에서 '같이 있으면 편하다'는 말을 자주 들어요. 주말에는 필라테스를 하고, 새로 생긴 카페나 전시를 잘 찾아내요.",
+      idealType:   "약속을 소중히 여기고, 대화가 편안한 분이면 좋겠어요.",
+    },
+  },
+];
+
+/** 섹션 하나. data-dp-section 이 붙은 요소 경계에서만 이미지를 나눈다. */
+function Section({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <section data-dp-section className={"dp-section " + (className ?? "")}>{children}</section>;
+}
+
+function Heading({ eyebrow, title, lead }: { eyebrow: string; title: React.ReactNode; lead?: React.ReactNode }) {
+  return (
+    <div className="dp-heading">
+      <p className="dp-eyebrow">{eyebrow}</p>
+      <h2 className="dp-title">{title}</h2>
+      {lead ? <p className="dp-lead">{lead}</p> : null}
+    </div>
+  );
+}
+
+/** 이 글자 수를 넘는 값은 한 줄 전체를 쓴다(IntroProfileView 의 WIDE_LENGTH 와 같다). */
+const SAMPLE_WIDE_LENGTH = 8;
+
+function SampleProfile({ profile, year }: { profile: (typeof SAMPLE_PROFILES)[number]; year: number }) {
+  const tone   = profile.gender === GENDER.MALE ? "dp-tone-m" : "dp-tone-f";
+  const age    = year - profile.birthYear;
+  const shorts = profile.facts.filter(([, v]) => v.length <= SAMPLE_WIDE_LENGTH);
+  const wides  = profile.facts.filter(([, v]) => v.length > SAMPLE_WIDE_LENGTH);
+  const cells  = [
+    { label: "출생", value: `${profile.birthYear}년생 (${age}세)`, full: true },
+    ...shorts.map(([label, value], i) => ({ label, value, full: shorts.length % 2 === 1 && i === shorts.length - 1 })),
+    ...wides.map(([label, value]) => ({ label, value, full: true })),
+  ];
+
+  return (
+    <div className={`dp-phone ${tone}`}>
+      <div className="dp-phone-notch" />
+      <div className="dp-profile-body">
+        <div className="dp-profile-photo">
+          <img src={profile.photo} alt="" />
+          <div className="dp-profile-over">
+            <b>{profile.name}</b> <span>{profile.birthYear}년생 · {age}세 · {profile.height}cm</span>
+            <i className="dp-profile-gender">{GENDER_OPTIONS.find((o) => o.value === profile.gender)?.label}</i>
+          </div>
+          <div className="dp-profile-dots"><span className="on" /><span /><span /></div>
+        </div>
+        <div className="dp-profile-actions"><span>패스</span><span className="dp-profile-ok">매칭 희망</span></div>
+        <p className="dp-profile-label">프로필</p>
+        <div className="dp-profile-grid">
+          {cells.map((c) => (
+            <div key={c.label} className={c.full ? "full" : ""}><span>{c.label}</span><b>{c.value}</b></div>
+          ))}
+        </div>
+        <p className="dp-profile-label">취미</p>
+        <div className="dp-profile-tags">{profile.hobbies.map((h) => <span key={h}>{h}</span>)}</div>
+        {/* 소개 세 문항은 실제 소개 화면과 같은 이름·순서(PROFILE_TEXT_FIELDS) */}
+        {PROFILE_TEXT_FIELDS.map((field) => (
+          <Fragment key={field.key}>
+            <p className="dp-profile-label">{field.label}</p>
+            <p className={"dp-profile-text" + (field.key === "idealType" ? " dp-profile-ideal" : "")}>{profile.texts[field.key]}</p>
+          </Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 프립·문토에 올릴 상세페이지 그림(폭 DETAIL_WIDTH). 관리자 상세페이지 화면이 미리보기로 그리고, 그대로 이미지로 내보낸다.
+ * 숫자·문구는 서비스의 원본 상수와 DB 값을 그대로 읽는다(기한·중요 조건 개수·한 번에 소개하는 인원·이용권·오픈 이벤트·매칭권 정책·알림 문구).
+ * 흐름: 오프라인에서 쌓은 신뢰 → 그 기준을 그대로 옮긴 온라인 소개 → 실제 화면 → 구매·이용 → 안심 → 질문·유의사항.
+ */
+export function DetailPageArtwork({ data }: { data: DetailPageData }) {
+  const platform = DETAIL_PLATFORMS[data.platform];
+
+  const worries = [
+    { q: "온라인 소개팅, 믿을 수 있을까?",           a: <>오프라인 소개팅을 운영하는 <b>운영진이 사진과 소개 글을 한 분씩 직접 심사</b>해요. 승인된 회원끼리만 소개돼요.</> },
+    { q: "내 조건과 다른 분이 소개되진 않을까?",     a: <>회원님이 고른 <b>중요 조건에 맞는 분을 먼저 찾아</b> 소개해요. 조건에 맞지 않는 분은 추천 후보에서 빠져요.</> },
+    { q: "내 연락처가 먼저 알려지진 않을까?",       a: <><b>두 분 모두 매칭을 희망하고 매칭권이 확인된 뒤에만</b> 휴대폰 번호를 공개해요.</> },
+    { q: "답 없는 상대를 계속 기다리게 되진 않을까?", a: <>매칭 희망을 받으면 <b>{NO_REPLY_DAYS}일 안에 답하는 규칙</b>이 있어요. 기다림 없이 다음 만남으로 이어져요.</> },
+  ];
+
+  const bridge = [
+    { offline: "현장에서 참가자를 한 분씩 맞이해요",      online: "가입한 분의 사진과 소개 글을 운영진이 한 분씩 심사해요" },
+    { offline: "진행자가 대화가 잘 이어지도록 챙겨요",    online: "운영진이 두 분의 프로필과 조건을 보고 직접 골라 소개해요" },
+    { offline: "서로 선택해야만 매칭이 성사돼요",          online: "두 분 모두 매칭을 희망해야만 다음 단계로 이어져요" },
+    { offline: "매너를 지키지 않으면 다시 참여할 수 없어요", online: "응답 기한과 이용 정지 규칙으로 성실한 회원만 남아요" },
+  ];
+
+  /**
+   * 이용 순서(플랫폼 구매 → 연락처 공개) 한 곳. 실제 서비스 흐름과 같은 순서이고, 단계마다 그때 받는 실제 알림 문구(PUSH_MESSAGE)를 붙인다.
+   * note 는 그 단계에서 알아 둘 규칙.
+   */
+  const onlineFlow: { icon: string; title: string; body: string; note?: string; push?: PushKind }[] = [
+    { icon: "shopping-bag",           title: `${platform.name}에서 이용권을 구매해요`, body: "원하는 이용권을 골라 구매해요.",                                                                         note: "중요 조건을 더 고르고 싶다면 추가 옵션을 함께 담아 주세요." },
+    { icon: "message-heart",          title: "운영진이 직접 연락드려요",                body: "구매를 확인한 운영진이 가입 방법과 이용 안내를 직접 보내 드려요." },
+    { icon: "user-edit",              title: "프로필을 등록해요",                    body: "안내에 따라 사진과 소개 글(성격 및 연애관·매력포인트·만나고 싶은 분), 신분증과 직업 증명을 등록해요.",                                                   note: "필요한 사진과 서류는 아래 가입 조건에서 확인해 주세요." },
+    { icon: "rosette-discount-check", title: "운영진이 승인해요",                    body: "등록한 사진·소개 글·신분증·직업 증명을 운영진이 한 분씩 확인하고 승인해요.",                                               push: PUSH_KIND.APPROVED },
+    { icon: "adjustments-alt",        title: "중요 조건을 골라요",                   body: `원하는 분의 조건 중 꼭 지켜야 할 조건을 기본 ${PREF_PICK_LIMIT.DEFAULT}개, 최대 ${PREF_PICK_LIMIT.MAX}개까지 골라요.`, note: "운영진은 고른 중요 조건에 맞는 분을 먼저 찾아요." },
+    { icon: "mail-heart",             title: "운영진이 고른 소개가 도착해요",             body: `남은 소개 수에 맞춰 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요. 한꺼번에 쏟아지지 않아 한 분 한 분 천천히 볼 수 있어요.`,         note: "휴대폰 홈 화면에 앱처럼 설치하면 알림으로 바로 받아요.", push: PUSH_KIND.INTRODUCTION },
+    { icon: "id-badge-2",             title: "프로필을 보고 마음을 정해요",              body: "사진, 기본 정보, 취미, 성격 및 연애관, 매력포인트, 만나고 싶은 분까지 보고 매칭 희망 또는 패스를 골라요.",                                           note: "학력·연봉·자산·자차·자가는 본인이 공개하기로 한 항목만 보여요." },
+    { icon: "heart-plus",             title: "나를 선택한 분도 알려 드려요",             body: `상대가 먼저 나에게 매칭 희망을 보내면 알려 드려요. ${NO_REPLY_DAYS}일 안에 매칭 희망 또는 패스로 답해 주세요.`,                   note: "이 답은 내 소개 수를 쓰지 않아요.",            push: PUSH_KIND.CHOSEN_ME },
+    { icon: "hearts",                 title: "서로 매칭 희망이 되면 매칭권",             body: `두 분 모두 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권을 구매해요.`,                           push: PUSH_KIND.MUTUAL },
+    { icon: "phone-call",             title: "연락처가 공개되고 만남으로",               body: "두 분의 매칭권이 확인되면 서로의 휴대폰 번호가 공개돼요. 이제 직접 연락해 만남을 정해요.",                                       push: PUSH_KIND.CONTACT_OPEN },
+  ];
+
+  const strengths = [
+    { icon: "users-group",     title: "오프라인 운영진이 직접 소개",   body: "알고리즘에만 맡기지 않아요. 오프라인 행사에서 참가자를 맞이해 온 운영진이 두 분의 프로필을 직접 보고 소개해요." },
+    { icon: "adjustments-alt", title: "중요 조건은 꼭 맞춰서",         body: `꼭 지켜야 할 조건을 중요 조건으로 고르면, 그 조건에 맞는 분을 먼저 소개해요. 기본 ${PREF_PICK_LIMIT.DEFAULT}개, 최대 ${PREF_PICK_LIMIT.MAX}개까지 고를 수 있어요.` },
+    { icon: "shield-check",    title: "가입부터 심사해요",             body: "사진과 소개 글을 운영진이 확인하고 승인한 회원만 소개를 받고, 다른 회원에게 소개돼요." },
+    { icon: "lock",            title: "연락처는 마지막에 공개",         body: "프로필을 보고 서로 마음이 맞았을 때, 두 분의 매칭권이 확인된 뒤에만 연락처를 주고받아요." },
+    { icon: "clock-heart",     title: "기다림이 길지 않게",             body: `매칭 희망에는 ${NO_REPLY_DAYS}일 안에 답해야 해요. 답이 없는 상대 때문에 시간을 쓰지 않아요.` },
+  ];
+
+  // 가입 조건. 원본은 JOIN_AGE·JOIN_MIN_HEIGHT·REGION_OPTIONS·LIMITS(가입 화면·가입 API 가 같은 값으로 확인한다). 출생연도는 그림을 만드는 해 기준.
+  const year       = new Date().getFullYear();
+  const joinPeople = [GENDER.MALE, GENDER.FEMALE].map((gender) => ({
+    gender,
+    label: GENDER_OPTIONS.find((o) => o.value === gender)?.label ?? "",
+    rules: [
+      "미혼(결혼 경험 없음)",
+      joinBirthYearText(gender, year),
+      ...(JOIN_MIN_HEIGHT[gender] ? [`키 ${JOIN_MIN_HEIGHT[gender]}cm 이상`] : []),
+      `${REGION_OPTIONS.join(", ")} 거주`,
+    ],
+  }));
+  const joinDocs = [
+    { icon: "camera",    title: `얼굴 사진 ${LIMITS.FACE_PHOTO_COUNT}장 + 스타일 사진 ${LIMITS.STYLE_PHOTO_MIN}~${LIMITS.STYLE_PHOTO_MAX}장`, body: "본인 얼굴이 잘 보이는 사진과 평소 모습을 보여 주는 사진" },
+    { icon: "id",        title: "신분증 1장",                                                                                body: "본인 확인용. 사진·이름·생년월일만 보이는 사진" },
+    { icon: "briefcase", title: "직업 증명 1장",                                                                             body: "명함, 재직 증명서, 사원증 등" },
+    { icon: "writing",   title: "나를 소개하는 글 세 가지",                                                                  body: `${PROFILE_TEXT_FIELDS.map((f) => f.short).join(" · ")} 각각 ${LIMITS.TEXT_MIN}자 이상` },
+  ];
+
+
+
+  const safety = [
+    { title: "운영진 가입 심사",     body: "얼굴이 잘 보이는 사진과 소개 글, 신분증과 직업 증명을 운영진이 직접 확인해요. 다른 사람의 사진이나 정보는 등록할 수 없어요." },
+    { title: "연락처 보호",          body: "소개받은 분에게는 프로필만 보여요. 휴대폰 번호는 서로 매칭을 희망하고 두 분의 매칭권이 확인됐을 때만 공개돼요." },
+    { title: "응답 기한 규칙",       body: `매칭 희망을 받고 ${NO_REPLY_DAYS}일 동안 답하지 않거나, 서로 매칭 희망 후 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권을 구매하지 않으면 이용이 정지돼요.` },
+    { title: "연결되지 못하면 환불", body: "상대가 매칭권을 구매하지 않거나 탈퇴해 연결되지 못하면, 결제가 확인된 분에게 매칭권 금액을 환불해 드려요." },
+  ];
+
+  const faqs = [
+    { q: `${platform.name}에서 구매했어요. 다음엔 뭘 하나요?`, a: "구매를 확인한 운영진이 직접 연락드려 가입 방법과 이용 안내를 전해 드려요. 안내에 따라 프로필을 등록하면 심사 후 소개가 시작돼요." },
+    { q: "오프라인 로테이블과 무엇이 다른가요?",              a: "오프라인은 정해진 날 한 장소에서 여러 분과 직접 대화해요. 온라인은 시간과 장소에 얽매이지 않고, 같은 운영진이 조건에 맞는 분을 골라 프로필로 소개해요." },
+    { q: "소개는 어떻게 받나요?",                              a: `이용권에 포함된 인원만큼, 운영진이 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요. 새 소개가 도착하면 알림으로 알려 드려요.` },
+    { q: "중요 조건은 몇 개까지 고를 수 있나요?",              a: `이용권에 ${PREF_PICK_LIMIT.DEFAULT}개가 포함돼요. 더 고르고 싶다면 이용권을 살 때 추가 옵션으로 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.` },
+    { q: "학력이나 연봉도 상대에게 보이나요?",                 a: "학력, 연봉, 자산, 자차, 자가는 내가 공개하기로 한 항목만 보여요. 공개하지 않은 항목은 소개 화면에 나타나지 않아요." },
+    { q: "매칭권은 언제 구매하나요?",                          a: `서로 매칭을 희망한 뒤에 구매해요. 서로 매칭 희망이 된 시점부터 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 구매해 주세요.` },
+    { q: "결제 금액은 얼마인가요?",                            a: `이용권과 추가 옵션은 ${platform.name} 상품 옵션의 판매가를 따라요. 플랫폼마다 가격이 다를 수 있어요. 매칭권은 서로 매칭 희망이 된 뒤 운영진이 구매 방법과 금액을 안내해요.` },
+    { q: "이용권 말고 추가로 드는 비용이 있나요?",             a: "가입과 심사, 소개를 받는 데는 이용권 외에 비용이 들지 않아요. 중요 조건을 더 고르고 싶을 때 추가 옵션을, 서로 매칭 희망이 되어 연락처를 주고받을 때 매칭권을 구매해요." },
+    { q: "이용권은 환불되나요?",                               a: `이용권 취소·환불은 ${platform.name} 환불 규정과 관계 법령에 따라 처리돼요. 가입 심사에서 승인되지 않으면 구매 금액을 환불해 드려요.` },
+    { q: "매칭권은 환불되나요?",                               a: `상대가 매칭권을 구매하지 않거나 탈퇴해 연결되지 못하면 매칭권 금액을 환불해 드려요. 구매 후 상대가 답장하지 않는 등의 경우 구매 후 1일 이내에 환불을 요청할 수 있고, 그 외의 사유로는 환불되지 않아요.` },
+  ];
+
+  return (
+    <div className="dp-root">
+      {/* 첫 화면 */}
+      <Section className="dp-hero">
+        <div className="dp-brand">
+          <img src="/rotable-logo.png" alt="" width={44} height={44} />
+          <span>Rotable Online</span>
+        </div>
+        <p className="dp-hero-eyebrow">오프라인 소개팅 로테이블이 만든 온라인 소개팅</p>
+        <h1 className="dp-hero-title">현장에서 지켜 온 기준 그대로,<br /><em>온라인에서도 직접</em> 소개해요</h1>
+        <p className="dp-hero-lead">중요한 조건은 꼭 맞춘 분으로,<br />서로 원할 때만 연락처를 공개해요.</p>
+        <div className="dp-hero-photo">
+          <img src={`${OFFLINE}/rotation-1.jpg`} alt="" />
+          <span>로테이블 오프라인 1:1 로테이션 소개팅 현장</span>
+        </div>
+        <div className="dp-event">
+          <span className="dp-event-tag">{OPEN_EVENT.period}</span>
+          <b>{OPEN_EVENT.offer}</b>
+        </div>
+      </Section>
+
+      {/* 걱정과 답 */}
+      <Section className="dp-soft">
+        <Heading eyebrow="Why Rotable" title={<>이런 걱정,<br />로테이블이 덜어 드려요</>} />
+        <div className="dp-worries">
+          {worries.map((w) => (
+            <div key={w.q} className="dp-worry">
+              <p className="dp-worry-q">{w.q}</p>
+              <p className="dp-worry-a">{w.a}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* 오프라인 */}
+      <Section>
+        <Heading
+          eyebrow="Offline Rotable"
+          title={<>만남을 직접 이어 온<br />오프라인 로테이블</>}
+          lead="로테이블은 1:1 로테이션 소개팅과 와인파티를 오프라인에서 직접 운영해요. 현장에서 만남을 이어 온 그 운영진이 온라인 소개도 맡아요."
+        />
+        <div className="dp-photos">
+          {["rotation-2", "rotation-3", "wine-1", "wine-2"].map((name) => <img key={name} src={`${OFFLINE}/${name}.jpg`} alt="" />)}
+        </div>
+        <p className="dp-caption">실제 오프라인 행사 현장이에요. 참가자 얼굴은 가렸어요.</p>
+        <h3 className="dp-subtitle">오프라인 행사 참가 후기</h3>
+        <div className="dp-reviews">
+          {[1, 2, 3].map((n) => <img key={n} src={`${OFFLINE}/review-${n}.jpg`} alt="" />)}
+        </div>
+        <p className="dp-caption">오프라인 행사 참가자가 남긴 실제 후기 캡처예요. 이름과 사진은 가렸어요.</p>
+      </Section>
+
+      {/* 오프라인 → 온라인 */}
+      <Section className="dp-soft">
+        <Heading
+          eyebrow="Offline to Online"
+          title={<>오프라인에서 지켜 온 기준,<br />온라인에서도 그대로예요</>}
+          lead="화면 너머의 만남이라 더 신중하게. 현장에서 쌓아 온 운영 방식을 온라인 소개에 그대로 옮겼어요."
+        />
+        <div className="dp-bridge">
+          <div className="dp-bridge-head"><span>오프라인 로테이블</span><span>온라인 로테이블</span></div>
+          {bridge.map((row) => (
+            <div key={row.offline} className="dp-bridge-row">
+              <p>{row.offline}</p>
+              <i className="ti ti-arrow-right" aria-hidden="true" />
+              <p className="dp-bridge-online">{row.online}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* 가입 조건: 이용 순서 바로 위에 두어 구매 전에 확인하게 한다 */}
+      <Section>
+        <Heading eyebrow="Join" title={<>이런 분이라면<br />함께할 수 있어요</>} lead={`구매 전에 가입 조건을 꼭 확인해 주세요. ${year}년 기준이며, 조건에 맞지 않으면 가입이 승인되지 않아요.`} />
+        <div className="dp-join-people">
+          {joinPeople.map((p) => (
+            <div key={p.gender} className={`dp-join-person dp-join-${p.gender === GENDER.MALE ? "m" : "f"}`}>
+              <span className="dp-join-avatar"><i className={`ti ti-${p.gender === GENDER.MALE ? "man" : "woman"}`} aria-hidden="true" /></span>
+              <div>
+                <p className="dp-join-who">{p.label}</p>
+                <ul className="dp-join-rules">
+                  {p.rules.map((rule) => <li key={rule}><i className="ti ti-circle-check" aria-hidden="true" />{rule}</li>)}
+                </ul>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="dp-subtitle">가입할 때 준비해 주세요</p>
+        <div className="dp-join">
+          {joinDocs.map((c) => (
+            <div key={c.title} className="dp-join-item">
+              <span className="dp-join-icon"><i className={`ti ti-${c.icon}`} aria-hidden="true" /></span>
+              <div>
+                <p className="dp-join-title">{c.title}</p>
+                <p className="dp-join-body">{c.body}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="dp-caption">신분증과 직업 증명은 운영진만 확인하고, 다른 회원에게는 보이지 않아요.</p>
+      </Section>
+
+      {/* 이용 순서(구매 → 만남) */}
+      <Section className="dp-soft">
+        <Heading eyebrow="Online Rotable" title={<>구매부터 만남까지<br />이렇게 진행돼요</>} lead="구매부터 연락처 공개까지, 단계마다 무엇을 하고 어떤 알림을 받는지 순서대로 보여 드려요." />
+        <ol className="dp-timeline">
+          {onlineFlow.map((f, i) => {
+            const push = f.push ? PUSH_MESSAGE[f.push] : null;
+
+            return (
+              <li key={f.title} className="dp-timeline-item">
+                <span className="dp-timeline-no">{i + 1}</span>
+                <div className="dp-timeline-card">
+                  <p className="dp-timeline-title"><i className={`ti ti-${f.icon}`} aria-hidden="true" />{f.title}</p>
+                  <p className="dp-card-body">{f.body}</p>
+                  {f.note ? <p className="dp-timeline-note">{f.note}</p> : null}
+                  {push ? (
+                    <div className="dp-notif">
+                      <img src="/rotable-logo.png" alt="" width={32} height={32} />
+                      <div>
+                        <b>{push.title}</b>
+                        <span>{push.body}</span>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </Section>
+
+      {/* 차별점 */}
+      <Section>
+        <Heading eyebrow="What's different" title="로테이블 온라인은 이렇게 달라요" />
+        <div className="dp-cards">
+          {strengths.map((s, i) => (
+            <div key={s.title} className="dp-card dp-strength">
+              <div>
+                <p className="dp-no">{String(i + 1).padStart(2, "0")}</p>
+                <p className="dp-card-title">{s.title}</p>
+                <p className="dp-card-body">{s.body}</p>
+              </div>
+              <i className={`ti ti-${s.icon} dp-strength-icon`} aria-hidden="true" />
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* 중요 조건 */}
+      <Section className="dp-soft">
+        <Heading
+          eyebrow="Your standards"
+          title={<>놓치고 싶지 않은 조건,<br />중요 조건으로 고르세요</>}
+          lead={`원하는 분의 조건을 적고, 그중 꼭 지켜야 할 조건을 중요 조건으로 골라요. 이용권에 ${PREF_PICK_LIMIT.DEFAULT}개가 포함되고 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.`}
+        />
+        <div className="dp-chips">
+          {data.prefItems.map((label) => <span key={label} className="dp-chip">{label}</span>)}
+        </div>
+        <p className="dp-pick-ok"><i className="ti ti-circle-check" aria-hidden="true" /> 고른 중요 조건에 맞는 분을 먼저 찾아 소개해요</p>
+      </Section>
+
+      {/* 프로필 미리보기 */}
+      <Section>
+        <Heading eyebrow="Profile preview" title={<>소개받는 프로필을<br />미리 확인해 보세요</>} lead="사진과 기본 정보, 취미, 성격 및 연애관, 매력포인트, 만나고 싶은 분까지 한 화면에서 보고 마음을 정해요." />
+        <div className="dp-phones">
+          {SAMPLE_PROFILES.map((p) => <SampleProfile key={p.name} profile={p} year={year} />)}
+        </div>
+        <p className="dp-caption">예시 프로필이에요. 실제 회원이 아니며, 얼굴은 모자이크했어요.</p>
+      </Section>
+
+      {/* 이용 안내 */}
+      <Section className="dp-soft">
+        <Heading eyebrow="Pricing" title="이용 안내" />
+        <p className="dp-price-note"><i className="ti ti-info-circle" aria-hidden="true" /> 가격은 <b>{platform.name} 판매가</b>를 따라요. 플랫폼마다 가격이 다를 수 있으니 상품 옵션에서 확인해 주세요.</p>
+        <div className="dp-cards">
+          {data.plans.map((plan) => (
+            <div key={plan.name} className="dp-card dp-price">
+              <div>
+                <span className="dp-pill">{plan.name}</span>
+                <p className="dp-card-title">{plan.name} 이용권</p>
+                <p className="dp-card-body">소개 {plan.profileCount}명 · 중요 조건 {PREF_PICK_LIMIT.DEFAULT}개 포함</p>
+              </div>
+              <span className="dp-price-tag">{platform.name} 판매가</span>
+            </div>
+          ))}
+          <div className="dp-card dp-price">
+            <div>
+              <span className="dp-pill dp-pill-soft">추가 옵션</span>
+              <p className="dp-card-title">중요 조건 추가</p>
+              <p className="dp-card-body">이용권과 함께 1개씩, 최대 {PREF_PICK_LIMIT.MAX}개까지</p>
+            </div>
+            <span className="dp-price-tag">{platform.name} 판매가</span>
+          </div>
+        </div>
+        <p className="dp-divider"><span>서로 매칭 희망 후</span></p>
+        <div className="dp-card dp-price">
+          <div>
+            <span className="dp-pill dp-pill-deep">Match</span>
+            <p className="dp-card-title">매칭권 1회</p>
+            <p className="dp-card-body">두 분 모두 매칭권이 확인되면 연락처가 공개돼요</p>
+          </div>
+          <span className="dp-price-tag">{platform.name} 판매가</span>
+        </div>
+        <div className="dp-event dp-event-block">
+          <span className="dp-event-tag">오픈 기념 이벤트 · {OPEN_EVENT.period}</span>
+          <b>{OPEN_EVENT.offer}</b>
+          <span className="dp-event-note">가입 승인 시 대상 회원에게 운영진이 지급해요.</span>
+        </div>
+      </Section>
+
+      {/* 안심 */}
+      <Section className="dp-dark">
+        <Heading eyebrow="Safe meeting" title={<>안심하고 만날 수 있게,<br />로테이블이 지켜요</>} />
+        <div className="dp-cards">
+          {safety.map((s, i) => (
+            <div key={s.title} className="dp-card dp-safe">
+              <p className="dp-no">{i + 1}</p>
+              <p className="dp-card-title">{s.title}</p>
+              <p className="dp-card-body">{s.body}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* 자주 묻는 질문 */}
+      <Section>
+        <Heading eyebrow="Q&A" title="자주 묻는 질문" />
+        <dl className="dp-faq">
+          {faqs.map((f) => (
+            <div key={f.q}>
+              <dt><span>Q.</span>{f.q}</dt>
+              <dd><span>A.</span>{f.a}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+
+      {/* 유의사항 */}
+      <Section className="dp-soft">
+        <Heading eyebrow="Notice" title="유의사항" />
+        <ul className="dp-notice">
+          <li>미혼(결혼 경험 없음)인 분만 가입할 수 있어요. 사실과 다른 것이 확인되면 이용이 정지되고 탈퇴 처리될 수 있어요.</li>
+          <li>가입 조건(나이·키·거주 지역)은 해마다 기준 연도에 맞춰 바뀌어요. 구매 전에 꼭 확인해 주세요.</li>
+          <li>운영진 심사 후 승인된 분만 이용할 수 있어요.</li>
+          <li>구매 후 운영진이 연락드려 가입 방법을 안내해요. 심사 결과에 따라 이용이 어려울 수 있어요.</li>
+          <li>{MATCH_WISH_WARNING}</li>
+          {MATCH_TICKET_POLICY.map((text) => <li key={text}>{text}</li>)}
+          <li>이용권 취소·환불은 {platform.name} 환불 규정과 관계 법령에 따라 처리돼요.</li>
+        </ul>
+      </Section>
+
+      {/* 마무리 */}
+      <Section className="dp-closing">
+        <img src="/rotable-logo.png" alt="" width={72} height={72} />
+        <p className="dp-closing-lead">진심으로 만날 분을 찾고 있다면,</p>
+        <p className="dp-closing-title">로테이블에서 시작하세요</p>
+        <span className="dp-closing-sub">오프라인과 온라인을 함께 운영하는 로테이블</span>
+      </Section>
+    </div>
+  );
+}

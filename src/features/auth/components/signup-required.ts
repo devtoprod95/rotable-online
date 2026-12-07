@@ -1,3 +1,5 @@
+import { PROFILE_TEXT_FIELDS } from "@/features/member/domain/member-options";
+
 /**
  * 가입 폼에서 꼭 채워야 하는 칸과 화면 이름. 비어 있는 칸을 모달로 알려줄 때 이 순서대로 보여준다.
  * (사진·취미·동의처럼 상태로 관리하는 값은 SignupForm 에서 따로 확인한다)
@@ -22,8 +24,7 @@ export const REQUIRED_FIELDS: { name: string; label: string }[] = [
   { name: "assetLevel",      label: "자산 규모" },
   { name: "hasCar",          label: "자차" },
   { name: "ownsHome",        label: "자가" },
-  { name: "intro",           label: "자기소개" },
-  { name: "idealType",       label: "만나고 싶은 사람" },
+  ...PROFILE_TEXT_FIELDS.map((f) => ({ name: f.key, label: f.short })),
 ];
 
 /** 계정 칸. 승인 거절 뒤 다시 등록할 때는 이미 계정이 있어서 묻지 않는다. */

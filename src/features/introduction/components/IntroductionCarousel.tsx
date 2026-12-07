@@ -18,7 +18,7 @@ export function IntroductionCarousel({ items, year, locked = false }: { items: {
  * 매칭 탭의 프로필을 한 분씩 좌우로 넘겨 보는 목록(Swiper). 위에 "2 / 5"와 이전·다음 버튼, 아래에 점을 보여 준다.
  * 받은 소개·서로 OK·나를 선택한 분·내가 선택한 분이 모두 이 모양을 쓴다(매칭 탭 UI 통일). 카드 내용은 각 탭이 만들어 넘긴다.
  * 카드 안의 사진을 밀면 사진이 넘어가고, 사진 밖(이름·소개글)을 밀면 다음 분으로 넘어간다. OK·패스는 스와이프로 정하지 않고 버튼과 확인으로만 한다.
- * 높이는 자바스크립트로 재지 않는다(autoHeight 없음). 가장 긴 카드에 맞춰 자연스럽게 정해지고, 자기소개를 펼쳐도 아래 점·버튼과 겹치지 않는다.
+ * 높이는 자바스크립트로 재지 않는다(autoHeight 없음). 가장 긴 카드에 맞춰 자연스럽게 정해지고, 소개 글을 펼쳐도 아래 점·버튼과 겹치지 않는다.
  */
 export function ProfileCarousel({ slides }: { slides: { key: number; content: ReactNode }[] }) {
   const items               = slides;

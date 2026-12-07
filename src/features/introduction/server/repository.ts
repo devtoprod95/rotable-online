@@ -37,7 +37,8 @@ export interface IntroProfile {
   incomeLevel:    number | null;  // 표시 이름은 INCOME_OPTIONS
   hasCar:         boolean | null;
   ownsHome:       boolean | null;
-  intro:          string;
+  personality:    string; // 소개 문항(PROFILE_TEXT_FIELDS). charm 은 044 이전 가입자면 빈 값
+  charm:          string;
   idealType:      string;
   photoIds:       number[]; // 얼굴 사진 → 스타일 사진 순서
 }
@@ -109,7 +110,8 @@ function toIntroProfile(account: AccountWithProfile): IntroProfile | null {
     incomeLevel:    shown.has("income") ? p.incomeLevel : null,
     hasCar:         shown.has("car") ? p.hasCar : null,
     ownsHome:       shown.has("home") ? p.ownsHome : null,
-    intro:          p.intro,
+    personality:    p.personality,
+    charm:          p.charm,
     idealType:      p.idealType,
     photoIds:       account.photos.map((ph) => Number(ph.id)),
   };
@@ -732,7 +734,9 @@ export interface IntroCandidate {
   religion:     string;
   education:    number;   // 학력 level (표시 이름은 EDUCATION_OPTIONS)
   hobbies:      string[];
-  intro:        string;
+  personality:  string;   // 소개 문항(PROFILE_TEXT_FIELDS)
+  charm:        string;
+  idealType:    string;
   photos:       { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서
   score:        number;   // 회원 점수 합계(member_accounts.match_score. 운영진에게만 보인다)
   okCount:      number;   // 받은 OK 수: 이 사람이 소개받아 OK 를 받은 횟수(match_introductions 에서 센다. 따로 저장하지 않는다)
@@ -853,7 +857,9 @@ export async function listIntroCandidates(
       religion:     r.profile.religion,
       education:    r.profile.educationLevel,
       hobbies:      r.profile.hobbies,
-      intro:        r.profile.intro,
+      personality:  r.profile.personality,
+      charm:        r.profile.charm,
+      idealType:    r.profile.idealType,
       photos:       r.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
       score:        rank.score,
       okCount:      rank.okCount,

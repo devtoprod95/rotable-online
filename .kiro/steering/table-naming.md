@@ -16,6 +16,7 @@ inclusion: always
 | 결제(설정·주문·지급) | `payment_` | `payment_settings`, `payment_orders`, `payment_grants` |
 | 소개·응답 | `match_` | `match_introductions`, `match_score_entries` |
 | 서버 운영 기록(예약 작업 실행, 느린 쿼리·오류) | `system_` | `system_job_runs`, `system_logs` |
+| 홍보(판매 플랫폼 상세페이지 등) | `marketing_` | `marketing_detail_pages` |
 
 - 새 테이블은 도메인을 먼저 정하고 prefix 를 붙인다. 새 prefix 를 만들면 이 표를 갱신한다.
 - `votes`, `logs`, `items` 같은 단수형·도메인 불명확 이름 금지.

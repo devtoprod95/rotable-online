@@ -61,7 +61,8 @@ export function fillDummyFields(form: HTMLFormElement): DummyValues {
   setField(form, "drinkFrequency",  pick(DRINK_FREQUENCY_OPTIONS));
   setField(form, "religion",        pick(RELIGION_OPTIONS));
   setField(form, "prefDrinkMax",    "");
-  setField(form, "intro",           "테스트 계정입니다. 주말에는 카페나 산책을 좋아하고 사람들과 이야기 나누는 것을 즐겨요.");
+  setField(form, "personality",     "테스트 계정입니다. 차분한 편이고, 연애할 때는 서로의 하루를 자주 나누는 것을 좋아해요.");
+  setField(form, "charm",           "잘 웃고 이야기를 끝까지 들어주는 편이라는 말을 자주 들어요.");
   setField(form, "idealType",       "대화가 잘 통하고 서로 배려하는, 따뜻한 분을 만나고 싶어요.");
   checkRadio(form, "gender",         FIXED.gender);
   checkRadio(form, "isSmoker",       "no");

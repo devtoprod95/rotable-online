@@ -74,8 +74,9 @@ model MemberProfile {
   incomeLevel    Int      @map("income_level") @db.SmallInt
   hasCar         Boolean  @map("has_car")
   ownsHome       Boolean  @map("owns_home")
-  intro          String
-  idealType      String   @map("ideal_type")
+  personality    String   // 저의 성격 및 연애관은 (문항 이름의 원본은 PROFILE_TEXT_FIELDS)
+  charm          String   // 저의 매력포인트는
+  idealType      String   @map("ideal_type") // 제가 만나고 싶은 분은
 
   prefBirthYearMin Int      @default(dbgenerated("1900")) @map("pref_birth_year_min") @db.SmallInt
   prefBirthYearMax Int      @default(dbgenerated("2100")) @map("pref_birth_year_max") @db.SmallInt
@@ -322,6 +323,7 @@ model AdminAccount {
   refunds      PaymentRefund[]
   grants       PaymentGrant[]
   pushSubscriptions AdminPushSubscription[]
+  detailPages       MarketingDetailPage[]
 
   @@map("admin_accounts")
 }
@@ -413,4 +415,20 @@ model AdminPushSubscription {
 
   @@index([adminId], map: "admin_push_subscriptions_admin_idx")
   @@map("admin_push_subscriptions")
+}
+
+/// 판매 플랫폼 상세페이지 저장본(db/migrations/043_marketing_detail_pages.sql)
+model MarketingDetailPage {
+  id        BigInt   @id @default(autoincrement())
+  platform  String   @db.VarChar(20)
+  title     String   @db.VarChar(100)
+  html      String
+  adminId   BigInt?  @map("admin_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  admin AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([platform, updatedAt(sort: Desc)], map: "marketing_detail_pages_platform_idx")
+  @@map("marketing_detail_pages")
 }

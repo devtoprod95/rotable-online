@@ -7,14 +7,21 @@ import {
   type LevelOption,
   GENDER_OPTIONS,
   HOBBY_OPTIONS,
+  JOIN_MIN_HEIGHT,
   LIMITS,
   MBTI_OPTIONS,
   PREF_SMOKER_OPTIONS,
+  PROFILE_TEXT_FIELDS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
   type Gender,
   type PrefSmoker,
+  joinBirthYearText,
+  joinBirthYears,
+  type ProfileTextKey,
 } from "@/features/member/domain/member-options";
+
+const isGender = (value: string): value is Gender => GENDER_OPTIONS.some((o) => o.value === value);
 import { CONSENT_ITEMS, REQUIRED_CONSENT_KINDS, type ConsentKind } from "@/features/auth/domain/consents";
 import { isDummyAccount } from "@/features/member/domain/dev-dummy";
 import { normalizePhone } from "@/shared/lib/phone";
@@ -41,7 +48,8 @@ export interface SignupInput {
   hasCar:            boolean;
   ownsHome:          boolean;
   publicFields:      VisibilityKey[]; // 소개 상대에게 공개할 항목(학력·연봉·자산·자차·자가). 빈 배열 = 모두 비공개
-  intro:             string;
+  personality:       string; // 소개 문항(PROFILE_TEXT_FIELDS)
+  charm:             string;
   idealType:         string;
   prefBirthYearMin:  number | null; // null = 제한 없음(DB 기본값)
   prefBirthYearMax:  number | null;
@@ -264,11 +272,20 @@ function validateForm(form: FormData, account: boolean, now: Date): SignupResult
     errors.birthYear = "출생연도를 올바르게 입력해 주세요.";
   } else if (birthYear > year - LIMITS.ADULT_AGE) {
     errors.birthYear = `만 ${LIMITS.ADULT_AGE}세 이상만 가입할 수 있습니다.`;
+  } else if (isGender(gender)) {
+    // 가입 조건(JOIN_AGE): 성별마다 받는 출생연도가 다르고 해마다 1년씩 밀린다.
+    const range = joinBirthYears(gender, year);
+    if (birthYear < range.from || birthYear > range.to) {
+      errors.birthYear = `${GENDER_OPTIONS.find((o) => o.value === gender)?.label}는 ${joinBirthYearText(gender, year)}만 가입할 수 있습니다.`;
+    }
   }
 
-  const height = Number(text(form, "height"));
+  const height    = Number(text(form, "height"));
+  const minHeight = isGender(gender) ? (JOIN_MIN_HEIGHT[gender] ?? LIMITS.HEIGHT_MIN) : LIMITS.HEIGHT_MIN;
   if (!Number.isInteger(height) || height < LIMITS.HEIGHT_MIN || height > LIMITS.HEIGHT_MAX) {
     errors.height = `키는 ${LIMITS.HEIGHT_MIN}~${LIMITS.HEIGHT_MAX}cm 로 입력해 주세요.`;
+  } else if (height < minHeight) {
+    errors.height = `${GENDER_OPTIONS.find((o) => o.value === gender)?.label}는 키 ${minHeight}cm 이상만 가입할 수 있습니다.`;
   }
 
   const job = text(form, "job");
@@ -333,13 +350,12 @@ function validateForm(form: FormData, account: boolean, now: Date): SignupResult
     errors.ownsHome = "자가 여부를 선택해 주세요.";
   }
 
-  const intro     = text(form, "intro");
-  const idealType = text(form, "idealType");
-  if (intro.length < LIMITS.TEXT_MIN || intro.length > LIMITS.TEXT_MAX) {
-    errors.intro = `자기소개를 ${LIMITS.TEXT_MIN}자 이상 입력해 주세요.`;
-  }
-  if (idealType.length < LIMITS.TEXT_MIN || idealType.length > LIMITS.TEXT_MAX) {
-    errors.idealType = `이상형을 ${LIMITS.TEXT_MIN}자 이상 입력해 주세요.`;
+  // 소개 세 문항(PROFILE_TEXT_FIELDS). 모두 LIMITS.TEXT_MIN~TEXT_MAX 자.
+  const texts = Object.fromEntries(PROFILE_TEXT_FIELDS.map((f) => [f.key, text(form, f.key)])) as Record<ProfileTextKey, string>;
+  for (const field of PROFILE_TEXT_FIELDS) {
+    if (texts[field.key].length < LIMITS.TEXT_MIN || texts[field.key].length > LIMITS.TEXT_MAX) {
+      errors[field.key] = `"${field.label}"을 ${LIMITS.TEXT_MIN}자 이상 입력해 주세요.`;
+    }
   }
 
   const prefs = parsePreferences(form, errors, year);
@@ -397,8 +413,9 @@ function validateForm(form: FormData, account: boolean, now: Date): SignupResult
       hasCar:           hasCar === "yes",
       ownsHome:         ownsHome === "yes",
       publicFields:     normalizeVisibility(form.getAll("publicFields").map(String)),
-      intro,
-      idealType,
+      personality:      texts.personality,
+      charm:            texts.charm,
+      idealType:        texts.idealType,
       ...prefs,
       consents,
       facePhotos,

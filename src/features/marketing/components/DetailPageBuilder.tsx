@@ -1,0 +1,696 @@
+"use client";
+
+import { domToCanvas } from "modern-screenshot";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AdminAlert, AdminConfirm, AdminDialog } from "@/shared/components/admin/AdminModal";
+import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { DetailPageArtwork, type DetailPlan } from "@/features/marketing/components/DetailPageArtwork";
+import {
+  DETAIL_LIMITS,
+  DETAIL_MAX_PARTS,
+  DETAIL_PLATFORM_KEYS,
+  DETAIL_PLATFORMS,
+  DETAIL_SCALE,
+  DETAIL_WIDTH,
+  sanitizeDetailHtml,
+  splitSections,
+  type DetailPlatform,
+} from "@/features/marketing/domain/detail-page";
+import { formatDateTime } from "@/shared/lib/format-date";
+
+interface SaveSummary {
+  id:        number;
+  platform:  DetailPlatform;
+  title:     string;
+  adminName: string | null;
+  updatedAt: string;
+}
+
+type SaveSort = "recent" | "title";
+
+const SAVE_SORTS: { value: SaveSort; label: string }[] = [
+  { value: "recent", label: "최근 저장순" },
+  { value: "title",  label: "이름순" },
+];
+
+/** CSS 안의 url(...) 을 그 CSS 파일 기준의 절대 주소로 바꾼다(글꼴 CSS 를 따로 넘기면 상대 주소를 풀 수 없다). */
+const absolutizeUrls = (css: string, base: string): string =>
+  css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (match, _quote, url: string) => (url.startsWith("data:") ? match : `url("${new URL(url, base).href}")`));
+
+/** "U+AC00-D7A3, U+0041" → [[0xAC00, 0xD7A3], [0x41, 0x41]] */
+const parseUnicodeRange = (value: string): [number, number][] =>
+  value.split(",").flatMap((part): [number, number][] => {
+    const match = /U\+([0-9a-f?]+)(?:-([0-9a-f]+))?/i.exec(part.trim());
+    if (match === null) {
+      return [];
+    }
+    const from = parseInt(match[1].replace(/\?/g, "0"), 16);
+    const to   = match[2] ? parseInt(match[2], 16) : parseInt(match[1].replace(/\?/g, "f"), 16);
+
+    return [[from, to]];
+  });
+
+let fontFacesPromise: Promise<string[]> | null = null;
+
+/**
+ * 이 페이지가 쓰는 모든 @font-face(외부 Pretendard CDN 포함). 외부 CSS 는 브라우저가 내용을 읽지 못하게 막아
+ * 캡처 라이브러리가 글꼴을 넣지 못하고 기본 글꼴로 그려 줄바꿈이 달라진다. 그래서 CSS 를 직접 받아 넘긴다. 한 번만 받는다.
+ */
+function pageFontFaces(): Promise<string[]> {
+  fontFacesPromise ??= Promise.all(
+    [...document.querySelectorAll<HTMLLinkElement | HTMLStyleElement>('link[rel="stylesheet"], style')].map(async (el) => {
+      const base = el instanceof HTMLLinkElement ? el.href : location.href;
+      const css  = el instanceof HTMLLinkElement ? await fetch(el.href).then((r) => (r.ok ? r.text() : "")).catch(() => "") : (el.textContent ?? "");
+
+      return (css.match(/@font-face\s*{[^}]*}/g) ?? []).map((face) => absolutizeUrls(face, base));
+    }),
+  ).then((lists) => lists.flat());
+
+  return fontFacesPromise;
+}
+
+const dataUrlCache = new Map<string, Promise<string>>();
+
+/** 글꼴 파일을 data: 주소로. 캡처 이미지(SVG) 안에서는 바깥 주소를 불러오지 못해, 주소 그대로 넘기면 글꼴이 빠지고 아이콘이 네모로 나온다. */
+function toDataUrl(url: string): Promise<string> {
+  let cached = dataUrlCache.get(url);
+  if (cached === undefined) {
+    cached = fetch(url)
+      .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(url))))
+      .then((blob) => new Promise<string>((resolve, reject) => {
+        const reader     = new FileReader();
+        reader.onload    = () => resolve(String(reader.result));
+        reader.onerror   = () => reject(new Error(url));
+        reader.readAsDataURL(blob);
+      }));
+    dataUrlCache.set(url, cached);
+  }
+
+  return cached;
+}
+
+/** @font-face 안의 url(...) 을 모두 data: 주소로 바꾼다. 받지 못한 파일은 빼지 않고 그대로 둔다. */
+async function embedFace(face: string): Promise<string> {
+  const urls  = [...new Set([...face.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]).filter((u) => !u.startsWith("data:")))];
+  const pairs = await Promise.all(urls.map(async (url) => [url, await toDataUrl(url).catch(() => url)] as const));
+
+  return pairs.reduce((css, [url, data]) => css.split(`url("${url}")`).join(`url("${data}")`), face);
+}
+
+/** 이 장에 나오는 글자. 아이콘(::before 의 content)도 글꼴 글자라 함께 모은다. */
+function charsIn(shell: HTMLElement): Set<number> {
+  const text = [shell.textContent ?? ""];
+  for (const el of [shell, ...shell.querySelectorAll("*")]) {
+    for (const pseudo of ["::before", "::after"]) {
+      const content = getComputedStyle(el, pseudo).content;
+      if (content && content !== "none" && content !== "normal") {
+        text.push(content);
+      }
+    }
+  }
+
+  return new Set([...text.join("")].map((ch) => ch.codePointAt(0) ?? 0));
+}
+
+/** 이 장에 실제로 나오는 글자의 글꼴 조각만 골라 data: 주소로 넣은 CSS(Pretendard 는 글자 범위별로 90여 개, 아이콘 글꼴도 수십 개 파일로 나뉘어 있다). */
+async function fontCssFor(shell: HTMLElement): Promise<string> {
+  const codes = charsIn(shell);
+  const faces = (await pageFontFaces()).filter((face) => {
+    const range = /unicode-range\s*:\s*([^;}]+)/i.exec(face);
+    if (range === null) {
+      return true;
+    }
+    const ranges = parseUnicodeRange(range[1]);
+
+    return [...codes].some((code) => ranges.some(([from, to]) => code >= from && code <= to));
+  });
+
+  return (await Promise.all(faces.map(embedFace))).join("\n");
+}
+
+/**
+ * 한 장(섹션 묶음)을 미리보기와 똑같이 그린 PNG Blob.
+ * 섹션만 따로 찍으면 바깥 .dp-root 의 폭·글꼴·색 변수를 잃어 배경이 빠지고 줄바꿈이 달라진다.
+ * 그래서 미리보기의 .dp-root 를 껍데기만 복사하고 그 안에 이 장의 섹션을 넣어, 화면 밖(같은 문서 안)에 붙여 놓고 통째로 찍는다.
+ */
+async function capturePart(root: HTMLElement, sections: HTMLElement[]): Promise<Blob> {
+  const holder = document.createElement("div");
+  holder.className = "dp-capture-holder";
+  const shell = root.cloneNode(false) as HTMLElement;
+  shell.removeAttribute("contenteditable");
+  shell.removeAttribute("style"); // 미리보기 축소(transform) 같은 화면용 스타일은 빼고 원래 크기로 찍는다
+  sections.forEach((section) => shell.appendChild(section.cloneNode(true)));
+  holder.appendChild(shell);
+  document.body.appendChild(holder);
+
+  try {
+    await Promise.all([...shell.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined)));
+    const canvas = await domToCanvas(shell, { scale: DETAIL_SCALE, backgroundColor: "#ffffff", font: { cssText: await fontCssFor(shell) } });
+
+    return await new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("blob"))), "image/png"));
+  } finally {
+    holder.remove();
+  }
+}
+
+function download(blob: Blob, name: string) {
+  const url     = URL.createObjectURL(blob);
+  const link    = document.createElement("a");
+  link.href     = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** 화면이 한 번 그려질 때까지 기다린다(탭을 바꾼 직후 높이를 재기 위해). */
+const nextPaint = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+interface MenuItem {
+  icon:    string;
+  label:   string;
+  onClick: () => void;
+}
+
+/**
+ * 툴바 버튼. onMain 이 있으면 [본 동작 | ▾] 로 나뉘고, 없으면 버튼 전체가 ▾ 메뉴를 연다.
+ * Tabler JS 를 쓰지 않아 메뉴는 직접 열고 닫는다(바깥을 누르거나 Esc 로 닫힘).
+ */
+function MenuButton({ label, icon, tone, disabled, onMain, items }: { label: string; icon: string; tone: string; disabled: boolean; onMain?: () => void; items: MenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const boxRef          = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const close = (e: Event) => (e instanceof KeyboardEvent ? e.key === "Escape" : !boxRef.current?.contains(e.target as Node)) && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  const content = <><i className={`ti ti-${icon} me-1`} aria-hidden="true" />{label}</>;
+
+  return (
+    <div ref={boxRef} className="btn-group adm-detail-menu">
+      {onMain ? (
+        <>
+          <button type="button" className={`btn ${tone}`} disabled={disabled} onClick={onMain}>{content}</button>
+          <button type="button" className={`btn ${tone} dropdown-toggle dropdown-toggle-split flex-grow-0`} disabled={disabled} aria-expanded={open} aria-label={`${label} 더 보기`} onClick={() => setOpen((v) => !v)} />
+        </>
+      ) : (
+        <button type="button" className={`btn ${tone} dropdown-toggle`} disabled={disabled} aria-expanded={open} onClick={() => setOpen((v) => !v)}>{content}</button>
+      )}
+      {open ? (
+        <div className="dropdown-menu dropdown-menu-end show adm-detail-menu-list">
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              className="dropdown-item"
+              onClick={() => {
+                setOpen(false);
+                item.onClick();
+              }}
+            >
+              <i className={`ti ti-${item.icon} me-2`} aria-hidden="true" />{item.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+async function readJson<T>(res: Response): Promise<{ ok: boolean; message: string; data: T | null }> {
+  const json = (await res.json().catch(() => null)) as { success?: boolean; message?: string; data?: T } | null;
+
+  return { ok: res.ok && json?.success === true, message: json?.message ?? "요청을 처리하지 못했어요.", data: json?.data ?? null };
+}
+
+/**
+ * 상세페이지 편집·저장·다운로드(rotable 관리자 상세페이지와 같은 흐름).
+ * - 기본 틀: 숨겨 둔 DetailPageArtwork(서비스 상수·이용권으로 그림)의 HTML 을 가져온다.
+ * - 편집: [미리보기에서 바로 편집]은 글자를 직접 고치고, [HTML 편집]은 코드를 고친다. 두 탭이 같은 HTML 하나를 고친다.
+ * - 저장: 이름을 붙여 marketing_detail_pages 에 저장하고, 저장 목록에서 다시 불러온다. 주소에 ?saveId 가 남아 새로고침해도 이어서 편집한다.
+ * - 다운로드: 섹션(data-dp-section) 경계에서 최대 DETAIL_MAX_PARTS 장으로 나눠 전부 또는 원하는 장만 내려받는다.
+ */
+export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefItems }: { initialPlatform: DetailPlatform; initialSaveId: number | null; plans: DetailPlan[]; prefItems: string[] }) {
+  const templateRef                       = useRef<HTMLDivElement>(null);
+  const previewRef                        = useRef<HTMLDivElement>(null);
+  const frameRef                          = useRef<HTMLDivElement>(null);
+  const [fit, setFit]                     = useState(1); // 미리보기 축소 비율(1 = 원래 크기)
+  const [previewHeight, setPreviewHeight] = useState(0);
+  const fromPreview                       = useRef(false); // 미리보기에서 고친 변경이면 미리보기를 다시 그리지 않는다(커서 유지)
+  const [platform, setPlatform]           = useState<DetailPlatform>(initialPlatform);
+  const [html, setHtml]                   = useState("");
+  const [save, setSave]                   = useState<{ id: number; title: string } | null>(null);
+  const [dirty, setDirty]                 = useState(false);
+  const [tab, setTab]                     = useState<"preview" | "html">("preview");
+  const [templateTick, setTemplateTick]   = useState(initialSaveId === null ? 1 : 0); // 올리면 기본 틀을 다시 불러온다
+  const [busy, setBusy]                   = useState("");                             // 진행 중 문구. 비어 있으면 한가함
+  const [notice, setNotice]               = useState("");
+  const [error, setError]                 = useState<string | null>(null);
+  const [nameDialog, setNameDialog]       = useState<{ asNew: boolean; value: string } | null>(null);
+  const [saves, setSaves]                 = useState<SaveSummary[] | null>(null);    // null = 저장 목록 닫힘
+  const [saveSort, setSaveSort]           = useState<SaveSort>("recent");
+  const [removing, setRemoving]           = useState<SaveSummary | null>(null);
+  const [discard, setDiscard]             = useState<(() => void) | null>(null);     // 저장하지 않은 내용을 버리고 할 일
+  const [pick, setPick]                   = useState<{ labels: string[]; value: number } | null>(null);
+
+  // 기본 틀 불러오기. 같은 커밋에서 플랫폼이 바뀌었어도 숨긴 틀은 이미 새 플랫폼으로 그려져 있다.
+  useEffect(() => {
+    if (templateTick > 0 && templateRef.current !== null) {
+      setHtml(templateRef.current.innerHTML);
+      setDirty(templateTick > 1);
+    }
+  }, [templateTick]);
+
+  // 카드 폭·그림 높이가 바뀔 때마다 축소 비율을 다시 잰다(transform 은 offsetHeight 에 영향을 주지 않는다).
+  useEffect(() => {
+    const frame   = frameRef.current;
+    const preview = previewRef.current;
+    if (frame === null || preview === null) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (frame.clientWidth > 0) {
+        setFit(Math.min(1, frame.clientWidth / DETAIL_WIDTH));
+      }
+      setPreviewHeight(preview.offsetHeight);
+    });
+    observer.observe(frame);
+    observer.observe(preview);
+
+    return () => observer.disconnect();
+  }, []);
+
+  // HTML 탭·불러오기로 바뀐 내용을 미리보기에 그린다.
+  useEffect(() => {
+    if (fromPreview.current) {
+      fromPreview.current = false;
+    } else if (previewRef.current !== null) {
+      previewRef.current.innerHTML = sanitizeDetailHtml(html);
+    }
+  }, [html]);
+
+  // 주소에 플랫폼·저장본을 남겨 새로고침해도 이어서 편집한다.
+  useEffect(() => {
+    window.history.replaceState(null, "", `?platform=${platform}${save ? `&saveId=${save.id}` : ""}`);
+  }, [platform, save]);
+
+  const loadSave = useCallback(async (id: number) => {
+    setBusy("불러오는 중…");
+    try {
+      const res = await readJson<{ id: number; platform: DetailPlatform; title: string; html: string }>(await adminFetch(`/api/admin/detail-pages/${id}`));
+      if (!res.ok || res.data === null) {
+        setError(res.message);
+
+        return;
+      }
+      setPlatform(res.data.platform);
+      setHtml(res.data.html);
+      setSave({ id: res.data.id, title: res.data.title });
+      setDirty(false);
+      setSaves(null);
+      setNotice(`"${res.data.title}"을 불러왔어요.`);
+    } finally {
+      setBusy("");
+    }
+  }, []);
+
+  // 주소의 ?saveId 저장본을 처음 한 번 불러온다(첫 화면을 그린 뒤 요청한다).
+  useEffect(() => {
+    if (initialSaveId === null) {
+      return;
+    }
+    const timer = setTimeout(() => void loadSave(initialSaveId), 0);
+
+    return () => clearTimeout(timer);
+  }, [initialSaveId, loadSave]);
+
+  /** 저장하지 않은 내용이 있으면 먼저 물어본다. */
+  const guard = (action: () => void) => (dirty ? setDiscard(() => action) : action());
+
+  function onPreviewInput() {
+    if (previewRef.current !== null) {
+      fromPreview.current = true;
+      setHtml(previewRef.current.innerHTML);
+      setDirty(true);
+    }
+  }
+
+  function changePlatform(next: DetailPlatform) {
+    setPlatform(next);
+    // 아직 고치지 않은 기본 틀이면 새 플랫폼 문구로 다시 불러온다. 고친 내용·저장본은 그대로 둔다(저장할 때 이 플랫폼으로 저장).
+    if (!dirty && save === null) {
+      setTemplateTick((n) => n + 1);
+    } else {
+      setDirty(true);
+    }
+  }
+
+  async function submitSave(asNew: boolean, title: string) {
+    setBusy("저장하는 중…");
+    try {
+      const target = asNew || save === null ? null : save.id;
+      const res    = await readJson<{ id: number }>(
+        await adminFetch(target === null ? "/api/admin/detail-pages" : `/api/admin/detail-pages/${target}`, {
+          method:  target === null ? "POST" : "PUT",
+          headers: { "Content-Type": "application/json" },
+          body:    JSON.stringify({ platform, title, html }),
+        }),
+      );
+      if (!res.ok || res.data === null) {
+        setError(res.message);
+
+        return;
+      }
+      setSave({ id: res.data.id, title });
+      setDirty(false);
+      setNameDialog(null);
+      setNotice(`"${title}"으로 저장했어요 · ${formatDateTime(new Date())}`);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function openSaves() {
+    setBusy("목록을 불러오는 중…");
+    try {
+      const res = await readJson<SaveSummary[]>(await adminFetch("/api/admin/detail-pages"));
+      if (res.ok) {
+        setSaves(res.data ?? []);
+      } else {
+        setError(res.message);
+      }
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function removeSave(target: SaveSummary) {
+    setBusy("삭제하는 중…");
+    try {
+      const res = await readJson<null>(await adminFetch(`/api/admin/detail-pages/${target.id}`, { method: "DELETE" }));
+      if (!res.ok) {
+        setError(res.message);
+
+        return;
+      }
+      setSaves((list) => list?.filter((s) => s.id !== target.id) ?? null);
+      if (save?.id === target.id) {
+        setSave(null);
+        setDirty(true);
+      }
+    } finally {
+      setRemoving(null);
+      setBusy("");
+    }
+  }
+
+  /** 미리보기의 섹션과 장 나누기. 탭이 HTML 이면 미리보기로 바꾼 뒤 잰다. root 는 그림의 바깥 틀(.dp-root, 없으면 미리보기 자체). */
+  async function measure(): Promise<{ root: HTMLElement; sections: HTMLElement[]; groups: [number, number][] } | null> {
+    setTab("preview");
+    await nextPaint();
+    const preview = previewRef.current;
+    if (preview === null) {
+      return null;
+    }
+
+    const root     = preview.querySelector<HTMLElement>(".dp-root") ?? preview;
+    const marked   = [...root.querySelectorAll<HTMLElement>("[data-dp-section]")];
+    const sections = marked.length > 0 ? marked : [...root.children].filter((el): el is HTMLElement => el instanceof HTMLElement);
+
+    return sections.length === 0 ? null : { root, sections, groups: splitSections(sections.map((s) => s.offsetHeight), DETAIL_MAX_PARTS) };
+  }
+
+  async function runDownload(only: number | null) {
+    setPick(null);
+    const measured = await measure();
+    if (measured === null) {
+      setError("내려받을 내용이 없어요.");
+
+      return;
+    }
+
+    try {
+      await document.fonts.ready;
+      for (const [index, [start, end]] of measured.groups.entries()) {
+        if (only !== null && index !== only) {
+          continue;
+        }
+        setBusy(`${index + 1} / ${measured.groups.length}장 만드는 중…`);
+        download(await capturePart(measured.root, measured.sections.slice(start, end)), `rotable-online-${platform}-${index + 1}.png`);
+      }
+    } catch {
+      setError("이미지를 만들지 못했어요. 새로고침한 뒤 다시 시도해 주세요.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function openPick() {
+    const measured = await measure();
+    if (measured === null) {
+      setError("내려받을 내용이 없어요.");
+
+      return;
+    }
+
+    // 장마다 첫 섹션의 제목으로 이름을 붙인다.
+    const labels = measured.groups.map(([start, end], i) => {
+      const titles = measured.sections.slice(start, end).map((s) => s.querySelector(".dp-title, h1, h2")?.textContent?.trim() ?? "").filter((t) => t !== "");
+
+      return `${i + 1}번 장 · ${titles[0] ?? "내용"}${titles.length > 1 ? ` 외 ${titles.length - 1}개` : ""}`;
+    });
+    setPick({ labels, value: 0 });
+  }
+
+  const sortedSaves = [...(saves ?? [])].sort((a, b) => (saveSort === "title" ? a.title.localeCompare(b.title, "ko") : b.updatedAt.localeCompare(a.updatedAt)));
+  const working     = busy !== "";
+
+  return (
+    <div className="d-flex flex-column gap-3">
+      <div className="card">
+        <div className="card-body d-flex flex-column gap-3">
+          {/* PC: 왼쪽 [플랫폼][상태] · 오른쪽 버튼 3개(▾ 메뉴가 오른쪽 끝에 맞춰 열려 왼쪽 메뉴에 가리지 않는다) / 모바일: 위아래로 쌓는다 */}
+          <div className="adm-detail-bar">
+          <div className="adm-detail-head">
+            <div className="btn-group adm-detail-platform" role="group" aria-label="플랫폼">
+              {DETAIL_PLATFORM_KEYS.map((key) => (
+                <button key={key} type="button" className={"btn" + (key === platform ? " btn-primary" : "")} disabled={working} onClick={() => changePlatform(key)}>
+                  {DETAIL_PLATFORMS[key].name}
+                </button>
+              ))}
+            </div>
+            <span className="text-secondary small text-truncate">
+              {save ? <>편집 중 · <b>{save.title}</b></> : "새 작업"}
+              {dirty ? <span className="badge bg-orange-lt ms-2">저장 안 됨</span> : null}
+            </span>
+          </div>
+
+          {/* 버튼 3개만 꺼내고, 나머지는 각 버튼의 ▾ 메뉴에 둔다. 모바일은 3칸을 같은 폭으로 */}
+          <div className="adm-detail-actions">
+            <MenuButton
+              label="저장"
+              icon="device-floppy"
+              tone="btn-primary"
+              disabled={working}
+              onMain={() => (save ? void submitSave(false, save.title) : setNameDialog({ asNew: true, value: "" }))}
+              items={[{ icon: "bookmark-plus", label: "다른 이름으로 저장", onClick: () => setNameDialog({ asNew: true, value: save ? `${save.title} 복사` : "" }) }]}
+            />
+            <MenuButton
+              label="불러오기"
+              icon="folder-open"
+              tone="btn-outline-primary"
+              disabled={working}
+              items={[
+                { icon: "list-details", label: "저장 목록",      onClick: () => void openSaves() },
+                { icon: "layout-board", label: "기본 틀로 새로", onClick: () => guard(() => setTemplateTick((n) => n + 1)) },
+              ]}
+            />
+            <MenuButton
+              label="다운로드"
+              icon="download"
+              tone="btn-dark"
+              disabled={working}
+              items={[
+                { icon: "photo-down",   label: `전체 (최대 ${DETAIL_MAX_PARTS}장)`, onClick: () => void runDownload(null) },
+                { icon: "list-numbers", label: "원하는 장만",                       onClick: () => void openPick() },
+              ]}
+            />
+          </div>
+          </div>
+
+          {working || notice ? (
+            <div className="text-secondary small" aria-live="polite">
+              {working ? <><span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />{busy}</> : notice}
+            </div>
+          ) : null}
+
+          {/* 사용법은 접어 둔다 */}
+          <details className="adm-guide rounded border bg-light px-3 py-2 small">
+            <summary>
+              <span><i className="ti ti-help-circle me-1" aria-hidden="true" />사용 방법</span>
+              <i className="ti ti-chevron-down adm-guide-chevron" aria-hidden="true" />
+            </summary>
+            <div className="mt-2">
+              <div><b>1.</b> 처음이면 <b>불러오기 ▾ → 기본 틀로 새로</b>. 서비스 정책·이용권이 바뀌면 기본 틀에 바로 반영돼요.</div>
+              <div><b>2.</b> <b>미리보기</b> 탭에서 글자를 눌러 고치거나, <b>HTML</b> 탭에서 코드를 고쳐요.</div>
+              <div><b>3.</b> <b>저장</b>은 편집 중인 저장본을 덮어써요. 새 버전은 <b>저장 ▾ → 다른 이름으로 저장</b>.</div>
+              <div><b>4.</b> 가로 {DETAIL_WIDTH * DETAIL_SCALE}px 이미지로 내려받아요. 장은 섹션(<code>data-dp-section</code>) 경계에서만 나뉘어요.</div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-header">
+          <ul className="nav nav-tabs card-header-tabs">
+            <li className="nav-item">
+              <button type="button" className={"nav-link" + (tab === "preview" ? " active" : "")} onClick={() => setTab("preview")}>
+                <i className="ti ti-eye me-1" aria-hidden="true" />미리보기<span className="d-none d-sm-inline">에서 바로 편집</span>
+              </button>
+            </li>
+            <li className="nav-item">
+              <button type="button" className={"nav-link" + (tab === "html" ? " active" : "")} onClick={() => setTab("html")}>
+                <i className="ti ti-code me-1" aria-hidden="true" />HTML<span className="d-none d-sm-inline"> 편집</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+        <div className="card-body">
+          {/* 두 탭을 모두 그려 두고 숨기기만 한다(미리보기를 다시 만들면 편집 중인 커서가 사라진다) */}
+          {/* 그림은 폭 DETAIL_WIDTH 고정. 카드가 그보다 좁으면(모바일) 화면 폭에 맞게 줄여 보여 준다. 내려받는 이미지는 원래 크기다 */}
+          <div ref={frameRef} className={"dp-preview" + (tab === "preview" ? "" : " d-none")} style={{ height: fit < 1 ? previewHeight * fit : undefined }}>
+            <div
+              ref={previewRef}
+              className="dp-editable"
+              style={{ width: DETAIL_WIDTH, margin: fit < 1 ? 0 : "0 auto", transform: fit < 1 ? `scale(${fit})` : undefined, transformOrigin: "top left" }}
+              contentEditable
+              suppressContentEditableWarning
+              spellCheck={false}
+              onInput={onPreviewInput}
+            />
+          </div>
+          <div className={tab === "html" ? "" : "d-none"}>
+            <textarea
+              className="form-control adm-detail-code"
+              value={html}
+              maxLength={DETAIL_LIMITS.HTML_MAX}
+              spellCheck={false}
+              aria-label="상세페이지 HTML"
+              onChange={(e) => {
+                setHtml(e.target.value);
+                setDirty(true);
+              }}
+            />
+            <div className="text-secondary small mt-2">섹션을 나누는 기준은 <code>&lt;section data-dp-section&gt;</code> 이에요. 지우면 그 섹션이 앞 섹션과 같은 장으로 묶여요.</div>
+          </div>
+        </div>
+      </div>
+
+      {/* 기본 틀의 원본. 보이지 않게 그려 두고 HTML 만 가져간다 */}
+      <div ref={templateRef} hidden>
+        <DetailPageArtwork data={{ platform, plans, prefItems }} />
+      </div>
+
+      {nameDialog ? (
+        <AdminConfirm
+          open
+          title={nameDialog.asNew && save ? "다른 이름으로 저장" : "저장 이름"}
+          confirmText="저장"
+          busy={working}
+          message={
+            <input
+              className="form-control mt-3"
+              autoFocus
+              maxLength={DETAIL_LIMITS.TITLE_MAX}
+              placeholder={`예: ${DETAIL_PLATFORMS[platform].name} 오픈 기념 상세페이지`}
+              value={nameDialog.value}
+              onChange={(e) => setNameDialog({ ...nameDialog, value: e.target.value })}
+            />
+          }
+          onConfirm={() => (nameDialog.value.trim() === "" ? setError("저장 이름을 적어 주세요.") : void submitSave(nameDialog.asNew, nameDialog.value.trim()))}
+          onClose={() => setNameDialog(null)}
+        />
+      ) : null}
+
+      {saves !== null ? (
+        <AdminDialog title="저장 목록" onClose={() => setSaves(null)}>
+          <div className="text-start mt-3">
+            <div className="d-flex justify-content-end mb-2">
+              <select className="form-select form-select-sm w-auto" value={saveSort} aria-label="정렬" onChange={(e) => setSaveSort(e.target.value as SaveSort)}>
+                {SAVE_SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </div>
+            {sortedSaves.length === 0 ? (
+              <div className="text-center text-secondary py-4">아직 저장한 상세페이지가 없어요.</div>
+            ) : (
+              <div className="list-group">
+                {sortedSaves.map((s) => (
+                  <div key={s.id} className={"list-group-item d-flex flex-wrap align-items-center gap-2" + (save?.id === s.id ? " active" : "")}>
+                    <div className="flex-fill" style={{ minWidth: 0 }}>
+                      <div className="fw-bold text-truncate">
+                        <span className="badge bg-pink-lt me-1">{DETAIL_PLATFORMS[s.platform].name}</span>{s.title}
+                      </div>
+                      <div className="small text-secondary">{formatDateTime(new Date(s.updatedAt))} · {s.adminName ?? "지워진 관리자"}</div>
+                    </div>
+                    <button type="button" className="btn btn-sm btn-primary" disabled={working} onClick={() => guard(() => void loadSave(s.id))}>불러오기</button>
+                    <button type="button" className="btn btn-sm btn-outline-danger" disabled={working} onClick={() => setRemoving(s)}>삭제</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </AdminDialog>
+      ) : null}
+
+      <AdminConfirm
+        open={removing !== null}
+        danger
+        title="저장본을 삭제할까요?"
+        message={removing ? `"${removing.title}"을 지우면 되돌릴 수 없어요.` : undefined}
+        confirmText="삭제"
+        busy={working}
+        onConfirm={() => removing && void removeSave(removing)}
+        onClose={() => setRemoving(null)}
+      />
+
+      <AdminConfirm
+        open={discard !== null}
+        title="저장하지 않은 내용이 있어요"
+        message="계속하면 지금 고친 내용이 사라져요."
+        confirmText="계속"
+        onConfirm={() => {
+          const action = discard;
+          setDiscard(null);
+          action?.();
+        }}
+        onClose={() => setDiscard(null)}
+      />
+
+      {pick ? (
+        <AdminConfirm
+          open
+          title="내려받을 장 고르기"
+          confirmText="다운로드"
+          message={
+            <select className="form-select mt-3" value={pick.value} aria-label="장 번호" onChange={(e) => setPick({ ...pick, value: Number(e.target.value) })}>
+              {pick.labels.map((label, i) => <option key={label} value={i}>{label}</option>)}
+            </select>
+          }
+          onConfirm={() => void runDownload(pick.value)}
+          onClose={() => setPick(null)}
+        />
+      ) : null}
+
+      <AdminAlert open={error !== null} tone="danger" title="확인해 주세요" message={error ?? undefined} onClose={() => setError(null)} />
+    </div>
+  );
+}
