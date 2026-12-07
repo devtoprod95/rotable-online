@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PICKS_PATH } from "@/features/member/domain/pref-items";
+import { OfflinePromoCard } from "@/features/site/components/OfflinePromoCard";
 import Link from "next/link";
 import { InstallAppCard } from "@/features/pwa/components/InstallAppCard";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
@@ -258,6 +259,9 @@ async function MemberStatus() {
 
       {/* 승인 전에는 진행 상황 아래에 둔다. (승인 완료 회원은 헤더 바로 아래) */}
       {member?.status !== MEMBER_STATUS.ACTIVE ? <GuideFlowButton /> : null}
+
+      {/* 홈 맨 아래: 소개를 기다리는 동안 오프라인 만남도 안내한다 */}
+      <OfflinePromoCard compact />
     </>
   );
 }

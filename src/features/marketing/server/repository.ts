@@ -79,3 +79,14 @@ export async function deleteDetailPage(id: number): Promise<boolean> {
 
   return result.count > 0;
 }
+
+/** 홍보 설정(marketing_settings 한 행). 행이 없으면 DB 기본값으로 만든다(기본 주소의 원본은 컬럼 DEFAULT). */
+export async function getOfflineEventUrl(): Promise<string> {
+  const row = await prisma.marketingSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+
+  return row.offlineEventUrl;
+}
+
+export async function updateOfflineEventUrl(url: string, adminId: number): Promise<void> {
+  await prisma.marketingSetting.upsert({ where: { id: 1 }, update: { offlineEventUrl: url, adminId }, create: { id: 1, offlineEventUrl: url, adminId } });
+}

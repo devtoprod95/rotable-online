@@ -6,6 +6,7 @@ import Link from "next/link";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
 import { LogoutButton } from "@/features/auth/components/LogoutButton";
+import { OfflinePromoCard } from "@/features/site/components/OfflinePromoCard";
 import { WithdrawButton } from "@/features/auth/components/WithdrawButton";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
 import { VISIBILITY_PATH } from "@/features/member/domain/profile-visibility";
@@ -62,6 +63,9 @@ export default function MePage() {
       <Suspense fallback={<LoadingMark minHeight="10rem" />}>
         <Menus />
       </Suspense>
+
+      {/* 메뉴 목록 아래, 로그아웃·탈퇴 위: 계정 정리 버튼과 섞이지 않게 둔다 */}
+      <OfflinePromoCard compact />
 
       <div className="flex items-center justify-center gap-4 py-2">
         <LogoutButton />

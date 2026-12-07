@@ -4,6 +4,7 @@ export const SITE_TAGLINE      = "운영진이 직접 소개하는 온라인 소
 export const SITE_DESCRIPTION  = "선호 조건에 맞는 이성을 운영진이 직접 소개해 드려요. 서로 마음이 맞을 때만 만남으로 이어지는 진정성 있는 온라인 소개팅 서비스입니다.";
 export const SITE_KEYWORDS     = ["소개팅", "온라인 소개팅", "진지한 만남", "결혼정보", "로테이블", "Rotable"];
 export const KAKAO_SUPPORT_URL = "https://open.kakao.com/o/sgOVAPZi";
+// 오프라인 로테이블 신청 주소는 관리자가 고치는 DB 값이다(marketing_settings.offline_event_url, OfflinePromoCard 가 읽는다).
 
 /** 공개 주소. SITE_URL 을 우선하고, 없으면 Railway 가 주는 도메인, 그것도 없으면 로컬 주소. */
 export function getSiteUrl(): URL {

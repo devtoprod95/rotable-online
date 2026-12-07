@@ -24,6 +24,9 @@ export const DETAIL_MAX_BYTES = 10 * 1024 * 1024;
 
 export const isDetailPlatform = (value: unknown): value is DetailPlatform => typeof value === "string" && value in DETAIL_PLATFORMS;
 
+/** 오프라인 로테이블 신청 주소 길이 상한(marketing_settings.offline_event_url VARCHAR(300)). */
+export const OFFLINE_EVENT_URL_MAX = 300;
+
 export const DETAIL_LIMITS = {
   TITLE_MAX: 100,       // marketing_detail_pages.title VARCHAR(100)
   HTML_MAX:  1_000_000, // 저장할 HTML 글자 수 상한

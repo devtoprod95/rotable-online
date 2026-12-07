@@ -355,6 +355,7 @@ model AdminAccount {
   pushSubscriptions AdminPushSubscription[]
   detailPages       MarketingDetailPage[]
   matchSettings     MatchSetting[]
+  marketingSettings MarketingSetting[]
 
   @@map("admin_accounts")
 }
@@ -449,6 +450,18 @@ model AdminPushSubscription {
 }
 
 /// 판매 플랫폼 상세페이지 저장본(db/migrations/043_marketing_detail_pages.sql)
+/// 홍보 설정(한 행, id=1). 오프라인 로테이블 홍보 카드가 여는 주소.
+model MarketingSetting {
+  id              Int      @id @default(dbgenerated("1")) @db.SmallInt
+  offlineEventUrl String   @default(dbgenerated("'https://www.frip.co.kr/products/193812'")) @map("offline_event_url") @db.VarChar(300)
+  adminId         BigInt?  @map("admin_id")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  admin AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@map("marketing_settings")
+}
+
 model MarketingDetailPage {
   id        BigInt   @id @default(autoincrement())
   platform  String   @db.VarChar(20)

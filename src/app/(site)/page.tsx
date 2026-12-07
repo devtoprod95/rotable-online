@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { OfflinePromoCard } from "@/features/site/components/OfflinePromoCard";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Brand } from "@/shared/components/Brand";
@@ -181,6 +182,11 @@ export default function Home() {
               <div className="mt-4 w-full min-w-0">
                 <PhotoSwiper photos={REVIEW_PHOTOS} ratio="aspect-[16/9]" fit="contain" perView={{ md: 2, lg: 3 }} sizes="(min-width: 1024px) 360px, (min-width: 768px) 45vw, calc(100vw - 2rem)" />
               </div>
+            </div>
+
+            {/* 현장 사진·후기를 본 바로 다음에 오프라인 신청으로 잇는다 */}
+            <div className={BLOCK_GAP}>
+              <OfflinePromoCard />
             </div>
           </div>
         </section>
