@@ -1,7 +1,8 @@
 import "server-only";
 import { PREF_KEYS, activePrefItems, requiredPickCount, type ActivePrefItem } from "@/features/member/domain/pref-items";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
-import { findPickData, replacePrefPicks } from "@/features/member/server/repository";
+import { prefValuesOf, type ParsedPreferences, type PrefValues } from "@/features/member/domain/preference-form";
+import { findPickData } from "@/features/member/server/repository";
 import { getCurrentPlan } from "@/features/payment/server/repository";
 
 export interface PrefPickState {
@@ -21,60 +22,55 @@ export interface PrefPickState {
  * 기본 개수 + 지금 쓰는 이용권의 추가 개수(이용권마다 따로이고, 먼저 받은 이용권의 소개를 다 쓰면 다음 이용권의 개수로 바뀐다), 최대 PREF_PICK_LIMIT.MAX.
  * 올해 값이 필요하므로 요청이 들어온 뒤(getCurrentMember 이후)에 불러야 한다.
  */
+/** 저장된 값(또는 저장 전 미리보기 값)으로 선택 상태를 계산한다. 판정은 여기 한 곳. */
+function pickStateOf(base: number, planPickCount: number | null, prefs: PrefValues, stored: string[]): PrefPickState {
+  const items    = activePrefItems(prefs, new Date().getFullYear());
+  const picks    = stored.filter((key) => items.some((item) => item.key === key));
+  const paid     = planPickCount !== null;
+  const limit    = base === 0 || planPickCount === null ? 0 : Math.min(PREF_PICK_LIMIT.MAX, base + planPickCount);
+  const required = paid ? requiredPickCount(limit, items.length) : 0;
+  const max      = requiredPickCount(limit, items.length);
+
+  return { base, paid, limit, required, max, items, picks, done: paid && base > 0 && picks.length >= required && picks.length <= max };
+}
+
 export async function getPrefPickState(memberId: number): Promise<PrefPickState | null> {
   const data = await findPickData(memberId);
   if (data === null) {
     return null;
   }
 
-  const plan     = await getCurrentPlan(memberId);
-  const items    = activePrefItems(data.profile, new Date().getFullYear());
-  const picks    = data.picks.filter((key) => items.some((item) => item.key === key));
-  const base     = data.limit;
-  const paid     = plan !== null;
-  const limit    = base === 0 || !paid ? 0 : Math.min(PREF_PICK_LIMIT.MAX, base + plan.pickCount);
-  const required = paid ? requiredPickCount(limit, items.length) : 0;
-  const max      = requiredPickCount(limit, items.length);
+  const plan = await getCurrentPlan(memberId);
 
-  return {
-    base,
-    paid,
-    limit,
-    required,
-    max,
-    items,
-    picks,
-    done: paid && base > 0 && picks.length >= required && picks.length <= max,
-  };
+  return pickStateOf(data.limit, plan?.pickCount ?? null, data.profile, data.picks);
 }
 
-export type SavePicksResult = { ok: true } | { ok: false; message: string; status: number };
-
-/** 선호 선택 저장. 이용권 결제가 확인된 뒤에만 할 수 있고, 후보 안의 항목을 기본 개수(required) 이상, 고를 수 있는 수(max) 이하로 골라야 한다. */
-export async function savePrefPicks(memberId: number, keys: unknown): Promise<SavePicksResult> {
-  const state = await getPrefPickState(memberId);
-  if (state === null || !state.paid || state.limit === 0) {
-    return { ok: false, message: "이용권 결제가 확인된 뒤에 선호 조건을 고를 수 있어요.", status: 409 };
+/** 저장하기 전에, 새 선호 조건(prefs)으로 바뀔 선택 상태. 선호 조건 화면이 한 번에 저장할 때 중요 조건을 이 상태로 확인한다. */
+export async function previewPrefPickState(memberId: number, prefs: ParsedPreferences): Promise<PrefPickState | null> {
+  const data = await findPickData(memberId);
+  if (data === null) {
+    return null;
   }
 
+  const plan = await getCurrentPlan(memberId);
+
+  return pickStateOf(data.limit, plan?.pickCount ?? null, prefValuesOf(prefs), data.picks);
+}
+
+/** 고른 중요 조건 확인. 통과하면 중복을 뺀 키, 아니면 안내 문구. */
+export function checkPickKeys(state: PrefPickState, keys: unknown): { ok: true; keys: string[] } | { ok: false; message: string } {
   if (!Array.isArray(keys) || !keys.every((k) => typeof k === "string" && PREF_KEYS.includes(k))) {
-    return { ok: false, message: "선택한 항목을 다시 확인해 주세요.", status: 400 };
+    return { ok: false, message: "선택한 항목을 다시 확인해 주세요." };
   }
 
   const unique = [...new Set(keys as string[])];
   if (!unique.every((key) => state.items.some((item) => item.key === key))) {
-    return { ok: false, message: "고를 수 없는 항목이 있어요. 선호 조건을 다시 확인해 주세요.", status: 400 };
+    return { ok: false, message: "고를 수 없는 항목이 있어요. 선호 조건을 다시 확인해 주세요." };
   }
 
   if (unique.length < state.required || unique.length > state.max) {
-    return {
-      ok:      false,
-      message: state.required === state.max ? `중요하게 보는 조건을 ${state.required}개 골라 주세요.` : `중요하게 보는 조건을 ${state.required}~${state.max}개 골라 주세요.`,
-      status:  400,
-    };
+    return { ok: false, message: state.required === state.max ? `중요 조건을 ${state.required}개 골라 주세요.` : `중요 조건을 ${state.required}~${state.max}개 골라 주세요.` };
   }
 
-  await replacePrefPicks(memberId, unique);
-
-  return { ok: true };
+  return { ok: true, keys: unique };
 }

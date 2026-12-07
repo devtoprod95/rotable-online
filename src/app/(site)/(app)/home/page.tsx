@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PICKS_PATH } from "@/features/member/domain/pref-items";
 import Link from "next/link";
 import { InstallAppCard } from "@/features/pwa/components/InstallAppCard";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
@@ -124,7 +125,7 @@ async function MemberStatus() {
               ? `내가 정한 선호 조건 중에서 가장 중요한 ${pick.required}개를 골라 주세요. 고르면 소개가 시작돼요.`
               : `이용권이 바뀌어 고를 수 있는 선호 조건이 ${pick.required}개가 됐어요. ${pick.required}개를 다시 골라 주세요. 고르면 소개가 이어져요.`}
           </p>
-          <Link href="/picks" className={primaryButtonClass + " block text-center"}>
+          <Link href={PICKS_PATH} className={primaryButtonClass + " block text-center"}>
             선호 조건 고르기
           </Link>
         </section>
@@ -149,12 +150,12 @@ async function MemberStatus() {
                 <span className="text-sm font-extrabold text-zinc-900">남은 소개 {ticket.remaining}명</span>
               </Link>
               {picked.length === 0 ? (
-                <Link href="/picks" className="flex flex-col rounded-2xl bg-brand-50/70 px-3 py-2.5">
+                <Link href={PICKS_PATH} className="flex flex-col rounded-2xl bg-brand-50/70 px-3 py-2.5">
                   <span className="text-[11px] font-semibold text-zinc-500">선호 조건</span>
                   <span className="text-sm font-extrabold text-zinc-900">고르기 ›</span>
                 </Link>
               ) : (
-                <Link href="/picks" className="flex flex-col rounded-2xl bg-brand-50/70 px-3 py-2.5">
+                <Link href={PICKS_PATH} className="flex flex-col rounded-2xl bg-brand-50/70 px-3 py-2.5">
                   <span className="text-[11px] font-semibold text-zinc-500">중요하게 보는 조건</span>
                   <span className="text-sm font-extrabold text-zinc-900">{picked.length}개 · 보기 ›</span>
                 </Link>
@@ -187,7 +188,7 @@ async function MemberStatus() {
                 <span>{ticket.plan} 이용권 · 남은 소개 {ticket.remaining}명 · 매칭권 {ticket.matchTickets}장</span>
                 <span aria-hidden="true">›</span>
               </Link>
-              <Link href="/picks" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
+              <Link href={PICKS_PATH} className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
                 <span>선호 조건 고르기</span>
                 <span aria-hidden="true">›</span>
               </Link>

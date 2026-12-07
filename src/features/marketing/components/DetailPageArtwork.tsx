@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- 이미지로 내보낼 그림이라 next/image(지연 로딩·srcset) 대신 원본 img 를 그대로 그린다 */
 import { Fragment } from "react";
-import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_WISH_WARNING } from "@/features/payment/domain/match-ticket";
-import { OPEN_EVENT } from "@/features/payment/domain/payment";
+import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_TICKET_RETURN_NOTICE, MATCH_WISH_WARNING } from "@/features/payment/domain/match-ticket";
+import { OPEN_EVENT, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
 import { MAX_INTRODUCE, NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
 import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, LIMITS, PREF_PICK_LIMIT, PROFILE_TEXT_FIELDS, REGION_OPTIONS, joinBirthYearText, type Gender, type ProfileTextKey } from "@/features/member/domain/member-options";
 import { PUSH_KIND, PUSH_MESSAGE, type PushKind } from "@/features/push/domain/push";
@@ -194,7 +194,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
     { title: "운영진 가입 심사",     body: "얼굴이 잘 보이는 사진과 소개 글, 신분증과 직업 증명을 운영진이 직접 확인해요. 다른 사람의 사진이나 정보는 등록할 수 없어요." },
     { title: "연락처 보호",          body: "소개받은 분에게는 프로필만 보여요. 휴대폰 번호는 서로 매칭을 희망하고 두 분의 매칭권이 확인됐을 때만 공개돼요." },
     { title: "응답 기한 규칙",       body: `매칭 희망을 받고 ${NO_REPLY_DAYS}일 동안 답하지 않거나, 서로 매칭 희망 후 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권을 구매하지 않으면 이용이 정지돼요.` },
-    { title: "연결되지 못하면 환불", body: "상대가 매칭권을 구매하지 않거나 탈퇴해 연결되지 못하면, 결제가 확인된 분에게 매칭권 금액을 환불해 드려요." },
+    { title: "연결되지 못하면 매칭권 반환", body: MATCH_TICKET_RETURN_NOTICE },
   ];
 
   const faqs = [
@@ -206,8 +206,9 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
     { q: "매칭권은 언제 구매하나요?",                          a: `서로 매칭을 희망한 뒤에 구매해요. 서로 매칭 희망이 된 시점부터 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 구매해 주세요.` },
     { q: "결제 금액은 얼마인가요?",                            a: `이용권과 추가 옵션은 ${platform.name} 상품 옵션의 판매가를 따라요. 플랫폼마다 가격이 다를 수 있어요. 매칭권은 서로 매칭 희망이 된 뒤 운영진이 구매 방법과 금액을 안내해요.` },
     { q: "이용권 말고 추가로 드는 비용이 있나요?",             a: "가입과 심사, 소개를 받는 데는 이용권 외에 비용이 들지 않아요. 중요 조건을 더 고르고 싶을 때 추가 옵션을, 서로 매칭 희망이 되어 연락처를 주고받을 때 매칭권을 구매해요." },
-    { q: "이용권은 환불되나요?",                               a: `이용권 취소·환불은 ${platform.name} 환불 규정과 관계 법령에 따라 처리돼요. 가입 심사에서 승인되지 않으면 구매 금액을 환불해 드려요.` },
-    { q: "매칭권은 환불되나요?",                               a: `상대가 매칭권을 구매하지 않거나 탈퇴해 연결되지 못하면 매칭권 금액을 환불해 드려요. 구매 후 상대가 답장하지 않는 등의 경우 구매 후 1일 이내에 환불을 요청할 수 있고, 그 외의 사유로는 환불되지 않아요.` },
+    { q: "이용권은 환불되나요?",                               a: REFUND_POLICY_TEXT },
+    { q: "상대가 매칭권을 사지 않으면요?",                     a: MATCH_TICKET_RETURN_NOTICE },
+    { q: "매칭권은 환불되나요?",                               a: `${REFUND_POLICY_TEXT} 서로 매칭 희망에 쓴 매칭권은 서비스가 제공된 것이라 환불 대상이 아니에요. 다만 상대가 매칭권을 사지 않아 연결되지 못하면, 쓴 매칭권을 자동으로 되돌려드려요(환불이 아니라 다시 쓸 수 있게 돌려드리는 거예요).` },
   ];
 
   return (
@@ -458,7 +459,6 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
           <li>구매 후 운영진이 연락드려 가입 방법을 안내해요. 심사 결과에 따라 이용이 어려울 수 있어요.</li>
           <li>{MATCH_WISH_WARNING}</li>
           {MATCH_TICKET_POLICY.map((text) => <li key={text}>{text}</li>)}
-          <li>이용권 취소·환불은 {platform.name} 환불 규정과 관계 법령에 따라 처리돼요.</li>
         </ul>
       </Section>
 

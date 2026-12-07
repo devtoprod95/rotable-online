@@ -8,7 +8,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { clampPage } from "@/shared/lib/pagination";
 import { getSchema, prisma } from "@/shared/server/prisma";
 import { searchTermWhere, splitSearchTerms } from "@/features/member/server/member-search";
-import { computeQuota, getActiveTicketRemaining } from "@/features/payment/server/repository";
+import { applyHeldTickets, computeQuota, findReturnedMatchTickets, getActiveTicketRemaining, type AppliedTicket } from "@/features/payment/server/repository";
 
 /**
  * 소개 저장소(Prisma). 테이블명(match_*)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다.
@@ -70,6 +70,7 @@ export interface ChosenMe {
   partnerPhone:     string | null;          // 상대 휴대폰 번호(숫자만). 두 분 모두 결제가 확인된(confirmed) 서로 매칭 희망일 때만 채운다. NULL = 아직 공개하지 않음(원본은 member_accounts.phone)
   revealedAt:       Date | null;            // 연락처가 공개된 시각(두 분 중 나중에 결제가 확인된 시각). NULL = 아직 공개하지 않음. 목록 표시 기간은 isMutualVisible
   partnerSuspended: boolean;                // 상대가 정지됨(매칭권 미구매 등). 이 매칭으로는 연결되지 않는다
+  ticketReturnedAt: Date | null;            // 내 매칭권을 자동으로 돌려받은 시각(상대가 사지 않은 채 연결이 끝남, findReturnedMatchTickets). NULL = 돌려받지 않음
   hold:             MatchTicketHold | null; // 서로 매칭 희망인데 내가 아직 사지 않음(매칭권 미구매)
   chosenAt:         Date | null;            // 상대가 나에게 매칭 희망을 보낸 시각(무응답 기한 계산용, noReplyDeadline)
   profile:          IntroProfile | null;    // 탈퇴했으면 null
@@ -152,7 +153,8 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
     where:  { memberId, returnedAt: null, targetId: { in: rows.map((r) => r.memberId) }, response: { not: INTRO_RESPONSE.NONE } },
     select: { id: true, targetId: true, response: true, orders: { where: { kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } }, select: { id: true, status: true, confirmedAt: true } } },
   });
-  const myRow = new Map(mine.map((m) => [Number(m.targetId), m]));
+  const myRow    = new Map(mine.map((m) => [Number(m.targetId), m]));
+  const returned = new Map((await findReturnedMatchTickets([memberId])).map((r) => [r.orderId, r.returnedAt]));
 
   return rows.flatMap((row) => {
     const profile   = toIntroProfile(row.member);
@@ -191,6 +193,7 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
       partnerPhone:     bothPaid ? row.member.phone : null,
       revealedAt,
       partnerSuspended: suspended,
+      ticketReturnedAt: order ? (returned.get(Number(order.id)) ?? null) : null,
       hold:             mutual && !withdrawn && !suspended ? holdOf(orderStatus) : null,
       chosenAt:         row.respondedAt,
       profile,
@@ -198,12 +201,13 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
   });
 }
 
-/** 목록에 보여 줄 서로 매칭 희망. 연락처가 공개된 지 3일이 지난 것과, 상대가 정지·탈퇴했는데 내가 결제하지 않은(환불할 것도 없는) 것은 뺀다. 홈·매칭 탭·탭 숫자가 같이 쓴다. */
+/** 목록에 보여 줄 서로 매칭 희망. 연락처가 공개되거나 매칭권을 돌려받은 지 3일이 지난 것과, 상대가 정지·탈퇴했는데 내가 결제하지 않은 것은 뺀다. 홈·매칭 탭·탭 숫자가 같이 쓴다. */
 export async function listVisibleMutuals(memberId: number): Promise<ChosenMe[]> {
   const now = new Date();
 
-  // 상대가 정지·탈퇴해 이어질 수 없는 서로 매칭 희망은, 내 매칭권 결제가 확인돼 환불을 기다리는 경우에만 남긴다(그 밖에는 끝난 짝이라 숨긴다).
-  return (await listChosenMe(memberId)).filter((c) => c.mutual && isMutualVisible(c.revealedAt, now) && (c.paid || !(c.withdrawn || c.partnerSuspended)));
+  // 상대가 정지·탈퇴해 이어질 수 없는 서로 매칭 희망은, 내가 매칭권을 샀던 경우에만 "돌려받았어요" 안내로 남긴다(그 밖에는 끝난 짝이라 숨긴다).
+  // 돌려받은 안내도 연락처 공개와 같은 기간(MUTUAL_VISIBLE_DAYS)만 보여 준다.
+  return (await listChosenMe(memberId)).filter((c) => c.mutual && isMutualVisible(c.revealedAt, now) && isMutualVisible(c.ticketReturnedAt, now) && (c.paid || !(c.withdrawn || c.partnerSuspended)));
 }
 
 /**
@@ -277,7 +281,7 @@ type IntroDb = Pick<typeof prisma, "matchIntroduction">;
  * 회원(memberId)이 정지·탈퇴로 더 이어질 수 없게 됐을 때, 그 회원과 끝나지 않은 다른 회원의 소개를 반환해 그분들의 소개 수를 돌려준다.
  * 정지·탈퇴가 같은 규칙을 쓴다(docs/product/suspend-withdraw.md). 반환된 행은 소개 수 차감에서 빠지고 목록에서 숨기며, 주문 내역에 기록된다.
  * - 대상: 이 회원과 다른 회원 사이의 끝나지 않은 행(양쪽 방향): 아직 답하지 않은 소개, 서로 매칭 희망이 아닌 매칭 희망.
- * - 제외: 서로 매칭 희망인 행(매칭권·환불이 걸려 있어 운영진이 처리), 매칭권 주문이 있는 행, 이미 반환된 행.
+ * - 제외: 서로 매칭 희망인 행(매칭권이 걸려 있다. 산 쪽의 매칭권은 계산으로 자동 반환된다: findReturnedMatchTickets), 매칭권 주문이 있는 행, 이미 반환된 행.
  */
 export async function closeIntroductionsWith(db: IntroDb, memberId: number, reason: IntroReturn, now: Date = new Date()): Promise<number> {
   // 서로 매칭 희망 판정은 바꾸기 전에 한 번에 읽는다(내가 ok 한 상대, 나를 ok 한 상대).
@@ -303,6 +307,23 @@ export async function closeIntroductionsWith(db: IntroDb, memberId: number, reas
   return toMe.count + fromMe.count;
 }
 
+/**
+ * 돌려받은 매칭권(findReturnedMatchTickets)을 그 회원의 다른 매칭권 미구매 서로 매칭 희망에 바로 쓴다(applyHeldTickets).
+ * 돌려받은 매칭권이 있는데도 미구매로 묶여 정지되지 않게, 반환이 생기는 때(상대 정지·탈퇴, 결제 기한 경과)에 부른다.
+ * partnerIds 가 있으면 그 상대 때문에 돌려받은 회원만, null 이면 돌려받은 매칭권이 있고 지금 미구매로 묶인 회원 전체.
+ */
+export async function reapplyReturnedTickets(partnerIds: number[] | null): Promise<AppliedTicket[]> {
+  const returned = (await findReturnedMatchTickets(null)).filter((r) => partnerIds === null || partnerIds.includes(r.partnerId));
+  const holders  = [...new Set(returned.map((r) => r.memberId))];
+  const held     = await findMatchTicketHolds(holders);
+  const applied: AppliedTicket[] = [];
+  for (const id of holders.filter((h) => held.has(h))) {
+    applied.push(...(await applyHeldTickets(id)));
+  }
+
+  return applied;
+}
+
 /** 승인 완료 회원들을 정지하고 사유를 남긴 뒤, 그 회원과 끝나지 않은 다른 회원의 소개를 정리한다(closeIntroductionsWith). 실제로 정지한 회원을 돌려준다(정지 알림용). 정지는 모두 이 함수로 한다. */
 export async function suspendMembers(memberIds: number[], reason: string): Promise<number[]> {
   const suspended: number[] = [];
@@ -318,15 +339,22 @@ export async function suspendMembers(memberIds: number[], reason: string): Promi
     });
   }
 
+  // 정지된 회원과 서로 매칭 희망이었고 매칭권을 샀던 분은 매칭권을 돌려받는다. 다른 미구매 매칭이 있으면 바로 쓴다.
+  if (suspended.length > 0) {
+    await reapplyReturnedTickets(suspended);
+  }
+
   return suspended;
 }
 
 /** 예약 작업: 결제 기한이 지난 매칭권 미구매 회원을 정지하고 사유를 남긴다. 정지한 회원을 돌려준다. */
-export async function suspendUnpaidMatchMembers(): Promise<number[]> {
-  const cutoff = Date.now() - MATCH_TICKET_DEADLINE_DAYS * 86_400_000;
+export async function suspendUnpaidMatchMembers(): Promise<{ suspended: number[]; applied: AppliedTicket[] }> {
+  // 먼저 기한이 지나 돌려받은 매칭권을 다른 미구매 매칭에 쓴다(돌려받은 매칭권이 있는 분이 미구매로 정지되지 않게).
+  const applied = await reapplyReturnedTickets(null);
+  const cutoff  = Date.now() - MATCH_TICKET_DEADLINE_DAYS * 86_400_000;
   const ids    = [...(await findUnpaidMutualSince(null)).entries()].filter(([, since]) => since.getTime() <= cutoff).map(([id]) => id);
 
-  return ids.length === 0 ? [] : suspendMembers(ids, SUSPEND_REASON_MATCH_UNPAID);
+  return { suspended: ids.length === 0 ? [] : await suspendMembers(ids, SUSPEND_REASON_MATCH_UNPAID), applied };
 }
 
 /**

@@ -70,6 +70,18 @@ export const INTRO_RETURN_LABEL: Record<IntroReturn, string> = {
 /** 서로 매칭 희망(양쪽 행이 모두 ok)을 부르는 이름. 회원·관리자 화면이 같이 쓴다. */
 export const MUTUAL_LABEL = "서로 매칭 희망";
 
+/**
+ * 이용권·매칭권 구매 취소·환불 규정. 단일 저장소: 문의 FAQ·랜딩 FAQ·구매 전 확인사항·이용약관 동의·상세페이지가 이 문장을 그대로 쓴다.
+ * 매칭권은 "환불"이 아니라, 상대가 사지 않아 연결되지 못하면 쓴 매칭권을 되돌려준다(MATCH_TICKET_RETURN_NOTICE, match-ticket.ts).
+ */
+export const REFUND_POLICY = [
+  "이용권 및 매칭권 환불은 구매일로부터 30일 이내이며 서비스 제공 전인 경우 환불이 가능합니다.",
+  "환불을 원하실 경우에는 문의해 주셔야 하며, 임의로 취소할 경우 수수료가 발생할 수 있습니다.",
+  "운영진이 직접 취소를 진행한 경우에만 100% 환불이 가능하며, 서비스가 제공된 이후에는 환불이 불가하오니 이용 전 꼭 확인해 주시기 바랍니다.",
+] as const;
+
+export const REFUND_POLICY_TEXT = REFUND_POLICY.join(" ");
+
 /** 구매 방법별 지급 명목. 회원이 계좌이체·프립으로 구매해 운영진이 확인한 뒤 지급할 때 쓴다. 주문 화면에는 "무료 ·" 없이 이 이름만 보여 준다. */
 export const BANK_REASON = "계좌이체 구매";
 export const FRIP_REASON = "프립 구매";

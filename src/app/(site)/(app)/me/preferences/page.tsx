@@ -7,15 +7,19 @@ import { PreferencesForm } from "@/features/member/components/PreferencesForm";
 import { LIMITS, MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { toReapplyInitial } from "@/features/member/domain/member-profile-form";
 import { findProfileForm } from "@/features/member/server/repository";
+import { getPrefPickState } from "@/features/member/server/member-prefs";
 import { getCurrentMember } from "@/features/auth/server/session";
 
-export const metadata: Metadata = { title: "선호 조건 수정" };
+export const metadata: Metadata = { title: "선호 조건" };
 
-/** 내 정보의 선호 조건 수정. 심사 대기·승인된 회원만 쓴다(승인 거절된 회원은 홈에서 다시 등록한다). */
+/**
+ * 선호 조건 한 화면: 선호 조건 정하기(심사 대기·승인 회원) + 바로 아래 중요 조건 고르기(승인 완료 회원)를 저장 한 번으로.
+ * 승인 거절된 회원은 홈에서 다시 등록한다. 예전 /picks 는 이 화면의 #picks 로 넘어온다.
+ */
 export default function MyPreferencesPage() {
   return (
     <>
-      <h1 className="text-2xl font-extrabold text-zinc-900">선호 조건 수정</h1>
+      <h1 className="text-2xl font-extrabold text-zinc-900">선호 조건</h1>
       <Suspense fallback={<LoadingMark />}>
         <Body />
       </Suspense>
@@ -32,7 +36,10 @@ async function Body() {
     redirect("/me");
   }
 
-  const profile = await findProfileForm(member.id);
+  const [profile, pick] = await Promise.all([
+    findProfileForm(member.id),
+    member.status === MEMBER_STATUS.ACTIVE ? getPrefPickState(member.id) : Promise.resolve(null),
+  ]);
   if (profile === null) {
     redirect("/me");
   }
@@ -40,5 +47,8 @@ async function Body() {
   // getCurrentMember()(요청이 들어온 뒤)를 기다린 다음이라 날짜를 써도 된다.
   const initial = toReapplyInitial(profile, new Date().getFullYear(), LIMITS.PREF_AGE_MIN, LIMITS.PREF_AGE_MAX);
 
-  return <PreferencesForm initial={initial} />;
+  // 중요 조건 칸은 승인 완료 회원만(운영진이 기본 개수를 정한 뒤). 후보는 화면이 입력에서 바로 계산한다.
+  const pickInfo = pick !== null && pick.base > 0 ? { paid: pick.paid, limit: pick.limit, picks: pick.picks } : null;
+
+  return <PreferencesForm initial={initial} pick={pickInfo} />;
 }

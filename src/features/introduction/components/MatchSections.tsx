@@ -71,10 +71,19 @@ async function HoldNotice({ hold, memberId }: { hold: MatchTicketHold; memberId:
 function MutualAction({ item, pay }: { item: ChosenMe; pay: { price: number; bank: BankInfo; fripUrl: string } }) {
   const status: OrderStatus | null = item.orderStatus;
 
+  // 나는 샀는데 상대가 사지 않은 채 끝난 연결: 매칭권은 자동으로 돌아와 보유 매칭권에 다시 있다(규칙은 match-ticket.ts).
+  if (item.ticketReturnedAt !== null) {
+    return (
+      <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">
+        {item.withdrawn ? "상대가 탈퇴해" : item.partnerSuspended ? "상대의 이용이 정지되어" : "상대가 기한 안에 매칭권을 구매하지 않아"} 연결할 수 없어요. 구매한 매칭권은 자동으로 돌려드렸어요. 다음 매칭에 그대로 쓸 수 있어요.
+      </p>
+    );
+  }
+
   if (item.partnerSuspended) {
     return (
       <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-sm font-semibold leading-relaxed text-zinc-600">
-        {item.paid ? "상대가 기한 안에 매칭권을 구매하지 않아 연결할 수 없어요. 매칭권은 운영진이 확인해 환불해 드릴게요." : "상대의 이용이 정지되어 연결할 수 없어요."}
+        상대의 이용이 정지되어 연결할 수 없어요.
       </p>
     );
   }
@@ -95,10 +104,10 @@ function MutualAction({ item, pay }: { item: ChosenMe; pay: { price: number; ban
   }
 
   const message = status === ORDER_STATUS.REFUNDED
-    ? "상대가 매칭권을 구매하지 않아 매칭권을 환불해 드렸어요."
+    ? "매칭권 환불이 처리되었어요."
     : item.partnerPaid
       ? "두 분 모두 매칭권을 구매했어요. 연락처를 준비하고 있어요."
-      : "매칭권 결제가 확인됐어요. 상대의 매칭권 결제를 기다리고 있어요. 그동안 다른 소개도 계속 받을 수 있어요.";
+      : "매칭권 결제가 확인됐어요. 상대의 매칭권 결제를 기다리고 있어요. 그동안 다른 소개도 계속 받을 수 있어요. 상대가 끝내 구매하지 않으면 매칭권은 자동으로 돌려드려요.";
 
   return <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">{message}</p>;
 }
@@ -120,7 +129,7 @@ export async function MutualSection({ memberId }: { memberId: number }) {
           slides={mutual.map((item) => ({
             key:     item.id,
             content: item.withdrawn || item.profile === null ? (
-              <Withdrawn message={`서로 매칭 희망했던 분이 탈퇴했어요.${item.paid ? " 매칭권은 운영진이 확인해 환불해 드릴게요." : ""}`} />
+              <Withdrawn message={`서로 매칭 희망했던 분이 탈퇴했어요.${item.ticketReturnedAt !== null ? " 구매한 매칭권은 자동으로 돌려드렸어요. 다음 매칭에 그대로 쓸 수 있어요." : ""}`} />
             ) : (
               <div className="flex flex-col gap-3">
                 {item.partnerPhone !== null ? <PartnerPhoneCopy phone={item.partnerPhone} /> : null}

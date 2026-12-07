@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PICKS_PATH } from "@/features/member/domain/pref-items";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense, type ReactNode } from "react";
 import { MatchesSeenMarker } from "@/features/introduction/components/MatchesSeenMarker";
@@ -62,7 +63,7 @@ async function MatchesShell({ children }: { children: ReactNode }) {
       <Notice
         title="선호 조건을 먼저 골라 주세요"
         body={`내가 정한 선호 조건 중에서 가장 중요한 ${pick.required}개를 고르면 소개가 시작돼요. 아직 선택을 마치지 않았어요.`}
-        href="/picks"
+        href={PICKS_PATH}
         action="선호 조건 고르기"
       />
     );

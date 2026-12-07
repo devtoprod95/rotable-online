@@ -7,14 +7,15 @@ import { ListPager } from "@/shared/components/ListPager";
 import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { INTRO_RETURN_LABEL, ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL, grantPriceLabel, orderPriceLabel } from "@/features/payment/domain/payment";
 import { buildQuery, parsePage, totalPagesOf } from "@/shared/lib/pagination";
-import { listGrantsForMember, listOrdersForMember, listReturnedIntroductions } from "@/features/payment/server/repository";
+import { findReturnedMatchTickets, listGrantsForMember, listOrdersForMember, listReturnedIntroductions } from "@/features/payment/server/repository";
+import { MATCH_TICKET_RETURN_LABEL } from "@/features/payment/domain/match-ticket";
 import { getCurrentMember } from "@/features/auth/server/session";
 
 const formatWhen = (date: Date): string => date.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
 
 export const metadata: Metadata = { title: "주문 내역" };
 
-/** 주문 내역(주문 탭의 [주문 내역] 버튼). 운영진이 지급해 생긴 주문, 지급받은 매칭권, 자동으로 돌려받은 소개 수를 시간순(최신순)으로 10개씩 보여 준다. 승인된 회원만 쓴다. */
+/** 주문 내역(주문 탭의 [주문 내역] 버튼). 운영진이 지급해 생긴 주문, 지급받은 매칭권, 자동으로 돌려받은 소개 수·매칭권을 시간순(최신순)으로 10개씩 보여 준다. 승인된 회원만 쓴다. */
 const PAGE_SIZE = 10;
 
 export default function OrderHistoryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -39,13 +40,14 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
     redirect("/tickets");
   }
 
-  const [orders, grants, returned] = await Promise.all([listOrdersForMember(member.id), listGrantsForMember(member.id, 200), listReturnedIntroductions(member.id)]);
+  const [orders, grants, returned, tickets] = await Promise.all([listOrdersForMember(member.id), listGrantsForMember(member.id, 200), listReturnedIntroductions(member.id), findReturnedMatchTickets([member.id])]);
 
   // 주문에 더해, 아직 주문으로 바뀌지 않은 운영진 지급 매칭권(보유분)도 같은 목록에 시간순으로 보여 준다. 이용권 지급은 주문으로 이미 들어 있다.
   const history = [
     ...orders.map((order) => ({ type: "order" as const, at: order.createdAt, order })),
     ...grants.filter((grant) => grant.kind === ORDER_KIND.MATCH).map((grant) => ({ type: "grant" as const, at: grant.createdAt, grant })),
     ...returned.map((intro) => ({ type: "returned" as const, at: intro.returnedAt, intro })), // 자동으로 돌려받은 소개 수
+    ...tickets.map((ticket) => ({ type: "ticket" as const, at: ticket.returnedAt, ticket })), // 자동으로 돌려받은 매칭권(상대가 사지 않은 채 연결이 끝남)
   ].sort((a, b) => b.at.getTime() - a.at.getTime());
 
   // 쪽 나누기: 주문과 매칭권 지급을 시간순으로 섞은 목록이라 모아서 자른다(회원 한 명의 기록이라 많지 않다).
@@ -59,7 +61,15 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
         <p className="rounded-2xl bg-zinc-50 py-6 text-center text-sm text-zinc-400">아직 주문이 없어요</p>
       ) : (
         <ul className="flex flex-col divide-y divide-zinc-100">
-          {rows.map((item) => item.type === "returned" ? (
+          {rows.map((item) => item.type === "ticket" ? (
+            <li key={`ticket-${item.ticket.orderId}`} className="flex items-center justify-between gap-3 py-3">
+              <div>
+                <p className="text-sm font-bold text-zinc-900">매칭권 1회 돌려받음</p>
+                <p className="text-xs text-zinc-500">{formatWhen(item.ticket.returnedAt)} · {MATCH_TICKET_RETURN_LABEL[item.ticket.reason]}</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">자동 반환</span>
+            </li>
+          ) : item.type === "returned" ? (
             <li key={`returned-${item.intro.id}`} className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="text-sm font-bold text-zinc-900">소개 1회 돌려받음</p>

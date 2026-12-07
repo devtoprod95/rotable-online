@@ -14,6 +14,7 @@ import { searchTermWhere, splitSearchTerms } from "@/features/member/server/memb
 import type { MemberEditInput } from "@/features/member/server/member-edit";
 import type { MemberProfileForm } from "@/features/member/domain/member-profile-form";
 import type { ParsedPreferences, ReapplyInput, SignupInput } from "@/features/auth/server/signup-validator";
+import type { ProfileTexts } from "@/features/member/domain/profile-text-form";
 
 /**
  * 회원 도메인 저장소(Prisma). 테이블명(member_*)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다.
@@ -762,6 +763,11 @@ const PREF_COLUMNS = {
   prefIncomeMax:    "pref_income_max",
 } as const;
 
+/** 회원이 소개 세 문항(성격 및 연애관 · 매력포인트 · 만나고 싶은 분)만 고친다. 다른 프로필 값은 건드리지 않는다. */
+export async function updateProfileTexts(memberId: number, texts: ProfileTexts): Promise<void> {
+  await prisma.memberProfile.update({ where: { memberId }, data: { personality: texts.personality, charm: texts.charm, idealType: texts.idealType } });
+}
+
 /**
  * 회원이 내 정보에서 선호 조건을 고친다. "제한 없음"으로 바꾼 항목은 DB 기본값(DEFAULT)으로 되돌린다(기본값 원본은 DB 한 곳).
  * 이미 고른 중요 조건(member_pref_picks)은 항목 키만 저장하므로 선호 조건을 바꿔도 그대로 둔다.
@@ -864,7 +870,7 @@ export type WithdrawResult = { fileKeys: string[] };
  *         내가 받은 소개 중 상대에게 보이지 않는 것(아직 답하지 않음·패스).
  * - 돌려줌: 나를 소개받은 분의 끝나지 않은 소개(답 대기, 서로 매칭 희망이 아닌 매칭 희망)를 반환 표시해 그분의 소개 수를 1씩 돌려준다(목록에서 사라지고 주문 내역에 기록).
  * - 남김(상대에게 보임): 상대가 받은 소개(나를 소개받음), 내가 OK 해서 상대의 "나를 선택한 분"에 있는 소개, 상대의 매칭권 주문.
- *   상대의 결제 완료 매칭권 주문은 운영진이 환불 처리하도록 그대로 둔다(탈퇴한 회원과는 이어질 수 없다).
+ *   상대의 결제 완료 매칭권 주문은 그대로 두고, 상대가 사지 않은 채 끝났으면 계산으로 자동 반환된다(findReturnedMatchTickets). 탈퇴한 회원과는 이어질 수 없다.
  * - 계정 행: status=withdrawn, 휴대폰 번호는 w+id(같은 번호로 다시 가입 가능), 비밀번호 해시는 비운다(로그인 불가).
  */
 export async function withdrawMember(memberId: number): Promise<WithdrawResult> {

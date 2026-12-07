@@ -36,7 +36,7 @@ const X_O_ROWS: { situation: string; auto: string; admin: string | null }[] = [
   { situation: "X가 O를 소개받고 아직 답 안 함",       auto: "X 소개 수 +1",                    admin: null },
   { situation: "X가 O에게 매칭 희망(서로 아님)",        auto: "O 화면에서 사라짐 → O는 정지 안 됨", admin: null },
   { situation: "서로 매칭 희망, O 매칭권 없음",         auto: "O 제한 풀림, 카드 숨김",           admin: null },
-  { situation: "서로 매칭 희망, O 매칭권 있음",         auto: "그대로 둠",                        admin: "매칭권 환불 메뉴에서 환불" },
+  { situation: "서로 매칭 희망, O 매칭권 있음",         auto: "O 매칭권 자동 반환(보유 +1)",      admin: null },
 ];
 
 export default function PolicyPage() {
@@ -94,7 +94,7 @@ async function PolicyBody() {
               <Todo icon="user-check"     title="가입 심사"          where="회원 관리 → 심사 대기 회원"           body="승인하면서 선호 조건 기본 개수를 정하고, 필요하면 이용권·매칭권을 함께 지급해요." />
               <Todo icon="brand-kakao-talk" title="구매 확인 → 지급" where="카카오톡 오픈채팅 → 회원 상세 → 지급" body={`회원이 남긴 입금자명·상품(프립은 리뷰 인증)을 확인하고, 명목 "${BANK_REASON}" 또는 "${FRIP_REASON}"으로 지급해요. 지급해야 주문 내역이 생겨요.`} />
               <Todo icon="heart-handshake" title="소개하기"          where="회원 목록 → 소개하기"                body="회원이 선호 조건을 다 고른 뒤에만 소개할 수 있어요. 한 번에 지금 이용권의 남은 소개 수까지만 돼요." />
-              <Todo icon="receipt-refund" title="매칭권 환불"        where="매칭권 환불 메뉴"                     body="매칭권을 썼는데 상대가 사지 않았거나 정지·탈퇴해 연결할 수 없을 때. 처리하면 매칭권 1장이 돌아가요. 실제 돈은 따로 돌려줘요." />
+              <Todo icon="receipt-refund" title="매칭권 환불"        where="매칭권 환불 메뉴"                     body="회원이 환불을 요청했을 때만. 환불은 구매일로부터 30일 이내, 서비스 제공 전에만 돼요(환불 규정). 상대가 사지 않아 연결되지 못한 매칭권은 환불이 아니라 자동으로 되돌려줘요." />
               <Todo icon="lock-open"      title="정지 풀기(주의)"   where="회원 목록 → 상태 변경 → 승인 완료"   body="매칭권 미구매로 정지된 회원은 먼저 매칭권을 지급한 뒤 풀어야 해요. 매칭권 없이 풀면 다음 정각에 다시 정지돼요." tone="orange" />
             </div>
           </Part>
@@ -132,7 +132,7 @@ async function PolicyBody() {
             <div className="text-secondary small mt-2">정지되면 “이용이 정지되었어요” 푸시가 가고, 로그인하면 사유·정지 시각이 보여요. 회원은 그 화면에서 직접 탈퇴할 수 있어요.</div>
           </Part>
 
-          <Part id="close" no={5} title="정지·탈퇴하면" lead="그 회원과 다른 회원 사이에 끝나지 않은 소개를 자동으로 정리해요. 운영진이 할 일은 환불 한 가지뿐이에요.">
+          <Part id="close" no={5} title="정지·탈퇴하면" lead="그 회원과 다른 회원 사이에 끝나지 않은 소개를 자동으로 정리해요. 매칭권도 자동으로 돌려줘서 운영진이 할 일은 없어요.">
             <div className="adm-policy-diagram">
               <Step tone="red" icon="user-x">회원 X 정지 또는 탈퇴</Step>
               <Arrow />
@@ -192,7 +192,7 @@ async function PolicyBody() {
               <Rule title="남은 소개 수"     body="받은 이용권의 소개 수 합 − 소개받은 수(반환된 소개는 빼고 셈)" />
               <Rule title="이용권 사용 순서" body="먼저 받은 이용권부터 써요. 한 번에 지금 이용권의 남은 수까지만 소개해요." />
               <Rule title="선호 조건 개수"   body={`기본 개수 + 지금 이용권의 추가 개수(최대 ${PREF_PICK_LIMIT.MAX}개). 이용권이 바뀌면 다시 골라야 소개돼요.`} />
-              <Rule title="보유 매칭권"      body="지급한 장수 − 쓴 장수. 서로 매칭 희망이 되면 오래된 순으로 자동으로 써요. 환불하면 1장 돌아와요." />
+              <Rule title="보유 매칭권"      body="지급한 장수 − 쓴 장수. 서로 매칭 희망이 되면 오래된 순으로 자동으로 써요. 상대가 기한 안에 사지 않거나 정지·탈퇴하면 쓴 1장이 자동으로 되돌아와요(환불이 아니라 되돌림)." />
               <Rule title="연락처 공개"      body="두 분 모두 매칭권이 확인됐을 때 공개돼요." />
             </div>
           </Part>

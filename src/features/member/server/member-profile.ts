@@ -5,6 +5,7 @@ import { burnPasswordCheck, hashPassword, verifyPassword } from "@/features/auth
 import { applyPhotoPlans, findAccountByPhone, findPasswordHash, recordLoginFailure, updatePasswordHash, withdrawMember } from "@/features/member/server/repository";
 import { storePhotos } from "@/features/auth/server/auth";
 import { deletePhotos } from "@/features/member/server/photo-storage";
+import { reapplyReturnedTickets } from "@/features/introduction/server/repository";
 
 export type EditResult = { ok: true } | { ok: false; message: string; status: number };
 
@@ -99,6 +100,8 @@ export async function withdraw(memberId: number, password: string): Promise<Edit
   }
 
   const result = await withdrawMember(memberId);
+  // 탈퇴한 회원과 서로 매칭 희망이었고 매칭권을 샀던 분은 매칭권을 돌려받는다. 다른 미구매 매칭이 있으면 바로 쓴다.
+  await reapplyReturnedTickets([memberId]).catch((error) => console.error("탈퇴 후 매칭권 반환 처리 실패", error));
   // 기록은 이미 지워졌으므로 파일 삭제가 실패해도 탈퇴는 끝난 것으로 본다.
   await deletePhotos(result.fileKeys).catch((error) => console.error("탈퇴 회원 사진 파일 삭제 실패", error));
 

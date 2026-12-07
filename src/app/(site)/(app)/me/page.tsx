@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { PREFERENCES_PATH } from "@/features/member/domain/pref-items";
+import { PROFILE_TEXTS_PATH } from "@/features/member/domain/profile-text-form";
 import Link from "next/link";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
@@ -17,23 +19,23 @@ export const metadata: Metadata = { title: "내 정보" };
 
 /**
  * 내 정보 메뉴. 비슷한 것끼리 묶어 짧게 보여 준다(프로필 · 선호 조건 · 계정·앱).
- * 메뉴 이름은 열리는 화면의 제목과 같게 쓴다. 고칠 수 있는 것은 선호 조건, 프로필 사진, 프로필 공개 설정, 비밀번호까지다(프로필 본문은 고치지 않는다). 이용권·주문은 하단 탭(주문)에 있다.
- * onlyOpen: 승인 거절된 회원은 홈에서 다시 등록하므로 숨긴다. onlyActive: 승인 완료 회원만(중요 조건 고르기).
+ * 메뉴 이름은 열리는 화면의 제목과 같게 쓴다. 고칠 수 있는 것은 선호 조건, 프로필 사진, 소개 글(세 문항), 프로필 공개 설정, 비밀번호까지다(그 밖의 프로필 본문은 고치지 않는다). 이용권·주문은 하단 탭(주문)에 있다.
+ * onlyOpen: 승인 거절된 회원은 홈에서 다시 등록하므로 숨긴다. onlyActive: 승인 완료 회원만.
  */
 const MENU_GROUPS = [
   {
     title: "내 프로필",
     items: [
-      { href: "/me/preview",   label: "내 프로필 미리보기", onlyOpen: true, onlyActive: false },
-      { href: "/me/photos",    label: "프로필 사진 수정",   onlyOpen: true, onlyActive: false },
-      { href: VISIBILITY_PATH, label: "프로필 공개 설정",   onlyOpen: true, onlyActive: false },
+      { href: "/me/preview",      label: "내 프로필 미리보기", onlyOpen: true, onlyActive: false },
+      { href: "/me/photos",       label: "프로필 사진 수정",   onlyOpen: true, onlyActive: false },
+      { href: PROFILE_TEXTS_PATH, label: "소개 글 수정",       onlyOpen: true, onlyActive: false }, // 소개 세 문항만
+      { href: VISIBILITY_PATH,    label: "프로필 공개 설정",   onlyOpen: true, onlyActive: false },
     ],
   },
   {
     title: "선호 조건",
     items: [
-      { href: "/me/preferences", label: "선호 조건 수정",   onlyOpen: true,  onlyActive: false },
-      { href: "/picks",          label: "선호 조건 고르기", onlyOpen: false, onlyActive: true },
+      { href: PREFERENCES_PATH, label: "선호 조건", onlyOpen: true, onlyActive: false }, // 정하기 + 중요 조건 고르기(승인 완료 회원)
     ],
   },
   {

@@ -14,16 +14,19 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
     return `기록 ${logs}건, 실행 기록 ${runs}건을 지웠어요.`;
   },
   "suspend-unpaid-match": async () => {
-    const ids = await suspendUnpaidMatchMembers();
+    const { suspended: ids, applied } = await suspendUnpaidMatchMembers();
     for (const id of ids) {
       await sendPushToMember(id, PUSH_KIND.SUSPENDED);
     }
-
-    if (ids.length > 0) {
-      await sendPushToAdmins(ADMIN_PUSH.SUSPENDED, `매칭권 미구매로 ${ids.length}명이 정지되었어요. 환불 대상이 있는지 확인해 주세요.`);
+    for (const id of new Set(applied.map((a) => a.memberId))) {
+      await sendPushToMember(id, PUSH_KIND.MATCH_CONFIRMED); // 돌려받은 매칭권이 다른 서로 매칭 희망에 바로 쓰임
     }
 
-    return `매칭권 미구매 회원 ${ids.length}명을 정지했어요.`;
+    if (ids.length > 0) {
+      await sendPushToAdmins(ADMIN_PUSH.SUSPENDED, `매칭권 미구매로 ${ids.length}명이 정지되었어요. 상대가 구매했던 매칭권은 자동으로 돌려드렸어요.`);
+    }
+
+    return `매칭권 미구매 회원 ${ids.length}명을 정지했어요. 돌려받은 매칭권 ${applied.length}장을 다른 매칭에 썼어요.`;
   },
   "remind-unpaid-match": async () => {
     const ids = await findMembersNearMatchDeadline();
@@ -43,7 +46,7 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
     }
 
     if (suspended.length > 0) {
-      await sendPushToAdmins(ADMIN_PUSH.SUSPENDED, `무응답으로 ${suspended.length}명이 정지되었어요. 환불 대상이 있는지 확인해 주세요.`);
+      await sendPushToAdmins(ADMIN_PUSH.SUSPENDED, `무응답으로 ${suspended.length}명이 정지되었어요. 상대가 구매했던 매칭권은 자동으로 돌려드렸어요.`);
     }
 
     return `무응답으로 ${suspended.length}명을 정지하고, ${restored.length}명에게 소개 수를 돌려줬어요.`;

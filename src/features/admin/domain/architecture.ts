@@ -27,7 +27,7 @@ export const FEATURES: FeatureInfo[] = [
     icon:   "users",
     role:   "프로필·사진·선호 조건·공개 범위·상태(심사·승인·정지·탈퇴), 관리자 회원 목록·수정, 개발용 더미 회원",
     tables: ["member_accounts", "member_profiles", "member_photos", "member_pref_picks"],
-    routes: ["/me/*", "/picks", "/admin/members", "/api/member/photos · preferences · pref-picks · visibility · reapply", "/api/admin/members/*", "/api/photos/[id]"],
+    routes: ["/me/*", "/admin/members", "/api/member/photos · preferences · visibility · reapply", "/api/admin/members/*", "/api/photos/[id]"],
   },
   {
     key:    "introduction",

@@ -7,8 +7,8 @@ import { KakaoSupportButton } from "@/features/site/components/KakaoSupportButto
 import { PhotoSwiper, type SwipePhoto } from "@/features/member/components/PhotoSwiper";
 import { PublicHeader } from "@/features/site/components/PublicHeader";
 import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
-import { MATCH_TICKET_DEADLINE_DAYS } from "@/features/payment/domain/match-ticket";
-import { OPEN_EVENT } from "@/features/payment/domain/payment";
+import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_RETURN_NOTICE } from "@/features/payment/domain/match-ticket";
+import { OPEN_EVENT, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
 import { GENDER, JOIN_MIN_HEIGHT, PREF_PICK_LIMIT, joinAgeText } from "@/features/member/domain/member-options";
 import { SITE_DESCRIPTION } from "@/features/site/domain/site";
 import { getCurrentMember } from "@/features/auth/server/session";
@@ -72,11 +72,11 @@ const FAQS = [
   },
   {
     question: "저만 매칭권을 결제하면 어떻게 되나요?",
-    answer:   "상대의 결제가 확인되기 전에는 연락처가 공개되지 않아요. 상대가 결제하지 않거나 탈퇴해 매칭이 진행되지 못하면, 결제가 확인된 분에게 매칭권 결제 금액을 환불해 드려요.",
+    answer:   `상대의 결제가 확인되기 전에는 연락처가 공개되지 않아요. ${MATCH_TICKET_RETURN_NOTICE}`,
   },
   {
     question: "결제를 취소하거나 환불받을 수 있나요?",
-    answer:   "이용권이나 매칭권을 취소하거나 환불받고 싶다면 카카오톡 1:1 문의에 주문 내역을 알려 주세요. 이용 내역과 관계 법령에 따라 처리 방법을 안내해요. 법령에 따른 청약철회 권리는 별도로 적용돼요.",
+    answer:   `${REFUND_POLICY_TEXT} 서로 매칭 희망에 쓴 매칭권은 환불 대상이 아니지만, 상대가 사지 않아 연결되지 못하면 자동으로 되돌려드려요.`,
   },
 ];
 

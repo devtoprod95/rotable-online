@@ -13,7 +13,12 @@ import {
   levelLabel,
   type LevelOption,
 } from "@/features/member/domain/member-options";
-import { PREF_FULL_RANGE, type MemberProfileForm } from "@/features/member/domain/member-profile-form";
+import { PREF_FULL_RANGE } from "@/features/member/domain/member-profile-form";
+import type { PrefValues } from "@/features/member/domain/preference-form";
+
+/** 선호 조건 화면(정하기 + 중요 조건 고르기를 한 페이지에서). 예전 /picks 는 PICKS_PATH 로 넘긴다. */
+export const PREFERENCES_PATH = "/me/preferences";
+export const PICKS_PATH       = `${PREFERENCES_PATH}#picks`; // 같은 화면의 "중요 조건 고르기" 칸
 
 export const PREF_ITEMS = [
   { key: "age",       label: "나이" },
@@ -47,7 +52,7 @@ const levelText = (options: LevelOption[], min: number, max: number): string => 
  * 회원이 "상관없음"이 아니라 실제로 제한을 건 선호 항목만 돌려준다(고를 수 있는 후보). 판정 규칙은 여기 한 곳에만 둔다.
  * year 는 선호 나이(출생연도 범위 → 나이)를 계산할 올해다.
  */
-export function activePrefItems(p: MemberProfileForm, year: number): ActivePrefItem[] {
+export function activePrefItems(p: PrefValues, year: number): ActivePrefItem[] {
   const { BIRTH_YEAR, HEIGHT } = PREF_FULL_RANGE;
   const items: (ActivePrefItem | null)[] = [];
 
