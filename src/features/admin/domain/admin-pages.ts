@@ -48,8 +48,6 @@ export interface AdminMenuItem {
 export const ADMIN_MENU: AdminMenuItem[] = [
   // section 이 없는 항목은 사이드바에서 대시보드 바로 아래에 제목 없이 붙는다.
   { label: "서버 대시보드", icon: "server-2", href: "/admin/server", superOnly: true },
-  { label: "운영 정책 안내", icon: "book-2",   href: "/admin/policy" }, // 모든 관리자
-  { label: "관리자 앱 설치", icon: "device-mobile", href: "/admin/app-setup" }, // 모든 관리자(PWA 설치·알림 켜기)
   { section: "회원 · 소개", label: "회원 관리",   icon: "users",           href: "/admin/members",       page: ADMIN_PAGE.MEMBERS },
   { section: "회원 · 소개", label: "소개 이력",   icon: "heart-handshake", href: "/admin/introductions", page: ADMIN_PAGE.INTRODUCE },
   { section: "결제",        label: "결제 관리",   icon: "credit-card",     href: "/admin/payments",      page: ADMIN_PAGE.PAYMENTS },
@@ -65,6 +63,8 @@ export const ADMIN_MENU: AdminMenuItem[] = [
       { label: "권한",        icon: "shield-lock", href: "/admin/roles",  superOnly: true },
     ],
   },
+  { section: "기타", label: "운영 정책 안내", icon: "book-2",        href: "/admin/policy" },    // 모든 관리자
+  { section: "기타", label: "관리자 앱 설치", icon: "device-mobile", href: "/admin/app-setup" }, // 모든 관리자(PWA 설치·알림 켜기)
 ];
 
 /** 이 관리자에게 보이는 메뉴만 남긴다. 자식이 모두 사라진 묶음 메뉴도 뺀다. 판정은 canAccess 와 같은 규칙. */

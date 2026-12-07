@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
+import { MobileToc } from "@/shared/components/admin/MobileToc";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
 import {
   ADOPTED_PATTERNS,
@@ -49,11 +50,7 @@ async function ArchitectureBody() {
   return (
     <>
       {/* 모바일: 위쪽에 붙는 가로 목차 */}
-      <nav className="adm-policy-chips d-lg-none" aria-label="목차">
-        {TOC.map((item) => (
-          <a key={item.id} href={`#${item.id}`} className="btn btn-sm btn-outline-secondary text-nowrap">{item.title}</a>
-        ))}
-      </nav>
+      <MobileToc items={TOC} />
 
       <div className="row g-4">
         {/* PC: 오른쪽에 고정된 목차 */}

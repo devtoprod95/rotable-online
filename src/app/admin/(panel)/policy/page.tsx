@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
+import { MobileToc } from "@/shared/components/admin/MobileToc";
 import { INTRO_INTERVAL_HOURS, MAX_INTRODUCE, NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MUTUAL_VISIBLE_DAYS, SUSPEND_REASON_MATCH_UNPAID } from "@/features/payment/domain/match-ticket";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
-import { BANK_REASON, FRIP_REASON, GRANT_REASONS, INTRO_RETURN_LABEL } from "@/features/payment/domain/payment";
+import { BANK_REASON, FRIP_REASON, GRANT_REASONS, INTRO_RETURN_LABEL, OPEN_EVENT } from "@/features/payment/domain/payment";
 import { PUSH_MESSAGE } from "@/features/push/domain/push";
 import { LOG_KEEP_DAYS, SYSTEM_JOBS } from "@/features/system/domain/system";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
@@ -54,14 +55,8 @@ async function PolicyBody() {
 
   return (
     <>
-      {/* 모바일: 위쪽에 붙는 가로 목차 */}
-      <nav className="adm-policy-chips d-lg-none" aria-label="목차">
-        {TOC.map((item) => (
-          <a key={item.id} href={`#${item.id}`} className="btn btn-sm btn-outline-secondary text-nowrap">
-            <i className={`ti ti-${item.icon} me-1`} aria-hidden="true" />{item.title}
-          </a>
-        ))}
-      </nav>
+      {/* 모바일: 위쪽에 붙는 접이식 목차 */}
+      <MobileToc items={TOC} />
 
       <div className="row g-4">
         {/* PC: 오른쪽에 고정된 목차(본문 뒤에 두되 order 로 오른쪽에 놓는다) */}
@@ -182,6 +177,10 @@ async function PolicyBody() {
               ]}
             />
             <div className="text-secondary small mt-3">지급 명목: {GRANT_REASONS.join(" · ")} · 직접 입력. 잘못 지급한 것은 아직 되돌리는 기능이 없어요.</div>
+            <div className="alert alert-info mt-3 mb-0">
+              <b>{OPEN_EVENT.reason}</b> ({OPEN_EVENT.period}): 랜딩에 &ldquo;{OPEN_EVENT.offer}&rdquo;로 안내 중이에요. 자동 지급은 없어요.
+              승인할 때 &ldquo;함께 지급&rdquo;(또는 회원 상세 → 지급)에서 명목 &ldquo;{OPEN_EVENT.reason}&rdquo;으로 Basic 이용권과 매칭권 1장을 직접 넣어 주세요. 예외가 있으면 운영진이 판단해요.
+            </div>
             <h4 className="mt-4 mb-2">매칭권 구매 전 회원에게 보이는 안내</h4>
             <ul className="mb-0">
               {MATCH_TICKET_POLICY.map((text) => <li key={text}>{text}</li>)}

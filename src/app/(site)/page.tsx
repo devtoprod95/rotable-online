@@ -8,6 +8,7 @@ import { PhotoSwiper, type SwipePhoto } from "@/features/member/components/Photo
 import { PublicHeader } from "@/features/site/components/PublicHeader";
 import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
 import { MATCH_TICKET_DEADLINE_DAYS } from "@/features/payment/domain/match-ticket";
+import { OPEN_EVENT } from "@/features/payment/domain/payment";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { SITE_DESCRIPTION } from "@/features/site/domain/site";
 import { getCurrentMember } from "@/features/auth/server/session";
@@ -16,8 +17,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph:  { url: "/", description: SITE_DESCRIPTION },
 };
-
-const OPEN_EVENT_OFFER = `소개 8회 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택 무료`;
 
 const BENEFITS = [
   {
@@ -140,8 +139,8 @@ export default function Home() {
               오프라인에서 로테이션 소개팅과 와인파티를 운영하는 로테이블이 프로필을 직접 확인하고 어울리는 분을 소개해요. 서로 만나고 싶은 마음이 들면 다음 단계로 이어져요.
             </p>
             <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-brand-200 bg-white px-4 py-3 text-sm text-zinc-600">
-              <strong className="font-extrabold break-keep text-brand-700">{OPEN_EVENT_OFFER}</strong>
-              <span className="break-keep">오픈 기념 · 대상 회원은 가입 승인 시 지급</span>
+              <strong className="font-extrabold break-keep text-brand-700">{OPEN_EVENT.offer}</strong>
+              <span className="break-keep">{OPEN_EVENT.period} · 대상 회원은 가입 승인 시 지급</span>
             </p>
             <div className="mt-6 grid grid-cols-2 gap-2 sm:flex">
               <Link href="/signup" className={`${primaryButtonClass} text-center sm:w-auto sm:px-7`}>회원가입</Link>
@@ -235,10 +234,10 @@ export default function Home() {
             <p className={LEAD}>프로필을 등록하고 가입 심사를 받는 데는 결제가 필요 없어요.</p>
             <div className={`${BLOCK_GAP} grid gap-4`}>
               <div className={`${CARD} border-brand-200`}>
-                <p className="text-sm font-bold text-brand-700">오픈 기념 이벤트</p>
-                <h3 className="mt-2 text-xl font-extrabold break-keep text-zinc-900">{OPEN_EVENT_OFFER}</h3>
+                <p className="text-sm font-bold text-brand-700">오픈 기념 이벤트 · {OPEN_EVENT.period}</p>
+                <h3 className="mt-2 text-xl font-extrabold break-keep text-zinc-900">{OPEN_EVENT.offer}</h3>
                 <p className="mt-2 text-base leading-relaxed break-keep text-zinc-600">
-                  가입 승인 시 이벤트가 적용되면 첫 Basic 이용권을 한 번 무료로 드려요. 소개를 8회 받을 수 있고, 지역이나 흡연 여부 등 원하는 선호 조건 중 {PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 고를 수 있어요. 서로 매칭을 희망한 뒤 구매하는 매칭권은 별도예요.
+                  오픈 기간에 가입 승인 시 이벤트가 적용되면 첫 Basic 이용권과 매칭권 1회를 무료로 드려요. 소개를 8회 받을 수 있고, 지역이나 흡연 여부 등 원하는 선호 조건 중 {PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 고를 수 있어요. 매칭권은 처음으로 서로 매칭 희망이 되었을 때 따로 결제하지 않아도 바로 쓰여요.
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">

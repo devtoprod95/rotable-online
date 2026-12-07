@@ -8,6 +8,7 @@ import { DummyMembersCard } from "@/features/member/components/DummyMembersCard"
 import { ImpersonateButton } from "@/features/auth/components/ImpersonateButton";
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
 import { MemberPhotoPreview } from "@/features/member/components/MemberPhotoPreview";
+import { AdminPhoneCopy } from "@/features/member/components/AdminPhoneCopy";
 import { GenderBadge } from "@/features/member/components/GenderBadge";
 import { MemberStatusBadge } from "@/features/member/components/MemberStatusBadge";
 import { MemberSearch, type FilterGroup, type QuickFilter } from "@/features/member/components/MemberSearch";
@@ -157,7 +158,7 @@ function introAgo(lastIntroAt: Date | null, now: Date): string {
 }
 
 /**
- * 모바일 카드의 이용 정보. 말풍선(HintTip)은 터치에서 쓰기 어렵고 카드 링크와 겹치므로 쓰지 않고,
+ * 모바일 카드의 이용 정보. 말풍선(HintTip)은 터치에서 쓰기 어려우므로 쓰지 않고,
  * 정지 예정은 원인·남은 시간·정지 시각을 눈에 띄는 상자로 바로 보여 준다.
  */
 function MemberMobileInfo({ member, now }: { member: IntroInfoMember; now: Date }) {
@@ -413,17 +414,17 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                   </span>
                 ) : <span className="text-secondary small pt-1">{rowNo(index)}</span>}
                 <MemberPhotoPreview name={m.name} photos={m.photos} />
-                <Link href={`/admin/members/${m.id}`} className="flex-fill text-reset text-decoration-none" style={{ minWidth: 0 }}>
+                {/* 카드를 눌러도 상세로 가지 않는다(상세는 아래 [수정] 버튼). 번호를 누르면 복사된다. */}
+                <div className="flex-fill" style={{ minWidth: 0 }}>
                   <div className="d-flex align-items-center flex-wrap gap-1">
                     <GenderBadge gender={m.gender} />
                     <span className="fw-bold text-truncate">{m.name}</span>
                     <MemberStatusBadge status={m.status} />
                     {m.reapplied ? <span className="badge bg-blue-lt">재요청</span> : null}
                   </div>
-                  <div className="text-secondary small">{m.birthYear}년생 · {m.region} · {m.phone}</div>
+                  <div className="text-secondary small">{m.birthYear}년생 · {m.region} · <AdminPhoneCopy phone={m.phone} /></div>
                   {m.status === MEMBER_STATUS.ACTIVE ? <MemberMobileInfo member={m} now={now} /> : null}
-                </Link>
-                <i className="ti ti-chevron-right text-secondary pt-1" aria-hidden="true" />
+                </div>
               </div>
               {/* 자주 보지 않는 활동 정보는 접어 둔다 */}
               <details className="adm-m-more">
