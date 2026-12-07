@@ -49,7 +49,7 @@ export function IntroProfileView({ profile, year, actions }: { profile: IntroPro
 
   return (
     <div className="flex flex-col gap-4">
-      <IntroPhotoSwiper name={profile.name} photoIds={profile.photoIds}>
+      <IntroPhotoSwiper name={profile.name} photos={profile.photos}>
         <p className="text-xl font-extrabold drop-shadow">
           {profile.name} <span className="text-sm font-semibold">{profile.birthYear}년생 · {age}세 · {profile.height}cm</span>
           <span className={`ml-2 rounded-full px-2 py-0.5 align-middle text-[11px] font-bold ${tone.chip}`}>{GENDER_OPTIONS.find((g) => g.value === profile.gender)?.label}</span>

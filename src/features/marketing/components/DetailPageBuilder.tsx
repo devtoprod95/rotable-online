@@ -184,6 +184,39 @@ async function toPngUnderLimit(canvas: HTMLCanvasElement): Promise<{ blob: Blob;
   return { blob, width: out.width };
 }
 
+/** 요소의 글자가 화면에서 몇 줄로 보이는지(글자 조각의 위치가 다른 줄 수). 직접 담은 글자가 없으면 0. */
+function renderedLines(el: Element): number {
+  if (![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "")) {
+    return 0;
+  }
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const tops: number[] = [];
+  for (const rect of range.getClientRects()) {
+    if (rect.width > 0 && !tops.some((top) => Math.abs(top - rect.top) < rect.height / 2)) {
+      tops.push(rect.top);
+    }
+  }
+
+  return tops.length;
+}
+
+/**
+ * 미리보기에서 한 줄로 보이는 글자는 복사본에서도 줄을 바꾸지 않게 한다.
+ * 캡처(SVG 안에 다시 그림)는 글꼴 폭이 아주 조금 달라, 폭에 딱 맞던 한 줄(예: 이벤트 안내 문구)이 마지막 단어에서 넘어가는 일이 있다.
+ * 복사본은 원본과 구조가 같으므로 같은 순서로 짝지어 본다.
+ */
+function keepSingleLines(original: Element, copy: Element) {
+  const from = [original, ...original.querySelectorAll("*")];
+  const to   = [copy, ...copy.querySelectorAll("*")];
+  from.forEach((el, i) => {
+    const target = to[i];
+    if (target instanceof HTMLElement && renderedLines(el) === 1) {
+      target.style.whiteSpace = "nowrap";
+    }
+  });
+}
+
 /**
  * 한 장(섹션 묶음)을 미리보기와 똑같이 그린 캔버스.
  * 미리보기의 .dp-root 를 껍데기만 복사하고 그 안에 이 장의 섹션을 넣어, 화면 밖(같은 문서 안)에 붙여 놓고 통째로 찍는다.
@@ -194,7 +227,11 @@ async function capturePart(root: HTMLElement, sections: HTMLElement[], scale: nu
   const shell = root.cloneNode(false) as HTMLElement;
   shell.removeAttribute("contenteditable");
   shell.removeAttribute("style"); // 미리보기 축소(transform) 같은 화면용 스타일은 빼고 원래 크기로 찍는다
-  sections.forEach((section) => shell.appendChild(section.cloneNode(true)));
+  sections.forEach((section) => {
+    const copy = section.cloneNode(true) as HTMLElement;
+    keepSingleLines(section, copy); // 미리보기에서 한 줄이던 글자가 저장한 그림에서 줄바꿈되지 않게
+    shell.appendChild(copy);
+  });
   holder.appendChild(shell);
   document.body.appendChild(holder);
 

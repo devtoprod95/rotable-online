@@ -133,6 +133,9 @@ aside.navbar-vertical[class*="navbar-expand"] .navbar-nav .nav-item.active > .na
 
 /* 묶음 메뉴(2뎁스) */
 .adm-group-toggle      { width: calc(100% - 1rem); background: none; border: 0; text-align: start; }
+.adm-section-toggle    { display: flex; align-items: center; width: 100%; padding-inline-end: 1.25rem; background: none; border: 0; text-align: start; cursor: pointer; } /* 구분 제목(회원 · 소개 등)을 눌러 묶음을 접고 편다 */
+.adm-section-toggle:hover { color: var(--adm-text); }
+.adm-section-items:not(.show) { display: none; }
 .adm-chevron           { margin-inline-start: auto; font-size: 1rem; color: var(--adm-muted); transition: transform 0.15s; }
 .adm-chevron.open      { transform: rotate(180deg); }
 .adm-subnav            { display: none; list-style: none; margin: 0; padding: 0; }
@@ -168,6 +171,7 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
   html[data-bs-sidebar="folded"] .navbar-vertical .adm-brand-text { display: none !important; } /* 접으면 로고만 */
   html[data-bs-sidebar="folded"] .navbar-vertical .adm-group-toggle { display: none; } /* 묶음 제목은 숨기고 안의 메뉴를 아이콘으로 */
   html[data-bs-sidebar="folded"] .navbar-vertical .adm-subnav { display: block; }
+  html[data-bs-sidebar="folded"] .navbar-vertical .adm-section-items { display: flex; } /* 아이콘만 보일 때는 구분 제목이 없으니 모든 메뉴를 보인다 */
   html[data-bs-sidebar="folded"] aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-inline-start: 0.75rem; }
   html[data-bs-sidebar="folded"] .navbar-vertical .adm-me { justify-content: center; padding-inline: 0; }
   html[data-bs-sidebar="folded"] .navbar-vertical .adm-sidebar-actions { flex-direction: column; }
@@ -595,6 +599,12 @@ a, .page-link          { -webkit-user-drag: none; }
 .dp-pill-soft              { background: var(--adm-dp-pink-2); color: var(--adm-primary-strong); }
 .dp-pill-deep              { background: var(--adm-primary-strong); }
 .dp-price-tag              { flex: none; padding: 13.5px 23.5px; border-radius: 20px; background: var(--adm-dp-soft); font-size: 25.5px; font-weight: 800; color: var(--adm-primary-strong); }
+/* 이용권이 끝나도 나를 선택한 분은 계속: 이용 안내에서 가장 눈에 띄게(분홍 테두리 + 큰 제목) */
+.dp-keep                   { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 32px; padding: 48px 44px 44px; border-radius: 40.5px; border: 3px solid var(--adm-primary); background: #fff; box-shadow: 0 20px 48px rgba(255, 45, 138, 0.18); text-align: center; }
+.dp-keep-icon              { font-size: 72px; line-height: 1; color: var(--adm-primary); }
+.dp-keep-tag               { padding: 8px 26px; border-radius: 1686px; background: var(--adm-primary); color: #fff; font-size: 24px; font-weight: 800; }
+.dp-keep-title             { margin: 6px 0 0; font-size: 44px; font-weight: 800; line-height: 1.3; color: var(--adm-ink); }
+.dp-keep-body              { margin: 0; font-size: 25px; line-height: 1.6; color: var(--adm-dp-text); }
 .dp-divider                { display: flex; align-items: center; gap: 27px; margin: 36px 0 24px; font-size: 27px; font-weight: 700; color: var(--adm-primary-strong); }
 .dp-divider::before,
 .dp-divider::after         { content: ""; flex: 1; height: 1px; background: var(--adm-dp-pink-2); }

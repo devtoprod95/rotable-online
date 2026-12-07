@@ -70,7 +70,8 @@ export function IntroCandidateCard({ c, year, picked, recommended, disabled, add
         )}
         <div className="adm-cand-badges">
           {recommended ? <span className="badge bg-blue text-white">추천</span> : null}
-          <span className="badge bg-dark text-white" title="운영진이 준 점수 합계"><i className="ti ti-star me-1" />점수 {c.score}</span>
+          <span className="badge bg-dark text-white" title="점수 합계(운영진 조정 + 매칭 희망 받을 때마다 1점)"><i className="ti ti-star me-1" />점수 {c.score}</span>
+          {c.recentlyActive ? <span className="badge bg-green text-white" title="추천 설정의 최근 접속 기간 안에 접속한 분">최근 접속</span> : null}
           <span className="badge bg-dark text-white" title="이 분이 다른 회원에게 소개되어 매칭 희망을 받은 횟수"><i className="ti ti-heart me-1" />매칭 희망 {c.okCount}</span>
         </div>
       </div>
@@ -80,6 +81,9 @@ export function IntroCandidateCard({ c, year, picked, recommended, disabled, add
         <div className="text-secondary small text-truncate">{c.height}cm · {c.region} · {c.job}</div>
         <div className="small fw-bold"><i className="ti ti-star text-orange me-1" />점수 {c.score} <span className="text-secondary fw-normal" title="이 분이 다른 회원에게 소개되어 매칭 희망을 받은 횟수">· 매칭 희망 {c.okCount}</span></div>
         {c.unmet.length > 0 ? <div className="text-red small">안 맞음: {c.unmet.join(", ")}</div> : null}
+        {c.reverseUnmet.length > 0
+          ? <div className="text-orange small" title="이 분이 고른 중요 조건 중 소개받을 회원이 맞추지 못한 것">상대 조건 안 맞음: {c.reverseUnmet.join(", ")}</div>
+          : <div className="text-green small" title="이 분이 고른 중요 조건도 소개받을 회원이 모두 맞춰요">상대 조건도 맞음</div>}
         <button type="button" className="btn btn-link btn-sm p-0 mt-1" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           프로필 {open ? "접기" : "보기"} <i className={`ti ${open ? "ti-chevron-up" : "ti-chevron-down"}`} />
         </button>

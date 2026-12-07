@@ -7,6 +7,7 @@ import { Section } from "@/shared/components/admin/ui";
 import { SCORE_ADJUST, SCORE_ITEM_LABEL } from "@/features/introduction/domain/match-score";
 import { adminFetch } from "@/features/admin/lib/admin-fetch";
 import { formatDateTime } from "@/shared/lib/format-date";
+import { MemberNameLink } from "@/features/member/components/MemberNameLink";
 import type { MemberScore } from "@/features/introduction/server/score-repository";
 
 const DEFAULT_REASON = "인기 회원";
@@ -96,7 +97,7 @@ export function MemberScoreManager({ memberId, score, canEdit }: { memberId: num
                 <tr key={e.id}>
                   <td className={"fw-bold " + (e.points > 0 ? "text-green" : "text-red")}>{e.points > 0 ? `+${e.points}` : e.points}</td>
                   <td><span className="badge bg-secondary-lt">{SCORE_ITEM_LABEL[e.item]}</span></td>
-                  <td>{e.reason}</td>
+                  <td>{e.from ? <><MemberNameLink id={e.from.id} name={e.from.name} />님이 매칭 희망</> : e.reason}</td>
                   <td className="text-secondary">{e.adminName}</td>
                   <td className="text-secondary">{formatDateTime(e.createdAt)}</td>
                 </tr>

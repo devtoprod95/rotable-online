@@ -406,6 +406,13 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
             <span className="dp-price-tag">{platform.name} 판매가</span>
           </div>
         </div>
+        {/* 이용권을 다 써도 "나를 선택한 분"은 계속 온다: 구매를 망설이는 분께 가장 큰 장점이라 카드보다 크게 강조한다 */}
+        <div className="dp-keep">
+          <i className="ti ti-heart-handshake dp-keep-icon" aria-hidden="true" />
+          <span className="dp-keep-tag">이용권이 끝나도</span>
+          <p className="dp-keep-title">나를 선택한 분은<br />계속 알려 드려요</p>
+          <p className="dp-keep-body">소개를 모두 받은 뒤에도 다른 회원이 나를 매칭 희망하면 바로 알려 드려요.<br />마음이 맞으면 <b>이용권 없이 매칭권만으로</b> 만남을 이어 갈 수 있어요.</p>
+        </div>
         <p className="dp-divider"><span>서로 매칭 희망 후</span></p>
         <div className="dp-card dp-price">
           <div>

@@ -1,12 +1,13 @@
 /**
  * 소개 추천 규칙. 단일 저장소. (설명: docs/product/introduction-logic.md)
  * - 소개의 1원칙: 받는 회원이 중요 조건(member_pref_picks)으로 고른 항목을 상대가 모두 충족해야 한다.
- * - 인기 점수는 저장하지 않는다. 상대가 소개받아 OK 를 받은 횟수(match_introductions.response = 'ok')를 그때그때 센다.
+ * - 후보 순서는 매칭 가능성이 높은 순(makeCandidateComparer). 기준과 순서는 관리자 추천 설정(match_settings)에서 정한다.
  * 클라이언트에서도 쓰므로 서버 전용 코드를 넣지 않는다.
  */
 import { DRINK_FREQUENCY_OPTIONS, MEMBER_STATUS, PREF_SMOKER } from "@/features/member/domain/member-options";
 import type { MemberProfileForm } from "@/features/member/domain/member-profile-form";
 import type { PrefKey } from "@/features/member/domain/pref-items";
+import type { RecommendSortKey } from "@/features/introduction/domain/recommend-settings";
 import { MATCH_TAB_PATH } from "@/features/introduction/domain/match-tabs";
 
 /** 한 번에 추천하는 최소 인원. 남은 소개 수가 이 수 이하이면 남은 수를 모두 추천한다. */
@@ -125,4 +126,67 @@ const PREF_CHECKS: Record<PrefKey, (p: SeekerPrefs, t: TargetTraits) => boolean>
 /** 회원이 고른 중요 조건 중 상대가 충족하지 못한 항목 키. 빈 배열이면 모두 충족. 알 수 없는 키는 무시한다. */
 export function unmetPicks(picks: readonly string[], prefs: SeekerPrefs, target: TargetTraits): PrefKey[] {
   return (Object.keys(PREF_CHECKS) as PrefKey[]).filter((key) => picks.includes(key) && !PREF_CHECKS[key](prefs, target));
+}
+
+/** 상대가 정한 모든 선호 조건 키. 상대가 "상관없음"으로 둔 항목은 판정에서 늘 충족이라 모두 넣어도 된다. */
+const ALL_PREF_KEYS = Object.keys(PREF_CHECKS) as PrefKey[];
+
+/** 후보 한 명의 순위 정보. 추천 목록과 다른 후보 목록이 같은 순서를 쓴다. */
+export interface CandidateRank {
+  id:             number;
+  unmet:          PrefKey[]; // 받는 회원의 중요 조건 중 후보가 못 맞춘 것(비어 있어야 추천)
+  reverseUnmet:   PrefKey[]; // 후보의 중요 조건 중 받는 회원이 못 맞춘 것(서로 맞을수록 매칭 희망 가능성이 높다)
+  reverseMisses:  number;    // 후보의 모든 선호 조건 중 받는 회원이 못 맞춘 수
+  recentlyActive: boolean;   // 설정한 최근 접속 기간(match_settings.recent_active_days) 안에 활동했는가
+  score:          number;
+  okCount:        number;
+}
+
+/** 후보의 순위 정보를 계산한다. seeker = 받는 회원, candidate = 후보(둘 다 선호 조건과 본인 정보를 가진다). */
+export function rankCandidate(
+  seeker: { picks: readonly string[]; prefs: SeekerPrefs; traits: TargetTraits },
+  candidate: { id: number; picks: readonly string[]; prefs: SeekerPrefs; traits: TargetTraits; lastActiveAt: Date; score: number; okCount: number },
+  now: Date,
+  recentActiveDays: number,
+): CandidateRank {
+  return {
+    id:             candidate.id,
+    unmet:          unmetPicks(seeker.picks, seeker.prefs, candidate.traits),
+    reverseUnmet:   unmetPicks(candidate.picks, candidate.prefs, seeker.traits),
+    reverseMisses:  unmetPicks(ALL_PREF_KEYS, candidate.prefs, seeker.traits).length,
+    recentlyActive: now.getTime() - candidate.lastActiveAt.getTime() <= recentActiveDays * 86_400_000,
+    score:          candidate.score,
+    okCount:        candidate.okCount,
+  };
+}
+
+/** 정렬 기준별 비교(음수 = a 가 앞). 키와 이름은 recommend-settings.ts 의 RECOMMEND_SORTS. */
+const SORT_COMPARE: Record<RecommendSortKey, (a: CandidateRank, b: CandidateRank) => number> = {
+  reverse_picks: (a, b) => a.reverseUnmet.length - b.reverseUnmet.length,
+  reverse_all:   (a, b) => a.reverseMisses - b.reverseMisses,
+  recent:        (a, b) => Number(b.recentlyActive) - Number(a.recentlyActive),
+  score:         (a, b) => b.score - a.score,
+  ok_count:      (a, b) => b.okCount - a.okCount,
+  newest:        (a, b) => b.id - a.id,
+};
+
+/**
+ * 후보 정렬(매칭 가능성이 높은 순). 소개는 서로 매칭 희망이 되어야 매칭권으로 이어지므로, 받는 회원의 조건만이 아니라 상대 쪽 조건도 본다.
+ * 받는 회원의 중요 조건 충족(고정, RECOMMEND_GATE)을 먼저 보고, 그다음 관리자가 정한 기준(sortKeys)을 순서대로 본다. 끝까지 같으면 최근 가입순.
+ */
+export function makeCandidateComparer(sortKeys: readonly RecommendSortKey[]): (a: CandidateRank, b: CandidateRank) => number {
+  return (a, b) => {
+    const gate = Number(a.unmet.length > 0) - Number(b.unmet.length > 0);
+    if (gate !== 0) {
+      return gate;
+    }
+    for (const key of sortKeys) {
+      const diff = SORT_COMPARE[key](a, b);
+      if (diff !== 0) {
+        return diff;
+      }
+    }
+
+    return b.id - a.id;
+  };
 }

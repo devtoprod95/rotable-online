@@ -1,12 +1,14 @@
 import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind } from "@/features/member/domain/member-options";
-import { NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY, mineVisibleSince, type SuspensionCause, recommendCount, unmetPicks } from "@/features/introduction/domain/introduction-rules";
+import { NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY, makeCandidateComparer, mineVisibleSince, rankCandidate, type SuspensionCause, recommendCount } from "@/features/introduction/domain/introduction-rules";
+import { getRecommendSettings } from "@/features/introduction/server/recommend-settings";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/features/member/domain/pref-items";
 import { holdOf, isMutualVisible, MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_HOLD, PAID_MATCH_STATUSES, SUSPEND_REASON_MATCH_UNPAID, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type IntroReturn, type OrderStatus } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { clampPage } from "@/shared/lib/pagination";
 import { getSchema, prisma } from "@/shared/server/prisma";
+import { addChosenScore } from "@/features/introduction/server/score-repository";
 import { searchTermWhere, splitSearchTerms } from "@/features/member/server/member-search";
 import { applyHeldTickets, computeQuota, findReturnedMatchTickets, getActiveTicketRemaining, type AppliedTicket } from "@/features/payment/server/repository";
 
@@ -40,7 +42,7 @@ export interface IntroProfile {
   personality:    string; // 소개 문항(PROFILE_TEXT_FIELDS). charm 은 044 이전 가입자면 빈 값
   charm:          string;
   idealType:      string;
-  photoIds:       number[]; // 얼굴 사진 → 스타일 사진 순서
+  photos:         { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서
 }
 
 /** 새로 도착한 소개. 상대가 탈퇴했으면 profile 은 null(화면에 "탈퇴 회원"으로 보이고, 패스로만 정리할 수 있다). */
@@ -114,7 +116,7 @@ function toIntroProfile(account: AccountWithProfile): IntroProfile | null {
     personality:    p.personality,
     charm:          p.charm,
     idealType:      p.idealType,
-    photoIds:       account.photos.map((ph) => Number(ph.id)),
+    photos:         account.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
   };
 }
 
@@ -629,30 +631,37 @@ export async function countNewMatches(memberId: number): Promise<number> {
 
 /**
  * 새로 도착한 소개에 OK 또는 패스로 답한다. 아직 답하지 않은 내 소개일 때만 바뀐다. 탈퇴한 회원에게는 OK 를 보낼 수 없다(패스로 정리만 한다).
+ * OK(매칭 희망)면 받은 상대에게 점수를 더한다(addChosenScore, 같은 트랜잭션).
  * 바뀌었으면 소개받은 상대(targetId)를, 바뀌지 않았으면 null 을 돌려준다.
  */
 export async function respondToIntroduction(id: number, memberId: number, response: IntroResponse): Promise<number | null> {
-  const { count } = await prisma.matchIntroduction.updateMany({
-    where: {
-      id,
-      memberId,
-      returnedAt: null,
-      response: INTRO_RESPONSE.NONE,
-      ...(response === INTRO_RESPONSE.OK ? { target: { status: { not: MEMBER_STATUS.WITHDRAWN } } } : {}),
-    },
-    data:  { response, respondedAt: new Date() },
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.matchIntroduction.updateMany({
+      where: {
+        id,
+        memberId,
+        returnedAt: null,
+        response: INTRO_RESPONSE.NONE,
+        ...(response === INTRO_RESPONSE.OK ? { target: { status: { not: MEMBER_STATUS.WITHDRAWN } } } : {}),
+      },
+      data:  { response, respondedAt: new Date() },
+    });
+
+    if (count === 0) {
+      return null;
+    }
+
+    const row = await tx.matchIntroduction.findUnique({ where: { id }, select: { targetId: true } });
+    if (row === null) {
+      return null;
+    }
+
+    if (response === INTRO_RESPONSE.OK) {
+      await addChosenScore(tx, id, row.targetId);
+    }
+
+    return Number(row.targetId);
   });
-
-  if (count === 0) {
-    return null;
-  }
-
-  const row = await prisma.matchIntroduction.findUnique({ where: { id }, select: { targetId: true } });
-  if (row === null) {
-    return null;
-  }
-
-  return Number(row.targetId);
 }
 
 export type ChosenRespondResult = { ok: true; partnerId: number } | { ok: false; reason: "not_found" | "answered" | "withdrawn" };
@@ -684,10 +693,11 @@ export async function respondToChosen(chosenId: number, memberId: number, respon
         return false;
       }
 
-      if (existing === null) {
-        await tx.matchIntroduction.create({ data: { memberId, targetId: partnerId, response, respondedAt: now, seenAt: now, source: INTRO_SOURCE.REPLY } });
-      } else {
-        await tx.matchIntroduction.update({ where: { id: existing.id }, data: { response, respondedAt: now, seenAt: now } });
+      const mine = existing === null
+        ? await tx.matchIntroduction.create({ data: { memberId, targetId: partnerId, response, respondedAt: now, seenAt: now, source: INTRO_SOURCE.REPLY }, select: { id: true } })
+        : await tx.matchIntroduction.update({ where: { id: existing.id }, data: { response, respondedAt: now, seenAt: now }, select: { id: true } });
+      if (response === INTRO_RESPONSE.OK) {
+        await addChosenScore(tx, mine.id, partnerId); // 나를 선택한 분도 내 매칭 희망을 받은 것이라 점수가 쌓인다
       }
       await tx.matchIntroduction.update({ where: { id: chosenId }, data: { chosenSeenAt: now } });
 
@@ -749,26 +759,28 @@ export interface AdminIntroduction {
 }
 
 export interface IntroCandidate {
-  id:           number;
-  name:         string;
-  birthYear:    number;
-  height:       number;
-  region:       string;
-  job:          string;
-  regionDetail: string;
-  mbti:         string;
-  isSmoker:     boolean;
-  drink:        string;
-  religion:     string;
-  education:    number;   // 학력 level (표시 이름은 EDUCATION_OPTIONS)
-  hobbies:      string[];
-  personality:  string;   // 소개 문항(PROFILE_TEXT_FIELDS)
-  charm:        string;
-  idealType:    string;
-  photos:       { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서
-  score:        number;   // 회원 점수 합계(member_accounts.match_score. 운영진에게만 보인다)
-  okCount:      number;   // 받은 OK 수: 이 사람이 소개받아 OK 를 받은 횟수(match_introductions 에서 센다. 따로 저장하지 않는다)
-  unmet:        string[]; // 받는 회원이 고른 중요 조건 중 이 사람이 충족하지 못한 항목 이름. 비어 있으면 모두 충족
+  id:             number;
+  name:           string;
+  birthYear:      number;
+  height:         number;
+  region:         string;
+  job:            string;
+  regionDetail:   string;
+  mbti:           string;
+  isSmoker:       boolean;
+  drink:          string;
+  religion:       string;
+  education:      number;   // 학력 level (표시 이름은 EDUCATION_OPTIONS)
+  hobbies:        string[];
+  personality:    string;   // 소개 문항(PROFILE_TEXT_FIELDS)
+  charm:          string;
+  idealType:      string;
+  photos:         { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서
+  score:          number;   // 회원 점수 합계(member_accounts.match_score. 운영진에게만 보인다)
+  okCount:        number;   // 받은 OK 수: 이 사람이 소개받아 OK 를 받은 횟수(match_introductions 에서 센다. 따로 저장하지 않는다)
+  unmet:          string[]; // 받는 회원이 고른 중요 조건 중 이 사람이 충족하지 못한 항목 이름. 비어 있으면 모두 충족
+  reverseUnmet:   string[]; // 이 사람이 고른 중요 조건 중 받는 회원이 충족하지 못한 항목 이름. 비어 있으면 서로 조건이 맞음
+  recentlyActive: boolean;  // 최근 RECENT_ACTIVE_DAYS 안에 활동함
 }
 
 /** 다른 후보 한 쪽의 크기. */
@@ -804,8 +816,9 @@ export async function listIntroductionsForAdmin(memberId: number): Promise<Admin
 }
 
 /**
- * 소개할 수 있는 후보: 승인된 이성 회원 중 아직 소개하지 않은 분(한 번 소개한 분은 다시 나오지 않는다).
- * 정렬: 회원이 고른 중요 조건을 모두 충족한 분 먼저, 그 안에서 점수 높은 순, 같으면 받은 OK 수 많은 순, 같으면 최근 가입순.
+ * 소개할 수 있는 후보: 승인된 이성 회원 중 서로 소개 기록이 없는 분. 이용권은 보지 않는다(소개받는 쪽은 이용권 없이도 답하고 매칭권을 살 수 있다).
+ * 한 번 소개한 분, 그리고 반대로 이 회원을 이미 소개받은 분(이미 답했거나 "나를 선택한 분"으로 보이는 분)은 다시 나오지 않는다.
+ * 정렬: 매칭 가능성이 높은 순(makeCandidateComparer, introduction-rules.ts). 회원의 중요 조건 충족(고정) 다음은 관리자 추천 설정(match_settings)의 기준 순서.
  * 추천은 중요 조건을 모두 충족한 분만 대상이고, 회원이 중요 조건을 아직 고르지 않았으면 추천하지 않는다.
  * 운영진은 조건을 못 맞춘 분도 직접 고를 수 있지만 unmet 으로 이유를 보여 준다. q(이름 또는 휴대폰 번호 숫자)로 직접 찾을 수 있고, 검색할 때는 조건 충족 필터를 쓰지 않는다.
  *
@@ -832,13 +845,20 @@ export async function listIntroCandidates(
       id:           { not: memberId },
       status:       MEMBER_STATUS.ACTIVE,
       profile:      { is: { gender: gender === "M" ? "F" : "M", ...(q !== "" && !/^\d+$/.test(q) ? { name: { contains: q } } : {}) } },
-      introducedTo: { none: { memberId } },
+      introducedTo:  { none: { memberId } },           // 이 회원에게 이미 소개한 분
+      introductions: { none: { targetId: memberId } }, // 반대로 이 회원을 이미 소개받은 분(중복 노출·이미 패스한 분 제외)
       ...(q !== "" && /^\d+$/.test(q) ? { phone: { contains: q } } : {}), // 운영진 검색: 숫자면 휴대폰 번호, 아니면 이름
     },
     select: {
-      id:         true,
-      matchScore: true,
-      profile:    { select: { birthYear: true, height: true, region: true, isSmoker: true, drinkFrequency: true, religion: true, educationLevel: true, assetLevel: true, incomeLevel: true, hasCar: true, ownsHome: true } },
+      id:           true,
+      matchScore:   true,
+      lastActiveAt: true,
+      prefPicks:    { select: { prefKey: true } },
+      profile:      { select: {
+        birthYear: true, height: true, region: true, isSmoker: true, drinkFrequency: true, religion: true, educationLevel: true, assetLevel: true, incomeLevel: true, hasCar: true, ownsHome: true,
+        prefBirthYearMin: true, prefBirthYearMax: true, prefHeightMin: true, prefHeightMax: true, prefRegions: true, prefSmoker: true, prefDrinkMax: true, prefReligions: true,
+        prefEducationMin: true, prefEducationMax: true, prefAssetMin: true, prefAssetMax: true, prefIncomeMin: true, prefIncomeMax: true, prefCarRequired: true, prefHomeRequired: true,
+      } },
     },
   }), prisma.matchIntroduction.groupBy({ by: ["targetId"], where: { response: INTRO_RESPONSE.OK }, _count: { _all: true } })]);
 
@@ -846,9 +866,20 @@ export async function listIntroCandidates(
   const held       = await findMatchTicketHolds(pool.map((r) => Number(r.id)));
   const okByTarget = new Map(oks.map((o) => [Number(o.targetId), o._count._all]));
 
+  const now      = new Date();
+  const me       = { picks, prefs, traits: prefs };
+  const settings = await getRecommendSettings();
   const ranked = pool
-    .flatMap((r) => r.profile === null || held.has(Number(r.id)) ? [] : [{ id: Number(r.id), unmet: unmetPicks(picks, prefs, r.profile), score: r.matchScore, okCount: okByTarget.get(Number(r.id)) ?? 0 }])
-    .sort((a, b) => Number(a.unmet.length > 0) - Number(b.unmet.length > 0) || b.score - a.score || b.okCount - a.okCount || b.id - a.id);
+    .flatMap((r) => r.profile === null || held.has(Number(r.id)) ? [] : [rankCandidate(me, {
+      id:           Number(r.id),
+      picks:        r.prefPicks.map((p) => p.prefKey),
+      prefs:        r.profile,
+      traits:       r.profile,
+      lastActiveAt: r.lastActiveAt,
+      score:        r.matchScore,
+      okCount:      okByTarget.get(Number(r.id)) ?? 0,
+    }, now, settings.recentActiveDays)])
+    .sort(makeCandidateComparer(settings.sortKeys));
 
   const recommendedIds = picks.length === 0 ? [] : ranked.filter((c) => c.unmet.length === 0).slice(0, recommendCount(remaining)).map((c) => c.id);
   const filtered       = onlyMatched && q === "" ? ranked.filter((c) => c.unmet.length === 0) : ranked; // 검색할 때는 조건 충족과 관계없이 찾은 분을 모두 보여 준다
@@ -861,7 +892,8 @@ export async function listIntroCandidates(
     where:   { id: { in: ids } },
     include: { profile: true, photos: { where: { kind: { in: [PHOTO_KIND.FACE, PHOTO_KIND.STYLE] } }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] } },
   });
-  const rankOf = new Map(ranked.map((c) => [c.id, c]));
+  const rankOf    = new Map(ranked.map((c) => [c.id, c]));
+  const prefLabel = (key: string): string => PREF_ITEMS.find((item) => item.key === key)?.label ?? key;
   const byId   = new Map(full.map((r) => [Number(r.id), r]));
 
   const toCandidate = (id: number): IntroCandidate[] => {
@@ -873,25 +905,27 @@ export async function listIntroCandidates(
 
     return [{
       id,
-      name:         r.profile.name,
-      birthYear:    r.profile.birthYear,
-      height:       r.profile.height,
-      region:       r.profile.region,
-      job:          r.profile.job,
-      regionDetail: r.profile.regionDetail,
-      mbti:         r.profile.mbti,
-      isSmoker:     r.profile.isSmoker,
-      drink:        r.profile.drinkFrequency,
-      religion:     r.profile.religion,
-      education:    r.profile.educationLevel,
-      hobbies:      r.profile.hobbies,
-      personality:  r.profile.personality,
-      charm:        r.profile.charm,
-      idealType:    r.profile.idealType,
-      photos:       r.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
-      score:        rank.score,
-      okCount:      rank.okCount,
-      unmet:        rank.unmet.map((key) => PREF_ITEMS.find((item) => item.key === key)!.label),
+      name:           r.profile.name,
+      birthYear:      r.profile.birthYear,
+      height:         r.profile.height,
+      region:         r.profile.region,
+      job:            r.profile.job,
+      regionDetail:   r.profile.regionDetail,
+      mbti:           r.profile.mbti,
+      isSmoker:       r.profile.isSmoker,
+      drink:          r.profile.drinkFrequency,
+      religion:       r.profile.religion,
+      education:      r.profile.educationLevel,
+      hobbies:        r.profile.hobbies,
+      personality:    r.profile.personality,
+      charm:          r.profile.charm,
+      idealType:      r.profile.idealType,
+      photos:         r.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
+      score:          rank.score,
+      okCount:        rank.okCount,
+      unmet:          rank.unmet.map(prefLabel),
+      reverseUnmet:   rank.reverseUnmet.map(prefLabel),
+      recentlyActive: rank.recentlyActive,
     }];
   };
 

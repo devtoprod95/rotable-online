@@ -1,5 +1,7 @@
 import "server-only";
 import { SCORE_ITEM, type ScoreItem } from "@/features/introduction/domain/match-score";
+import { getRecommendSettings } from "@/features/introduction/server/recommend-settings";
+import { WITHDRAWN_NAME } from "@/features/member/domain/member-options";
 import { prisma } from "@/shared/server/prisma";
 
 /**
@@ -14,6 +16,7 @@ export interface ScoreEntryRow {
   points:    number;
   reason:    string;
   adminName: string;
+  from:      { id: number; name: string } | null; // 매칭 희망 받음(chosen): 매칭 희망을 보낸 회원. 소개 행에서 읽는다
   createdAt: Date;
 }
 
@@ -27,7 +30,7 @@ export async function getMemberScore(memberId: number): Promise<MemberScore> {
     prisma.memberAccount.findUnique({ where: { id: memberId }, select: { matchScore: true } }),
     prisma.matchScoreEntry.findMany({
       where:   { memberId },
-      include: { admin: { select: { name: true } } },
+      include: { admin: { select: { name: true } }, introduction: { select: { memberId: true, member: { select: { profile: { select: { name: true } } } } } } },
       orderBy: { id: "desc" },
       take:    20,
     }),
@@ -35,7 +38,15 @@ export async function getMemberScore(memberId: number): Promise<MemberScore> {
 
   return {
     total:   member?.matchScore ?? 0,
-    entries: rows.map((r) => ({ id: Number(r.id), item: r.item as ScoreItem, points: r.points, reason: r.reason, adminName: r.admin?.name ?? "-", createdAt: r.createdAt })),
+    entries: rows.map((r) => ({
+      id:        Number(r.id),
+      item:      r.item as ScoreItem,
+      points:    r.points,
+      reason:    r.reason,
+      adminName: r.item === SCORE_ITEM.CHOSEN ? "자동" : r.admin?.name ?? "-",
+      from:      r.introduction ? { id: Number(r.introduction.memberId), name: r.introduction.member.profile?.name ?? WITHDRAWN_NAME } : null,
+      createdAt: r.createdAt,
+    })),
   };
 }
 
@@ -49,4 +60,22 @@ export async function addAdminScore(memberId: number, points: number, reason: st
   await prisma.matchScoreEntry.create({ data: { memberId, item: SCORE_ITEM.ADMIN, points, reason, adminId } });
 
   return "ok";
+}
+
+type ScoreDb = Pick<typeof prisma, "matchScoreEntry" | "matchSetting">;
+
+/**
+ * 매칭 희망을 받은 회원(targetId)에게 추천 설정의 점수(match_settings.chosen_points)를 더한다. 0 이면 쌓지 않는다. introductionId 는 매칭 희망을 보낸 소개 행이다(보낸 회원 = 그 행의 member_id).
+ * 소개 행 하나에 한 번만 생긴다(유니크). 매칭 희망 응답과 같은 트랜잭션에서 부른다. 합계는 DB 트리거가 같이 더한다.
+ */
+export async function addChosenScore(db: ScoreDb, introductionId: bigint | number, targetId: bigint | number): Promise<void> {
+  const { chosenPoints } = await getRecommendSettings(db);
+  if (chosenPoints === 0) {
+    return;
+  }
+
+  await db.matchScoreEntry.createMany({
+    data:           [{ memberId: targetId, item: SCORE_ITEM.CHOSEN, points: chosenPoints, reason: "", introductionId }],
+    skipDuplicates: true,
+  });
 }

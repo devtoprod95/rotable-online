@@ -34,7 +34,7 @@ export const FEATURES: FeatureInfo[] = [
     name:   "소개",
     icon:   "heart-handshake",
     role:   "운영진 소개, 받은 소개·내가 선택한 분 응답, 서로 매칭 희망, 매칭 점수, 기한 지난 소개 정리",
-    tables: ["match_introductions", "match_score_entries"],
+    tables: ["match_introductions", "match_score_entries", "match_settings"],
     routes: ["/home · /matches/*", "/admin/introductions", "/api/member/introductions · chosen · matches", "/api/admin/members/[id]/introductions · score"],
   },
   {

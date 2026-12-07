@@ -50,6 +50,7 @@ export const ADMIN_MENU: AdminMenuItem[] = [
   { label: "서버 대시보드", icon: "server-2", href: "/admin/server", superOnly: true },
   { section: "회원 · 소개", label: "회원 관리",   icon: "users",           href: "/admin/members",       page: ADMIN_PAGE.MEMBERS },
   { section: "회원 · 소개", label: "소개 이력",   icon: "heart-handshake", href: "/admin/introductions", page: ADMIN_PAGE.INTRODUCE },
+  { section: "회원 · 소개", label: "추천 설정",   icon: "arrows-sort",     href: "/admin/recommend",     page: ADMIN_PAGE.INTRODUCE }, // 보기는 소개 권한, 고치기는 최고관리자
   { section: "회원 · 소개", label: "탈퇴 회원",   icon: "user-off",        href: "/admin/withdrawals",   superOnly: true }, // 분리 보관(결제·분쟁 확인용)
   { section: "결제",        label: "결제 관리",   icon: "credit-card",     href: "/admin/payments",      page: ADMIN_PAGE.PAYMENTS },
   { section: "결제",        label: "매칭권 환불", icon: "receipt-refund",  href: "/admin/refunds",       page: ADMIN_PAGE.PAYMENTS },
@@ -64,9 +65,9 @@ export const ADMIN_MENU: AdminMenuItem[] = [
       { label: "권한",        icon: "shield-lock", href: "/admin/roles",  superOnly: true },
     ],
   },
+  { section: "기타", label: "상세페이지 만들기", icon: "photo-down",    href: "/admin/detail-page", superOnly: true }, // 프립·문토 상세페이지 이미지
   { section: "기타", label: "운영 정책 안내",    icon: "book-2",        href: "/admin/policy" },      // 모든 관리자
   { section: "기타", label: "관리자 앱 설치",    icon: "device-mobile", href: "/admin/app-setup" },   // 모든 관리자(PWA 설치·알림 켜기)
-  { section: "기타", label: "상세페이지 만들기", icon: "photo-down",    href: "/admin/detail-page", superOnly: true }, // 프립·문토 상세페이지 이미지
 ];
 
 /** 이 관리자에게 보이는 메뉴만 남긴다. 자식이 모두 사라진 묶음 메뉴도 뺀다. 판정은 canAccess 와 같은 규칙. */

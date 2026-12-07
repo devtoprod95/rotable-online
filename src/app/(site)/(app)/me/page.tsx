@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PREFERENCES_PATH } from "@/features/member/domain/pref-items";
+import { ZoomablePhoto } from "@/features/member/components/PhotoLightbox";
 import { PROFILE_TEXTS_PATH } from "@/features/member/domain/profile-text-form";
 import Link from "next/link";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
@@ -83,14 +84,11 @@ async function MemberCard() {
   return (
     <section className="card-soft flex flex-col gap-4 rounded-3xl bg-white p-5">
       <div className="flex items-center gap-4">
-      <span className="btn-jelly flex size-14 items-center justify-center overflow-hidden rounded-full text-xl font-extrabold text-white">
-        {member?.facePhotoId ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/photos/${member.facePhotoId}`} alt="" className="size-full object-cover" />
-        ) : (
-          member?.name.slice(0, 1)
-        )}
-      </span>
+      {member?.facePhotoId ? (
+        <ZoomablePhoto name={member.name} photo={{ id: member.facePhotoId, kind: "face" }} className="btn-jelly flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full" />
+      ) : (
+        <span className="btn-jelly flex size-14 items-center justify-center overflow-hidden rounded-full text-xl font-extrabold text-white">{member?.name.slice(0, 1)}</span>
+      )}
       <div className="flex min-w-0 flex-col gap-1">
         <p className="flex flex-wrap items-center gap-2">
           <span className="text-lg font-extrabold text-zinc-900">{member?.name}</span>

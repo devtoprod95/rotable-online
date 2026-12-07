@@ -19,7 +19,7 @@ export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]
   const [open, setOpen]       = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy]       = useState(false);
-  const [opened, setOpened]   = useState<Record<string, boolean>>({}); // 묶음 메뉴를 직접 열고 닫은 기록. 없으면 현재 페이지가 안에 있을 때 열린다.
+  const [opened, setOpened]   = useState<Record<string, boolean>>({}); // 묶음 메뉴·구분 제목을 직접 열고 닫은 기록. 없으면 현재 페이지가 안에 있을 때만 열린다(기본은 접힘).
 
   const home: AdminMenuItem  = { label: "대시보드", icon: "dashboard", href: "/admin" };
   // 구분 제목(section)이 같은 항목끼리 한 묶음으로 보여 준다. 대시보드는 제목 없이 맨 위.
@@ -117,12 +117,24 @@ export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]
         <div className={"collapse navbar-collapse" + (open ? " show" : "")}>
           <div className="adm-nav-body">
             <ul className="navbar-nav">{renderItem(home)}</ul>
-            {sections.map((s) => (
-              <div key={s.title}>
-                {s.title !== "" ? <div className="adm-nav-label">{s.title}</div> : null}
-                <ul className="navbar-nav">{s.items.map(renderItem)}</ul>
-              </div>
-            ))}
+            {sections.map((s) => {
+              // 제목이 있는 묶음(회원 · 소개, 결제, 시스템, 기타)은 기본으로 접어 두고, 지금 페이지가 안에 있으면 연다. 직접 열고 닫으면 opened 가 우선한다.
+              const key    = `section:${s.title}`;
+              const inside = s.items.some((item) => active(item.href) || (item.children ?? []).some((c) => active(c.href)));
+              const isOpen = s.title === "" || (opened[key] ?? inside);
+
+              return (
+                <div key={s.title}>
+                  {s.title !== "" ? (
+                    <button type="button" className="adm-nav-label adm-section-toggle" aria-expanded={isOpen} onClick={() => setOpened({ ...opened, [key]: !isOpen })}>
+                      {s.title}
+                      <i className={"ti ti-chevron-down adm-chevron" + (isOpen ? " open" : "")} />
+                    </button>
+                  ) : null}
+                  <ul className={"navbar-nav adm-section-items" + (isOpen ? " show" : "")}>{s.items.map(renderItem)}</ul>
+                </div>
+              );
+            })}
           </div>
 
           <div className="adm-sidebar-footer">

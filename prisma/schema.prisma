@@ -215,6 +215,20 @@ model PaymentSetting {
   @@map("payment_settings")
 }
 
+/// 소개 추천 설정(한 행, id=1). 정렬 기준 키의 원본은 src/features/introduction/domain/recommend-settings.ts
+model MatchSetting {
+  id               Int      @id @default(dbgenerated("1")) @db.SmallInt
+  sortKeys         String[] @default(dbgenerated("'{reverse_picks,reverse_all,recent,score,ok_count,newest}'")) @map("sort_keys")
+  recentActiveDays Int      @default(dbgenerated("7")) @map("recent_active_days") @db.SmallInt
+  chosenPoints     Int      @default(dbgenerated("1")) @map("chosen_points") @db.SmallInt
+  adminId          BigInt?  @map("admin_id")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  admin AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@map("match_settings")
+}
+
 model MatchIntroduction {
   id           BigInt    @id @default(autoincrement())
   memberId     BigInt    @map("member_id")
@@ -233,6 +247,7 @@ model MatchIntroduction {
   target MemberAccount  @relation("IntroductionTarget", fields: [targetId], references: [id], onDelete: Cascade)
   admin  AdminAccount?  @relation(fields: [adminId], references: [id], onDelete: SetNull)
   orders PaymentOrder[]
+  score  MatchScoreEntry?
 
   @@unique([memberId, targetId], map: "match_introductions_pair_unique")
   @@index([targetId], map: "match_introductions_target_idx")
@@ -241,16 +256,18 @@ model MatchIntroduction {
 }
 
 model MatchScoreEntry {
-  id        BigInt   @id @default(autoincrement())
-  memberId  BigInt   @map("member_id")
-  item      String   @default(dbgenerated("'admin'")) @db.VarChar(20)
-  points    Int      @db.SmallInt
-  reason    String   @db.VarChar(200)
-  adminId   BigInt?  @map("admin_id")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id             BigInt   @id @default(autoincrement())
+  memberId       BigInt   @map("member_id")
+  item           String   @default(dbgenerated("'admin'")) @db.VarChar(20) // admin=운영진 조정, chosen=매칭 희망을 받음
+  points         Int      @db.SmallInt
+  reason         String   @db.VarChar(200)
+  adminId        BigInt?  @map("admin_id")
+  introductionId BigInt?  @unique(map: "match_score_entries_introduction_unique") @map("introduction_id") // item=chosen 의 소개 행(매칭 희망한 회원 = member_id). NULL=운영진 조정
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  admin  AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  member       MemberAccount      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  admin        AdminAccount?      @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  introduction MatchIntroduction? @relation(fields: [introductionId], references: [id], onDelete: SetNull)
 
   @@index([memberId, id(sort: Desc)], map: "match_score_entries_member_idx")
   @@map("match_score_entries")
@@ -337,6 +354,7 @@ model AdminAccount {
   grants       PaymentGrant[]
   pushSubscriptions AdminPushSubscription[]
   detailPages       MarketingDetailPage[]
+  matchSettings     MatchSetting[]
 
   @@map("admin_accounts")
 }
