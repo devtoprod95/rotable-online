@@ -216,7 +216,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
       {/* 첫 화면 */}
       <Section className="dp-hero">
         <div className="dp-brand">
-          <img src="/rotable-logo.png" alt="" width={44} height={44} />
+          <img src="/rotable-logo.png" alt="" width={74} height={74} />
           <span>Rotable Online</span>
         </div>
         <p className="dp-hero-eyebrow">오프라인 소개팅 로테이블이 만든 온라인 소개팅</p>
@@ -258,7 +258,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         <p className="dp-caption">실제 오프라인 행사 현장이에요. 참가자 얼굴은 가렸어요.</p>
         <h3 className="dp-subtitle">오프라인 행사 참가 후기</h3>
         <div className="dp-reviews">
-          {[1, 2, 3].map((n) => <img key={n} src={`${OFFLINE}/review-${n}.jpg`} alt="" />)}
+          {[1, 2, 3, 4].map((n) => <div key={n} className="dp-review"><img src={`${OFFLINE}/review-${n}.jpg`} alt="" /></div>)}
         </div>
         <p className="dp-caption">오프라인 행사 참가자가 남긴 실제 후기 캡처예요. 이름과 사진은 가렸어요.</p>
       </Section>
@@ -329,7 +329,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
                   {f.note ? <p className="dp-timeline-note">{f.note}</p> : null}
                   {push ? (
                     <div className="dp-notif">
-                      <img src="/rotable-logo.png" alt="" width={32} height={32} />
+                      <img src="/rotable-logo.png" alt="" width={54} height={54} />
                       <div>
                         <b>{push.title}</b>
                         <span>{push.body}</span>
@@ -464,7 +464,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
 
       {/* 마무리 */}
       <Section className="dp-closing">
-        <img src="/rotable-logo.png" alt="" width={72} height={72} />
+        <img src="/rotable-logo.png" alt="" width={122} height={122} />
         <p className="dp-closing-lead">진심으로 만날 분을 찾고 있다면,</p>
         <p className="dp-closing-title">로테이블에서 시작하세요</p>
         <span className="dp-closing-sub">오프라인과 온라인을 함께 운영하는 로테이블</span>

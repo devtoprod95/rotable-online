@@ -6,6 +6,7 @@ import { PreferenceFields, usePreferenceState } from "@/features/member/componen
 import { primaryButtonClass } from "@/shared/components/form-ui";
 import { AlertModal, ConfirmModal } from "@/shared/components/ui/Modal";
 import type { ReapplyInitial } from "@/features/member/domain/member-profile-form";
+import { prefSliderRanges } from "@/features/member/domain/member-options";
 import { parsePreferences, prefValuesOf } from "@/features/member/domain/preference-form";
 import { activePrefItems, requiredPickCount, type ActivePrefItem } from "@/features/member/domain/pref-items";
 
@@ -24,7 +25,8 @@ export interface PickInfo {
 export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pick: PickInfo | null }) {
   const router                      = useRouter();
   const formRef                     = useRef<HTMLFormElement>(null);
-  const state                       = usePreferenceState(initial);
+  const ranges                      = prefSliderRanges(initial.gender); // 상대 성별의 가입 조건에 맞춘 나이·키 범위
+  const state                       = usePreferenceState(initial, ranges);
   const [errors, setErrors]         = useState<Record<string, string>>({});
   const [formData, setFormData]     = useState<FormData | null>(null); // 확인을 기다리는 제출 내용
   const [busy, setBusy]             = useState(false);
@@ -129,7 +131,7 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
           <h2 className="text-lg font-extrabold text-zinc-900">1. 선호 조건 정하기</h2>
           <p className="mt-1 text-sm leading-relaxed text-zinc-500">만나고 싶은 분의 조건을 정해 주세요. 정한 조건은 바로 아래 중요 조건 후보에 나타나요.</p>
         </div>
-        <PreferenceFields state={state} errors={errors} initial={initial} />
+        <PreferenceFields state={state} errors={errors} initial={initial} ranges={ranges} />
       </section>
 
       {pick !== null ? (

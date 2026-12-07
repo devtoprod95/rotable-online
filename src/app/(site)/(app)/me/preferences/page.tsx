@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
 import { PreferencesForm } from "@/features/member/components/PreferencesForm";
-import { LIMITS, MEMBER_STATUS } from "@/features/member/domain/member-options";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { toReapplyInitial } from "@/features/member/domain/member-profile-form";
 import { findProfileForm } from "@/features/member/server/repository";
 import { getPrefPickState } from "@/features/member/server/member-prefs";
@@ -45,7 +45,7 @@ async function Body() {
   }
 
   // getCurrentMember()(요청이 들어온 뒤)를 기다린 다음이라 날짜를 써도 된다.
-  const initial = toReapplyInitial(profile, new Date().getFullYear(), LIMITS.PREF_AGE_MIN, LIMITS.PREF_AGE_MAX);
+  const initial = toReapplyInitial(profile, new Date().getFullYear());
 
   // 중요 조건 칸은 승인 완료 회원만(운영진이 기본 개수를 정한 뒤). 후보는 화면이 입력에서 바로 계산한다.
   const pickInfo = pick !== null && pick.base > 0 ? { paid: pick.paid, limit: pick.limit, picks: pick.picks } : null;

@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
 import { SignupForm } from "@/features/auth/components/SignupForm";
-import { LIMITS } from "@/features/member/domain/member-options";
 import { toReapplyInitial } from "@/features/member/domain/member-profile-form";
 import { PHOTO_KIND } from "@/features/member/domain/member-options";
 import { findProfileForm, listPhotoIds } from "@/features/member/server/repository";
@@ -41,7 +40,7 @@ async function ReapplyBody() {
   }
 
   // 이 계산은 getCurrentMember()(요청이 들어온 뒤)를 기다린 다음이라 날짜를 써도 된다.
-  const initial = toReapplyInitial(profile, new Date().getFullYear(), LIMITS.PREF_AGE_MIN, LIMITS.PREF_AGE_MAX);
+  const initial = toReapplyInitial(profile, new Date().getFullYear());
 
   return (
     <>

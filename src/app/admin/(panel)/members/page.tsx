@@ -64,10 +64,10 @@ const AGE_FILTER: { value: MemberAgeGroup; label: string }[] = [
   { value: "50",  label: "50대 이상" },
 ];
 
-/** 중요 선호 조건을 골랐는가. 결제는 했는데 고르지 않아 소개를 못 받는 회원을 찾을 때 쓴다. */
+/** 중요 조건 선택을 마쳤는가(회원 화면과 같은 판정). "아직 안 고름"은 결제는 했는데 고르지 않았거나, 조건을 바꿔 다시 골라야 해서 소개를 못 받는 회원이다. */
 const PICKED_FILTER = [
   { value: "all", label: "전체" },
-  { value: "yes", label: "고름" },
+  { value: "yes", label: "선택 마침" },
   { value: "no",  label: "아직 안 고름" },
 ];
 

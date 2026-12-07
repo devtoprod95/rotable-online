@@ -25,7 +25,9 @@ import {
   PROFILE_TEXT_FIELDS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
+  fitSliderRange,
   levelLabel,
+  prefSliderRanges,
   type LevelOption,
   type MemberStatus,
 } from "@/features/member/domain/member-options";
@@ -422,13 +424,15 @@ function PrefFields({ form, set, disabled, year }: { form: MemberProfileForm; se
   const { BIRTH_YEAR, HEIGHT } = PREF_FULL_RANGE;
 
   const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
+  // 나이·키 슬라이더 범위는 상대 성별의 가입 조건에 맞춘다(회원 화면과 같은 prefSliderRanges).
+  const { age: [AGE_MIN, AGE_MAX], height: [HEIGHT_MIN, HEIGHT_MAX] } = prefSliderRanges(form.gender);
 
   // 저장값 -> 슬라이더 값. 범위 전체(제한 없음)는 슬라이더의 양 끝이다.
   const age: AdminRange    = [
-    form.prefBirthYearMax >= BIRTH_YEAR.max ? LIMITS.PREF_AGE_MIN : clamp(year - form.prefBirthYearMax, LIMITS.PREF_AGE_MIN, LIMITS.PREF_AGE_MAX),
-    form.prefBirthYearMin <= BIRTH_YEAR.min ? LIMITS.PREF_AGE_MAX : clamp(year - form.prefBirthYearMin, LIMITS.PREF_AGE_MIN, LIMITS.PREF_AGE_MAX),
+    form.prefBirthYearMax >= BIRTH_YEAR.max ? AGE_MIN : clamp(year - form.prefBirthYearMax, AGE_MIN, AGE_MAX),
+    form.prefBirthYearMin <= BIRTH_YEAR.min ? AGE_MAX : clamp(year - form.prefBirthYearMin, AGE_MIN, AGE_MAX),
   ];
-  const height: AdminRange = [clamp(form.prefHeightMin, LIMITS.PREF_HEIGHT_MIN, LIMITS.PREF_HEIGHT_MAX), clamp(form.prefHeightMax, LIMITS.PREF_HEIGHT_MIN, LIMITS.PREF_HEIGHT_MAX)];
+  const height: AdminRange = [clamp(form.prefHeightMin, HEIGHT_MIN, HEIGHT_MAX), clamp(form.prefHeightMax, HEIGHT_MIN, HEIGHT_MAX)];
 
   const levelOf = (options: LevelOption[]) => ({ min: options[0].level, max: options[options.length - 1].level });
   const ed      = levelOf(EDUCATION_OPTIONS);
@@ -439,27 +443,27 @@ function PrefFields({ form, set, disabled, year }: { form: MemberProfileForm; se
     <fieldset disabled={disabled}>
       <AdminRangeSlider
         label="상대의 나이"
-        min={LIMITS.PREF_AGE_MIN}
-        max={LIMITS.PREF_AGE_MAX}
+        min={AGE_MIN}
+        max={AGE_MAX}
         unit="세"
         value={age}
-        defaultRange={[25, 35]}
+        defaultRange={fitSliderRange([25, 35], [AGE_MIN, AGE_MAX])}
         onChange={([lo, hi]) => {
-          set("prefBirthYearMin", hi >= LIMITS.PREF_AGE_MAX ? BIRTH_YEAR.min : year - hi);
-          set("prefBirthYearMax", lo <= LIMITS.PREF_AGE_MIN ? BIRTH_YEAR.max : year - lo);
+          set("prefBirthYearMin", hi >= AGE_MAX ? BIRTH_YEAR.min : year - hi);
+          set("prefBirthYearMax", lo <= AGE_MIN ? BIRTH_YEAR.max : year - lo);
         }}
       />
       <Chips label="선호 지역" hint="고르지 않으면 상관없음" options={REGION_OPTIONS} value={form.prefRegions} onChange={(v) => set("prefRegions", v)} />
       <AdminRangeSlider
         label="상대의 키"
-        min={LIMITS.PREF_HEIGHT_MIN}
-        max={LIMITS.PREF_HEIGHT_MAX}
+        min={HEIGHT_MIN}
+        max={HEIGHT_MAX}
         unit="cm"
         value={height}
-        defaultRange={[160, 180]}
+        defaultRange={fitSliderRange([160, 180], [HEIGHT_MIN, HEIGHT_MAX])}
         onChange={([lo, hi]) => {
-          set("prefHeightMin", lo <= LIMITS.PREF_HEIGHT_MIN ? HEIGHT.min : lo);
-          set("prefHeightMax", hi >= LIMITS.PREF_HEIGHT_MAX ? HEIGHT.max : hi);
+          set("prefHeightMin", lo <= HEIGHT_MIN ? HEIGHT.min : lo);
+          set("prefHeightMax", hi >= HEIGHT_MAX ? HEIGHT.max : hi);
         }}
       />
       <div className="row">

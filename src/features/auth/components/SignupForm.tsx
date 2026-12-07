@@ -29,7 +29,9 @@ import {
   PROFILE_TEXT_FIELDS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
+  fitSliderRange,
   joinAgeText,
+  prefSliderRanges,
 } from "@/features/member/domain/member-options";
 import { CONSENT_ITEMS, REQUIRED_CONSENT_KINDS, type ConsentKind } from "@/features/auth/domain/consents";
 import type { ReapplyInitial } from "@/features/member/domain/member-profile-form";
@@ -91,7 +93,9 @@ export function SignupForm({
   const [pending, setPending]               = useState(false);
   const [confirmForm, setConfirmForm]       = useState<FormData | null>(null); // 마지막 확인을 기다리는 제출 내용
   const [hobbies, setHobbies]               = useState<string[]>(initial?.hobbies ?? []);
-  const pref                              = usePreferenceState(initial);
+  const [gender, setGender]                 = useState<string | null>(initial?.gender ?? null);
+  const ranges                              = prefSliderRanges(gender); // 상대 성별의 가입 조건에 맞춘 선호 나이·키 범위
+  const pref                                = usePreferenceState(initial, ranges);
   const [consents, setConsents]             = useState<ConsentKind[]>([]);
   const consentsOk                          = reapply || REQUIRED_CONSENT_KINDS.every((kind) => consents.includes(kind));
 
@@ -105,6 +109,14 @@ export function SignupForm({
   /** 로컬(개발 서버)에서만 쓰는 테스트용 채우기. 운영 빌드에서는 버튼이 나오지 않는다. */
   const isLocal = process.env.NODE_ENV !== "production";
 
+  /** 성별을 바꾸면 상대 성별이 바뀌므로 선호 나이·키를 새 범위에 맞춘다(제한 없음이었으면 새 범위 전체). */
+  function changeGender(next: string) {
+    const to = prefSliderRanges(next);
+    pref.setAgeRange(fitSliderRange(pref.ageRange, to.age, ranges.age));
+    pref.setHeightRange(fitSliderRange(pref.heightRange, to.height, ranges.height));
+    setGender(next);
+  }
+
   async function fillDummy(event: MouseEvent<HTMLButtonElement>) {
     const form = event.currentTarget.form;
     if (!form) {
@@ -115,8 +127,11 @@ export function SignupForm({
     setHobbies(values.hobbies);
     pref.setPrefRegions(values.prefRegions);
     pref.setPrefReligions(values.prefReligions);
-    pref.setAgeRange(values.ageRange);
-    pref.setHeightRange(values.heightRange);
+    const dummyGender = (form.elements.namedItem("gender") as RadioNodeList | null)?.value ?? null; // 테스트 입력이 고른 성별(라디오를 코드로 바꿔 onChange 가 오지 않는다)
+    const dummyRanges = prefSliderRanges(dummyGender);
+    setGender(dummyGender);
+    pref.setAgeRange(fitSliderRange(values.ageRange, dummyRanges.age));
+    pref.setHeightRange(fitSliderRange(values.heightRange, dummyRanges.height));
     pref.setEducationRange([EDUCATION_OPTIONS[0].level, EDUCATION_OPTIONS[EDUCATION_OPTIONS.length - 1].level]);
     pref.setIncomeRange([INCOME_OPTIONS[0].level, INCOME_OPTIONS[INCOME_OPTIONS.length - 1].level]);
     pref.setAssetRange([ASSET_OPTIONS[0].level, ASSET_OPTIONS[ASSET_OPTIONS.length - 1].level]);
@@ -299,7 +314,7 @@ export function SignupForm({
           <div className="grid grid-cols-2 gap-2">
             {GENDER_OPTIONS.map((o) => (
               <label key={o.value} className={radioClass}>
-                <input type="radio" name="gender" value={o.value} required defaultChecked={o.value === initial?.gender} /> {o.label}
+                <input type="radio" name="gender" value={o.value} required defaultChecked={o.value === initial?.gender} onChange={() => changeGender(o.value)} /> {o.label}
               </label>
             ))}
           </div>
@@ -402,7 +417,7 @@ export function SignupForm({
       </Section>
 
       <Section step={4 + shift} title="선호 조건" description="운영진이 이 조건을 보고 어울리는 분을 직접 골라 소개해 드려요. 상관없는 항목은 그대로 두세요.">
-        <PreferenceFields state={pref} errors={errors} initial={initial} />
+        <PreferenceFields state={pref} errors={errors} initial={initial} ranges={ranges} />
       </Section>
 
       <Section step={5 + shift} title="사진" description={reapply ? "기존에 등록한 사진을 불러왔어요. 바꿀 사진은 ×로 지우고 새로 올려 주세요. 다시 등록하면 기존 사진 파일은 모두 지금 목록의 사진으로 교체돼요." : "소개받는 상대에게만 보여요. 얼굴 정면이 또렷하게 보이는 최근 사진을 올려 주세요. 정면이 보이지 않으면 가입이 거절될 수 있어요."}>

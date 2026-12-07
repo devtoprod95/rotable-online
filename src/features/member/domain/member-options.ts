@@ -204,6 +204,35 @@ export const JOIN_MIN_HEIGHT: Partial<Record<Gender, number>> = { M: 171 };
 /** 올해 가입할 수 있는 출생연도 범위(from = 가장 이른 해, to = 가장 늦은 해). */
 export const joinBirthYears = (gender: Gender, year: number): { from: number; to: number } => ({ from: year - JOIN_AGE[gender].max, to: year - JOIN_AGE[gender].min });
 
+/** 슬라이더 범위 [최소, 최대]. 양 끝은 "제한 없음"이다. */
+export type SliderRange = [number, number];
+
+/**
+ * 선호 나이·키 슬라이더의 범위. 상대(반대 성별)의 가입 조건(JOIN_AGE·JOIN_MIN_HEIGHT)에 맞춘다:
+ * 그 밖의 값은 가입할 수 없어 고를 필요가 없다(예: 여자 회원이 보는 남자 키는 171cm 부터). 성별을 모르면 LIMITS 의 기본 범위.
+ */
+export function prefSliderRanges(myGender: string | null | undefined): { age: SliderRange; height: SliderRange } {
+  const target = myGender === GENDER.MALE ? GENDER.FEMALE : myGender === GENDER.FEMALE ? GENDER.MALE : null;
+  if (target === null) {
+    return { age: [LIMITS.PREF_AGE_MIN, LIMITS.PREF_AGE_MAX], height: [LIMITS.PREF_HEIGHT_MIN, LIMITS.PREF_HEIGHT_MAX] };
+  }
+
+  return {
+    age:    [JOIN_AGE[target].min, JOIN_AGE[target].max],
+    height: [Math.max(LIMITS.PREF_HEIGHT_MIN, JOIN_MIN_HEIGHT[target] ?? LIMITS.PREF_HEIGHT_MIN), LIMITS.PREF_HEIGHT_MAX],
+  };
+}
+
+/** 값을 범위 안으로. 기존 값이 이전 범위 전체(제한 없음)였으면 새 범위 전체로 둔다. */
+export function fitSliderRange(value: SliderRange, to: SliderRange, from?: SliderRange): SliderRange {
+  if (from !== undefined && value[0] <= from[0] && value[1] >= from[1]) {
+    return to;
+  }
+  const fit = (n: number): number => Math.max(to[0], Math.min(to[1], n));
+
+  return [fit(value[0]), fit(value[1])];
+}
+
 /** "24~43세"(연 나이). 해가 바뀌어도 그대로라, 빌드 때 고정되는 화면(랜딩)은 이 문구를 쓴다. */
 export const joinAgeText = (gender: Gender): string => `${JOIN_AGE[gender].min}~${JOIN_AGE[gender].max}세`;
 

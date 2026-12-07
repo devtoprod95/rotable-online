@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import type { Gender, MemberStatus, PhotoKind } from "@/features/member/domain/member-options";
+import { MEMBER_STATUS, type Gender, type MemberStatus, type PhotoKind } from "@/features/member/domain/member-options";
 import { needsIntroduction, type SuspensionCause } from "@/features/introduction/domain/introduction-rules";
 import { CONSENT_VERSION } from "@/features/auth/domain/consents";
 import { normalizeVisibility, type VisibilityKey } from "@/features/member/domain/profile-visibility";
@@ -387,7 +387,7 @@ export interface MemberListQuery {
   reapplied:  boolean;          // 승인 거절 뒤 재승인을 요청한 회원만
   intro:      "all" | "needed"; // needed = 소개 필요(needsIntroduction: 승인 완료 · 남은 소개 수 있음 · 마지막 소개 후 간격이 지남)
   quota:      "all" | "has" | "none"; // 남은 소개 수가 있는 회원 / 없는 회원
-  picked:     "all" | "yes" | "no"; // 중요 선호 조건을 고른 회원 / 아직 하나도 고르지 않은 회원(member_pref_picks 에 행이 있는가)
+  picked:     "all" | "yes" | "no"; // 중요 조건 선택을 마친 회원 / 고를 수 있는데 아직 마치지 않은 회원(판정은 getPrefPickState, 회원 화면과 같다)
   prefKey:    string | null;        // 이 항목(PREF_ITEMS 의 key)을 중요 선호 조건으로 고른 회원만
   ticketHold: boolean;              // 매칭권 미구매로 묶인 회원만(src/features/payment/domain/match-ticket.ts)
   atRisk:     boolean;              // 정지 예정(매칭권 미구매 또는 무응답 기한 진행 중)인 회원만(findAtRiskMemberIds)
@@ -455,13 +455,6 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
     and.push({ reappliedAt: { not: null } });
   }
 
-  if (query.picked !== "all") {
-    and.push(query.picked === "yes" ? { prefPicks: { some: {} } } : { prefPicks: { none: {} } });
-  }
-
-  if (query.prefKey !== null) {
-    and.push({ prefPicks: { some: { prefKey: query.prefKey } } });
-  }
 
   if (query.ticketHold) {
     and.push({ id: { in: [...(await findMatchTicketHolds(null)).keys()].map(BigInt) } });
@@ -488,6 +481,28 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
   if (query.login !== "all") {
     const since = query.login === "today" ? new Date(new Date(now).setHours(0, 0, 0, 0)) : new Date(now.getTime() - (query.login === "7" ? 7 : 30) * 86_400_000);
     and.push(query.login === "inactive" ? { OR: [{ lastLoginAt: null }, { lastLoginAt: { lt: since } }] } : { lastLoginAt: { gte: since } });
+  }
+
+  // 중요 조건 필터: 저장된 행을 그대로 세지 않고, 회원 화면과 같은 판정(getPrefPickState)으로 거른다.
+  // "상관없음"으로 바꾼 조건은 고른 것으로 보지 않고, 개수가 모자라면 아직 고르지 않은 것으로 본다(선택을 마쳤는가 = done).
+  if (query.picked !== "all" || query.prefKey !== null) {
+    const { getPrefPickState } = await import("@/features/member/server/member-prefs"); // member-prefs 가 이 파일을 불러서, 순환을 피하려고 쓸 때 불러온다
+    const pool                 = await prisma.memberAccount.findMany({ where: { AND: [...and, { status: MEMBER_STATUS.ACTIVE }] }, select: { id: true } });
+    const states               = await Promise.all(pool.map(async (r) => ({ id: r.id, state: await getPrefPickState(Number(r.id)) })));
+    const matched              = states.filter(({ state }) => {
+      if (state === null || state.base === 0) {
+        return false;
+      }
+      if (query.picked === "yes" && !state.done) {
+        return false;
+      }
+      if (query.picked === "no" && (state.done || !state.paid || state.required === 0)) {
+        return false; // 아직 고르지 않음 = 이용권 결제가 확인돼 고를 수 있는데 선택을 마치지 않음
+      }
+
+      return query.prefKey === null || state.picks.includes(query.prefKey);
+    });
+    and.push({ id: { in: matched.map((m) => m.id) } });
   }
 
   const where: Prisma.MemberAccountWhereInput = { AND: and };

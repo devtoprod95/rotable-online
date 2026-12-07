@@ -2,6 +2,8 @@
  * 회원 프로필·선호 조건의 폼 값(관리자 수정 화면과 서버 검증이 같은 모양을 쓴다). 클라이언트에서도 쓰므로 서버 전용 코드를 넣지 않는다.
  * 선호 조건의 "제한 없음"은 범위 전체 값이다: 출생연도 1900~2100, 키 100~250, 학력·자산·연봉은 선택지 전체.
  */
+import { prefSliderRanges } from "@/features/member/domain/member-options";
+
 export interface MemberProfileForm {
   name:             string;
   gender:           string;
@@ -55,11 +57,12 @@ export interface ReapplyInitial extends MemberProfileForm {
 }
 
 /**
- * 저장된 프로필을 폼 초기값으로 바꾼다. 선호 나이는 출생연도 범위로 저장돼 있어 올해 기준 나이로 바꾸고, 범위 전체(제한 없음)는 슬라이더 끝값(최소 19세·최대 60세)이다.
+ * 저장된 프로필을 폼 초기값으로 바꾼다. 선호 나이는 출생연도 범위로 저장돼 있어 올해 기준 나이로 바꾸고, 범위 전체(제한 없음)는 슬라이더 끝값(prefSliderRanges)이다.
  * year 는 요청이 들어온 뒤에 계산한 올해여야 한다(렌더 중 날짜는 매 요청 달라지는 값이라 Cache Components 에서 오류가 난다).
  */
-export function toReapplyInitial(profile: MemberProfileForm & { publicFields?: string[] }, year: number, ageMin: number, ageMax: number): ReapplyInitial {
-  const clamp = (n: number): number => Math.min(ageMax, Math.max(ageMin, n));
+export function toReapplyInitial(profile: MemberProfileForm & { publicFields?: string[] }, year: number): ReapplyInitial {
+  const [ageMin, ageMax] = prefSliderRanges(profile.gender).age; // 상대 성별의 가입 나이에 맞춘 슬라이더 범위
+  const clamp            = (n: number): number => Math.min(ageMax, Math.max(ageMin, n));
 
   return {
     ...profile,

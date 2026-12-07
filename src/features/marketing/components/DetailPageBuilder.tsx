@@ -10,9 +10,11 @@ import {
   DETAIL_MAX_PARTS,
   DETAIL_PLATFORM_KEYS,
   DETAIL_PLATFORMS,
+  DETAIL_EXPORT_WIDTH,
   DETAIL_SCALE,
   DETAIL_WIDTH,
   sanitizeDetailHtml,
+  packSections,
   splitSections,
   type DetailPlatform,
 } from "@/features/marketing/domain/detail-page";
@@ -78,9 +80,9 @@ function toDataUrl(url: string): Promise<string> {
     cached = fetch(url)
       .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(url))))
       .then((blob) => new Promise<string>((resolve, reject) => {
-        const reader     = new FileReader();
-        reader.onload    = () => resolve(String(reader.result));
-        reader.onerror   = () => reject(new Error(url));
+        const reader   = new FileReader();
+        reader.onload  = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error(url));
         reader.readAsDataURL(blob);
       }));
     dataUrlCache.set(url, cached);
@@ -112,7 +114,7 @@ function charsIn(shell: HTMLElement): Set<number> {
   return new Set([...text.join("")].map((ch) => ch.codePointAt(0) ?? 0));
 }
 
-/** 이 장에 실제로 나오는 글자의 글꼴 조각만 골라 data: 주소로 넣은 CSS(Pretendard 는 글자 범위별로 90여 개, 아이콘 글꼴도 수십 개 파일로 나뉘어 있다). */
+/** 이 장에 실제로 나오는 글자의 글꼴 조각만 골라 data: 주소로 넣은 CSS. */
 async function fontCssFor(shell: HTMLElement): Promise<string> {
   const codes = charsIn(shell);
   const faces = (await pageFontFaces()).filter((face) => {
@@ -128,12 +130,32 @@ async function fontCssFor(shell: HTMLElement): Promise<string> {
   return (await Promise.all(faces.map(embedFace))).join("\n");
 }
 
+const isMobileDevice = (): boolean => /Android|Mobile|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+/** 브라우저 캔버스 한도(한 변·면적). 넘으면 빈 이미지가 나온다. 값은 rotable 상세페이지와 같다. */
+function canvasLimits(): { side: number; area: number } {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (ios) {
+    return { side: 16384, area: 16_777_216 * 0.98 };
+  }
+
+  return isMobileDevice() ? { side: 16384, area: 64_000_000 } : { side: 16000, area: 250_000_000 };
+}
+
+/** 저장 배율: DETAIL_SCALE 을 캔버스 한도 안으로 줄인 값. 가장 긴 장에 맞춰 한 번 정하고 모든 장에 같이 쓴다(장마다 폭이 달라지지 않게). */
+function safeScale(cssWidth: number, cssHeight: number): number {
+  const lim = canvasLimits();
+
+  return Math.min(DETAIL_SCALE, lim.side / cssWidth, lim.side / cssHeight, Math.sqrt(lim.area / (cssWidth * cssHeight)));
+}
+
+const toPng = (canvas: HTMLCanvasElement): Promise<Blob> => new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("blob"))), "image/png"));
+
 /**
- * 한 장(섹션 묶음)을 미리보기와 똑같이 그린 PNG Blob.
- * 섹션만 따로 찍으면 바깥 .dp-root 의 폭·글꼴·색 변수를 잃어 배경이 빠지고 줄바꿈이 달라진다.
- * 그래서 미리보기의 .dp-root 를 껍데기만 복사하고 그 안에 이 장의 섹션을 넣어, 화면 밖(같은 문서 안)에 붙여 놓고 통째로 찍는다.
+ * 한 장(섹션 묶음)을 미리보기와 똑같이 그린 캔버스.
+ * 미리보기의 .dp-root 를 껍데기만 복사하고 그 안에 이 장의 섹션을 넣어, 화면 밖(같은 문서 안)에 붙여 놓고 통째로 찍는다.
  */
-async function capturePart(root: HTMLElement, sections: HTMLElement[]): Promise<Blob> {
+async function capturePart(root: HTMLElement, sections: HTMLElement[], scale: number): Promise<HTMLCanvasElement> {
   const holder = document.createElement("div");
   holder.className = "dp-capture-holder";
   const shell = root.cloneNode(false) as HTMLElement;
@@ -145,12 +167,31 @@ async function capturePart(root: HTMLElement, sections: HTMLElement[]): Promise<
 
   try {
     await Promise.all([...shell.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined)));
-    const canvas = await domToCanvas(shell, { scale: DETAIL_SCALE, backgroundColor: "#ffffff", font: { cssText: await fontCssFor(shell) } });
 
-    return await new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("blob"))), "image/png"));
+    return await domToCanvas(shell, { scale, backgroundColor: "#ffffff", font: { cssText: await fontCssFor(shell) } });
   } finally {
     holder.remove();
   }
+}
+
+/** 캔버스가 maxHeight(px)보다 길면 같은 높이로 나눠 돌려준다(섹션 하나가 아주 길 때만). 5000 + 자투리 대신 고르게 나눠 아주 짧은 장이 생기지 않게 한다. */
+function splitTall(canvas: HTMLCanvasElement, maxHeight: number): HTMLCanvasElement[] {
+  const count = Math.ceil(canvas.height / maxHeight);
+  if (count <= 1) {
+    return [canvas];
+  }
+
+  const each = Math.ceil(canvas.height / count);
+
+  return Array.from({ length: count }, (_, i) => {
+    const y      = i * each;
+    const piece  = document.createElement("canvas");
+    piece.width  = canvas.width;
+    piece.height = Math.min(each, canvas.height - y);
+    piece.getContext("2d")?.drawImage(canvas, 0, y, canvas.width, piece.height, 0, 0, canvas.width, piece.height);
+
+    return piece;
+  });
 }
 
 function download(blob: Blob, name: string) {
@@ -237,7 +278,7 @@ async function readJson<T>(res: Response): Promise<{ ok: boolean; message: strin
  * - 기본 틀: 숨겨 둔 DetailPageArtwork(서비스 상수·이용권으로 그림)의 HTML 을 가져온다.
  * - 편집: [미리보기에서 바로 편집]은 글자를 직접 고치고, [HTML 편집]은 코드를 고친다. 두 탭이 같은 HTML 하나를 고친다.
  * - 저장: 이름을 붙여 marketing_detail_pages 에 저장하고, 저장 목록에서 다시 불러온다. 주소에 ?saveId 가 남아 새로고침해도 이어서 편집한다.
- * - 다운로드: 섹션(data-dp-section) 경계에서 최대 DETAIL_MAX_PARTS 장으로 나눠 전부 또는 원하는 장만 내려받는다.
+ * - 다운로드: 섹션(data-dp-section) 경계에서 장을 나눠(프립은 장당 세로 sliceHeight 이하, 문토는 최대 DETAIL_MAX_PARTS 장) 전부 또는 원하는 장만 내려받는다.
  */
 export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefItems }: { initialPlatform: DetailPlatform; initialSaveId: number | null; plans: DetailPlan[]; prefItems: string[] }) {
   const templateRef                       = useRef<HTMLDivElement>(null);
@@ -426,9 +467,22 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
     const marked   = [...root.querySelectorAll<HTMLElement>("[data-dp-section]")];
     const sections = marked.length > 0 ? marked : [...root.children].filter((el): el is HTMLElement => el instanceof HTMLElement);
 
-    return sections.length === 0 ? null : { root, sections, groups: splitSections(sections.map((s) => s.offsetHeight), DETAIL_MAX_PARTS) };
+    if (sections.length === 0) {
+      return null;
+    }
+
+    // 장 나누기의 원본은 여기 한 곳이다. 구역 선택 목록과 내려받기가 같은 groups 를 쓴다(번호가 어긋나지 않게).
+    const heights = sections.map((s) => s.offsetHeight);
+    const slice   = DETAIL_PLATFORMS[platform].sliceHeight;
+
+    return { root, sections, groups: slice === null ? splitSections(heights, DETAIL_MAX_PARTS) : packSections(heights, slice / DETAIL_SCALE) };
   }
 
+  /**
+   * 이미지 다운로드(무손실 PNG, 가로 DETAIL_WIDTH × DETAIL_SCALE).
+   * 플랫폼에 sliceHeight 가 있으면(프립) 섹션 경계에서 묶어 한 장이 sliceHeight 를 넘지 않게 받고(구역이 바뀌는 곳에서 잘려 이어 붙여도 자연스럽다),
+   * 없으면 섹션 경계에서 최대 DETAIL_MAX_PARTS 장으로 나눈다. only 는 장 번호(0부터).
+   */
   async function runDownload(only: number | null) {
     setPick(null);
     const measured = await measure();
@@ -440,13 +494,28 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
 
     try {
       await document.fonts.ready;
-      for (const [index, [start, end]] of measured.groups.entries()) {
+      const slice   = DETAIL_PLATFORMS[platform].sliceHeight;
+      const heights = measured.sections.map((el) => el.offsetHeight);
+      const groups  = measured.groups;
+      const tallest = Math.max(...groups.map(([start, end]) => heights.slice(start, end).reduce((sum, h) => sum + h, 0)));
+      const scale   = safeScale(DETAIL_WIDTH, tallest);
+
+      let count = 0;
+      for (const [index, [start, end]] of groups.entries()) {
         if (only !== null && index !== only) {
           continue;
         }
-        setBusy(`${index + 1} / ${measured.groups.length}장 만드는 중…`);
-        download(await capturePart(measured.root, measured.sections.slice(start, end)), `rotable-online-${platform}-${index + 1}.png`);
+        setBusy(`${index + 1} / ${groups.length}장 만드는 중…`);
+        const canvas = await capturePart(measured.root, measured.sections.slice(start, end), scale);
+        const pieces = slice === null ? [canvas] : splitTall(canvas, slice); // 섹션 하나가 한도보다 길 때만 2조각 이상
+        for (const [sub, piece] of pieces.entries()) {
+          count += 1;
+          const name = `${String(index + 1).padStart(2, "0")}${pieces.length > 1 ? `-${sub + 1}` : ""}`; // 파일 번호 = 장 번호(원하는 장만 받아도 번호가 같다)
+          download(await toPng(piece), `rotable-online-${platform}-${name}.png`);
+          await new Promise((resolve) => setTimeout(resolve, 200)); // 여러 파일을 연달아 받을 때 브라우저가 놓치지 않게
+        }
       }
+      setNotice(`${count}장을 내려받았어요 · 가로 ${Math.round(DETAIL_WIDTH * scale)}px PNG${slice !== null ? ` · 장당 세로 ${slice}px 이하` : ""}`);
     } catch {
       setError("이미지를 만들지 못했어요. 새로고침한 뒤 다시 시도해 주세요.");
     } finally {
@@ -520,8 +589,8 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
               tone="btn-dark"
               disabled={working}
               items={[
-                { icon: "photo-down",   label: `전체 (최대 ${DETAIL_MAX_PARTS}장)`, onClick: () => void runDownload(null) },
-                { icon: "list-numbers", label: "원하는 장만",                       onClick: () => void openPick() },
+                { icon: "photo-down", label: "전체", onClick: () => void runDownload(null) },
+                { icon: "list-numbers", label: "원하는 장만", onClick: () => void openPick() },
               ]}
             />
           </div>
@@ -543,7 +612,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
               <div><b>1.</b> 처음이면 <b>불러오기 ▾ → 기본 틀로 새로</b>. 서비스 정책·이용권이 바뀌면 기본 틀에 바로 반영돼요.</div>
               <div><b>2.</b> <b>미리보기</b> 탭에서 글자를 눌러 고치거나, <b>HTML</b> 탭에서 코드를 고쳐요.</div>
               <div><b>3.</b> <b>저장</b>은 편집 중인 저장본을 덮어써요. 새 버전은 <b>저장 ▾ → 다른 이름으로 저장</b>.</div>
-              <div><b>4.</b> 가로 {DETAIL_WIDTH * DETAIL_SCALE}px 이미지로 내려받아요. 장은 섹션(<code>data-dp-section</code>) 경계에서만 나뉘어요.</div>
+              <div><b>4.</b> 가로 {DETAIL_EXPORT_WIDTH}px 무손실 PNG 로 내려받아요. 프립은 구역 경계에서 묶어 장당 세로 {DETAIL_PLATFORMS.frip.sliceHeight}px 이하로 받고, 그 밖의 플랫폼은 섹션(<code>data-dp-section</code>) 경계에서 최대 {DETAIL_MAX_PARTS}장으로 나눠요.</div>
             </div>
           </details>
         </div>
