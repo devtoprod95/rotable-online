@@ -27,16 +27,28 @@ async function RecommendBody() {
 
   return (
     <div className="d-flex flex-column gap-3">
-      <div className="card">
-        <div className="card-body">
-          <h3 className="card-title mb-2">추천은 이렇게 해요</h3>
-          <ul className="mb-0">
-            <li>후보: 승인 완료된 이성 회원 중 서로 소개 기록이 없는 분. 이용권은 보지 않아요(소개받는 쪽은 이용권 없이도 답하고 매칭권을 살 수 있어요). 매칭권 미구매로 묶인 분은 빠져요.</li>
-            <li>추천 인원: 남은 소개 수의 절반(올림), 최소 {RECOMMEND_MIN}명, 최대 {MAX_INTRODUCE}명. 추천된 분이 소개 화면에서 미리 체크돼요.</li>
-            <li>운영진은 추천과 관계없이 다른 후보를 직접 골라 소개할 수 있어요.</li>
-            <li>설정을 바꾸면 다음에 소개 후보를 열 때부터 적용돼요. 이미 한 소개는 바뀌지 않아요.</li>
-          </ul>
-          <div className="text-secondary small mt-2">마지막 저장: {formatDateTime(settings.updatedAt)}{settings.adminName ? ` · ${settings.adminName}` : ""}</div>
+      {/* 한눈에: 짧은 칸 3개. 자세한 설명은 ? 에 마우스를 올리면 보인다 */}
+      <div className="row g-3">
+        <div className="col-12 col-md-4">
+          <div className="card card-sm h-100"><div className="card-body">
+            <div className="text-secondary small">후보</div>
+            <div className="fw-bold">아직 서로 소개된 적 없는 이성</div>
+            <div className="small text-secondary">이용권이 없는 사람도 후보예요.</div>
+          </div></div>
+        </div>
+        <div className="col-12 col-md-4">
+          <div className="card card-sm h-100"><div className="card-body">
+            <div className="text-secondary small">추천 인원</div>
+            <div className="fw-bold">남은 소개 수의 절반 ({RECOMMEND_MIN}~{MAX_INTRODUCE}명)</div>
+            <div className="small text-secondary">미리 체크만 돼요. 빼거나 다른 사람을 골라도 돼요.</div>
+          </div></div>
+        </div>
+        <div className="col-12 col-md-4">
+          <div className="card card-sm h-100"><div className="card-body">
+            <div className="text-secondary small">마지막 저장</div>
+            <div className="fw-bold">{formatDateTime(settings.updatedAt)}{settings.adminName ? ` · ${settings.adminName}` : ""}</div>
+            <div className="small text-secondary">저장하면 다음 소개부터 바로 적용돼요.</div>
+          </div></div>
         </div>
       </div>
 
