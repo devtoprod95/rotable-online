@@ -60,7 +60,7 @@ function toOrderRow(row: OrderWithRelations): OrderRow {
     id:             Number(row.id),
     memberId:       Number(row.memberId),
     memberName:     row.member.profile?.name ?? WITHDRAWN_NAME, // 프로필이 없는 것은 탈퇴한 회원뿐이다
-    memberPhone:    row.member.phone,
+    memberPhone:    row.member.profile ? row.member.phone : "", // 탈퇴 회원은 번호가 w+id 로 바뀌어 보여 주지 않는다(원래 번호는 탈퇴 회원 메뉴에 분리 보관)
     kind:           row.kind as OrderKind,
     status:         row.status as OrderStatus,
     amount:         row.amount,

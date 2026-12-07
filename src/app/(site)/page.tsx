@@ -305,7 +305,11 @@ export default function Home() {
       <footer className="border-t border-brand-100 bg-white pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-[env(safe-area-inset-bottom)]">
         <div className={`${CONTENT_WIDTH} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-6`}>
           <Brand size={34} compact />
-          <p className="text-sm text-zinc-500">© Rotable Online</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-500">
+            <Link href="/terms" className="hover:text-brand-700">이용약관</Link>
+            <Link href="/privacy" className="font-bold text-zinc-700 hover:text-brand-700">개인정보처리방침</Link>
+            <span>© Rotable Online</span>
+          </div>
         </div>
       </footer>
     </>

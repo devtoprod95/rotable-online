@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BackLink } from "@/shared/components/BackLink";
 import { KakaoSupportButton } from "@/features/site/components/KakaoSupportButton";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_TICKET_RETURN_NOTICE } from "@/features/payment/domain/match-ticket";
@@ -63,6 +64,9 @@ export default function InquiryPage() {
         <h2 className="text-base font-bold text-zinc-900">1:1 문의</h2>
         <p className="mt-1 text-sm text-zinc-500">가입, 소개, 결제·환불에 궁금한 점이 있으면 운영진에게 물어보세요.</p>
         <KakaoSupportButton className="mt-3" />
+        <p className="mt-3 text-center text-sm text-zinc-500">
+          <Link href="/terms" className="hover:text-brand-700">이용약관</Link> · <Link href="/privacy" className="font-bold text-zinc-700 hover:text-brand-700">개인정보처리방침</Link>
+        </p>
       </section>
 
       <BackLink fallbackHref="/me" />

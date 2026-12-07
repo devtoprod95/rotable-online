@@ -5,6 +5,7 @@ import { expireNoReplyIntroductions, findMembersNearMatchDeadline, findMembersNe
 import { ADMIN_PUSH } from "@/features/push/domain/admin-push";
 import { sendPushToAdmins, sendPushToMember } from "@/features/push/server/push";
 import { purgeOldRecords } from "@/features/system/server/repository";
+import { purgeExpiredWithdrawals } from "@/features/member/server/repository";
 
 /** 예약 작업의 실행 함수. key 는 src/features/system/domain/system.ts 의 SYSTEM_JOBS 와 같다. 결과 요약 문장을 돌려준다. */
 export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
@@ -13,6 +14,7 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
 
     return `기록 ${logs}건, 실행 기록 ${runs}건을 지웠어요.`;
   },
+  "purge-withdrawn-members": async () => `보관 기한이 지난 탈퇴 회원 ${await purgeExpiredWithdrawals()}명의 이름·연락처를 지웠어요.`,
   "suspend-unpaid-match": async () => {
     const { suspended: ids, applied } = await suspendUnpaidMatchMembers();
     for (const id of ids) {

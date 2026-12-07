@@ -163,7 +163,7 @@ async function PolicyBody() {
               ))}
             </div>
             <Callout icon="info-circle">
-              반환 사유는 {Object.values(INTRO_RETURN_LABEL).join(" · ")} 세 가지예요. 정지를 풀어도 반환된 소개는 되살리지 않아요. 탈퇴는 여기에 더해 개인정보·사진·내 주문을 지우고, 다른 회원 화면에는 “탈퇴 회원”으로 보여요.
+              반환 사유는 {Object.values(INTRO_RETURN_LABEL).join(" · ")} 세 가지예요. 정지를 풀어도 반환된 소개는 되살리지 않아요. 탈퇴는 여기에 더해 프로필·사진을 지우고, 다른 회원 화면에는 “탈퇴 회원”으로 보여요. 주문·지급 기록은 남고, 이름·휴대폰 번호는 탈퇴 회원 메뉴(최고관리자)에 5년 동안 따로 보관해요.
             </Callout>
           </Part>
 

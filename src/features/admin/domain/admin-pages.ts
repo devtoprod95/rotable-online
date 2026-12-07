@@ -50,6 +50,7 @@ export const ADMIN_MENU: AdminMenuItem[] = [
   { label: "서버 대시보드", icon: "server-2", href: "/admin/server", superOnly: true },
   { section: "회원 · 소개", label: "회원 관리",   icon: "users",           href: "/admin/members",       page: ADMIN_PAGE.MEMBERS },
   { section: "회원 · 소개", label: "소개 이력",   icon: "heart-handshake", href: "/admin/introductions", page: ADMIN_PAGE.INTRODUCE },
+  { section: "회원 · 소개", label: "탈퇴 회원",   icon: "user-off",        href: "/admin/withdrawals",   superOnly: true }, // 분리 보관(결제·분쟁 확인용)
   { section: "결제",        label: "결제 관리",   icon: "credit-card",     href: "/admin/payments",      page: ADMIN_PAGE.PAYMENTS },
   { section: "결제",        label: "매칭권 환불", icon: "receipt-refund",  href: "/admin/refunds",       page: ADMIN_PAGE.PAYMENTS },
   { section: "시스템", label: "구조 안내", icon: "sitemap", href: "/admin/architecture", superOnly: true },

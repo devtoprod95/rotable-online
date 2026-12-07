@@ -15,6 +15,13 @@ export const SYSTEM_JOBS = [
     description: "보관 기간(운영 7일, 개발 1일)이 지난 느린 쿼리·오류 기록과 작업 실행 기록을 지워요.",
   },
   {
+    key:         "purge-withdrawn-members",
+    label:       "탈퇴 회원 보관 기한 정리",
+    cron:        "20 3 * * *",
+    when:        "매일 새벽 3시 20분",
+    description: "탈퇴 후 분리 보관 기간(5년)이 지난 회원의 이름·휴대폰 번호를 지워요. 주문 기록은 이름 없이 남아요.",
+  },
+  {
     key:         "suspend-unpaid-match",
     label:       "매칭권 미구매 회원 정지",
     cron:        "0 * * * *",

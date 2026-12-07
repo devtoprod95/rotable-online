@@ -129,6 +129,17 @@ export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
 /** 탈퇴한 회원을 다른 회원·관리자 화면에 보여 줄 때의 이름(프로필이 지워져 이름이 없다). */
 export const WITHDRAWN_NAME = "탈퇴 회원";
 
+/** 탈퇴 회원 분리 보관 기간(년). 전자상거래법의 대금 결제·공급 기록 보관 기간(5년). 지나면 member_withdrawals 의 이름·연락처를 지운다(purge-withdrawn-members). */
+export const WITHDRAWAL_KEEP_YEARS = 5;
+
+/** 분리 보관 기한(탈퇴 시각 + WITHDRAWAL_KEEP_YEARS). 저장하지 않고 계산한다. */
+export function withdrawalKeepUntil(withdrawnAt: Date): Date {
+  const until = new Date(withdrawnAt);
+  until.setFullYear(until.getFullYear() + WITHDRAWAL_KEEP_YEARS);
+
+  return until;
+}
+
 /**
  * 목록 일괄 상태 변경: 바꿀 상태 → 그 상태로 바꿀 수 있는 현재 상태. 여기에 없는 회원은 건너뛴다.
  * 승인 완료로 바꾸면 심사 대기는 승인(선호 조건 기본 개수 설정)이고, 승인 거절·정지는 복구다. 탈퇴는 회원 본인만 할 수 있어 바꾸지 않는다.

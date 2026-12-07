@@ -41,8 +41,9 @@ model MemberAccount {
   photos    MemberPhoto[]
   sessions  MemberSession[]
   consents  MemberConsent[]
-  prefPicks MemberPrefPick[]
-  pushSubs  MemberPushSubscription[]
+  prefPicks  MemberPrefPick[]
+  pushSubs   MemberPushSubscription[]
+  withdrawal MemberWithdrawal?
 
   introductions MatchIntroduction[] @relation("IntroductionMember")
   introducedTo  MatchIntroduction[] @relation("IntroductionTarget")
@@ -160,6 +161,18 @@ model MemberConsent {
 
   @@unique([memberId, kind, version], map: "member_consents_unique")
   @@map("member_consents")
+}
+
+/// 탈퇴 회원 분리 보관(결제·분쟁 확인용, 최고관리자만). 탈퇴 때 프로필의 이름·계정의 휴대폰 번호를 옮겨 둔다(원본은 지워짐).
+/// 보관 기한은 member_accounts.withdrawn_at + WITHDRAWAL_KEEP_YEARS 로 계산하고, 지나면 예약 작업이 행을 지운다.
+model MemberWithdrawal {
+  memberId BigInt @id @map("member_id")
+  name     String @db.VarChar(30)
+  phone    String @db.VarChar(11)
+
+  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("member_withdrawals")
 }
 
 model MemberPrefPick {

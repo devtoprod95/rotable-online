@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CONSENT_ITEMS, type ConsentKind } from "@/features/auth/domain/consents";
 
 /**
@@ -63,6 +64,13 @@ export function ConsentSection({
           </li>
         ))}
       </ul>
+
+      {/* 새 탭으로 열어 쓰던 가입 내용이 사라지지 않게 한다 */}
+      <p className="text-xs text-zinc-500">
+        전문은{" "}
+        <Link href="/terms" target="_blank" className="font-semibold text-brand-700 underline underline-offset-2">이용약관</Link>과{" "}
+        <Link href="/privacy" target="_blank" className="font-semibold text-brand-700 underline underline-offset-2">개인정보처리방침</Link>에서 볼 수 있어요.
+      </p>
 
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
       {value.map((kind) => (
