@@ -19,6 +19,9 @@ export const DEFAULT_DETAIL_PLATFORM: DetailPlatform = "frip";
 /** 다운로드할 이미지의 최대 장수. 섹션 경계에서만 나눈다(글씨가 잘리지 않게). */
 export const DETAIL_MAX_PARTS = 5;
 
+/** 한 장 파일 크기 상한(바이트, 10MB). 판매 플랫폼 업로드 한도에 맞춰, 넘는 장만 가로세로를 같은 비율로 조금씩 줄여 이 크기 안으로 맞춘다. */
+export const DETAIL_MAX_BYTES = 10 * 1024 * 1024;
+
 export const isDetailPlatform = (value: unknown): value is DetailPlatform => typeof value === "string" && value in DETAIL_PLATFORMS;
 
 export const DETAIL_LIMITS = {

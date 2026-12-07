@@ -7,6 +7,7 @@ import { adminFetch } from "@/features/admin/lib/admin-fetch";
 import { DetailPageArtwork, type DetailPlan } from "@/features/marketing/components/DetailPageArtwork";
 import {
   DETAIL_LIMITS,
+  DETAIL_MAX_BYTES,
   DETAIL_MAX_PARTS,
   DETAIL_PLATFORM_KEYS,
   DETAIL_PLATFORMS,
@@ -150,6 +151,38 @@ function safeScale(cssWidth: number, cssHeight: number): number {
 }
 
 const toPng = (canvas: HTMLCanvasElement): Promise<Blob> => new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("blob"))), "image/png"));
+
+/** 캔버스를 같은 비율로 줄인 새 캔버스(고품질 보간). */
+function shrink(canvas: HTMLCanvasElement, ratio: number): HTMLCanvasElement {
+  const out  = document.createElement("canvas");
+  out.width  = Math.max(1, Math.round(canvas.width * ratio));
+  out.height = Math.max(1, Math.round(canvas.height * ratio));
+  const ctx  = out.getContext("2d");
+  if (ctx !== null) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(canvas, 0, 0, out.width, out.height);
+  }
+
+  return out;
+}
+
+/**
+ * PNG 로 만들고, DETAIL_MAX_BYTES(10MB)를 넘으면 넘은 만큼만 줄여 다시 만든다. 파일 크기는 대략 면적에 비례해 비율 = √(상한/크기)에 여유를 둔다.
+ * 원본 캔버스에서 매번 한 번에 줄여(여러 번 거듭 줄이면 흐려진다) 상한 안에 들어올 때까지 반복한다. 돌려주는 width 는 실제 저장된 가로 px.
+ */
+async function toPngUnderLimit(canvas: HTMLCanvasElement): Promise<{ blob: Blob; width: number }> {
+  let blob  = await toPng(canvas);
+  let ratio = 1;
+  let out   = canvas;
+  while (blob.size > DETAIL_MAX_BYTES && ratio > 0.3) {
+    ratio *= Math.sqrt(DETAIL_MAX_BYTES / blob.size) * 0.97;
+    out    = shrink(canvas, ratio);
+    blob   = await toPng(out);
+  }
+
+  return { blob, width: out.width };
+}
 
 /**
  * 한 장(섹션 묶음)을 미리보기와 똑같이 그린 캔버스.
@@ -501,6 +534,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
       const scale   = safeScale(DETAIL_WIDTH, tallest);
 
       let count = 0;
+      const shrunk: string[] = []; // 10MB 를 넘어 줄인 장(장 번호와 줄인 가로 px)
       for (const [index, [start, end]] of groups.entries()) {
         if (only !== null && index !== only) {
           continue;
@@ -511,11 +545,15 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
         for (const [sub, piece] of pieces.entries()) {
           count += 1;
           const name = `${String(index + 1).padStart(2, "0")}${pieces.length > 1 ? `-${sub + 1}` : ""}`; // 파일 번호 = 장 번호(원하는 장만 받아도 번호가 같다)
-          download(await toPng(piece), `rotable-online-${platform}-${name}.png`);
+          const png  = await toPngUnderLimit(piece);
+          if (png.width < piece.width) {
+            shrunk.push(`${name}번 ${png.width}px`);
+          }
+          download(png.blob, `rotable-online-${platform}-${name}.png`);
           await new Promise((resolve) => setTimeout(resolve, 200)); // 여러 파일을 연달아 받을 때 브라우저가 놓치지 않게
         }
       }
-      setNotice(`${count}장을 내려받았어요 · 가로 ${Math.round(DETAIL_WIDTH * scale)}px PNG${slice !== null ? ` · 장당 세로 ${slice}px 이하` : ""}`);
+      setNotice(`${count}장을 내려받았어요 · 가로 ${Math.round(DETAIL_WIDTH * scale)}px PNG${slice !== null ? ` · 장당 세로 ${slice}px 이하` : ""}${shrunk.length > 0 ? ` · 10MB 를 넘어 줄인 장: ${shrunk.join(", ")}` : ""}`);
     } catch {
       setError("이미지를 만들지 못했어요. 새로고침한 뒤 다시 시도해 주세요.");
     } finally {

@@ -20,6 +20,7 @@ import { IntroductionManager } from "@/features/introduction/components/Introduc
 import { MemberScoreManager } from "@/features/introduction/components/MemberScoreManager";
 import { listIntroductionsForAdmin } from "@/features/introduction/server/repository";
 import { findMemberForAdmin } from "@/features/member/server/repository";
+import { getPrefPickState } from "@/features/member/server/member-prefs";
 import { getMatchTicketBalance, getQuota, listGrantsForMember, listPlans } from "@/features/payment/server/repository";
 import { getMemberScore } from "@/features/introduction/server/score-repository";
 import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
@@ -95,6 +96,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
   const quota = member.status === MEMBER_STATUS.ACTIVE ? await getQuota(member.id) : null;
   const hold  = await getMatchTicketHold(member.id);
   const push  = await countPushSubscriptions(member.id); // 알림을 켠 기기 수(테스트 알림)
+  const pick  = await getPrefPickState(member.id);       // 중요 선호 조건(회원 홈·회원 목록 필터와 같은 판정). base 0 = 아직 개수를 정하지 않음(승인 전)
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -112,6 +114,22 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
             </span>
           )}
         </div>
+        {pick !== null && pick.base > 0 ? (
+          <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <span className="fw-bold">중요 선호 조건</span>
+            {!pick.paid ? (
+              <span className="text-secondary">이용권 결제 전이라 아직 고르지 않았어요 (고를 수 있는 개수 {pick.base}개 + 이용권 추가분)</span>
+            ) : (
+              <>
+                <span className={`badge ${pick.done ? "bg-green-lt" : "bg-orange-lt"}`}>{pick.done ? "선택 마침" : "아직 안 고름"}</span>
+                <span className="text-secondary small">{pick.picks.length} / {pick.required}개</span>
+                {pick.items.filter((item) => pick.picks.includes(item.key)).map((item) => (
+                  <span key={item.key} className="badge bg-pink-lt">{item.label} · {item.value}</span>
+                ))}
+              </>
+            )}
+          </div>
+        ) : null}
         <div className="d-flex flex-column gap-3">
           {/* 세 묶음을 같은 크기·같은 줄로 맞춘다. PC: 세 칸 나란히. 모바일: 프로필 사진 한 줄 전체, 신분증·직업 증명은 반씩 */}
           <div className="row g-3 adm-photo-cols">
