@@ -233,6 +233,18 @@ export async function listOrdersForMember(memberId: number, take = 200): Promise
   return rows.map(toOrderRow);
 }
 
+/** 여러 회원의 주문을 한 번에 읽어 회원별로 묶는다(최신순). 탈퇴 회원 목록의 주문 상세 모달용. */
+export async function listOrdersForMembers(memberIds: number[]): Promise<Map<number, OrderRow[]>> {
+  const rows = await prisma.paymentOrder.findMany({ where: { memberId: { in: memberIds } }, include: ORDER_INCLUDE, orderBy: { id: "desc" } });
+  const map  = new Map<number, OrderRow[]>();
+
+  for (const order of rows.map(toOrderRow)) {
+    map.set(order.memberId, [...(map.get(order.memberId) ?? []), order]);
+  }
+
+  return map;
+}
+
 /** 주문 목록 정렬 (기본 newest). amount 는 금액이 큰 순. */
 export type OrderSort = "newest" | "oldest" | "amount";
 

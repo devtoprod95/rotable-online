@@ -364,6 +364,21 @@ export interface AdminMemberSummary {
   lastActiveAt:  Date;
   photos:        { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서. 목록은 첫 사진만 미리 보여 주고 누르면 모두 보여 준다
   reapplied:     boolean; // 승인 거절 뒤 재승인을 요청한 심사 대기 회원
+  rejoined:      boolean; // 탈퇴했다가 같은 휴대폰 번호로 다시 가입한 회원(저장하지 않고 member_withdrawals 의 번호로 판정, findRejoinedPhones)
+}
+
+/**
+ * 재가입 판정의 원본. 탈퇴하면 계정 번호가 w+id 로 바뀌고 원래 번호는 member_withdrawals.phone 에만 남으므로,
+ * 지금 계정의 번호가 거기에 있으면 재가입이다. 별도 컬럼에 저장하지 않는다(보관 기한이 지나 행이 지워지면 재가입 표시도 사라진다).
+ */
+async function findRejoinedPhones(phones: string[]): Promise<Set<string>> {
+  if (phones.length === 0) {
+    return new Set();
+  }
+
+  const rows = await prisma.memberWithdrawal.findMany({ where: { phone: { in: phones } }, select: { phone: true } });
+
+  return new Set(rows.map((r) => r.phone));
 }
 
 const ADMIN_MEMBER_INCLUDE = {
@@ -385,6 +400,7 @@ export interface MemberListQuery {
   region:     string | null;    // 시·도(REGION_OPTIONS)
   ageGroup:   MemberAgeGroup;
   reapplied:  boolean;          // 승인 거절 뒤 재승인을 요청한 회원만
+  rejoined:   boolean;          // 탈퇴 뒤 같은 번호로 재가입한 회원만
   intro:      "all" | "needed"; // needed = 소개 필요(needsIntroduction: 승인 완료 · 남은 소개 수 있음 · 마지막 소개 후 간격이 지남)
   quota:      "all" | "has" | "none"; // 남은 소개 수가 있는 회원 / 없는 회원
   picked:     "all" | "yes" | "no"; // 중요 조건 선택을 마친 회원 / 고를 수 있는데 아직 마치지 않은 회원(판정은 getPrefPickState, 회원 화면과 같다)
@@ -453,6 +469,11 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
 
   if (query.reapplied) {
     and.push({ reappliedAt: { not: null } });
+  }
+
+  if (query.rejoined) {
+    const withdrawn = await prisma.memberWithdrawal.findMany({ select: { phone: true } });
+    and.push({ phone: { in: withdrawn.map((w) => w.phone) } });
   }
 
 
@@ -548,7 +569,8 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
   }
 
   const rowIds = rows.map((r) => Number(r.id));
-  const [holds, suspensions, balances, plans] = await Promise.all([
+  const [rejoinedPhones, holds, suspensions, balances, plans] = await Promise.all([
+    findRejoinedPhones(rows.map((r) => r.phone)),
     findMatchTicketHolds(rowIds),
     getSuspensionDeadlines(rowIds),
     getMatchTicketBalances(rowIds),
@@ -570,6 +592,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           lastActiveAt:  row.lastActiveAt,
           photos:        row.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
           reapplied:     row.reappliedAt !== null,
+          rejoined:      rejoinedPhones.has(row.phone),
           score:         row.matchScore,
           remaining:     stats.get(Number(row.id))?.remaining ?? 0,
           lastIntroAt:   stats.get(Number(row.id))?.lastIntroAt ?? null,
@@ -618,6 +641,7 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
     lastLoginAt:   row.lastLoginAt,
     lastActiveAt:  row.lastActiveAt,
     reapplied:     row.reappliedAt !== null,
+    rejoined:      (await findRejoinedPhones([row.phone])).has(row.phone),
     rejectReason:   row.rejectReason,
     suspendReason:  row.suspendReason,
     suspendedAt:    row.suspendedAt,

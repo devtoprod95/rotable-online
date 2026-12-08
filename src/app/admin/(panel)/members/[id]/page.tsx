@@ -103,6 +103,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
       <Section title={`${member.name} (#${member.id})`} icon="user">
         <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
           <MemberStatusBadge status={member.status} />
+          {member.rejoined ? <span className="badge bg-purple-lt">재가입</span> : null}
           <MatchTicketHoldBadge hold={hold} />
           <span className="text-secondary">
             {member.gender === "M" ? "남자" : "여자"} · {member.birthYear}년생 · {member.region} · {member.phone}

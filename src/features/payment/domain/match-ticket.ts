@@ -27,6 +27,9 @@ export const MATCH_TICKET_HOLD_LABEL: Record<MatchTicketHold, string> = {
 /** 서로 매칭 희망이 된 뒤 매칭권을 결제해야 하는 기한(일). 지나면 정지한다(suspend-unpaid-match). */
 export const MATCH_TICKET_DEADLINE_DAYS = NO_REPLY_DAYS; // 답하는 기한과 같은 기한을 쓴다(한 곳에서 바꾼다)
 
+/** 서로 매칭 희망이 된 시각(두 분 중 나중에 답한 시각)으로 매칭권 결제 기한을 구한다. 정지·자동 반환·상대 남은 시간 표시가 모두 이 규칙이다(SQL 은 같은 식을 GREATEST(...) + 기한으로 쓴다). */
+export const matchTicketDeadline = (mutualAt: Date): Date => new Date(mutualAt.getTime() + MATCH_TICKET_DEADLINE_DAYS * 86_400_000);
+
 /** 기한 안에 매칭권을 결제하지 않아 정지할 때 남기는 사유(member_accounts.suspend_reason). */
 export const SUSPEND_REASON_MATCH_UNPAID = `서로 매칭 희망이 된 뒤 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권을 구매하지 않아 이용이 정지되었어요.`;
 

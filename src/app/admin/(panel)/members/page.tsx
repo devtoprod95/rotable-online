@@ -85,6 +85,11 @@ const REAPPLY_FILTER = [
   { value: "yes", label: "재요청만" },
 ];
 
+const REJOIN_FILTER = [
+  { value: "all", label: "전체" },
+  { value: "yes", label: "재가입만" },
+];
+
 const TICKETS_FILTER = [
   { value: "all",  label: "전체" },
   { value: "has",  label: "있음" },
@@ -269,6 +274,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const quota   = pick(params.quota, QUOTA_FILTER.map((f) => f.value), "all");
   const age     = pick(params.age, AGE_FILTER.map((f) => f.value), "all");
   const reapply = pick(params.reapply, REAPPLY_FILTER.map((f) => f.value), "all");
+  const rejoin  = pick(params.rejoin, REJOIN_FILTER.map((f) => f.value), "all");
   const picked  = pick(params.picked, PICKED_FILTER.map((f) => f.value), "all");
   const prefKey = pick(params.pref, PREF_KEY_FILTER.map((f) => f.value), "all");
   const hold    = pick(params.hold, HOLD_FILTER.map((f) => f.value), "all");
@@ -288,6 +294,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     region:     region === "all" ? null : region,
     ageGroup:   age,
     reapplied:  reapply === "yes",
+    rejoined:   rejoin === "yes",
     intro:      intro as "all" | "needed",
     quota:      quota as "all" | "has" | "none",
     picked:     picked as "all" | "yes" | "no",
@@ -307,7 +314,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const rowNo    = (index: number): number => (sort === "newest" ? result.total - offset - index : offset + index + 1);
   const selectable = (status: MemberStatus): boolean => status === MEMBER_STATUS.ACTIVE || status === MEMBER_STATUS.PENDING; // 지급·승인 대상: 승인 완료(지급), 심사 대기(지급·승인)
   const pickable = members.filter((m) => selectable(m.status)).map((m) => m.id);
-  const filters  = { q, sort, status, gender, region, intro, quota, age, reapply, picked, pref: prefKey, hold, risk, tickets, plan, joined, login };
+  const filters  = { q, sort, status, gender, region, intro, quota, age, reapply, rejoin, picked, pref: prefKey, hold, risk, tickets, plan, joined, login };
   // 상세 필터 항목(빠른 필터와 같은 주소 값). 첫 옵션이 기본값이다.
   const groups: FilterGroup[] = [
     { name: "status",  label: "상태",         options: STATUS_FILTER,   section: "기본 정보" },
@@ -323,6 +330,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     { name: "joined",  label: "가입일",       options: JOINED_FILTER,   section: "활동" },
     { name: "login",   label: "최근 로그인",  options: LOGIN_FILTER,    section: "활동" },
     { name: "reapply", label: "재승인 요청",  options: REAPPLY_FILTER,  section: "활동" },
+    { name: "rejoin",  label: "재가입",       options: REJOIN_FILTER,   section: "활동" },
     { name: "picked",  label: "선호 선택",    options: PICKED_FILTER,   section: "선호" },
     { name: "pref",    label: "중요 조건",    options: PREF_KEY_FILTER, section: "선호" },
   ];
@@ -394,6 +402,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                   <td>
                     <MemberStatusBadge status={m.status} />
                     {m.reapplied ? <span className="badge bg-blue-lt ms-1">재요청</span> : null}
+                    {m.rejoined ? <span className="badge bg-purple-lt ms-1">재가입</span> : null}
                     {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">선호 기본 {m.prefPickLimit}개</div> : null}
                   </td>
                   <td><MemberActions member={m} canIntroduce={canIntroduce} /></td>
@@ -421,6 +430,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                     <span className="fw-bold text-truncate">{m.name}</span>
                     <MemberStatusBadge status={m.status} />
                     {m.reapplied ? <span className="badge bg-blue-lt">재요청</span> : null}
+                    {m.rejoined ? <span className="badge bg-purple-lt">재가입</span> : null}
                   </div>
                   <div className="text-secondary small">{m.birthYear}년생 · {m.region} · <AdminPhoneCopy phone={m.phone} /></div>
                   {m.status === MEMBER_STATUS.ACTIVE ? <MemberMobileInfo member={m} now={now} /> : null}

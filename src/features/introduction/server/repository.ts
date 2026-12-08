@@ -1,9 +1,10 @@
 import "server-only";
+import { cache } from "react";
 import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind } from "@/features/member/domain/member-options";
 import { NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY, makeCandidateComparer, mineVisibleSince, rankCandidate, type SuspensionCause, recommendCount } from "@/features/introduction/domain/introduction-rules";
 import { getRecommendSettings } from "@/features/introduction/server/recommend-settings";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/features/member/domain/pref-items";
-import { holdOf, isMutualVisible, MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_HOLD, PAID_MATCH_STATUSES, SUSPEND_REASON_MATCH_UNPAID, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
+import { holdOf, isMutualVisible, MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_HOLD, matchTicketDeadline, PAID_MATCH_STATUSES, SUSPEND_REASON_MATCH_UNPAID, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type IntroResponse, type IntroReturn, type OrderStatus } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { clampPage } from "@/shared/lib/pagination";
@@ -75,6 +76,7 @@ export interface ChosenMe {
   ticketReturnedAt: Date | null;            // 내 매칭권을 자동으로 돌려받은 시각(상대가 사지 않은 채 연결이 끝남, findReturnedMatchTickets). NULL = 돌려받지 않음
   hold:             MatchTicketHold | null; // 서로 매칭 희망인데 내가 아직 사지 않음(매칭권 미구매)
   chosenAt:         Date | null;            // 상대가 나에게 매칭 희망을 보낸 시각(무응답 기한 계산용, noReplyDeadline)
+  mutualAt:         Date | null;            // 서로 매칭 희망이 된 시각(두 분 중 나중에 답한 시각). 매칭권 결제 기한(matchTicketDeadline)의 시작. 서로 매칭 희망이 아니면 NULL
   profile:          IntroProfile | null;    // 탈퇴했으면 null
 }
 
@@ -153,7 +155,7 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
   // 내가 상대에게 보낸 행: ok 면 서로 매칭 희망, pass 면 목록에서 뺀다. 상대의 매칭권은 내 행을 가리킨다.
   const mine = await prisma.matchIntroduction.findMany({
     where:  { memberId, returnedAt: null, targetId: { in: rows.map((r) => r.memberId) }, response: { not: INTRO_RESPONSE.NONE } },
-    select: { id: true, targetId: true, response: true, orders: { where: { kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } }, select: { id: true, status: true, confirmedAt: true } } },
+    select: { id: true, targetId: true, response: true, respondedAt: true, orders: { where: { kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } }, select: { id: true, status: true, confirmedAt: true } } },
   });
   const myRow    = new Map(mine.map((m) => [Number(m.targetId), m]));
   const returned = new Map((await findReturnedMatchTickets([memberId])).map((r) => [r.orderId, r.returnedAt]));
@@ -198,6 +200,7 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
       ticketReturnedAt: order ? (returned.get(Number(order.id)) ?? null) : null,
       hold:             mutual && !withdrawn && !suspended ? holdOf(orderStatus) : null,
       chosenAt:         row.respondedAt,
+      mutualAt:         mutual && row.respondedAt !== null && back?.respondedAt != null ? new Date(Math.max(row.respondedAt.getTime(), back.respondedAt.getTime())) : null,
       profile,
     }];
   });
@@ -274,7 +277,7 @@ async function findUnpaidMutualSince(memberIds: number[] | null): Promise<Map<nu
 export async function getMatchTicketDeadline(memberId: number): Promise<Date | null> {
   const since = (await findUnpaidMutualSince([memberId])).get(memberId);
 
-  return since === undefined ? null : new Date(since.getTime() + MATCH_TICKET_DEADLINE_DAYS * 86_400_000);
+  return since === undefined ? null : matchTicketDeadline(since);
 }
 
 type IntroDb = Pick<typeof prisma, "matchIntroduction">;
@@ -482,9 +485,9 @@ export async function findMembersNearNoReplyDeadline(): Promise<number[]> {
  * 이 회원이 지금 정지될 수 있는 가장 이른 시각과 원인(무엇을 하지 않으면 정지되는지). 없으면 null. 예약 작업과 같은 규칙이다(docs/product/suspend-withdraw.md 1절).
  * 매칭권 미구매로 묶였으면 매칭권 기한만 본다(묶인 동안은 무응답으로 정지하지 않는다). 아니면 받은 소개·나를 선택한 분의 무응답 기한 중 가장 이른 것.
  */
-export async function getSuspensionDeadline(memberId: number): Promise<{ at: Date; cause: SuspensionCause } | null> {
+export const getSuspensionDeadline = cache(async (memberId: number): Promise<{ at: Date; cause: SuspensionCause } | null> => {
   return (await getSuspensionDeadlines([memberId])).get(memberId) ?? null;
-}
+}); // 한 요청 안에서 하단 탭·매칭 탭·내 정보가 같은 회원을 물어도 한 번만 읽는다
 
 /** getSuspensionDeadline 을 여러 회원에 대해 한 번에(회원 목록 한 쪽). 정지 예정이 없는 회원은 Map 에 없다. */
 export async function getSuspensionDeadlines(memberIds: number[]): Promise<Map<number, { at: Date; cause: SuspensionCause }>> {
@@ -504,7 +507,7 @@ export async function getSuspensionDeadlines(memberIds: number[]): Promise<Map<n
   for (const id of held.keys()) {
     const since = unpaid.get(id);
     if (since !== undefined) {
-      result.set(id, { at: new Date(since.getTime() + MATCH_TICKET_DEADLINE_DAYS * 86_400_000), cause: "match_unpaid" });
+      result.set(id, { at: matchTicketDeadline(since), cause: "match_unpaid" });
     }
   }
 

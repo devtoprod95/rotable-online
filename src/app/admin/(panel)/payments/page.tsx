@@ -6,6 +6,7 @@ import { PaymentSettingsForm } from "@/features/payment/components/PaymentSettin
 import { SortSelect } from "@/shared/components/admin/SortSelect";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { OrderStatusBadge } from "@/features/payment/components/OrderStatusBadge";
 import { ORDER_KIND, orderPriceLabel, ORDER_KIND_LABEL, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderStatus } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
 import { PAGE_SIZE, buildQuery, parsePage, pick } from "@/shared/lib/pagination";
@@ -25,11 +26,6 @@ const SORTS: { value: OrderSort; label: string }[] = [
   { value: "oldest", label: "주문 오래된순" },
   { value: "amount", label: "금액 높은순" },
 ];
-
-const BADGE: Record<OrderStatus, string> = {
-  [ORDER_STATUS.CONFIRMED]: "bg-green-lt",
-  [ORDER_STATUS.REFUNDED]:  "bg-orange-lt",
-};
 
 export default function AdminPaymentsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   return (
@@ -112,7 +108,7 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
                       </td>
                       <td>{orderPriceLabel(o)}</td>
                       <td>
-                        <span className={`badge ${BADGE[o.status]}`}>{ORDER_STATUS_LABEL[o.status]}</span>
+                        <OrderStatusBadge status={o.status} />
                       </td>
                       <td className="text-secondary">{formatDateTime(o.createdAt)}</td>
                     </tr>

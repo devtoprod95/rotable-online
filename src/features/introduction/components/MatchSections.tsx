@@ -9,7 +9,7 @@ import { IntroductionCarousel, ProfileCarousel } from "@/features/introduction/c
 import { PurchaseGuide, type BankInfo } from "@/features/payment/components/PurchaseGuide";
 import { Countdown } from "@/shared/components/Countdown";
 import { MINE_VISIBLE_NOTICE, NO_REPLY_NOTICE, noReplyDeadline } from "@/features/introduction/domain/introduction-rules";
-import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MUTUAL_VISIBLE_NOTICE, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
+import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MUTUAL_VISIBLE_NOTICE, matchTicketDeadline, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/features/member/domain/member-options";
 import { MUTUAL_LABEL, ORDER_STATUS, type OrderStatus } from "@/features/payment/domain/payment";
 import { getMatchTicketDeadline, getMatchTicketHold, listChosenMe, listMyChoices, listNewIntroductions, listVisibleMutuals, type ChosenMe } from "@/features/introduction/server/repository";
@@ -68,7 +68,7 @@ async function HoldNotice({ hold, memberId }: { hold: MatchTicketHold; memberId:
 }
 
 /** 서로 매칭 희망 카드 아래: 내 매칭권 상태에 따라 구매 안내·상대 결제 대기·연결 안내 중 하나. */
-function MutualAction({ item, pay }: { item: ChosenMe; pay: { price: number; bank: BankInfo; fripUrl: string } }) {
+function MutualAction({ item, pay, now }: { item: ChosenMe; pay: { price: number; bank: BankInfo; fripUrl: string }; now: Date }) {
   const status: OrderStatus | null = item.orderStatus;
 
   // 나는 샀는데 상대가 사지 않은 채 끝난 연결: 매칭권은 자동으로 돌아와 보유 매칭권에 다시 있다(규칙은 match-ticket.ts).
@@ -103,20 +103,36 @@ function MutualAction({ item, pay }: { item: ChosenMe; pay: { price: number; ban
     return null;
   }
 
-  const message = status === ORDER_STATUS.REFUNDED
-    ? "매칭권 환불이 처리되었어요."
-    : item.partnerPaid
-      ? "두 분 모두 매칭권을 구매했어요. 연락처를 준비하고 있어요."
-      : "매칭권 결제가 확인됐어요. 상대의 매칭권 결제를 기다리고 있어요. 그동안 다른 소개도 계속 받을 수 있어요. 상대가 끝내 구매하지 않으면 매칭권은 자동으로 돌려드려요.";
+  // 상대의 남은 시간: 서로 매칭 희망이 된 뒤 기한 안에 상대가 사지 않으면 내 매칭권이 자동으로 돌아온다(규칙은 matchTicketDeadline).
+  const deadline = status === ORDER_STATUS.CONFIRMED && !item.partnerPaid && item.mutualAt !== null ? matchTicketDeadline(item.mutualAt) : null;
+  const box      = "rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700";
 
-  return <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">{message}</p>;
+  if (status === ORDER_STATUS.REFUNDED) {
+    return <p className={box}>매칭권 환불이 처리되었어요.</p>;
+  }
+
+  if (item.partnerPaid) {
+    return <p className={box}>두 분 모두 매칭권을 구매했어요. 연락처를 준비하고 있어요.</p>;
+  }
+
+  return (
+    <p className={box}>
+      매칭권 결제가 확인됐어요. 상대의 매칭권 결제를 기다리고 있어요. 그동안 다른 소개도 계속 받을 수 있어요.{" "}
+      {deadline !== null ? (
+        <>상대가 <b><Countdown deadline={deadline.toISOString()} initialNow={now.toISOString()} /></b> 안에 구매하지 않으면 매칭권은 자동으로 돌려드려요.</>
+      ) : (
+        "상대가 끝내 구매하지 않으면 매칭권은 자동으로 돌려드려요."
+      )}
+    </p>
+  );
 }
 
 /** 서로 매칭 희망: 두 분이 서로 매칭 희망한 분. 매칭권 구매와 만남 안내가 여기서만 이뤄진다. */
 export async function MutualSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
   const [mutual, hold, settings] = await Promise.all([listVisibleMutuals(memberId), getMatchTicketHold(memberId), getPaymentSettings()]); // 연락처 공개 3일 뒤에는 숨긴다
-  const year                           = new Date().getFullYear();
+  const now                            = new Date();
+  const year                           = now.getFullYear();
   const pay                            = { price: settings.matchTicketPrice, bank: { name: settings.bankName, account: settings.bankAccount, holder: settings.bankHolder }, fripUrl: settings.fripUrl };
 
   return (
@@ -135,7 +151,7 @@ export async function MutualSection({ memberId }: { memberId: number }) {
                 {item.partnerPhone !== null ? <PartnerPhoneCopy phone={item.partnerPhone} /> : null}
                 {item.isNew ? <p className="text-sm font-bold text-zinc-900"><NewMark /> 💞 {MUTUAL_LABEL}이 되었어요</p> : null}
                 {/* 매칭권 구매·진행 상태는 프로필 위에 둔다(긴 프로필을 끝까지 내리지 않아도 바로 보이게). */}
-                <MutualAction item={item} pay={pay} />
+                <MutualAction item={item} pay={pay} now={now} />
                 <IntroProfileView profile={item.profile} year={year} />
               </div>
             ),

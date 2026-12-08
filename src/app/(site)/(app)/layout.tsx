@@ -9,7 +9,8 @@ import { HeaderActions } from "@/features/site/components/HeaderActions";
 import { Brand } from "@/shared/components/Brand";
 import { ImpersonationBanner } from "@/features/auth/components/ImpersonationBanner";
 import { getCurrentMember } from "@/features/auth/server/session";
-import { countNewMatches } from "@/features/introduction/server/repository";
+import { countNewMatches, getSuspensionDeadline } from "@/features/introduction/server/repository";
+import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 
 /**
  * 로그인 후 앱 화면의 공통 틀. rotable 앱(AppLayout)과 같은 구조다.
@@ -63,10 +64,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 async function AppNavWithBadge() {
   const member = await getCurrentMember();
   const count  = member === null ? 0 : await countNewMatches(member.id);
+  const urgent = member?.status === MEMBER_STATUS.ACTIVE && (await getSuspensionDeadline(member.id)) !== null; // 정지 예정이라 답해야 할 일이 있음(매칭 탭에 알림 표시)
 
   return (
     <>
-      <AppNav matchesNew={count} />
+      <AppNav matchesNew={count} matchesUrgent={urgent} />
       <AppBadgeSync count={count} />
     </>
   );

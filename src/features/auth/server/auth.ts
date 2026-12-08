@@ -129,6 +129,8 @@ export async function signup(input: SignupInput): Promise<AuthResult> {
   }
 
   // 가입이 끝난 뒤의 실패(세션 생성)로는 이미 DB 에 기록된 사진 파일을 지우지 않는다.
+  // 가입 직후 바로 로그인되므로 로그인과 같이 최근 로그인·활동 시각을 남긴다.
+  await recordLoginSuccess(memberId);
   await createSession(memberId);
 
   return { ok: true };
