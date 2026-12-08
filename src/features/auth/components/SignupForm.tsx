@@ -279,6 +279,9 @@ export function SignupForm({
       </Section>
 
       <Section step={4 + shift} title="선호 조건" description="운영진이 이 조건을 보고 어울리는 분을 직접 골라 소개해 드려요. 상관없는 항목은 그대로 두세요.">
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed break-keep text-amber-900">
+          승인 후, 선호하는 조건 중에서 이용권에 포함된 개수만큼 고를 수 있어요.
+        </p>
         <PreferenceFields state={pref} errors={errors} initial={initial} ranges={ranges} />
       </Section>
 

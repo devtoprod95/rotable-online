@@ -50,7 +50,7 @@ const FAQS = [
   },
   {
     question: "누가 가입할 수 있나요?",
-    answer:   `서울·경기·인천에 사는 미혼(결혼 경험 없음)인 분이 신청할 수 있어요. 나이는 연 나이 기준 남자 ${joinAgeText(GENDER.MALE)}${JOIN_MIN_HEIGHT[GENDER.MALE] ? `(키 ${JOIN_MIN_HEIGHT[GENDER.MALE]}cm 이상)` : ""}, 여자 ${joinAgeText(GENDER.FEMALE)}예요. 운영진이 사진과 작성한 프로필을 확인한 뒤 가입 승인 여부를 안내해요.`,
+    answer:   `서울·경기·인천에 사는 미혼(결혼 경험 없음)인 분이 신청할 수 있어요. 나이는 남자 ${joinAgeText(GENDER.MALE)}${JOIN_MIN_HEIGHT[GENDER.MALE] ? `(키 ${JOIN_MIN_HEIGHT[GENDER.MALE]}cm 이상)` : ""}, 여자 ${joinAgeText(GENDER.FEMALE)}예요. 운영진이 사진과 작성한 프로필을 확인한 뒤 가입 승인 여부를 안내해요.`,
   },
   {
     question: "가입할 때 무엇을 준비해야 하나요?",

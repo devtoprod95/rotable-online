@@ -31,7 +31,7 @@ export function Field({
     <div className="flex flex-col gap-1.5">
       <label className="text-sm font-semibold text-zinc-700">{label}</label>
       {children}
-      {hint && !error ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+      {hint && !error ? <p className="text-xs whitespace-pre-line text-zinc-500">{hint}</p> : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
     </div>
   );

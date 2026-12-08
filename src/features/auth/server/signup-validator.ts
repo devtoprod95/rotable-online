@@ -150,7 +150,7 @@ function validateForm(form: FormData, account: boolean, now: Date): SignupResult
   if (!Number.isInteger(birthYear) || birthYear < LIMITS.MIN_BIRTH_YEAR) {
     errors.birthYear = "출생연도를 올바르게 입력해 주세요.";
   } else if (birthYear > year - LIMITS.ADULT_AGE) {
-    errors.birthYear = `만 ${LIMITS.ADULT_AGE}세 이상만 가입할 수 있습니다.`;
+    errors.birthYear = `${LIMITS.ADULT_AGE}세 이상만 가입할 수 있습니다.`;
   } else if (isGender(gender)) {
     // 가입 조건(JOIN_AGE): 성별마다 받는 출생연도가 다르고 해마다 1년씩 밀린다.
     const range = joinBirthYears(gender, year);

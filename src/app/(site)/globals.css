@@ -168,3 +168,14 @@ summary {
   width: 1.25rem;
   border-radius: 9999px;
 }
+
+/* 숫자 입력(type=number)의 위·아래 화살표 숨김. */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

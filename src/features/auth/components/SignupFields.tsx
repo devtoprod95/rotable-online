@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { Field, PairRadios, inputClass, radioClass } from "@/shared/components/form-ui";
 import { MultiChips } from "@/shared/components/MultiChips";
 import { VisibilityFields } from "@/features/member/components/VisibilityFields";
@@ -19,6 +20,7 @@ import {
   REGION_OPTIONS,
   RELIGION_OPTIONS,
   joinAgeText,
+  joinBirthYearText,
 } from "@/features/member/domain/member-options";
 import type { ReapplyInitial } from "@/features/member/domain/member-profile-form";
 
@@ -44,9 +46,14 @@ const yesNo = (value: boolean): string => (value ? "yes" : "no");
 
 /**
  * 가입 조건 안내(출생연도·키 칸의 도움말). 원본은 JOIN_AGE·JOIN_MIN_HEIGHT.
- * 출생연도는 해마다 바뀌어 화면이 미리 그려질 때 고정되므로, 바뀌지 않는 연 나이로 안내한다(출생연도 범위는 가입 API 가 그해 기준으로 확인).
+ * 화면은 빌드 때 미리 그려지므로 나이(올해 - 출생연도)는 고정 문구로, 받는 출생연도는 브라우저에서 올해를 읽어 다음 줄에 붙인다
+ * (서버 렌더에서는 null 이라 나이만 보인다). 실제 범위 확인은 가입 API 가 그해 기준으로 한다.
  */
-const joinHint   = `연 나이 ${GENDER_OPTIONS.map((o) => `${o.label} ${joinAgeText(o.value)}`).join(" · ")}`;
+const noSubscribe = () => () => {};
+const thisYear    = () => new Date().getFullYear();
+const noYear      = () => null;
+
+const joinHint   = `${GENDER_OPTIONS.map((o) => `${o.label} ${joinAgeText(o.value)}`).join(" · ")}`;
 const heightHint = GENDER_OPTIONS.flatMap((o) => (JOIN_MIN_HEIGHT[o.value] ? [`${o.label} ${JOIN_MIN_HEIGHT[o.value]}cm 이상`] : [])).join(" · ") || undefined;
 
 type Errors = Record<string, string>;
@@ -59,6 +66,9 @@ export function SignupBasicFields({ errors, initial, onGender, hobbies, onHobbie
   hobbies:   string[];
   onHobbies: (hobbies: string[]) => void;
 }) {
+  const year      = useSyncExternalStore(noSubscribe, thisYear, noYear);
+  const birthHint = year === null ? joinHint : `${joinHint}\n${GENDER_OPTIONS.map((o) => `${o.label} ${joinBirthYearText(o.value, year)}`).join(" · ")}`;
+
   return (
     <>
       <Field label="성함" error={errors.name}>
@@ -74,7 +84,7 @@ export function SignupBasicFields({ errors, initial, onGender, hobbies, onHobbie
         </div>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="출생연도" error={errors.birthYear} hint={joinHint}>
+        <Field label="출생연도" error={errors.birthYear} hint={birthHint}>
           <input name="birthYear" type="number" inputMode="numeric" placeholder="1995" min={LIMITS.MIN_BIRTH_YEAR} required defaultValue={initial?.birthYear} className={inputClass} />
         </Field>
         <Field label="키(cm)" error={errors.height} hint={heightHint}>
