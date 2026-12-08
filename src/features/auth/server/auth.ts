@@ -70,33 +70,39 @@ export interface PhotoGroup {
   files: File[];
 }
 
-/** 올린 사진 파일을 저장소에 저장한다. 형식이 올바르지 않으면 이미 저장한 파일을 지우고 실패를 돌려준다. */
+/**
+ * 올린 사진 파일을 저장소에 저장한다.
+ * 1) 모든 사진의 크기(1MB)·형식을 먼저 확인한다. 하나라도 틀리면 아무것도 올리지 않고 실패를 돌려준다.
+ * 2) 통과하면 모두 동시에 올린다(한 장씩 기다리지 않는다). 하나라도 실패하면 올라간 파일을 모두 지우고 오류를 다시 던진다.
+ * 순서(sortOrder)는 올라간 순서가 아니라 목록 순서로 정한다.
+ */
 export async function storePhotos(phone: string, groups: PhotoGroup[]): Promise<{ ok: true; saved: PhotoToSave[] } | { ok: false; message: string; status: number }> {
-  const saved: PhotoToSave[] = [];
+  const items = await Promise.all(groups.flatMap(({ kind, files }) => files.map(async (file, index) => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
 
-  try {
-    for (const { kind, files } of groups) {
-      for (const [index, file] of files.entries()) {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const mime  = detectImageMime(bytes);
-        if (bytes.length > LIMITS.PHOTO_MAX_BYTES) {
-          await deletePhotos(saved.map((p) => p.fileKey));
+    return { kind, sortOrder: index + 1, bytes, mime: detectImageMime(bytes) };
+  })));
 
-          return { ok: false, message: "사진은 한 장당 1MB 이하여야 합니다. 다시 올려 주세요(앱이 자동으로 줄여 올려요).", status: 400 };
-        }
-        if (mime === null) {
-          await deletePhotos(saved.map((p) => p.fileKey));
+  if (items.some((item) => item.bytes.length > LIMITS.PHOTO_MAX_BYTES)) {
+    return { ok: false, message: "사진은 한 장당 1MB 이하여야 합니다. 다시 올려 주세요(앱이 자동으로 줄여 올려요).", status: 400 };
+  }
+  if (items.some((item) => item.mime === null)) {
+    return { ok: false, message: "JPG, PNG, WEBP 사진만 올릴 수 있어요.", status: 400 };
+  }
 
-          return { ok: false, message: "JPG, PNG, WEBP 사진만 올릴 수 있어요.", status: 400 };
-        }
+  const results = await Promise.allSettled(items.map(async ({ kind, sortOrder, bytes, mime }) => ({
+    kind,
+    sortOrder,
+    fileKey:   await savePhoto(bytes, mime!, { phone, kind }),
+    mime:      mime!,
+    sizeBytes: bytes.length,
+  })));
+  const saved  = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
 
-        const fileKey = await savePhoto(bytes, mime, { phone, kind });
-        saved.push({ kind, sortOrder: index + 1, fileKey, mime, sizeBytes: bytes.length });
-      }
-    }
-  } catch (error) {
-    await deletePhotos(saved.map((p) => p.fileKey));
-    throw error;
+  if (failed !== undefined) {
+    await deletePhotos(saved.map((p) => p.fileKey)); // 일부만 올라갔으면 지워서 저장소에 남기지 않는다
+    throw failed.reason;
   }
 
   return { ok: true, saved };
