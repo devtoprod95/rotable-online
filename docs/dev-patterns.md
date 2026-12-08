@@ -186,3 +186,13 @@ docker compose down                        # 업로드 사진 볼륨은 유지. 
 - 화면 오류는 `error.tsx`·`global-error.tsx` 에서 `reportClientError(error)`(`src/features/system/lib/client-error.ts`). 고장이 아닌 오류(배포 직후 파일 못 불러옴·확장 프로그램·네트워크)는 `src/features/system/lib/error-filter.ts` 규칙으로 거른다.
 - 예약 작업·작업 큐·처리되지 않은 비동기 오류는 이미 연결돼 있다(`system-job.ts`, `queue.ts`, `process-errors.ts`). 새 서비스마다 따로 연결하지 않는다.
 - 보내는 형식·운영 전용·폭주 방지(같은 오류 10분 1회, 시간당 30건)는 `src/features/system/server/error-report.ts` 한 곳에서 정한다.
+
+## 자동 테스트
+
+- 도구는 Vitest. 테스트 파일은 `tests/*.test.ts` 이고, 설정은 `vitest.config.mts`(`@` 는 `src` 를 가리킨다).
+- 실행: `npm test`(전체, 한 번 돌고 끝), `npm run test:watch`(고칠 때마다 다시), `npx vitest run tests/flow-matching.test.ts`(한 파일).
+- **기능 테스트(`tests/flow-*.test.ts`)**: 가입 → 승인·거절 → 이용권 지급 → 운영진 소개 → 매칭 희망·패스 → 서로 매칭 희망 → 매칭권·연락처 공개 → 기한 정지·탈퇴까지 실제 DB 로 돌린다.
+  회원 응답은 실제 API 코드(`app/api/member/.../respond`)를 부르고, 로그인 확인·푸시·실시간·Next 캐시만 대신한다(`tests/setup/mocks.ts`). 기한이 지난 상황은 시각을 과거로 돌려 만든다.
+- **테스트 전용 스키마**: 같은 DB 서버의 `public_online_test` 만 쓴다(개발 데이터 `public_online`·rotable `public` 은 건드리지 않는다). 첫 실행에 `tests/setup/global.ts` 가 스키마를 만들고 마이그레이션을 적용하며,
+  마이그레이션을 새로 추가하면 다음 실행 때 테스트 스키마에도 자동으로 적용된다. 테스트마다 회원·주문·소개를 지운다(`resetDb`). `.env` 의 DB 접속 정보가 필요하다.
+- 규칙 단위 테스트(`match-ticket` · `introduction-rules` · `member-options`)는 DB 없이 기한·판정 계산만 확인한다.
