@@ -1,5 +1,5 @@
 /**
- * 관리자 "구조 안내" 화면(/admin/architecture)에 보여 주는 코드 구조 설명.
+ * 관리자 "구조 안내"(/admin/architecture)와 "코드 따라가기"(/admin/code-tour) 화면에 보여 주는 코드 구조 설명.
  * 폴더를 만들거나 옮기면 여기도 고친다. 규칙 원본은 docs/dev-patterns.md 의 "디렉터리 규칙".
  */
 
@@ -171,4 +171,39 @@ export const ADOPTED_PATTERNS: { name: string; level: "채택" | "일부" | "안
   { name: "순수 도메인 분리 (DDD·Clean 의 domain)",     level: "일부", how: "domain/ 에 DB·프레임워크를 모르는 순수 규칙·상수만 둔다. 엔티티·애그리거트·유스케이스 같은 정식 DDD 요소는 쓰지 않는다." },
   { name: "Feature-Sliced Design (FSD)",               level: "안 함", how: "app/pages/widgets/features/entities/shared 의 엄격한 층 이름과 규칙은 따르지 않는다. 폴더 이름만 비슷하다." },
   { name: "Clean·Hexagonal (포트와 어댑터)",            level: "안 함", how: "저장소를 인터페이스 뒤에 숨기지 않고 함수를 직접 import 한다. 의존성 주입도 없다." },
+];
+
+/** 구조 안내의 "한눈에 보기". 자주 여는 폴더만 추린다(전체 목록이 아니다). */
+export const PROJECT_TREE = `src/
+├─ app/                         주소 = 폴더 (page·layout·route.ts 만)
+│  ├─ (site)/                   회원 화면  (/home, /matches, /me …)
+│  ├─ admin/(panel)/            관리자 화면 (/admin/members …)
+│  └─ api/                      API        (/api/member/…, /api/admin/…)
+├─ features/<기능>/             기능 하나의 모든 코드
+│  ├─ components/               화면 조각
+│  ├─ domain/                   규칙·상수·타입 (순수 TS)
+│  ├─ server/                   서버 전용
+│  │  └─ repository/            DB 쿼리 (Prisma)
+│  └─ lib/                      브라우저에서도 쓰는 헬퍼
+├─ shared/                      여러 기능이 같이 쓰는 것
+│  ├─ components/               공용 UI (form-ui, Modal, admin/ …)
+│  ├─ lib/                      request, format-date, pagination …
+│  └─ server/prisma.ts          DB 연결
+└─ generated/prisma/            자동 생성 (고치지 않음)
+
+db/migrations/                  테이블 구조의 원본 SQL
+prisma/schema.prisma            그 SQL 을 옮긴 Prisma 스키마
+docs/                           서비스·디자인·개발 문서
+
+기능: admin · auth · member · introduction · payment · push · pwa · site · system · marketing`;
+
+/** 코드 따라가기의 "화면에서 코드 찾기". 주소·버튼·함수 이름에서 파일로 가는 순서. */
+export const CODE_FINDING: { want: string; how: string; example: string }[] = [
+  { want: "이 화면의 코드",        how: "주소를 그대로 폴더로 바꾼다. 관리자는 admin/(panel)/, 회원은 (site)/ 아래에 있다. () 폴더는 주소에 나오지 않는다.", example: "/admin/members → src/app/admin/(panel)/members/page.tsx" },
+  { want: "목록·상세의 [id]",      how: "주소의 숫자 자리는 [id] 폴더다.",                                                                       example: "/admin/members/13 → members/[id]/page.tsx" },
+  { want: "버튼이 부르는 API",     how: "버튼 컴포넌트에서 adminRequest·request 의 주소를 찾고, 그 주소를 api/ 폴더로 바꾼다.",                     example: "/api/admin/members/13/approve → api/admin/members/[id]/approve/route.ts" },
+  { want: "API 가 하는 일",        how: "route.ts 의 GET·POST·PUT·DELETE 함수를 읽는다. 권한 확인 → 본문 읽기(readJsonBody) → 검증 → 저장소 함수 순서다.", example: "approveMember(id, limit)" },
+  { want: "DB 를 읽고 쓰는 곳",    how: "저장소 함수 이름을 features/<기능>/server/repository 에서 찾는다. import 경로가 어느 기능인지 알려 준다.",   example: "member/server/repository/admin-detail.ts" },
+  { want: "화면에 보이는 문구·상태 이름", how: "화면 문자열을 검색한다. 상태 이름·규칙은 features/<기능>/domain/ 한 곳에 있다.",                    example: "MEMBER_STATUS_LABEL → member/domain/member-options.ts" },
+  { want: "함수가 쓰이는 곳",       how: "편집기의 \"모든 참조 찾기\" 또는 함수 이름으로 전체 검색한다. 이름이 겹치지 않게 지어 두었다.",            example: "grep -rn \"listMembersForAdmin\" src" },
 ];

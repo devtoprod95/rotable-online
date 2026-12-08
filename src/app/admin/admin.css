@@ -752,3 +752,12 @@ a, .page-link          { -webkit-user-drag: none; }
   .adm-rec-body     { padding-inline-start: 2.25rem; } /* 번호 배지만큼 들여 이름과 줄을 맞춘다 */
   .adm-rec-move .btn { width: 2rem; height: 2rem; }
 }
+
+/* ───────── 안내 문서의 코드 블록(시스템 > 기술) ───────── */
+.adm-code-wrap           { position: relative; }
+.adm-code                { margin: 0; padding: 1rem 1.125rem; padding-top: 2.75rem; border-radius: var(--adm-radius-lg); background: #111827; color: #e5e7eb; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--adm-fs-base); line-height: 1.7; white-space: pre; overflow-x: auto; tab-size: 2; }
+.adm-code code           { padding: 0; background: none; color: inherit; font-size: inherit; }
+.adm-code-copy           { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1; min-height: 2.5rem; background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.2); color: #f9fafb; }
+.adm-code-copy:hover     { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.adm-code-laravel        { margin-top: 0.5rem; font-size: var(--adm-fs-base); overflow-x: auto; white-space: nowrap; }
+@media (min-width: 992px) { .adm-code { font-size: var(--adm-fs-lg); } } /* PC 는 한 단계 크게(16px) */
