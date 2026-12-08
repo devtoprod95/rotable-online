@@ -363,6 +363,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
   const [dirty, setDirty]                 = useState(false);
   const [tab, setTab]                     = useState<"preview" | "html">("preview");
   const [templateTick, setTemplateTick]   = useState(initialSaveId === null ? 1 : 0); // 올리면 기본 틀을 다시 불러온다
+  const cleanReload                       = useRef(false);                            // 플랫폼을 바꿔 기본 틀을 다시 불러오는 경우: 고친 내용이 없으므로 "저장 안 됨"으로 보지 않는다
   const [busy, setBusy]                   = useState("");                             // 진행 중 문구. 비어 있으면 한가함
   const [notice, setNotice]               = useState("");
   const [error, setError]                 = useState<string | null>(null);
@@ -377,7 +378,8 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
   useEffect(() => {
     if (templateTick > 0 && templateRef.current !== null) {
       setHtml(templateRef.current.innerHTML);
-      setDirty(templateTick > 1);
+      setDirty(templateTick > 1 && !cleanReload.current);
+      cleanReload.current = false;
     }
   }, [templateTick]);
 
@@ -459,6 +461,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
     setPlatform(next);
     // 아직 고치지 않은 기본 틀이면 새 플랫폼 문구로 다시 불러온다. 고친 내용·저장본은 그대로 둔다(저장할 때 이 플랫폼으로 저장).
     if (!dirty && save === null) {
+      cleanReload.current = true;
       setTemplateTick((n) => n + 1);
     } else {
       setDirty(true);
@@ -627,7 +630,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
           <div className="adm-detail-head">
             <div className="btn-group adm-detail-platform" role="group" aria-label="플랫폼">
               {DETAIL_PLATFORM_KEYS.map((key) => (
-                <button key={key} type="button" className={"btn" + (key === platform ? " btn-primary" : "")} disabled={working} onClick={() => changePlatform(key)}>
+                <button key={key} type="button" className={"btn" + (key === platform ? " btn-primary" : "")} aria-pressed={key === platform} disabled={working} onClick={() => changePlatform(key)}>
                   {DETAIL_PLATFORMS[key].name}
                 </button>
               ))}

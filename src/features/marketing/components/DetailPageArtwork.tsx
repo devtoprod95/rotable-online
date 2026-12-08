@@ -278,7 +278,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
           <img src="/rotable-logo.png" alt="" width={74} height={74} />
           <span>Rotable Online</span>
         </div>
-        {free ? <span className="dp-free-badge">🎁 {OPEN_EVENT.reason} · {OPEN_EVENT.period}</span> : null}
+        <span className="dp-free-badge">🎁 {OPEN_EVENT.reason} · {OPEN_EVENT.period}</span>
         <p className="dp-hero-eyebrow">오프라인 소개팅 로테이블이 만든 온라인 소개팅</p>
         {free ? (
           <h1 className="dp-hero-title">지금 오픈 기념으로,<br /><em>온라인 소개팅을 무료</em>로 드려요</h1>
@@ -598,8 +598,8 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
       {/* 마무리 */}
       <Section className="dp-closing">
         <img src="/rotable-logo.png" alt="" width={122} height={122} />
-        <p className="dp-closing-lead">{free ? `${OPEN_EVENT.period}, 무료로 시작할 수 있어요` : "진심으로 만날 분을 찾고 있다면,"}</p>
-        <p className="dp-closing-title">{free ? "지금 참여하고 소개받아 보세요" : "로테이블에서 시작하세요"}</p>
+        <p className="dp-closing-lead">{free ? `${OPEN_EVENT.period}, 무료로 시작할 수 있어요` : `${OPEN_EVENT.reason}이 진행 중이에요 · ${OPEN_EVENT.period}`}</p>
+        <p className="dp-closing-title">{free ? "지금 참여하고 소개받아 보세요" : "지금 시작하고 이벤트 혜택을 받아 보세요"}</p>
         <span className="dp-closing-sub">오프라인과 온라인을 함께 운영하는 로테이블</span>
       </Section>
     </div>
