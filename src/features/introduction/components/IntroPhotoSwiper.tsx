@@ -12,7 +12,7 @@ import { PhotoKindBadge, PhotoLightbox, type LightboxPhoto } from "@/features/me
 /** 사진 영역을 가리키는 클래스. 바깥 소개 목록의 noSwipingSelector 가 같은 값을 쓴다. */
 export const PHOTO_ZONE_CLASS = "intro-photo-zone";
 
-/** 사진 칸 크기. 모든 카드·화면 폭에서 같은 비율(4:5)이고, 너무 커지지 않게 최대 높이를 둔다. 사진은 칸을 채우도록 잘린다. */
+/** 사진 칸 크기. 모든 카드·화면 폭에서 같은 비율(4:5)이고, 너무 커지지 않게 최대 높이를 둔다. 사진은 잘리지 않게 전체를 보여 주고, 남는 곳은 같은 사진을 흐리게 깔아 채운다. */
 const PHOTO_BOX = "aspect-[4/5] max-h-[26rem] w-full";
 
 const MODULES    = [Pagination, A11y];
@@ -27,7 +27,7 @@ const DOTS       = {
 
 /**
  * 소개받은 분의 사진을 좌우로 넘겨 보는 영역(Swiper). 터치로 밀거나 마우스로 끌어 넘기고, 마우스를 올리면 좌우 버튼도 나온다.
- * 사진 칸은 모든 카드에서 같은 크기(PHOTO_BOX: 4:5 비율, 최대 높이)이고, 사진은 칸을 채우도록 잘린다. 지금 사진 번호와 점(pagination)을 보여 준다.
+ * 사진 칸은 모든 카드에서 같은 크기(PHOTO_BOX: 4:5 비율, 최대 높이)이고, 사진은 비율대로 전체가 보인다(object-contain). 남는 곳은 같은 사진을 흐리게 깔아 빈칸처럼 보이지 않게 한다. 지금 사진 번호와 점(pagination)을 보여 준다.
  * 넘기는 목록 안의 다른 카드(아직 안 보이는 칸)에서 크기를 잘못 재지 않도록 observer·observeParents 로 칸 크기가 바뀌면 다시 잰다.
  * children 은 사진 위에 겹쳐 보여 줄 내용(이름·나이)이다.
  * 소개 카드 목록(IntroductionCarousel) 안에서도 쓴다. 두 스와이프가 섞이지 않게,
@@ -73,8 +73,14 @@ export function IntroPhotoSwiper({ name, photos, children }: { name: string; pho
         {photos.map(({ id }, i) => (
           <SwiperSlide key={id} className="relative !h-full cursor-zoom-in" onClick={() => setZoom(i)}>
             {i <= reached + 1 ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/photos/${id}`} alt={`${name}님 사진 ${i + 1}`} className="absolute inset-0 h-full w-full object-cover object-[center_25%]" draggable={false} decoding="async" />
+              <>
+                {/* 뒤: 같은 사진을 칸에 꽉 채워 흐리게(가로 사진·긴 세로 사진의 남는 곳을 채운다). 같은 주소라 한 번만 받는다 */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/photos/${id}`} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" draggable={false} decoding="async" />
+                {/* 앞: 사진 전체를 비율대로 */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/photos/${id}`} alt={`${name}님 사진 ${i + 1}`} className="absolute inset-0 h-full w-full object-contain" draggable={false} decoding="async" />
+              </>
             ) : null}
           </SwiperSlide>
         ))}
