@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { primaryButtonClass } from "@/shared/components/form-ui";
 import { GuideFlowButton } from "@/features/site/components/GuideFlowButton";
 import { HomeMatchSummary } from "@/features/introduction/components/HomeMatchSummary";
+import { OpeningNotice } from "@/features/introduction/components/OpeningNotice";
 import { HOME_PROGRESS_STEP_COUNT, JOURNEY_STEPS, resolveJourneyStep } from "@/features/member/domain/member-journey";
 import { MATCH_TAB_PATH } from "@/features/introduction/domain/match-tabs";
 import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL } from "@/features/payment/domain/match-ticket";
@@ -112,6 +113,9 @@ async function MemberStatus() {
           <span className={primaryButtonClass + " mt-4 block text-center"}>{SUSPENSION_INFO[noReply.cause].action}</span>
         </Link>
       ) : null}
+
+      {/* 오픈 초기 안내: 소개가 늦어질 수 있다. 심사 대기·승인 완료 회원이 소개를 기다리는 동안 보이고, X 로 닫을 수 있다(문구 원본은 OPENING_NOTICE). */}
+      {member?.status === MEMBER_STATUS.PENDING || active ? <OpeningNotice dismissible /> : null}
 
       {/* 승인 완료 회원은 헤더(로고) 바로 아래에 알약 배너로 둔다: 처음 온 회원이 서비스 흐름을 놓치지 않도록 눈에 띄게. */}
       {active ? <GuideFlowButton compact /> : null}

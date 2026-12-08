@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { OpeningNotice } from "@/features/introduction/components/OpeningNotice";
 import { OfflinePromoCard } from "@/features/site/components/OfflinePromoCard";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -143,6 +144,8 @@ export default function Home() {
               <strong className="font-extrabold break-keep text-brand-700">{OPEN_EVENT.offer}</strong>
               <span className="break-keep">{OPEN_EVENT.period} · 대상 회원은 가입 승인 시 지급</span>
             </p>
+            {/* 오픈 초기 안내: 소개가 늦어질 수 있다(문구 원본 OPENING_NOTICE). 공개 페이지라 닫을 수 없다. */}
+            <div className="mt-4"><OpeningNotice /></div>
             <div className="mt-6 grid grid-cols-2 gap-2 sm:flex">
               <Link href="/signup" className={`${primaryButtonClass} text-center sm:w-auto sm:px-7`}>회원가입</Link>
               <a href="#offline" className={`${secondaryButtonClass} sm:w-auto sm:px-7`}>오프라인 현장 보기</a>
