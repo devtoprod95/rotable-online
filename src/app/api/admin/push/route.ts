@@ -3,6 +3,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { getVapidPublicKey, sendPushToAdmins } from "@/features/push/server/push";
 import { deleteAdminPushSubscription, saveAdminPushSubscription } from "@/features/push/server/admin-push-repository";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /** 관리자 앱 알림. 로그인한 관리자면 누구나 켤 수 있다. GET: 공개 키(없으면 빈 문자열 → 알림 기능 숨김). */
 export async function GET() {
@@ -21,10 +22,11 @@ export async function POST(request: Request) {
     return admin;
   }
 
-  const body     = await request.json().catch(() => null);
-  const endpoint = body?.endpoint;
-  const p256dh   = body?.keys?.p256dh;
-  const auth     = body?.keys?.auth;
+  const body     = await readJsonBody(request);
+  const keys     = typeof body.keys === "object" && body.keys !== null ? (body.keys as Record<string, unknown>) : {};
+  const endpoint = body.endpoint;
+  const p256dh   = keys.p256dh;
+  const auth     = keys.auth;
 
   if (typeof endpoint !== "string" || !endpoint.startsWith("https://") || endpoint.length > 2000
     || typeof p256dh !== "string" || p256dh.length > 200 || typeof auth !== "string" || auth.length > 100) {
@@ -46,7 +48,7 @@ export async function DELETE(request: Request) {
     return admin;
   }
 
-  const endpoint = (await request.json().catch(() => null))?.endpoint;
+  const endpoint = (await readJsonBody(request)).endpoint;
   if (typeof endpoint !== "string") {
     return apiFail("알림 정보를 확인하지 못했어요.");
   }

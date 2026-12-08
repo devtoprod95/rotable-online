@@ -13,6 +13,7 @@ import { canAccess } from "@/features/admin/server/admin-session";
 import { pushAfterResponse } from "@/features/push/server/push";
 import { publishToMember } from "@/features/system/server/realtime";
 import { parseIdParam } from "@/shared/lib/route-id";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /** 선호 조건을 (다시) 골라야 하면 그 안내. 이용권이 바뀌어 고를 수 있는 개수가 달라졌을 때도 회원이 새로 고른 뒤에 소개한다. 아니면 null. */
 async function pickPendingMessage(memberId: number): Promise<string | null> {
@@ -67,7 +68,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const id        = await parseIdParam(params);
-  const body      = await request.json().catch(() => null);
+  const body      = await readJsonBody(request);
   const targetIds = Array.isArray(body?.targetIds) ? body.targetIds.map(Number) : [];
 
   if (id === null) {

@@ -4,6 +4,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { findPlan } from "@/features/payment/server/repository";
 import { createDummyMembers, DUMMY_COUNT_MAX, type DummyGenderChoice, type DummyStatusChoice } from "@/features/member/server/dev-dummy-members";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 const STATUS_CHOICES: string[] = [...SELECTABLE_MEMBER_STATUSES];
 const GENDER_ALL                = "all"; // 남녀 모두: 성별마다 count 명씩 만든다
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
     return apiFail("찾을 수 없습니다.", 404);
   }
 
-  const body   = await request.json().catch(() => null);
+  const body   = await readJsonBody(request);
   const count  = Number(body?.count);
   const status = String(body?.status ?? "");
   const gender = String(body?.gender ?? "");

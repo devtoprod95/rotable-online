@@ -2,6 +2,7 @@ import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardMember } from "@/features/auth/server/member-api";
 import { changePassword } from "@/features/member/server/member-profile";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /** 비밀번호 변경. body: { current: string, next: string } */
 export async function PUT(request: Request) {
@@ -10,7 +11,7 @@ export async function PUT(request: Request) {
     return member;
   }
 
-  const body    = await request.json().catch(() => null);
+  const body    = await readJsonBody(request);
   const current = typeof body?.current === "string" ? body.current : "";
   const next    = typeof body?.next === "string" ? body.next : "";
   if (current === "" || next === "") {

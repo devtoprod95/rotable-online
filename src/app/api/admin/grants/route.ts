@@ -5,6 +5,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { grantToMembers, type GrantInput } from "@/features/payment/server/repository";
 import { notifyGrantResult } from "@/features/payment/server/grant-notify";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /**
  * 운영진이 이용권(선호 조건 개수 포함)이나 매칭권(보유 수)을 직접 지급한다. 회원 상세(1명)와 회원 목록(여러 명)이 같이 쓴다.
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
     return admin;
   }
 
-  const body   = await request.json().catch(() => null);
+  const body   = await readJsonBody(request);
   const ids    = Array.isArray(body?.memberIds) ? [...new Set<number>(body.memberIds.map(Number))] : [];
   const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
 

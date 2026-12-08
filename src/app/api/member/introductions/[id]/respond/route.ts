@@ -11,6 +11,7 @@ import { notifyAppliedTickets } from "@/features/payment/server/grant-notify";
 import { pushAfterResponse } from "@/features/push/server/push";
 import { publishToMember } from "@/features/system/server/realtime";
 import { parseIdParam } from "@/shared/lib/route-id";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /** 새로 도착한 소개에 답하기. body: { response: "ok"(매칭 희망) | "pass" }. 이미 답한 소개는 바꿀 수 없다. 매칭권 미구매로 묶였으면 답할 수 없다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -20,7 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const id       = await parseIdParam(params);
-  const body     = await request.json().catch(() => null);
+  const body     = await readJsonBody(request);
   const response = body?.response;
 
   if (id === null) {

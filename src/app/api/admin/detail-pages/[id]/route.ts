@@ -2,6 +2,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { deleteDetailPage, findDetailPage, parseDetailSave, updateDetailPage } from "@/features/marketing/server/repository";
 import { parseIdParam } from "@/shared/lib/route-id";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -28,7 +29,7 @@ export async function PUT(request: Request, { params }: Context) {
   }
 
   const id    = await parseIdParam(params);
-  const input = parseDetailSave((await request.json().catch(() => null)) ?? {});
+  const input = parseDetailSave(await readJsonBody(request));
   if (typeof input === "string") {
     return apiFail(input);
   }

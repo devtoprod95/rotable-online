@@ -1,5 +1,6 @@
 import { isIgnorableClientError } from "@/features/system/lib/error-filter";
 import { reportError } from "@/features/system/server/error-report";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /**
  * 화면(브라우저)에서 난 처리하지 못한 오류 보고. 회원·관리자 화면의 오류 화면(error.tsx)이 보낸다. 로그인 없이 받으므로
@@ -7,7 +8,7 @@ import { reportError } from "@/features/system/server/error-report";
  * body: { message, digest?, path, area: "site" | "admin" }
  */
 export async function POST(request: Request) {
-  const body    = await request.json().catch(() => null);
+  const body    = await readJsonBody(request);
   const text    = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
   const message = text(body?.message, 300);
   const path    = text(body?.path, 200).split("?")[0];

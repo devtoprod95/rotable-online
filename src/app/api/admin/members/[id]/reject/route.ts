@@ -6,6 +6,7 @@ import { PUSH_KIND } from "@/features/push/domain/push";
 import { rejectMember } from "@/features/member/server/repository";
 import { pushAfterResponse } from "@/features/push/server/push";
 import { parseIdParam } from "@/shared/lib/route-id";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 const REASON_MAX = 500;
 
@@ -17,7 +18,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const id     = await parseIdParam(params);
-  const body   = await request.json().catch(() => null);
+  const body   = await readJsonBody(request);
   const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
 
   if (id === null) {

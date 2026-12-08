@@ -4,6 +4,7 @@ import { guardAdmin } from "@/features/admin/server/admin-api";
 import { updateMemberProfile } from "@/features/member/server/repository";
 import { validateMemberEdit } from "@/features/member/server/member-edit";
 import { parseIdParam } from "@/shared/lib/route-id";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /** 회원의 프로필·선호 조건 수정. body: MemberEditInput(JSON) */
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -17,7 +18,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     return apiFail("회원을 찾을 수 없습니다.", 404);
   }
 
-  const checked = validateMemberEdit(await request.json().catch(() => null));
+  const checked = validateMemberEdit(await readJsonBody(request));
   if (!checked.ok) {
     return apiFail(checked.message);
   }

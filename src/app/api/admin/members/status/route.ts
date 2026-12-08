@@ -7,6 +7,7 @@ import { guardAdmin } from "@/features/admin/server/admin-api";
 import { pushAfterResponse } from "@/features/push/server/push";
 import { changeMemberStatus } from "@/features/member/server/repository";
 import { applyApproveGrant, parseApproveGrant } from "@/features/payment/server/approve-grant";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 const REASON_MAX = 500;
 
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
     return admin;
   }
 
-  const body   = await request.json().catch(() => null);
+  const body   = await readJsonBody(request);
   const ids    = Array.isArray(body?.memberIds) ? [...new Set<number>(body.memberIds.map(Number))] : [];
   const target = body?.status as MemberStatus;
   const limit  = Number(body?.limit ?? PREF_PICK_LIMIT.DEFAULT);

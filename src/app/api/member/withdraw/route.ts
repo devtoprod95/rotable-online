@@ -2,6 +2,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { apiServerError } from "@/features/system/server/api-error";
 import { getCurrentMember, destroySession } from "@/features/auth/server/session";
 import { withdraw } from "@/features/member/server/member-profile";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /** 회원 탈퇴. body: { password }. 비밀번호를 확인하고 모든 정보를 지운 뒤 로그아웃한다. 상태와 관계없이 탈퇴할 수 있다. */
 export async function POST(request: Request) {
@@ -10,7 +11,7 @@ export async function POST(request: Request) {
     return apiFail("로그인이 필요합니다.", 401);
   }
 
-  const body     = await request.json().catch(() => null);
+  const body     = await readJsonBody(request);
   const password = typeof body?.password === "string" ? body.password : "";
   if (password === "") {
     return apiFail("비밀번호를 입력해 주세요.");

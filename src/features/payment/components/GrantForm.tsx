@@ -23,12 +23,17 @@ const CUSTOM = "__custom__"; // 명목 select 의 "직접 입력"
  */
 export function GrantForm({ plans, memberIds, prefBase, onDone }: { plans: GrantPlan[]; memberIds: number[]; prefBase?: number; onDone?: () => void }) {
   const router                = useRouter();
-  const [kind, setKind]       = useState<OrderKind>(ORDER_KIND.PLAN);
-  const [planId, setPlanId]   = useState(String(plans[0]?.id ?? ""));
-  const [picks, setPicks]     = useState("0");
-  const [quantity, setQty]    = useState("1");
-  const [choice, setChoice]   = useState<string>(GRANT_REASONS[0]);
-  const [custom, setCustom]   = useState("");
+  // 입력 칸 값. choice 는 명목 선택(CUSTOM 이면 custom 에 직접 입력), 숫자 칸은 문자열로 두고 보낼 때 바꾼다.
+  const [input, setInput]     = useState({
+    kind:     ORDER_KIND.PLAN as OrderKind,
+    planId:   String(plans[0]?.id ?? ""),
+    picks:    "0",
+    quantity: "1",
+    choice:   GRANT_REASONS[0] as string,
+    custom:   "",
+  });
+  const { kind, planId, picks, quantity, choice, custom } = input;
+  const set = <K extends keyof typeof input>(key: K, value: (typeof input)[K]) => setInput((v) => ({ ...v, [key]: value }));
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy]       = useState(false);
   const [notice, setNotice]   = useState<{ message: string; ok: boolean } | null>(null);
@@ -66,7 +71,7 @@ export function GrantForm({ plans, memberIds, prefBase, onDone }: { plans: Grant
 
     setNotice(null);
     if (ok) {
-      setCustom("");
+      set("custom", "");
       onDone?.();
     }
   }
@@ -86,7 +91,7 @@ export function GrantForm({ plans, memberIds, prefBase, onDone }: { plans: Grant
 
       <div className="btn-group w-100" role="group" aria-label="지급 종류">
         {([ORDER_KIND.PLAN, ORDER_KIND.MATCH] as const).map((k) => (
-          <button key={k} type="button" className={`btn ${kind === k ? "btn-primary" : "btn-outline-primary"}`} aria-pressed={kind === k} onClick={() => setKind(k)}>
+          <button key={k} type="button" className={`btn ${kind === k ? "btn-primary" : "btn-outline-primary"}`} aria-pressed={kind === k} onClick={() => set("kind", k)}>
             {ORDER_KIND_LABEL[k]}
           </button>
         ))}
@@ -96,13 +101,13 @@ export function GrantForm({ plans, memberIds, prefBase, onDone }: { plans: Grant
         <div className="row g-2">
           <div className="col-12 col-md-7">
             <label className="form-label mb-1" htmlFor="grant-plan">이용권</label>
-            <select id="grant-plan" className="form-select" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+            <select id="grant-plan" className="form-select" value={planId} onChange={(e) => set("planId", e.target.value)}>
               {plans.map((p) => <option key={p.id} value={p.id}>{p.name} · 소개 {p.profileCount}명</option>)}
             </select>
           </div>
           <div className="col-12 col-md-5">
             <label className="form-label mb-1" htmlFor="grant-picks">선호 조건 추가 개수</label>
-            <input id="grant-picks" type="number" inputMode="numeric" min={0} max={PREF_PICK_LIMIT.MAX} className="form-control" value={picks} onChange={(e) => setPicks(e.target.value)} />
+            <input id="grant-picks" type="number" inputMode="numeric" min={0} max={PREF_PICK_LIMIT.MAX} className="form-control" value={picks} onChange={(e) => set("picks", e.target.value)} />
           </div>
           <div className="col-12">
             <div className="form-hint">
@@ -114,19 +119,19 @@ export function GrantForm({ plans, memberIds, prefBase, onDone }: { plans: Grant
       ) : (
         <div>
           <label className="form-label mb-1" htmlFor="grant-qty">매칭권 장수 (보유 수)</label>
-          <input id="grant-qty" type="number" inputMode="numeric" min={1} max={GRANT_LIMITS.QUANTITY_MAX} className="form-control" value={quantity} onChange={(e) => setQty(e.target.value)} />
+          <input id="grant-qty" type="number" inputMode="numeric" min={1} max={GRANT_LIMITS.QUANTITY_MAX} className="form-control" value={quantity} onChange={(e) => set("quantity", e.target.value)} />
           <div className="form-hint mt-1">서로 매칭 희망이 되면 보유한 매칭권을 한 장씩 써서 바로 연결돼요.</div>
         </div>
       )}
 
       <div>
         <label className="form-label mb-1" htmlFor="grant-reason">지급 명목 (회원이 주문 화면에서 봐요)</label>
-        <select id="grant-reason" className="form-select" value={choice} onChange={(e) => setChoice(e.target.value)}>
+        <select id="grant-reason" className="form-select" value={choice} onChange={(e) => set("choice", e.target.value)}>
           {GRANT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
           <option value={CUSTOM}>직접 입력</option>
         </select>
         {choice === CUSTOM ? (
-          <input className="form-control mt-2" maxLength={GRANT_LIMITS.REASON_MAX} placeholder="지급 명목" value={custom} onChange={(e) => setCustom(e.target.value)} aria-label="지급 명목 직접 입력" />
+          <input className="form-control mt-2" maxLength={GRANT_LIMITS.REASON_MAX} placeholder="지급 명목" value={custom} onChange={(e) => set("custom", e.target.value)} aria-label="지급 명목 직접 입력" />
         ) : null}
       </div>
 

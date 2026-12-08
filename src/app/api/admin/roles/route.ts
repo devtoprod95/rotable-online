@@ -1,5 +1,6 @@
 import { guardAdmin, manageResponse } from "@/features/admin/server/admin-api";
 import { saveRole } from "@/features/admin/server/admin-manage";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 export async function POST(request: Request) {
   const admin = await guardAdmin("super");
@@ -7,5 +8,5 @@ export async function POST(request: Request) {
     return admin;
   }
 
-  return manageResponse(await saveRole(null, (await request.json().catch(() => null)) ?? {}), "권한을 만들었어요.");
+  return manageResponse(await saveRole(null, await readJsonBody(request)), "권한을 만들었어요.");
 }

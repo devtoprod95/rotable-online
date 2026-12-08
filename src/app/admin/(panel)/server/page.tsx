@@ -241,13 +241,13 @@ async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<
             rows={runRows.map((run, index) => ({
               key:   run.id,
               cells: [
-                <span className="text-secondary">{runs!.total - (runs!.page - 1) * runs!.size - index}</span>, // 번호: 최신이 가장 큰 번호
+                <span key="no" className="text-secondary">{runs!.total - (runs!.page - 1) * runs!.size - index}</span>, // 번호: 최신이 가장 큰 번호
                 formatDateTime(run.startedAt),
                 SYSTEM_JOBS.find((job) => job.key === run.jobKey)?.label ?? run.jobKey,
                 JOB_TRIGGER_LABEL[run.trigger] ?? run.trigger,
-                <RunBadge run={run} />,
+                <RunBadge key="result" run={run} />,
                 run.finishedAt ? `${run.durationMs}ms` : "-",
-                <span className="text-secondary">{run.message || "-"}</span>,
+                <span key="message" className="text-secondary">{run.message || "-"}</span>,
               ],
             }))}
           />
@@ -319,7 +319,7 @@ async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<
               numericColumns={[1, 2]}
               rows={tables.map((table) => ({
                 key:   table.name,
-                cells: [<code>{table.name}</code>, table.rows.toLocaleString("ko-KR"), bytes(table.bytes)],
+                cells: [<code key="name">{table.name}</code>, table.rows.toLocaleString("ko-KR"), bytes(table.bytes)],
               }))}
             />
           </>

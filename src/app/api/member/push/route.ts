@@ -3,6 +3,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardMember } from "@/features/auth/server/member-api";
 import { getVapidPublicKey } from "@/features/push/server/push";
 import { deletePushSubscription, savePushSubscription } from "@/features/push/server/push-repository";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /** 알림을 켤 수 있는 회원: 심사 대기(승인 결과 알림)·승인 완료·승인 거절. 정지·탈퇴는 로그인할 수 없다. */
 const ALLOWED = [MEMBER_STATUS.PENDING, MEMBER_STATUS.ACTIVE, MEMBER_STATUS.REJECTED];
@@ -27,10 +28,11 @@ export async function POST(request: Request) {
     return member;
   }
 
-  const body     = await request.json().catch(() => null);
-  const endpoint = body?.endpoint;
-  const p256dh   = body?.keys?.p256dh;
-  const auth     = body?.keys?.auth;
+  const body     = await readJsonBody(request);
+  const keys     = typeof body.keys === "object" && body.keys !== null ? (body.keys as Record<string, unknown>) : {};
+  const endpoint = body.endpoint;
+  const p256dh   = keys.p256dh;
+  const auth     = keys.auth;
 
   if (typeof endpoint !== "string" || !endpoint.startsWith("https://") || endpoint.length > 2000
     || typeof p256dh !== "string" || p256dh.length > 200 || typeof auth !== "string" || auth.length > 100) {
@@ -49,7 +51,7 @@ export async function DELETE(request: Request) {
     return member;
   }
 
-  const endpoint = (await request.json().catch(() => null))?.endpoint;
+  const endpoint = (await readJsonBody(request)).endpoint;
   if (typeof endpoint !== "string") {
     return apiFail("알림 정보를 확인하지 못했어요.");
   }

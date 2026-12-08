@@ -3,6 +3,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { revalidateTag } from "next/cache";
 import { RECOMMEND_SETTINGS_TAG, updateRecommendSettings } from "@/features/introduction/server/recommend-settings";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 const inRange = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 
@@ -16,7 +17,7 @@ export async function PUT(request: Request) {
     return admin;
   }
 
-  const body     = await request.json().catch(() => null);
+  const body     = await readJsonBody(request);
   const sortKeys = Array.isArray(body?.sortKeys) ? body.sortKeys : null;
 
   if (sortKeys === null || !sortKeys.every(isRecommendSortKey) || new Set(sortKeys).size !== sortKeys.length) {

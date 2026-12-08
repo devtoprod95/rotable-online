@@ -1,8 +1,9 @@
 import { apiFail, apiRes, apiSuccess } from "@/shared/lib/api-response";
 import { login } from "@/features/auth/server/auth";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 export async function POST(request: Request) {
-  const body     = await request.json().catch(() => null);
+  const body     = await readJsonBody(request);
   const phone    = typeof body?.phone === "string" ? body.phone : "";
   const password = typeof body?.password === "string" ? body.password : "";
 

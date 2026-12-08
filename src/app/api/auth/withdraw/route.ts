@@ -1,10 +1,11 @@
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { apiServerError } from "@/features/system/server/api-error";
 import { withdrawSuspended } from "@/features/member/server/member-profile";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /** 정지된 회원의 탈퇴(로그인 화면의 정지 안내). body: { phone, password }. 로그인한 회원은 /api/member/withdraw 를 쓴다. */
 export async function POST(request: Request) {
-  const body     = await request.json().catch(() => null);
+  const body     = await readJsonBody(request);
   const phone    = typeof body?.phone === "string" ? body.phone : "";
   const password = typeof body?.password === "string" ? body.password : "";
 

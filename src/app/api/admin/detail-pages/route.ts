@@ -1,6 +1,7 @@
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { createDetailPage, listDetailPages, parseDetailSave } from "@/features/marketing/server/repository";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /** 상세페이지 저장 목록. 최고관리자만. */
 export async function GET() {
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
     return admin;
   }
 
-  const input = parseDetailSave((await request.json().catch(() => null)) ?? {});
+  const input = parseDetailSave(await readJsonBody(request));
   if (typeof input === "string") {
     return apiFail(input);
   }

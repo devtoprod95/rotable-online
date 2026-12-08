@@ -7,6 +7,7 @@ import { applyApproveGrant, parseApproveGrant } from "@/features/payment/server/
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 import { parseIdParam } from "@/shared/lib/route-id";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /**
  * 가입 승인 + 선호 조건 기본 개수 설정. body: { limit: number, grant?: { planId?, pickCount?, matchQuantity?, reason } }
@@ -19,7 +20,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const id    = await parseIdParam(params);
-  const body  = await request.json().catch(() => null);
+  const body  = await readJsonBody(request);
   const limit = Number(body?.limit);
 
   if (id === null) {

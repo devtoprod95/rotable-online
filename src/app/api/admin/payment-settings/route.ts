@@ -4,6 +4,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { revalidateTag } from "next/cache";
 import { PAYMENT_SETTINGS_TAG, listPlans, updatePaymentSettings } from "@/features/payment/server/repository";
+import { readJsonBody } from "@/shared/lib/read-json-body";
 
 const isPrice = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= PAYMENT_LIMITS.PRICE_MAX;
 const text    = (value: unknown, max: number): string | null => (typeof value === "string" && value.trim().length <= max ? value.trim() : null);
@@ -19,7 +20,7 @@ export async function PUT(request: Request) {
     return admin;
   }
 
-  const body        = await request.json().catch(() => null);
+  const body        = await readJsonBody(request);
   const bankName    = text(body?.bankName, PAYMENT_LIMITS.BANK_NAME_MAX);
   const bankAccount = text(body?.bankAccount, PAYMENT_LIMITS.BANK_ACCOUNT_MAX);
   const bankHolder  = text(body?.bankHolder, PAYMENT_LIMITS.BANK_HOLDER_MAX);

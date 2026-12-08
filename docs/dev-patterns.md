@@ -68,6 +68,7 @@ src/
 - 서버/클라이언트: 기본은 Server Component. `'use client'` 는 상호작용이 필요한 말단 컴포넌트에만 붙인다.
 - 라우트 타입은 전역 `LayoutProps<'/...'>`, `PageProps<'/...'>` 헬퍼를 쓴다(`src/app/(site)/layout.tsx` 참고).
 - Route Handler 의 `GET` 은 기본 캐시되지 않는다. 캐시가 필요하면 `use cache` 를 별도 함수로 뺀다.
+- API 의 요청 본문(JSON)은 `readJsonBody(request)`(`src/shared/lib/read-json-body.ts`)로 읽는다. 객체가 아니면 빈 객체이고 값은 `unknown` 이라, 필드마다 확인한 뒤 쓴다.
 - API 의 동적 경로 `[id]` 는 `parseIdParam(params)`(`src/shared/lib/route-id.ts`)로 읽는다. 양의 정수가 아니면 `null` 이라 404 로 응답한다.
 - 인증·인가는 `proxy.ts` 에서 1차 차단하되, 데이터 접근 지점(서비스/저장소)에서도 반드시 다시 확인한다. 관련 가이드: `01-app/02-guides/authentication.md`, `data-security.md`.
 - 환경변수 규칙: `01-app/02-guides/environment-variables.md`. 비밀 값은 코드에 쓰지 않는다.
@@ -119,7 +120,7 @@ src/
 
 ## 관리자 (/admin)
 
-- **테이블은 `admin_*`(마이그레이션 008, 009)이고 회원 `member_*` 와 별개다.** `admin_accounts`(계정), `admin_roles`(역할), `admin_account_roles`(계정-역할), `admin_role_pages`(역할이 허용한 항목), `admin_sessions`(세션). 저장소는 `src/features/admin/server/repository.ts` 한 곳.
+- **테이블은 `admin_*`(마이그레이션 008, 009)이고 회원 `member_*` 와 별개다.** `admin_accounts`(계정), `admin_roles`(역할), `admin_account_roles`(계정-역할), `admin_role_pages`(역할이 허용한 항목), `admin_sessions`(세션). 저장소는 `src/features/admin/server/repository/`(types·sessions·accounts·roles, `index.ts` 에서 모두 내보낸다) 한 곳.
 - **최초 최고관리자**: 마이그레이션 009 가 `devtoprod`(이름 김도한, 초기 비밀번호 1234, 역할 `superAdmin`)를 DB 에 넣는다. 로그인한 뒤 `/admin/admins` 에서 비밀번호를 바꾼다. 환경변수 계정은 없다. 5번 실패하면 10분 잠금(DB).
 - **세션**: 무작위 토큰(httpOnly 쿠키 `admin_session`, 12시간), DB 에는 해시만 저장한다. 서명 키가 없어 위조할 수 없다.
 - **권한(허용 목록)**: 항목의 목록·이름은 `src/features/admin/domain/admin-pages.ts` 가 원본이다(`GRANTABLE_PAGES`, `ADMIN_MENU`). DB 에는 역할별 허용 항목만 저장한다. 여러 역할을 가지면 합집합. 역할명이 `superAdmin` 이면 모든 항목. rotable 은 "막을 라우트" 목록(거부 목록)이지만 여기는 허용 목록이라, 새 기능은 허용하기 전까지 아무도 못 쓴다.

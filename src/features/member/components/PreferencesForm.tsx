@@ -1,15 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { PreferenceFields, usePreferenceState } from "@/features/member/components/PreferenceFields";
 import { primaryButtonClass } from "@/shared/components/form-ui";
 import { AlertModal, ConfirmModal } from "@/shared/components/ui/Modal";
 import type { ReapplyInitial } from "@/features/member/domain/member-profile-form";
 import { prefSliderRanges } from "@/features/member/domain/member-options";
-import { parsePreferences, prefValuesOf } from "@/features/member/domain/preference-form";
-import { activePrefItems, requiredPickCount, type ActivePrefItem } from "@/features/member/domain/pref-items";
 import { request } from "@/shared/lib/request";
+import { useImportantPicks } from "@/features/member/components/use-important-picks";
 
 /** 중요 조건 고르기 정보. 승인 완료 회원만 있다(null 이면 이 칸을 숨긴다). */
 export interface PickInfo {
@@ -20,8 +19,7 @@ export interface PickInfo {
 
 /**
  * 선호 조건 한 화면: 선호 조건 정하기 + 중요 조건 고르기를 한 번에 저장한다.
- * 중요 조건 후보는 저장하지 않은 입력에서 바로 계산한다(서버와 같은 규칙: parsePreferences → activePrefItems).
- * 그래서 아래에서 키 조건을 새로 정하면 그 자리에서 후보에 나타나고, "상관없음"으로 바꾸면 후보와 선택에서 바로 빠진다.
+ * 중요 조건 후보 계산과 선택 상태는 useImportantPicks 가 맡는다.
  */
 export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pick: PickInfo | null }) {
   const router                      = useRouter();
@@ -33,34 +31,9 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
   const [busy, setBusy]             = useState(false);
   const [error, setError]           = useState<string | null>(null);
   const [done, setDone]             = useState(false);
-  const [items, setItems]           = useState<ActivePrefItem[]>([]);
-  const [selected, setSelected]     = useState<string[]>(pick?.picks ?? []);
-  const [formTick, setFormTick]     = useState(0); // 라디오·선택 상자처럼 상태 밖의 입력이 바뀌면 올려서 후보를 다시 계산한다
 
-  // 입력이 바뀔 때마다 후보를 다시 계산한다. 숨은 입력이 화면에 반영된 다음 읽도록 한 프레임 뒤에 계산한다.
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (formRef.current !== null) {
-        setItems(activePrefItems(prefValuesOf(parsePreferences(new FormData(formRef.current), {}, new Date().getFullYear())), new Date().getFullYear()));
-      }
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [state.prefRegions, state.prefReligions, state.ageRange, state.heightRange, state.educationRange, state.incomeRange, state.assetRange, formTick]);
-
-  const canPick  = pick !== null && pick.paid;
-  const need     = canPick ? requiredPickCount(pick.limit, items.length) : 0;
-  const chosen   = selected.filter((key) => items.some((item) => item.key === key)); // "상관없음"으로 바뀐 조건은 선택에서 빠진다
-  const full     = chosen.length >= need;
-  const pickMiss = canPick && need > 0 && chosen.length < need;
-
-  function toggle(key: string) {
-    if (chosen.includes(key)) {
-      setSelected(chosen.filter((k) => k !== key));
-    } else if (!full) {
-      setSelected([...chosen, key]);
-    }
-  }
+  // 중요 조건 고르기(후보는 저장하지 않은 입력에서 바로 계산한다)
+  const { items, canPick, need, chosen, full, pickMiss, toggle, bump } = useImportantPicks(formRef, state, pick);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,7 +72,7 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} onChange={() => setFormTick((n) => n + 1)} noValidate className="flex flex-col gap-6">
+    <form ref={formRef} onSubmit={onSubmit} onChange={bump} noValidate className="flex flex-col gap-6">
       <AlertModal open={error !== null} title="저장할 수 없어요" message={error ?? ""} onClose={() => setError(null)} />
       <AlertModal
         open={done}

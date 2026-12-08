@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
+import { useState, type FormEvent, type MouseEvent } from "react";
 import { Field, Section, inputClass, primaryButtonClass } from "@/shared/components/form-ui";
 import { ConsentSection } from "@/features/auth/components/ConsentSection";
 import { AlertModal, ConfirmModal, LoadingOverlay } from "@/shared/components/ui/Modal";
@@ -56,11 +56,12 @@ export function SignupForm({
   const reapply                          = mode === "reapply";
   const shift                            = reapply ? -1 : 0; // 계정 구역이 없으면 구역 번호가 하나씩 당겨진다
   const router                           = useRouter();
-  const photos                              = usePhotoLists(initialPhotos);
+  const [notice, setNotice]                 = useState<Notice | null>(null);
+  // 다시 등록할 때 기존 사진을 불러와 목록에 채운다(파일로 다시 보내므로 서버가 새 사진으로 저장하고 예전 파일을 지운다). 못 불러오면 안내한다.
+  const photos                              = usePhotoLists(initialPhotos, () => setNotice({ kind: "network", message: "기존 사진을 불러오지 못했어요. 사진을 새로 올려 주세요." }));
   const { face: facePhotos, setFace: setFacePhotos, style: stylePhotos, setStyle: setStylePhotos } = photos;
   const { idCard: idPhotos, setIdCard: setIdPhotos, job: jobPhotos, setJob: setJobPhotos }         = photos;
   const [errors, setErrors]                 = useState<Record<string, string>>({});
-  const [notice, setNotice]                 = useState<Notice | null>(null);
   const [pending, setPending]               = useState(false);
   const [confirmForm, setConfirmForm]       = useState<FormData | null>(null); // 마지막 확인을 기다리는 제출 내용
   const [hobbies, setHobbies]               = useState<string[]>(initial?.hobbies ?? []);
@@ -69,13 +70,6 @@ export function SignupForm({
   const pref                                = usePreferenceState(initial, ranges);
   const [consents, setConsents]             = useState<ConsentKind[]>([]);
   const consentsOk                          = reapply || REQUIRED_CONSENT_KINDS.every((kind) => consents.includes(kind));
-
-  // 다시 등록할 때 기존 사진을 불러와 목록에 채운다. (파일로 다시 보내므로 서버가 새 사진으로 저장하고 예전 파일을 지운다)
-  useEffect(() => {
-    if (photos.loadFailed) {
-      setNotice({ kind: "network", message: "기존 사진을 불러오지 못했어요. 사진을 새로 올려 주세요." });
-    }
-  }, [photos.loadFailed]);
 
   /** 로컬(개발 서버)에서만 쓰는 테스트용 채우기. 운영 빌드에서는 버튼이 나오지 않는다. */
   const isLocal = process.env.NODE_ENV !== "production";

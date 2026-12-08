@@ -14,8 +14,9 @@ export interface InitialPhotoIds {
 /**
  * 얼굴·스타일(+ 신분증·직업 증명) 사진 목록 상태. initialIds 를 주면 기존 사진을 /api/photos/[id] 로 불러와 목록에 채운다(불러오는 동안 loading).
  * 목록은 제출할 때 파일로 다시 담긴다. 가입, 다시 등록, 내 정보의 사진 수정이 같이 쓴다.
+ * onLoadFailed 는 기존 사진을 불러오지 못했을 때 한 번 부른다(화면이 안내 모달을 띄운다).
  */
-export function usePhotoLists(initialIds?: InitialPhotoIds) {
+export function usePhotoLists(initialIds?: InitialPhotoIds, onLoadFailed?: () => void) {
   const [face, setFace]         = useState<PickedPhoto[]>([]);
   const [style, setStyle]       = useState<PickedPhoto[]>([]);
   const [idCard, setIdCard]     = useState<PickedPhoto[]>([]);
@@ -57,6 +58,7 @@ export function usePhotoLists(initialIds?: InitialPhotoIds) {
       } catch {
         if (!cancelled) {
           setFailed(true);
+          onLoadFailed?.();
         }
       } finally {
         if (!cancelled) {
