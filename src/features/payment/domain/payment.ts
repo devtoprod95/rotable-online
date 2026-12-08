@@ -86,17 +86,22 @@ export const REFUND_POLICY_TEXT = REFUND_POLICY.join(" ");
 export const BANK_REASON = "계좌이체 구매";
 export const FRIP_REASON = "프립 구매";
 
+const OPEN_EVENT_PACKAGE = `소개 8회 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택 + 매칭권 1회`;
+const OPEN_EVENT_PRICE   = 10_000; // 오픈 기념 이벤트 참가비(원). 프립·문토에 올리는 가격이고, 상세페이지·랜딩·멘트가 이 값을 같이 쓴다
+const OPEN_EVENT_LABEL   = `${OPEN_EVENT_PRICE / 10_000}만원`;
+
 /**
  * 오픈 기념 이벤트. 기간은 정하지 않고 "오픈 기간"으로만 알린다. 자동 지급은 없고, 운영진이 승인할 때(또는 회원 상세에서)
  * 이 명목으로 첫 이용권(Basic)과 매칭권 1장을 직접 지급한다. 랜딩·홈 안내·관리자 운영 정책 안내가 이 문구를 같이 쓴다.
+ * 참가비(price)는 플랫폼에서 받는 값이다. 지급은 서비스 안에서 운영진이 넣으므로 주문 금액과는 별개다.
  */
-const OPEN_EVENT_PACKAGE = `소개 8회 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택 + 매칭권 1회`;
-
 export const OPEN_EVENT = {
   reason: "오픈 기념 이벤트", // 지급 명목(payment_grants.reason). 예전 지급 기록(032 마이그레이션)과 같은 문구
   period: "오픈 기간 한정",
-  package: OPEN_EVENT_PACKAGE,                  // 이벤트 구성(가격 표현 없음). 정액 참가비를 받는 플랫폼(문토)의 상세페이지가 쓴다
-  offer:  `${OPEN_EVENT_PACKAGE} 무료`,
+  package: OPEN_EVENT_PACKAGE,                  // 이벤트 구성(가격 표현 없음)
+  price:   OPEN_EVENT_PRICE,                    // 참가비(원)
+  label:   OPEN_EVENT_LABEL,                    // 참가비 표기("1만원")
+  offer:   `${OPEN_EVENT_PACKAGE} 한 번에 ${OPEN_EVENT_LABEL}`,
 } as const;
 
 /**

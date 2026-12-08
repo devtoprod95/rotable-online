@@ -246,7 +246,7 @@ export default function Home() {
                 <p className="text-sm font-bold text-brand-700">오픈 기념 이벤트 · {OPEN_EVENT.period}</p>
                 <h3 className="mt-2 text-xl font-extrabold break-keep text-zinc-900">{OPEN_EVENT.offer}</h3>
                 <p className="mt-2 text-base leading-relaxed break-keep text-zinc-600">
-                  오픈 기간에 가입 승인 시 이벤트가 적용되면 첫 Basic 이용권과 매칭권 1회를 무료로 드려요. 소개를 8회 받을 수 있고, 지역이나 흡연 여부 등 원하는 선호 조건 중 {PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 고를 수 있어요. 매칭권은 처음으로 서로 매칭 희망이 되었을 때 따로 결제하지 않아도 바로 쓰여요.
+                  오픈 기간에는 {OPEN_EVENT.label}으로 첫 Basic 이용권과 매칭권 1회를 이용할 수 있어요. 소개를 8회 받을 수 있고, 지역이나 흡연 여부 등 원하는 선호 조건 중 {PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 고를 수 있어요. 포함된 매칭권은 처음으로 서로 매칭 희망이 되었을 때 바로 쓰여요.
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
