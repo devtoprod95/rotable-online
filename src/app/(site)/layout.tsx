@@ -12,6 +12,8 @@ export const metadata: Metadata = {
   keywords:        SITE_KEYWORDS,
   manifest:        "/manifest.webmanifest", // PWA 설치 정보(src/app/manifest.webmanifest/route.ts). 회원 화면에만 건다
   appleWebApp:     { capable: true, title: SITE_NAME, statusBarStyle: "default", startupImage: splashImages("member") /* iOS 시작 화면(src/features/pwa/domain/splash.ts) */ },
+  // Next 16 은 appleWebApp.capable 을 표준 이름(mobile-web-app-capable)으로만 내보낸다. iOS 는 예전 이름이 있어야 시작 화면(startupImage)을 보여 주므로 직접 넣는다.
+  other:           { "apple-mobile-web-app-capable": "yes" },
   icons:           {
     // 파비콘은 public/favicon.ico 를 여기서만 건다(app/favicon.ico 파일 규칙을 쓰면 관리자 화면에도 걸린다).
     icon:  [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }, { url: "/icon-512.png", sizes: "512x512", type: "image/png" }],
