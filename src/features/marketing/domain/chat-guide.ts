@@ -58,10 +58,10 @@ export function buildChatGuide({ platform, url, year }: { platform: DetailPlatfo
 
 /**
  * 초대 멘트: 아직 가입하지 않은 분께 먼저 보내는 권유 메시지(채팅방 안내 멘트와 다르다). 플랫폼마다 문구가 다르고, 성별 구분 없이 같은 문구를 쓴다.
- * 플랫폼은 외부 경로 안내를 금지하므로 주소를 적지 않는다. 관심 있으면 답장만 달라고 하고, 안내는 운영자가 따로 보낸다.
+ * 안내 사이트 주소(채팅방 안내 멘트와 같은 주소)를 넣어 먼저 둘러볼 수 있게 하고, 관심 있으면 답장을 달라고 한다. 자세한 안내는 운영자가 따로 보낸다.
  * 톤: 운영자가 직접 보내는 담백한 권유체 + 핵심 정보 + 가벼운 마무리.
  */
-export function buildInviteMessage({ platform, free = true }: { platform: DetailPlatform; free?: boolean }): string {
+export function buildInviteMessage({ platform, url, free = true }: { platform: DetailPlatform; url: string; free?: boolean }): string {
   const info  = DETAIL_PLATFORMS[platform];
   const fixed = info.fixedPrice !== null;
   const fee   = info.fixedPrice ?? 0;
@@ -88,6 +88,11 @@ export function buildInviteMessage({ platform, free = true }: { platform: Detail
     "",
     `⏳ ${OPENING_NOTICE.title}`,
     OPENING_NOTICE.body,
+    "",
+    "━━━━━━━━━━━━━━",
+    "📌 안내 사이트 (먼저 둘러보세요!)",
+    `👉 ${url}`,
+    "━━━━━━━━━━━━━━",
     "",
     "관심 있으시면 답장만 남겨 주세요 💬",
     "자세한 안내는 제가 따로 드릴게요!",

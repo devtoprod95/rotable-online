@@ -29,8 +29,8 @@ async function copyText(value: string): Promise<boolean> {
 
 /**
  * 플랫폼(프립·문토) 멘트 만들기 한 페이지.
- * - 채팅방 안내 멘트: 구매·참여한 분께 안내 사이트·가입 조건·소개 지연 안내를 보낸다. 안내 사이트 주소는 고칠 수 있고 따로 복사한다.
- * - 초대 멘트: 아직 가입하지 않은 분께 먼저 보내는 권유 메시지(플랫폼이 외부 주소를 금지하므로 주소 없이 답장만 요청). 이용 조건(무료 기본 / 참가비 안내)을 고른다. 성별 구분은 없다.
+ * - 채팅방 안내 멘트: 구매·참여한 분께 안내 사이트·가입 조건·소개 지연 안내를 보낸다. 안내 사이트 주소는 두 멘트가 같이 쓰고, 고칠 수 있고 따로 복사한다.
+ * - 초대 멘트: 아직 가입하지 않은 분께 먼저 보내는 권유 메시지(안내 사이트 주소를 넣고 관심 있으면 답장을 요청). 이용 조건(무료 기본 / 참가비 안내)을 고른다. 성별 구분은 없다.
  * 문구는 화면에서 자유롭게 고친 뒤 복사한다(저장하지 않는다). 옵션·주소를 바꾸면 기본 문구로 다시 채워진다. 문구의 원본은 buildChatGuide·buildInviteMessage.
  */
 export function ChatGuideBuilder({ url: initialUrl, year }: { url: string; year: number }) {
@@ -40,7 +40,7 @@ export function ChatGuideBuilder({ url: initialUrl, year }: { url: string; year:
   const [url, setUrl]           = useState(initialUrl);
   const [copied, setCopied]     = useState<"text" | "url" | null>(null);
 
-  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "guide" ? buildChatGuide({ platform: p, url: u, year }) : buildInviteMessage({ platform: p, free: f }));
+  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "guide" ? buildChatGuide({ platform: p, url: u, year }) : buildInviteMessage({ platform: p, url: u, free: f }));
   const [text, setText]         = useState(() => make("guide", DEFAULT_PLATFORM, initialUrl, true));
 
   function update(next: Partial<{ mode: Mode; platform: DetailPlatform; url: string; free: boolean }>) {
@@ -98,20 +98,16 @@ export function ChatGuideBuilder({ url: initialUrl, year }: { url: string; year:
           ) : null}
         </div>
 
-        {mode === "guide" ? (
-          <div>
-            <label className="form-label mb-1" htmlFor="chat-guide-url">안내 사이트 주소</label>
-            <div className="input-group">
-              <input id="chat-guide-url" type="url" className="form-control" value={url} onChange={(e) => update({ url: e.target.value })} placeholder="https://" />
-              <button type="button" className="btn btn-outline-primary" onClick={() => copy("url")}>
-                <i className={`ti ti-${copied === "url" ? "check" : "link"} me-1`} aria-hidden="true" />{copied === "url" ? "복사됨" : "주소 복사"}
-              </button>
-            </div>
-            <div className="form-hint text-secondary small mt-1">주소를 고치면 아래 멘트에도 바로 들어가요. 멘트를 직접 고친 뒤 주소를 바꾸면 기본 문구로 다시 채워져요.</div>
+        <div>
+          <label className="form-label mb-1" htmlFor="chat-guide-url">안내 사이트 주소</label>
+          <div className="input-group">
+            <input id="chat-guide-url" type="url" className="form-control" value={url} onChange={(e) => update({ url: e.target.value })} placeholder="https://" />
+            <button type="button" className="btn btn-outline-primary" onClick={() => copy("url")}>
+              <i className={`ti ti-${copied === "url" ? "check" : "link"} me-1`} aria-hidden="true" />{copied === "url" ? "복사됨" : "주소 복사"}
+            </button>
           </div>
-        ) : (
-          <div className="text-secondary small">플랫폼이 외부 주소 안내를 금지하므로, 초대 멘트에는 주소를 적지 않고 &ldquo;관심 있으면 답장만&rdquo; 요청해요. 안내는 답장이 온 뒤 따로 보내세요.</div>
-        )}
+          <div className="form-hint text-secondary small mt-1">주소를 고치면 아래 멘트에도 바로 들어가요. 멘트를 직접 고친 뒤 주소를 바꾸면 기본 문구로 다시 채워져요.</div>
+        </div>
 
         <div className="d-flex flex-wrap align-items-center gap-2">
           <span className="badge bg-pink-lt">{DETAIL_PLATFORMS[platform].name} · {MODES.find((m) => m.value === mode)?.label}</span>
