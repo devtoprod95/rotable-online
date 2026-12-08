@@ -91,7 +91,7 @@ export const FEATURES: FeatureInfo[] = [
 export const FEATURE_FOLDERS: { name: string; icon: string; holds: string; rule: string }[] = [
   { name: "components/", icon: "layout-dashboard", holds: "그 기능의 화면 조각(회원용·관리자용 모두)",      rule: "상호작용이 필요한 말단만 'use client'. 서버 전용 코드는 import 하지 않는다." },
   { name: "domain/",     icon: "ruler-2",          holds: "상수·타입·상태 이름·판정 규칙(순수 TS)",         rule: "프레임워크·DB 를 import 하지 않는다. 같은 판정 규칙은 여기 한 곳에만 둔다." },
-  { name: "server/",     icon: "server",           holds: "repository.ts(DB 쿼리) + 서비스·검증 함수",     rule: "'server-only'. DB 접근은 repository 에서만, 테이블명도 한 곳에서만 쓴다." },
+  { name: "server/",     icon: "server",           holds: "repository(DB 쿼리, 커지면 폴더) + 서비스·검증 함수", rule: "'server-only'. DB 접근은 repository 에서만, 테이블명도 한 곳에서만 쓴다." },
   { name: "lib/",        icon: "tools",            holds: "브라우저에서도 쓰는 헬퍼(필요한 기능만 둔다)",     rule: "서버 전용 코드를 import 하지 않는다." },
 ];
 
@@ -112,7 +112,7 @@ export const REQUEST_FLOW: { layer: string; where: string; does: string }[] = [
   { layer: "검증",           where: "features/*/server/ 의 검증 함수",     does: "입력값을 검사한다. 실패하면 400 과 필드별 오류를 돌려준다." },
   { layer: "서비스",         where: "features/*/server/*.ts",                 does: "업무 흐름을 처리한다. 여러 저장소를 조합하고, 다른 기능의 server 를 부를 수 있다." },
   { layer: "규칙",           where: "features/*/domain/*.ts",                 does: "기한·인원·상태 이름 같은 판정 규칙과 상수. 서비스와 화면이 같은 값을 읽는다." },
-  { layer: "저장소",         where: "features/*/server/repository.ts",        does: "Prisma 로 DB 를 읽고 쓴다. snake_case ↔ camelCase 변환도 여기서만 한다." },
+  { layer: "저장소",         where: "features/*/server/repository",           does: "Prisma 로 DB 를 읽고 쓴다. snake_case ↔ camelCase 변환도 여기서만 한다." },
   { layer: "DB",             where: "public_online 스키마(PostgreSQL)",        does: "테이블 구조의 원본은 db/migrations." },
 ];
 
@@ -144,7 +144,7 @@ export const LARAVEL_MAP: { laravel: string; here: string; where: string; note?:
   { laravel: "Middleware(auth·can)",             here: "guardMember · guardAdmin · requireAdminPage", where: "features/auth/server · features/admin/server", note: "라우트에 선언하지 않고, 함수 맨 위에서 직접 부른다. 실패하면 응답을 돌려준다." },
   { laravel: "FormRequest(검증)",                 here: "검증 함수",                            where: "features/*/server/*-validator.ts · member-edit.ts", note: "함수가 오류 목록을 돌려주면 route 가 400 으로 응답한다." },
   { laravel: "Service",                          here: "서비스 함수",                          where: "features/*/server/*.ts",                    note: "여러 저장소·알림을 묶는 업무 흐름. 단순한 CRUD 는 서비스 없이 route 가 저장소를 바로 부르기도 한다." },
-  { laravel: "Eloquent Model · Repository",      here: "repository.ts",                        where: "features/*/server/repository.ts",           note: "Prisma 로 쿼리한다. 모델 클래스가 아니라 함수 모음이다." },
+  { laravel: "Eloquent Model · Repository",      here: "repository",                           where: "features/*/server/repository",              note: "Prisma 로 쿼리한다. 모델 클래스가 아니라 함수 모음이다." },
   { laravel: "Model 상수·스코프·판정 메서드",       here: "domain 의 순수 함수·상수",               where: "features/*/domain/",                        note: "DB·프레임워크를 모르는 코드. 기한·인원·상태 이름." },
   { laravel: "Blade 뷰 · 컴포넌트",                here: "page.tsx + React 컴포넌트",             where: "app/**/page.tsx · features/*/components/",  note: "page.tsx 가 데이터를 읽고, 컴포넌트가 그린다." },
   { laravel: "config/*.php · .env",              here: "환경변수 + domain 상수",                where: ".env · features/*/domain/",                 note: "정책 숫자(기한 3일 등)는 domain 상수 한 곳에 둔다." },
@@ -156,11 +156,11 @@ export const LARAVEL_MAP: { laravel: string; here: string; where: string; note?:
 /** 실제 화면 하나를 따라가 본 예(프로필 공개 설정). */
 export const EXAMPLE_FLOW: { step: string; file: string; does: string }[] = [
   { step: "주소",         file: "app/(site)/(app)/me/visibility/page.tsx",                 does: "/me/visibility 로 들어오면 이 화면이 열린다. 서버에서 로그인 회원을 확인하고 현재 공개 설정을 DB 에서 읽는다." },
-  { step: "DB 읽기",      file: "features/member/server/repository.ts → findPublicFields",  does: "화면(page.tsx)이 저장소 함수를 바로 불러 값을 가져온다(서비스 없이)." },
+  { step: "DB 읽기",      file: "features/member/server/repository/profile.ts → findPublicFields",  does: "화면(page.tsx)이 저장소 함수를 바로 불러 값을 가져온다(서비스 없이)." },
   { step: "그리기",       file: "features/member/components/VisibilityForm.tsx",            does: "'use client' 컴포넌트. 체크박스를 누르고 저장 버튼을 누르면 API 로 요청을 보낸다." },
   { step: "API 주소",     file: "app/api/member/visibility/route.ts → PUT",                 does: "컨트롤러 역할. guardMember 로 회원·상태를 확인하고 받은 값을 정리한다." },
   { step: "규칙",         file: "features/member/domain/profile-visibility.ts → normalizeVisibility", does: "공개 가능한 항목만 남기는 판정 규칙. DB 를 모르는 순수 함수다." },
-  { step: "DB 쓰기",      file: "features/member/server/repository.ts → updatePublicFields", does: "Prisma 로 member_profiles 를 고친다. 결과를 route 가 JSON 으로 응답한다." },
+  { step: "DB 쓰기",      file: "features/member/server/repository/profile.ts → updatePublicFields", does: "Prisma 로 member_profiles 를 고친다. 결과를 route 가 JSON 으로 응답한다." },
 ];
 
 /** 이 구조가 따른 패턴과 채택 정도. 정식 아키텍처 이름을 붙이지 않고, 어디까지 따랐는지를 솔직하게 적는다. */

@@ -8,7 +8,8 @@ import { notifyGrantResult } from "@/features/payment/server/grant-notify";
 
 /**
  * 운영진이 이용권(선호 조건 개수 포함)이나 매칭권(보유 수)을 직접 지급한다. 회원 상세(1명)와 회원 목록(여러 명)이 같이 쓴다.
- * body: { memberIds: number[], kind: "plan" | "match", planId?: number, pickCount?: number, quantity?: number, reason: string }
+ * body: { memberIds: number[], kind: "plan" | "match", reason: string,
+ *         planId?: number, pickCount?: number, quantity?: number }
  * 승인 완료·심사 대기가 아닌 회원은 건너뛴다.
  */
 export async function POST(request: Request) {

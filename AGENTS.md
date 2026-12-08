@@ -18,7 +18,7 @@ Kiro 는 자동으로 읽는다. **다른 AI 는 작업을 시작하기 전에 �
 | `.kiro/steering/project-overview.md` | 프로젝트 개요, 미정 사항(DB·ORM 등), 읽어야 할 문서 목록 |
 | `.kiro/steering/single-source-of-truth.md` | 데이터 단일 저장 원칙 |
 | `.kiro/steering/table-naming.md` | DB 테이블 도메인 prefix 규칙 |
-| `.kiro/steering/code-style.md` | `=` · `key:` · `=>` 세로 정렬 |
+| `.kiro/steering/code-style.md` | `=` · `key:` · `=>` 세로 정렬. 기존 줄을 다시 맞춰 diff 를 키우지 않는다 |
 | `.kiro/steering/column-rules.md` | 컬럼은 기본 NOT NULL + DEFAULT. NULL 은 사유를 COMMENT 로 남길 때만 |
 | `.kiro/steering/status-label.md` | 상태 표시 통일: 회원 상태(`MEMBER_STATUS_LABEL`)와 주문 상태(`ORDER_STATUS_LABEL`)를 따로 두고, 회원 화면과 관리자 화면이 같은 이름을 쓴다. 상태 화면을 만들거나 고치면 양쪽을 같이 확인 |
 | `.kiro/steering/design.md` | UI 는 `docs/design/concept.md`(온라인 소개팅 느낌, 반응형, brand 토큰) 를 따른다 |

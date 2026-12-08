@@ -7,7 +7,10 @@ import { applyApproveGrant, parseApproveGrant } from "@/features/payment/server/
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 
-/** 가입 승인 + 선호 조건 기본 개수 설정. body: { limit: number, grant?: { planId?, pickCount?, matchQuantity?, reason } }. grant 가 있으면 승인한 뒤 이용권·매칭권을 함께 지급한다(명목 reason). */
+/**
+ * 가입 승인 + 선호 조건 기본 개수 설정. body: { limit: number, grant?: { planId?, pickCount?, matchQuantity?, reason } }
+ * grant 가 있으면 승인한 뒤 이용권·매칭권을 함께 지급한다(명목 reason).
+ */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await guardAdmin(ADMIN_PAGE.MEMBER_APPROVE);
   if (admin instanceof Response) {

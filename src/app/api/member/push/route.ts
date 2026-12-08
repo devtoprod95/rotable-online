@@ -17,7 +17,10 @@ export async function GET() {
   return apiSuccess({ publicKey: getVapidPublicKey() });
 }
 
-/** 이 기기에서 알림 켜기. 관리자 대행 로그인 중에도 켤 수 있다(시험용. 그 기기로 회원의 알림이 간다). body: 브라우저 PushSubscription.toJSON() = { endpoint, keys: { p256dh, auth } } */
+/**
+ * 이 기기에서 알림 켜기. body: PushSubscription.toJSON() = { endpoint, keys: { p256dh, auth } }
+ * 대행 로그인 중에도 켤 수 있다(시험용. 그 기기로 회원의 알림이 간다).
+ */
 export async function POST(request: Request) {
   const member = await guardMember(ALLOWED);
   if (member instanceof Response) {

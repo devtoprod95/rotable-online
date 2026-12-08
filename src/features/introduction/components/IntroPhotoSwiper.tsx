@@ -30,7 +30,8 @@ const DOTS       = {
  * 사진 칸은 모든 카드에서 같은 크기(PHOTO_BOX: 4:5 비율, 최대 높이)이고, 사진은 칸을 채우도록 잘린다. 지금 사진 번호와 점(pagination)을 보여 준다.
  * 넘기는 목록 안의 다른 카드(아직 안 보이는 칸)에서 크기를 잘못 재지 않도록 observer·observeParents 로 칸 크기가 바뀌면 다시 잰다.
  * children 은 사진 위에 겹쳐 보여 줄 내용(이름·나이)이다.
- * 소개 카드 목록(IntroductionCarousel) 안에서도 쓴다. 두 스와이프가 섞이지 않게, 바깥 목록이 이 영역(PHOTO_ZONE_CLASS)의 터치를 무시하게 한다(바깥 목록의 noSwipingSelector).
+ * 소개 카드 목록(IntroductionCarousel) 안에서도 쓴다. 두 스와이프가 섞이지 않게,
+ * 바깥 목록이 이 영역(PHOTO_ZONE_CLASS)의 터치를 무시한다(noSwipingSelector).
  * 주의: swiper-no-swiping 클래스를 이 안쪽 Swiper 의 조상에 달면 안쪽 Swiper 도 터치를 무시해서 모바일에서 사진이 안 넘어간다.
  * 즉 사진 위에서 밀면 사진만 넘어가고(끝 사진에서도 다음 분으로 넘어가지 않는다), 다음 분은 사진 아래나 위쪽 이전·다음 버튼으로 넘긴다.
  * 사진은 지금 장과 다음 장까지만 불러온다. 사진을 누르면 PhotoLightbox 로 잘리지 않은 원본 비율로 크게 본다(넘기려고 민 것은 Swiper 가 누름으로 보지 않는다).

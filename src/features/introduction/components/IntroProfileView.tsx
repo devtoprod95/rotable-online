@@ -12,7 +12,8 @@ const WIDE_LENGTH = 8;
 /**
  * 소개받은 분의 프로필 보기. 소개 카드와 결제가 확인된 "나를 선택한 분"이 같이 쓴다.
  * 위: 사진(좌우로 넘김, 이름·나이·키는 사진 위). 아래: 프로필 정보를 이름표(작은 글씨)와 값으로 나눠 격자로 보여 주고,
- * 취미와 소개 세 문항(PROFILE_TEXT_FIELDS: 성격 및 연애관 · 매력포인트 · 만나고 싶은 분, 길면 더 보기)을 따로 묶어 보여 준다. 빈 문항은 숨긴다. 제공에 동의한 항목(consents.ts)만 보여 준다. 휴대폰 번호는 없다.
+ * 취미와 소개 세 문항(PROFILE_TEXT_FIELDS, 길면 더 보기)을 따로 묶는다. 빈 문항은 숨긴다.
+ * 제공에 동의한 항목(consents.ts)만 보여 주고, 휴대폰 번호는 없다.
  */
 /** actions 를 주면 사진 바로 아래에 둔다(긴 프로필을 끝까지 내리지 않아도 답할 수 있게). */
 export function IntroProfileView({ profile, year, actions }: { profile: IntroProfile; year: number; actions?: ReactNode }) {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { AdminDialog } from "@/shared/components/admin/AdminModal";
 import { adminFetch } from "@/features/admin/lib/admin-fetch";
 import { ProfilePhotoCarousel } from "@/features/member/components/PhotoGallery";
@@ -17,8 +16,7 @@ const WIDE_LENGTH = 8;
 /**
  * 회원 목록의 "상세 보기": 목록을 떠나지 않고 모달에서 회원의 사진·프로필·소개글·선호 조건·이용 현황을 읽기 전용으로 본다.
  * 열 때 한 번 불러온다(GET /api/admin/members/:id/summary). 고치기·지급은 회원 상세(수정)에서 한다.
- * 모달은 document.body 에 그린다(포털). 목록 표·버튼 칸의 정렬 스타일을 물려받지 않게 하려는 것이다.
- * 포털이어도 React 이벤트는 이 컴포넌트를 거쳐 올라가므로, 행(ClickableRow) 이동으로 번지지 않게 여기서 막는다.
+ * 모달(AdminDialog)은 document.body 에 그려진다. React 이벤트는 이 컴포넌트를 거쳐 올라가므로 행(ClickableRow) 이동은 여기서 막는다.
  */
 export function MemberQuickView({ memberId }: { memberId: number }) {
   const [open, setOpen]       = useState(false);
@@ -57,15 +55,14 @@ export function MemberQuickView({ memberId }: { memberId: number }) {
       <button type="button" className="btn btn-outline-primary btn-sm text-nowrap" onClick={show}>
         <i className="ti ti-id me-1" aria-hidden="true" />상세 보기
       </button>
-      {open ? createPortal(
+      {open ? (
         <AdminDialog title="회원 정보" onClose={() => setOpen(false)}>
           <div className="text-start text-reset">
             {loading ? <div className="text-secondary text-center py-4">불러오는 중…</div> : null}
             {error !== null ? <div className="alert alert-danger mb-0">{error}</div> : null}
             {data !== null ? <Summary data={data} /> : null}
           </div>
-        </AdminDialog>,
-        document.body,
+        </AdminDialog>
       ) : null}
     </span>
   );

@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   manifest:        "/admin-app.webmanifest", // 관리자 앱(PWA) 설치 정보. 회원 앱과 별개 앱으로 설치된다(src/app/admin-app.webmanifest/route.ts)
   applicationName: "Rotable(On) Admin",
   appleWebApp:     { capable: true, title: "Rotable(On) Admin", statusBarStyle: "black-translucent", startupImage: splashImages("admin") /* iOS 시작 화면(src/features/pwa/domain/splash.ts) */ },
-  // Next 16 은 appleWebApp.capable 을 표준 이름(mobile-web-app-capable)으로만 내보낸다. iOS 는 예전 이름이 있어야 시작 화면(startupImage)을 보여 주므로 직접 넣는다.
+  // Next 16 은 mobile-web-app-capable 만 내보낸다. iOS 는 예전 이름이 있어야 시작 화면(startupImage)을 보여 줘서 직접 넣는다.
   other:           { "apple-mobile-web-app-capable": "yes" },
   icons:           {
     // 브라우저 탭 파비콘도 관리자 로고(로고 아래 ADMIN). 회원 화면 파비콘(/favicon.ico)은 (site) 레이아웃에서만 건다.

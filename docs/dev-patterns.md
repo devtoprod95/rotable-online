@@ -10,7 +10,7 @@ rotable(Laravel)의 패턴을 Next.js 16 App Router 로 옮긴 기준이다. 코
 | Controller (검증·응답 변환만) | Route Handler / Server Action (얇게 유지) |
 | FormRequest (`ApiFormRequest`) | `src/features/<기능>/server/*` 의 검증 함수 직접 작성한 검증 함수, 실패 시 400 + 필드별 `data.errors` |
 | `app/Services/Rotation/*` (도메인 로직 집중) | `src/features/<기능>/server/*` (서비스) |
-| Eloquent Model (`$table` 명시) | `src/features/<기능>/server/repository.ts` (Prisma Client) + `prisma/schema.prisma` + `src/features/<기능>/domain/*` 상수·타입 |
+| Eloquent Model (`$table` 명시) | `src/features/<기능>/server/repository` (Prisma Client. 파일 하나 또는 용도별 파일 + `index.ts`) + `prisma/schema.prisma` + `src/features/<기능>/domain/*` 상수·타입 |
 | Model 상수·스코프·판정 메서드 | `src/features/<기능>/domain/*` 순수 함수·상수 |
 | `apiRes()` / `helpersSuccessMessage()` | `src/shared/lib/api-response.ts` |
 | Events + Echo (Reverb) | 실시간 수단 **미정** |
@@ -27,7 +27,7 @@ src/
 ├── features/<기능>/      # 기능 단위 묶음. 한 기능을 고칠 때 이 폴더만 열면 된다
 │   ├── components/       #   그 기능의 화면 조각(회원용·관리자용 모두)
 │   ├── domain/           #   순수 TS. 상수·타입·판정 규칙. 프레임워크/DB 의존 금지
-│   ├── server/           #   서버 전용. repository.ts(Prisma 쿼리) + 서비스·검증
+│   ├── server/           #   서버 전용. repository(Prisma 쿼리. 커지면 repository/ 폴더에 용도별 파일 + index.ts) + 서비스·검증
 │   └── lib/              #   브라우저에서도 쓰는 헬퍼(필요한 기능만)
 ├── shared/               # 여러 기능이 같이 쓰는 것
 │   ├── components/       #   form-ui, Brand, Modal … / admin/ = 관리자 공용 UI(ui.tsx, AdminModal …)
@@ -100,7 +100,7 @@ src/
 | 선택지·제한값 | `src/features/member/domain/member-options.ts` — 폼과 서버 검증이 같은 정의를 쓴다 |
 | 휴대폰 번호 정규화 | `src/shared/lib/phone.ts` — 가입·로그인이 같은 규칙 |
 | 서비스 | `src/features/auth/server/auth.ts`(가입·로그인), `session.ts`(세션 쿠키) |
-| 저장소 | `src/features/member/server/repository.ts` — `member_accounts`, `member_profiles`, `member_photos`, `member_sessions` |
+| 저장소 | `src/features/member/server/repository/` — `member_accounts`, `member_profiles`, `member_photos`, `member_sessions` |
 | 스키마 | `db/migrations/001_member_init.sql` (되돌리기: `db/down/001_member_init.sql`) |
 
 - **비밀번호**: Node `scrypt` 해시. rotable 의 평문 4자리와 다르게 8자 이상, 영문+숫자. 5회 연속 실패 시 10분 잠금.

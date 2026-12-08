@@ -21,5 +21,5 @@ inclusion: always
 - 새 테이블은 도메인을 먼저 정하고 prefix 를 붙인다. 새 prefix 를 만들면 이 표를 갱신한다.
 - `votes`, `logs`, `items` 같은 단수형·도메인 불명확 이름 금지.
 - 어느 도메인에도 속하지 않는 인프라 테이블(세션, 캐시 등)은 prefix 없이 둔다.
-- 테이블명은 저장소 계층(`src/features/<기능>/server/repository.ts`)의 한 곳에서만 선언한다.
+- 테이블명은 저장소 계층(`src/features/<기능>/server/repository`)의 한 곳에서만 선언한다.
 - `status` 등 코드값 컬럼은 가능한 값을 comment 로 남긴다.

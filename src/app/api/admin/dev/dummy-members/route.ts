@@ -11,7 +11,8 @@ const GENDER_CHOICES: string[]   = [...Object.values(GENDER), GENDER_ALL];
 
 /**
  * 더미 회원 만들기. 로컬 개발에서는 회원 관리 권한이 있으면, 운영(NODE_ENV=production)에서는 최고관리자만 쓸 수 있다(그 외에는 없는 주소처럼 404).
- * body: { count: 1~50, status: pending|active|rejected|suspended, gender: M|F|all(남녀 각각 count 명), planId, basePicks, extraPicks }
+ * body: { count: 1~50, status: pending|active|rejected|suspended, gender: M|F|all, planId, basePicks, extraPicks }
+ * gender all = 남녀 각각 count 명.
  * planId·basePicks·extraPicks 는 승인 완료(active)일 때만 쓴다(이용권, 선호 조건 기본 개수, 이용권과 함께 산 추가 개수. 합은 최대 6).
  */
 export async function POST(request: Request) {

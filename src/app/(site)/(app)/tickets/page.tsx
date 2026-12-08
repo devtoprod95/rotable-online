@@ -12,7 +12,10 @@ import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "주문" };
 
-/** 주문(하단 탭). 이용권 구매 안내(계좌이체·프립). 구매는 안내만 하고, 운영진이 오픈채팅에서 확인해 지급하면 주문 내역(/tickets/history, 위쪽 [주문 내역] 버튼)에 생긴다. 승인된 회원만 쓴다. */
+/**
+ * 주문(하단 탭): 이용권 구매 안내(계좌이체·프립). 승인된 회원만 쓴다.
+ * 구매는 안내만 하고, 운영진이 확인해 지급하면 주문 내역(/tickets/history)에 생긴다.
+ */
 export default function TicketsPage() {
   return (
     <>

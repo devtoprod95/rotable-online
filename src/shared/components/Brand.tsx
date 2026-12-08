@@ -8,7 +8,7 @@ import Link from "next/link";
 export function Brand({ size = 44, href = "/", compact = false }: { size?: number; href?: string | null; compact?: boolean }) {
   const body = (
     <span className="inline-flex items-center gap-2">
-      {/* unoptimized: 이미지 최적화 캐시(.next/.../cache/images)를 거치지 않고 파일을 그대로 쓴다. 로고 파일을 바꾸면 바로 반영된다(같은 주소라 최적화 캐시가 예전 그림을 계속 보여 줬다). */}
+      {/* unoptimized: 최적화 캐시를 거치지 않아 로고 파일을 바꾸면 바로 반영된다(같은 주소라 캐시가 예전 그림을 보여 줬다). */}
       <Image src={size <= 48 ? "/images/logo-sm.png" : "/rotable-logo.png"} alt="" width={size} height={size} priority unoptimized className="object-contain" />
       <span className="inline-flex items-center gap-1.5">
         {/* rotable 오프라인 로고와 같은 표기: 로고 글꼴, 검정, 약간 넓은 자간, 글자 기준선 보정 */}

@@ -77,7 +77,10 @@ export const LOG_KEEP_DAYS       = process.env.NODE_ENV === "production" ? 7 : 1
 export const JOB_STALE_MINUTES   = 10;  // 이 시간이 지나도 끝나지 않은 "실행 중" 기록은 멈춘 것으로 보고 다시 실행을 허용한다
 export const SERVER_REFRESH_SECS = 15;
 
-/** 작업 큐(BullMQ, Redis). 큐에 넣는 작업의 이름·표시 이름은 여기서만 정하고, 실행 함수는 src/features/system/server/queue-handlers.ts 에 같은 이름으로 만든다. */
+/**
+ * 작업 큐(BullMQ, Redis). 작업 이름·표시 이름은 여기서만 정한다.
+ * 실행 함수는 src/features/system/server/queue-handlers.ts 에 같은 이름으로 만든다.
+ */
 export const QUEUE_NAME = "default";
 
 export const QUEUE_JOBS = {

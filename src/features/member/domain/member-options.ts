@@ -290,9 +290,14 @@ export type ProfileTextKey = (typeof PROFILE_TEXT_FIELDS)[number]["key"];
 export const PROFILE_TEXT_LABEL = Object.fromEntries(PROFILE_TEXT_FIELDS.map((f) => [f.key, f.label])) as Record<ProfileTextKey, string>;
 
 
-/** 선호 조건 중요 조건 개수의 범위. 운영진이 승인하면서 이용권에 포함되는 기본 개수를 정하고, 회원이 이용권을 살 때 함께 추가해 MAX 까지 늘린다. 조건 항목은 11가지(나이~자가)이고 0 은 아직 정하지 않음. */
+/**
+ * 중요 조건 개수의 범위. 운영진이 승인하며 기본 개수를 정하고, 회원이 이용권을 살 때 추가해 MAX 까지 늘린다.
+ * 조건 항목은 11가지(나이~자가). 0 은 아직 정하지 않음.
+ */
 export const PREF_PICK_LIMIT = {
   MIN:     1,
   MAX:     6, // 기본 개수 + 구매한 개수의 상한
-  DEFAULT: 2, // 승인 화면 입력칸의 처음 값(운영진이 바꿀 수 있다). 기본 개수는 이용권에 포함되고, 그 이상은 이용권을 살 때 1개당 payment_settings.pref_pick_price 원을 더한다. DB 의 pref_pick_limit 0 은 "아직 정하지 않음"이라 별개다.
+  // DEFAULT: 승인 화면 입력칸의 처음 값. 기본 개수는 이용권에 포함되고, 더 고르면 1개당 payment_settings.pref_pick_price 원.
+  // DB 의 pref_pick_limit 0(아직 정하지 않음)과는 별개다.
+  DEFAULT: 2,
 } as const;

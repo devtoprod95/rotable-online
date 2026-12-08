@@ -1,7 +1,7 @@
 # 정지·탈퇴 시 처리 사항
 
 회원이 **정지**되거나 **탈퇴**하면, 그 회원과 이어져 있던 다른 회원의 소개·매칭·매칭권이 남지 않게 정리한다.
-정지와 탈퇴는 같은 정리 규칙을 쓴다. 정리 코드는 한 곳(`closeIntroductionsWith`, `src/features/introduction/server/repository.ts`)이고, 정지는 모두 `suspendMembers` 로만 한다.
+정지와 탈퇴는 같은 정리 규칙을 쓴다. 정리 코드는 한 곳(`closeIntroductionsWith`, `src/features/introduction/server/repository/deadlines.ts`)이고, 정지는 모두 `suspendMembers` 로만 한다.
 
 ## 1. 언제 정지되는가
 

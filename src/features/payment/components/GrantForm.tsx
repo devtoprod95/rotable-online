@@ -17,7 +17,8 @@ const CUSTOM = "__custom__"; // 명목 select 의 "직접 입력"
 
 /**
  * 이용권(선호 조건 개수 포함)·매칭권(보유 수) 지급 폼. 회원 상세(1명)와 회원 목록 일괄 지급(여러 명)이 같이 쓴다.
- * 이용권은 회원이 가진 이용권과 따로 한 장이 더 생긴다(먼저 받은 이용권의 소개를 다 쓴 뒤에 쓰고, 선호 조건 개수도 그 이용권을 쓰는 동안만 적용된다). prefBase 는 1명에게 줄 때 그 회원의 선호 조건 기본 개수다.
+ * 이용권은 따로 한 장이 더 생긴다. 먼저 받은 이용권을 다 쓴 뒤에 쓰고, 선호 조건 개수도 그동안만 적용된다.
+ * prefBase 는 1명에게 줄 때 그 회원의 선호 조건 기본 개수다.
  * 지급하면 회원은 주문 화면에서 명목과 함께 확인한다. 보내기 전에 확인 모달을 한 번 거친다.
  */
 export function GrantForm({ plans, memberIds, prefBase, onDone }: { plans: GrantPlan[]; memberIds: number[]; prefBase?: number; onDone?: () => void }) {

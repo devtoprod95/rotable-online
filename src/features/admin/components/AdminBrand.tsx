@@ -2,7 +2,8 @@ import Link from "next/link";
 
 /**
  * 관리자 로고·이름. 회원 사이트의 Brand 와 같은 모양이다: 로고 + "Rotable"(로고 글꼴, 대문자 R) + "online" 알약(소문자).
- * 로고는 기존 로고(투명 배경) 아래에 "ADMIN" 알약을 더한 관리자 로고다(scripts/make-admin-icons.mjs 로 만든다. 관리자 앱 아이콘도 같은 그림). 관리자 화면은 Tailwind 를 쓰지 않아서 같은 값을 인라인 스타일로 적는다.
+ * 로고는 기존 로고 아래에 "ADMIN" 알약을 더한 그림이다(scripts/make-admin-icons.mjs, 관리자 앱 아이콘과 같다).
+ * 관리자 화면은 Tailwind 를 쓰지 않아 같은 값을 인라인 스타일로 적는다.
  * 글꼴(Lilita One)은 관리자 루트 레이아웃(app/admin/layout.tsx)에서 불러온다. 로고 이미지는 항상 이 컴포넌트로만 넣는다.
  */
 const BRAND_COLOR = "#ff2d8a"; // 회원 사이트 globals.css 의 --color-brand-500

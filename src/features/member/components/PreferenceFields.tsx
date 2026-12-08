@@ -25,7 +25,10 @@ const levelRange = (options: LevelOption[]): Range => [options[0].level, options
 /** 저장된 범위를 슬라이더 범위 안으로 맞춘다. 범위 밖(= 제한 없음)이면 슬라이더 끝값이 된다. */
 const clampRange = (min: number, max: number, lo: number, hi: number): Range => [Math.max(lo, Math.min(hi, min)), Math.max(lo, Math.min(hi, max))];
 
-/** 선호 조건 폼의 상태. 가입(SignupForm)과 내 정보의 선호 조건 수정이 같이 쓴다. initial 이 있으면 그 값으로 채운다. ranges 는 나이·키 슬라이더 범위(prefSliderRanges). */
+/**
+ * 선호 조건 폼의 상태. 가입(SignupForm)과 내 정보의 선호 조건 수정이 같이 쓴다.
+ * initial 이 있으면 그 값으로 채운다. ranges 는 나이·키 슬라이더 범위(prefSliderRanges).
+ */
 export function usePreferenceState(initial: ReapplyInitial | undefined, ranges: { age: SliderRange; height: SliderRange }) {
   const [prefRegions, setPrefRegions]       = useState<string[]>(initial?.prefRegions ?? []);
   const [prefReligions, setPrefReligions]   = useState<string[]>(initial?.prefReligions ?? []);

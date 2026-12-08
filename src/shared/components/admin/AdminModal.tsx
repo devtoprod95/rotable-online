@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * 관리자용 알림·확인 모달(Tabler/Bootstrap 모양). 브라우저 alert()/confirm() 대신 항상 이것을 쓴다.
  * Tabler 의 JS 를 쓰지 않고 클래스만 써서 직접 열고 닫는다.
+ * document.body 에 그린다(포털). 표 칸·버튼 칸 안에서 열어도 그 자리의 정렬·폭 스타일을 물려받지 않는다.
+ * 포털이어도 React 이벤트는 부모 컴포넌트를 거쳐 올라가므로, 행 클릭을 막는 기존 stopPropagation 은 그대로 동작한다.
  */
 function Frame({
   title,
@@ -34,7 +37,11 @@ function Frame({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  return (
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
     <>
       <div ref={dialog} className="modal modal-blur fade show d-block" tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
         <div className={`modal-dialog modal-dialog-centered ${wide ? "modal-lg modal-dialog-scrollable" : "modal-sm"}`} role="document" onClick={(e) => e.stopPropagation()}>
@@ -53,7 +60,8 @@ function Frame({
         </div>
       </div>
       <div className="modal-backdrop fade show" />
-    </>
+    </>,
+    document.body,
   );
 }
 

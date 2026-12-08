@@ -1,0 +1,145 @@
+import Link from "next/link";
+import { MemberQuickView } from "@/features/member/components/MemberQuickView";
+import { ImpersonateButton } from "@/features/auth/components/ImpersonateButton";
+import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
+import { INTRO_NEEDED_HINT, SUSPENSION_INFO, shortTimeLeft, type SuspensionCause } from "@/features/introduction/domain/introduction-rules";
+import { HintTip } from "@/shared/components/admin/HintTip";
+import { MEMBER_STATUS, type MemberStatus } from "@/features/member/domain/member-options";
+import { MatchTicketHoldBadge } from "@/features/payment/components/MatchTicketHoldBadge";
+import type { MatchTicketHold } from "@/features/payment/domain/match-ticket";
+import { formatDateTime } from "@/shared/lib/format-date";
+
+/** 관리자 회원 목록의 행 조각(활동 시각·이용 배지·소개 정보·작업 버튼). PC 표와 모바일 카드가 같이 쓴다. */
+
+/** 대행 로그인은 회원 화면에 들어갈 수 있는 회원(정지·탈퇴 제외)만 된다. */
+const canImpersonate = (status: MemberStatus): boolean => status !== MEMBER_STATUS.SUSPENDED && status !== MEMBER_STATUS.WITHDRAWN;
+
+export function MemberActivity({ createdAt, lastLoginAt, lastActiveAt }: { createdAt: Date; lastLoginAt: Date | null; lastActiveAt: Date }) {
+  return (
+    <div className="text-secondary small">
+      <div>가입 {formatDateTime(createdAt)}</div>
+      <div>최근 로그인 {lastLoginAt ? formatDateTime(lastLoginAt) : "기록 없음"}</div>
+      <div>최근 활동 {formatDateTime(lastActiveAt)}</div>
+    </div>
+  );
+}
+
+type IntroInfoMember = { status: MemberStatus; remaining: number; lastIntroAt: Date | null; needsIntro: boolean; score: number; ticketHold: MatchTicketHold | null; suspension: { at: Date; cause: SuspensionCause } | null; matchTickets: number; planName: string | null };
+
+/** 이용 요약 배지: 지금 이용권 · 남은 소개 · 보유 매칭권(0 이면 회색). PC 표와 모바일 카드가 같이 쓴다. */
+function UsageBadges({ member }: { member: IntroInfoMember }) {
+  return (
+    <div className="d-flex flex-wrap gap-1">
+      <span className="badge bg-blue-lt" title="지금 쓰는 이용권"><i className="ti ti-ticket me-1" aria-hidden="true" />{member.planName ?? "이용권 없음"}</span>
+      <span className={`badge ${member.remaining > 0 ? "bg-green-lt" : "bg-secondary-lt"}`} title="남은 소개 수">소개 {member.remaining}</span>
+      <span className={`badge ${member.matchTickets > 0 ? "bg-purple-lt" : "bg-secondary-lt"}`} title="보유 매칭권"><i className="ti ti-hearts me-1" aria-hidden="true" />매칭권 {member.matchTickets}</span>
+    </div>
+  );
+}
+
+/** 마지막 소개가 몇 시간·며칠 전인지. */
+export function introAgo(lastIntroAt: Date | null, now: Date): string {
+  const hours = lastIntroAt === null ? null : Math.floor((now.getTime() - lastIntroAt.getTime()) / 3_600_000);
+
+  return hours === null ? "소개 없음" : hours < 24 ? `${hours}시간 전` : `${Math.floor(hours / 24)}일 전`;
+}
+
+/**
+ * 모바일 카드의 이용 정보. 말풍선(HintTip)은 터치에서 쓰기 어려우므로 쓰지 않고,
+ * 정지 예정은 원인·남은 시간·정지 시각을 눈에 띄는 상자로 바로 보여 준다.
+ */
+export function MemberMobileInfo({ member, now }: { member: IntroInfoMember; now: Date }) {
+  const info = member.suspension ? SUSPENSION_INFO[member.suspension.cause] : null;
+
+  return (
+    <div className="d-flex flex-column gap-1 mt-2">
+      {member.suspension && info ? (
+        <div className="rounded bg-red-lt px-2 py-1 small">
+          <b>⏰ {info.short}</b> · {shortTimeLeft(member.suspension.at, now)} 남음
+          <div className="text-secondary">{formatDateTime(member.suspension.at)} 정지 예정</div>
+        </div>
+      ) : null}
+      <UsageBadges member={member} />
+      {member.needsIntro || showHold(member) ? (
+        <div className="d-flex flex-wrap gap-1">
+          {member.needsIntro ? <span className="badge bg-orange-lt">소개 필요</span> : null}
+          {showHold(member) ? <MatchTicketHoldBadge hold={member.ticketHold} /> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * 매칭권 미구매 배지를 따로 보일지. 미구매로 묶이면 정지 예정(원인 match_unpaid)도 함께 생기고 그 배지가 같은 이름("매칭권 미구매")에 남은 시간까지 보여 주므로,
+ * 둘이 겹칠 때는 정지 예정 배지만 보인다(같은 상태가 두 번 보이지 않게).
+ */
+const showHold = (member: { ticketHold: MatchTicketHold | null; suspension: { cause: SuspensionCause } | null }): boolean =>
+  member.ticketHold !== null && member.suspension?.cause !== "match_unpaid";
+
+/** 정지 예정 배지: 원인과 남은 시간을 짧게 보여 주고, 마우스를 올리거나 누르면 정지 시각과 할 일을 보여 준다. */
+function SuspensionBadge({ suspension, now }: { suspension: { at: Date; cause: SuspensionCause } | null; now: Date }) {
+  if (suspension === null) {
+    return null;
+  }
+
+  const info = SUSPENSION_INFO[suspension.cause];
+
+  return (
+    <HintTip text={`${formatDateTime(suspension.at)}에 정지 예정 · ${info.text}`}>
+      <span className="badge bg-red-lt text-wrap text-start">⏰ {info.short} · {shortTimeLeft(suspension.at, now)}</span>
+    </HintTip>
+  );
+}
+
+/**
+ * 소개·이용 정보. 승인 완료 회원만 보여 준다.
+ * 한 줄 요약(이용권 · 남은 소개 · 매칭권)을 먼저 두고, 상태 배지(소개 필요 · 매칭권 미구매 · 정지 예정)를 그 아래에, 마지막 소개·점수는 작은 글씨로 둔다.
+ */
+export function MemberIntroInfo({ member, now }: { member: IntroInfoMember; now: Date }) {
+  if (member.status !== MEMBER_STATUS.ACTIVE) {
+    return <span className="text-secondary">-</span>;
+  }
+
+  const ago = introAgo(member.lastIntroAt, now);
+
+  return (
+    <div className="d-flex flex-column gap-1 small">
+      <UsageBadges member={member} />
+      {member.needsIntro || member.ticketHold || member.suspension ? (
+        <div className="d-flex flex-wrap gap-1">
+          {member.needsIntro ? <HintTip text={INTRO_NEEDED_HINT}><span className="badge bg-orange-lt">소개 필요</span></HintTip> : null}
+          {showHold(member) ? <MatchTicketHoldBadge hold={member.ticketHold} /> : null}
+          <SuspensionBadge suspension={member.suspension} now={now} />
+        </div>
+      ) : null}
+      <div className="text-secondary">마지막 소개 {ago} · 점수 {member.score}</div>
+    </div>
+  );
+}
+
+export function MemberActions({ member, canIntroduce }: { member: { id: number; name: string; status: MemberStatus; ticketHold: MatchTicketHold | null }; canIntroduce: boolean }) {
+  const manage    = canImpersonate(member.status);
+  const quick     = member.status !== MEMBER_STATUS.WITHDRAWN;
+  const intro     = manage && canIntroduce && member.status === MEMBER_STATUS.ACTIVE && member.ticketHold === null;
+  // PC 에서는 버튼을 두 개씩 둔다. 짧은 버튼이 홀수면 마지막 하나가 한 줄을 다 써서 옆이 비지 않게 한다(글자가 긴 이력 버튼은 늘 맨 아래 한 줄).
+  const shorts    = (quick ? 1 : 0) + 1 + (intro ? 1 : 0) + (manage ? 1 : 0);
+  const lastWide  = shorts % 2 === 1;
+  const wideClass = (isLast: boolean): string => (isLast && lastWide ? "adm-btn-wide" : "");
+
+  return (
+    <div className="adm-btn-grid">
+      {quick ? <MemberQuickView memberId={member.id} /> : null}
+      <Link href={`/admin/members/${member.id}`} className={`btn btn-primary btn-sm text-nowrap ${wideClass(!intro && !manage)}`}>
+        <i className="ti ti-edit me-1" aria-hidden="true" />수정
+      </Link>
+      {intro ? <div className={wideClass(!manage)}><MemberIntroductionButton memberId={member.id} memberName={member.name} /></div> : null}
+      {manage ? <div className={wideClass(true)}><ImpersonateButton memberId={member.id} /></div> : null}
+      {manage && canIntroduce ? (
+        <Link href={`/admin/members/${member.id}/history`} className="btn btn-outline-secondary btn-sm text-nowrap adm-btn-wide">
+          <i className="ti ti-history me-1" aria-hidden="true" />소개·매칭 이력
+        </Link>
+      ) : null}
+    </div>
+  );
+}

@@ -19,7 +19,10 @@ function Icon({ name, active }: { name: NavIcon; active: boolean }) {
   );
 }
 
-/** 하단 탭(sticky). matchesUrgent = 정지 예정이라 매칭에서 답할 일이 있음(새 알림이 없어도 매칭 탭에 점을 켠다). 모양은 rotable 앱(AppLayout)의 하단 nav 와 같다: 위쪽 둥근 모서리, 위 테두리 2px, 활성 탭 점 표시. */
+/**
+ * 하단 탭(sticky). 모양은 rotable 앱의 하단 nav 와 같다(위쪽 둥근 모서리, 위 테두리 2px, 활성 탭 점).
+ * matchesUrgent = 정지 예정이라 매칭에서 답할 일이 있음(새 알림이 없어도 매칭 탭에 점을 켠다).
+ */
 export function AppNav({ matchesNew = 0, matchesUrgent = false }: { matchesNew?: number; matchesUrgent?: boolean }) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);

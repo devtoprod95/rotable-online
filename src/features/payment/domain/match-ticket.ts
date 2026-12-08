@@ -8,9 +8,11 @@ import { ORDER_STATUS, REFUND_POLICY, type OrderStatus } from "@/features/paymen
  *   묶인 회원은 새 소개를 받지 못하고, 다른 회원의 소개 후보에서도 빠지며, 받은 소개·나를 선택한 분에 답할 수 없다. 빠져나가는 방법은 매칭권 구매뿐이다.
  * - 결제가 확인된(confirmed) 쪽은 상대가 사지 않았어도 묶이지 않는다.
  * - 매칭권 자동 반환: 나는 샀는데 상대가 사지 않은 채 연결이 끝나면(상대가 정지·탈퇴, 또는 서로 매칭 희망 뒤 MATCH_TICKET_DEADLINE_DAYS 일이 지남)
- *   내 매칭권은 쓰지 않은 것이므로 보유 매칭권으로 돌아온다. 저장하지 않고 계산한다(findReturnedMatchTickets). 이것은 환불이 아니라 쓴 매칭권을 되돌려주는 것이다. 돈 환불은 REFUND_POLICY(서비스 제공 전, 30일 이내)만 따른다.
+ *   내 매칭권은 쓰지 않은 것이라 보유 매칭권으로 돌아온다(계산: findReturnedMatchTickets).
+ *   환불이 아니라 되돌려주는 것이다. 돈 환불은 REFUND_POLICY(서비스 제공 전, 30일 이내)만 따른다.
  * - 상대가 탈퇴했으면 그 매칭으로는 묶지 않는다(매칭권을 살 수 없다).
- * - 서로 매칭 희망이 된 뒤(두 분 중 나중에 답한 시각) MATCH_TICKET_DEADLINE_DAYS 일 안에 매칭권이 지급되지 않으면 예약 작업이 회원을 정지한다. 상대가 정지되면 그 매칭으로는 묶지 않는다(탈퇴와 같다).
+ * - 서로 매칭 희망이 된 뒤(나중에 답한 시각) MATCH_TICKET_DEADLINE_DAYS 일 안에 매칭권이 없으면 예약 작업이 정지한다.
+ *   상대가 정지되면 그 매칭으로는 묶지 않는다(탈퇴와 같다).
  * - 운영진이 지급한 보유 매칭권(payment_grants)이 있으면 서로 매칭 희망이 되는 순간 한 장을 써서 0원·결제 완료 주문을 만든다(applyHeldTickets). 그래서 묶이지 않는다.
  * 이 상태는 저장하지 않는다. 양쪽 소개 행의 response 와 매칭권 주문 상태로 계산한다(findMatchTicketHolds).
  */
@@ -27,7 +29,10 @@ export const MATCH_TICKET_HOLD_LABEL: Record<MatchTicketHold, string> = {
 /** 서로 매칭 희망이 된 뒤 매칭권을 결제해야 하는 기한(일). 지나면 정지한다(suspend-unpaid-match). */
 export const MATCH_TICKET_DEADLINE_DAYS = NO_REPLY_DAYS; // 답하는 기한과 같은 기한을 쓴다(한 곳에서 바꾼다)
 
-/** 서로 매칭 희망이 된 시각(두 분 중 나중에 답한 시각)으로 매칭권 결제 기한을 구한다. 정지·자동 반환·상대 남은 시간 표시가 모두 이 규칙이다(SQL 은 같은 식을 GREATEST(...) + 기한으로 쓴다). */
+/**
+ * 서로 매칭 희망이 된 시각(나중에 답한 시각)으로 매칭권 결제 기한을 구한다.
+ * 정지·자동 반환·남은 시간 표시가 모두 이 규칙이다(SQL 은 GREATEST(...) + 기한으로 같은 식을 쓴다).
+ */
 export const matchTicketDeadline = (mutualAt: Date): Date => new Date(mutualAt.getTime() + MATCH_TICKET_DEADLINE_DAYS * 86_400_000);
 
 /** 기한 안에 매칭권을 결제하지 않아 정지할 때 남기는 사유(member_accounts.suspend_reason). */
