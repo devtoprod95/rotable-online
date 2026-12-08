@@ -149,6 +149,10 @@ export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]
             </div>
             <div className="adm-sidebar-actions">
               <AdminPushToggle />
+              <a href="/" target="_blank" rel="noopener noreferrer" className="btn btn-sm adm-open-user" title="사용자 페이지 (새 창)">
+                <i className="ti ti-external-link" />
+                <span className="adm-btn-label ms-1">사용자 페이지</span>
+              </a>
               <button type="button" className="btn btn-sm" title="로그아웃" onClick={() => setConfirm(true)}>
                 <i className="ti ti-logout" />
                 <span className="adm-btn-label ms-1">로그아웃</span>
