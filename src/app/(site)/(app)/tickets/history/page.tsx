@@ -4,7 +4,6 @@ import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
 import { BackLink } from "@/shared/components/BackLink";
 import { ListPager } from "@/shared/components/ListPager";
-import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { INTRO_RETURN_LABEL, ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL, grantPriceLabel, orderPriceLabel } from "@/features/payment/domain/payment";
 import { buildQuery, parsePage, totalPagesOf } from "@/shared/lib/pagination";
 import { findReturnedMatchTickets, listGrantsForMember, listOrdersForMember, listReturnedIntroductions } from "@/features/payment/server/repository";
@@ -15,7 +14,7 @@ const formatWhen = (date: Date): string => date.toLocaleString("ko-KR", { timeZo
 
 export const metadata: Metadata = { title: "주문 내역" };
 
-/** 주문 내역(주문 탭의 [주문 내역] 버튼). 운영진이 지급해 생긴 주문, 지급받은 매칭권, 자동으로 돌려받은 소개 수·매칭권을 시간순(최신순)으로 10개씩 보여 준다. 승인된 회원만 쓴다. */
+/** 주문 내역(주문 탭의 [주문 내역] 버튼). 운영진이 지급해 생긴 주문, 지급받은 매칭권, 자동으로 돌려받은 소개 수·매칭권을 시간순(최신순)으로 10개씩 보여 준다. 승인 전 회원에게는 빈 목록이 보인다. */
 const PAGE_SIZE = 10;
 
 export default function OrderHistoryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -36,10 +35,7 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
     redirect("/login");
   }
 
-  if (member.status !== MEMBER_STATUS.ACTIVE) {
-    redirect("/tickets");
-  }
-
+  // 승인 전 회원도 주문 탭의 [주문 내역] 버튼으로 들어올 수 있으므로 쫓아내지 않는다. 내역이 없으면 빈 목록 안내가 나온다.
   const [orders, grants, returned, tickets] = await Promise.all([listOrdersForMember(member.id), listGrantsForMember(member.id, 200), listReturnedIntroductions(member.id), findReturnedMatchTickets([member.id])]);
 
   // 주문에 더해, 아직 주문으로 바뀌지 않은 운영진 지급 매칭권(보유분)도 같은 목록에 시간순으로 보여 준다. 이용권 지급은 주문으로 이미 들어 있다.

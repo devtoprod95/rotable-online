@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { AppBadgeSync } from "@/features/push/components/AppBadgeSync";
 import { AppNav } from "@/features/site/components/AppNav";
 import { NavigationLoading } from "@/shared/components/NavigationLoading";
+import { ScrollToTop } from "@/shared/components/ScrollToTop";
 import { LiveRefresh } from "@/features/system/components/LiveRefresh";
 import { HeaderActions } from "@/features/site/components/HeaderActions";
 import { Brand } from "@/shared/components/Brand";
@@ -46,6 +47,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         {/* usePathname() 은 동적 경로에서 요청 시점에만 정해지므로 Suspense 로 감싼다. */}
         <Suspense fallback={null}>
           <NavigationLoading variant="member" />
+        </Suspense>
+        <Suspense fallback={null}>
+          <ScrollToTop />
         </Suspense>
         <Suspense fallback={null}>
           <AuthGuard />
