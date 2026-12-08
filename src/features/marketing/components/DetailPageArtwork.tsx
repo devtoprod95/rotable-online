@@ -130,13 +130,15 @@ function SampleProfile({ profile, year }: { profile: (typeof SAMPLE_PROFILES)[nu
  */
 export function DetailPageArtwork({ data }: { data: DetailPageData }) {
   const platform = DETAIL_PLATFORMS[data.platform];
-  const free     = platform.free; // 무료 이벤트로 올리는 플랫폼(문토): 판매가·구매·환불 문구 대신 무료 이벤트 안내를 그린다
+  const fixed     = platform.fixedPrice !== null; // 정액 참가비 플랫폼(문토): 판매가·구매·환불 문구 대신 오픈 기념 이벤트와 참가비 안내를 그린다
+  const fee       = platform.fixedPrice ?? 0;
+  const feeLabel  = fee % 10_000 === 0 ? `${fee / 10_000}만원` : `${fee.toLocaleString("ko-KR")}원`;
 
   // 무료 이벤트 판의 매칭권 안내. 구매를 전제로 한 문장 대신, 매칭권이 "확인"되는지로 쓴다(규칙은 match-ticket.ts 와 같다).
-  const returnNotice = free
+  const returnNotice = fixed
     ? `이벤트로 받은 매칭권은 상대가 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권을 확인받지 못하거나 정지·탈퇴해 연결되지 못하면 자동으로 돌려드려요. 다음 매칭에 그대로 쓸 수 있어요.`
     : MATCH_TICKET_RETURN_NOTICE;
-  const policyNotices = free
+  const policyNotices = fixed
     ? [
       "매칭 희망은 되돌릴 수 없어요. 상대도 매칭 희망을 보내 서로 매칭 희망이 되면, 매칭권이 확인되지 않을 경우 서비스를 이용할 수 없어요.",
       `서로 매칭 희망이 된 뒤 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권이 확인되지 않으면 이용이 정지돼요.`,
@@ -168,7 +170,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
 
   const facts = [
     { icon: "shield-check",    title: "가입 심사 후 이용", body: "운영진이 승인한 분만 소개돼요" },
-    ...(free ? [{ icon: "message-heart", title: "가입 안내는 참여 후", body: "필요한 준비물은 운영진이 알려 드려요" }] : [{ icon: "id", title: "서류 제출", body: "신분증·직업 증명을 등록해요" }]),
+    ...(fixed ? [{ icon: "message-heart", title: "가입 안내는 참여 후", body: "필요한 준비물은 운영진이 알려 드려요" }] : [{ icon: "id", title: "서류 제출", body: "신분증·직업 증명을 등록해요" }]),
     { icon: "heart-handshake", title: "미혼만 가입",      body: "나이·키·지역 조건이 있어요" },
   ];
 
@@ -184,17 +186,17 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
    * note 는 그 단계에서 알아 둘 규칙.
    */
   const onlineFlow: { icon: string; title: string; body: string; note?: string; push?: PushKind }[] = [
-    free
-      ? { icon: "gift",               title: `${platform.name}에서 무료로 참여 신청해요`, body: "오픈 기념 이벤트로 온라인 소개팅을 무료로 제공해요.",                                                    note: "참여 신청을 마치면 다음 안내를 보내 드려요." }
+    fixed
+      ? { icon: "gift",               title: `${platform.name}에서 참여 신청해요`, body: `오픈 기념 이벤트로 온라인 소개팅을 ${feeLabel}에 제공해요.`,                                                    note: "참여 신청을 마치면 다음 안내를 보내 드려요." }
       : { icon: "shopping-bag",       title: `${platform.name}에서 이용권을 구매해요`, body: "원하는 이용권을 골라 구매해요.",                                                                         note: "중요 조건을 더 고르고 싶다면 추가 옵션을 함께 담아 주세요." },
-    { icon: "message-heart",          title: "운영진이 직접 연락드려요",                body: free ? "참여를 확인한 운영진이 가입 방법과 이용 안내를 직접 보내 드려요." : "구매를 확인한 운영진이 가입 방법과 이용 안내를 직접 보내 드려요." },
-    { icon: "user-edit",              title: "프로필을 등록해요",                    body: free ? "안내에 따라 사진과 소개 글(성격 및 연애관·매력포인트·만나고 싶은 분)을 등록해요. 가입 심사에 필요한 준비물은 운영진이 알려 드려요." : "안내에 따라 사진과 소개 글(성격 및 연애관·매력포인트·만나고 싶은 분), 신분증과 직업 증명을 등록해요.",                                                   note: "필요한 사진과 서류는 아래 가입 조건에서 확인해 주세요." },
-    { icon: "rosette-discount-check", title: "운영진이 승인해요",                    body: free ? "등록한 내용을 운영진이 한 분씩 확인하고 승인해요." : "등록한 사진·소개 글·신분증·직업 증명을 운영진이 한 분씩 확인하고 승인해요.",                                               push: PUSH_KIND.APPROVED },
+    { icon: "message-heart",          title: "운영진이 직접 연락드려요",                body: fixed ? "참여를 확인한 운영진이 가입 방법과 이용 안내를 직접 보내 드려요." : "구매를 확인한 운영진이 가입 방법과 이용 안내를 직접 보내 드려요." },
+    { icon: "user-edit",              title: "프로필을 등록해요",                    body: fixed ? "안내에 따라 사진과 소개 글(성격 및 연애관·매력포인트·만나고 싶은 분)을 등록해요. 가입 심사에 필요한 준비물은 운영진이 알려 드려요." : "안내에 따라 사진과 소개 글(성격 및 연애관·매력포인트·만나고 싶은 분), 신분증과 직업 증명을 등록해요.",                                                   note: "필요한 사진과 서류는 아래 가입 조건에서 확인해 주세요." },
+    { icon: "rosette-discount-check", title: "운영진이 승인해요",                    body: fixed ? "등록한 내용을 운영진이 한 분씩 확인하고 승인해요." : "등록한 사진·소개 글·신분증·직업 증명을 운영진이 한 분씩 확인하고 승인해요.",                                               push: PUSH_KIND.APPROVED },
     { icon: "adjustments-alt",        title: "중요 조건을 골라요",                   body: `원하는 분의 조건 중 꼭 지켜야 할 조건을 기본 ${PREF_PICK_LIMIT.DEFAULT}개, 최대 ${PREF_PICK_LIMIT.MAX}개까지 골라요.`, note: "운영진은 고른 중요 조건에 맞는 분을 먼저 찾아요." },
     { icon: "mail-heart",             title: "운영진이 고른 소개가 도착해요",             body: `남은 소개 수에 맞춰 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요. 한꺼번에 쏟아지지 않아 한 분 한 분 천천히 볼 수 있어요.`,         note: "휴대폰 홈 화면에 앱처럼 설치하면 알림으로 바로 받아요.", push: PUSH_KIND.INTRODUCTION },
     { icon: "id-badge-2",             title: "프로필을 보고 마음을 정해요",              body: "사진, 기본 정보, 취미, 성격 및 연애관, 매력포인트, 만나고 싶은 분까지 보고 매칭 희망 또는 패스를 골라요.",                                           note: "학력·연봉·자산·자차·자가는 본인이 공개하기로 한 항목만 보여요." },
     { icon: "heart-plus",             title: "나를 선택한 분도 알려 드려요",             body: `상대가 먼저 나에게 매칭 희망을 보내면 알려 드려요. ${NO_REPLY_DAYS}일 안에 매칭 희망 또는 패스로 답해 주세요.`,                   note: "이 답은 내 소개 수를 쓰지 않아요.",            push: PUSH_KIND.CHOSEN_ME },
-    { icon: "hearts",                 title: "서로 매칭 희망이 되면 매칭권",             body: free ? `두 분 모두 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권이 필요해요. 이벤트로 받은 매칭권 1회를 쓸 수 있어요.` : `두 분 모두 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권을 구매해요.`,                           push: PUSH_KIND.MUTUAL },
+    { icon: "hearts",                 title: "서로 매칭 희망이 되면 매칭권",             body: fixed ? `두 분 모두 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권이 필요해요. 이벤트로 받은 매칭권 1회를 쓸 수 있어요.` : `두 분 모두 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권을 구매해요.`,                           push: PUSH_KIND.MUTUAL },
     { icon: "phone-call",             title: "연락처가 공개되고 만남으로",               body: "두 분의 매칭권이 확인되면 서로의 휴대폰 번호가 공개돼요. 이제 직접 연락해 만남을 정해요.",                                       push: PUSH_KIND.CONTACT_OPEN },
   ];
 
@@ -229,9 +231,9 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
 
 
   const safety = [
-    { title: "운영진 가입 심사",     body: free ? "얼굴이 잘 보이는 사진과 소개 글을 운영진이 직접 확인해요. 다른 사람의 사진이나 정보는 등록할 수 없어요." : "얼굴이 잘 보이는 사진과 소개 글, 신분증과 직업 증명을 운영진이 직접 확인해요. 다른 사람의 사진이나 정보는 등록할 수 없어요." },
+    { title: "운영진 가입 심사",     body: fixed ? "얼굴이 잘 보이는 사진과 소개 글을 운영진이 직접 확인해요. 다른 사람의 사진이나 정보는 등록할 수 없어요." : "얼굴이 잘 보이는 사진과 소개 글, 신분증과 직업 증명을 운영진이 직접 확인해요. 다른 사람의 사진이나 정보는 등록할 수 없어요." },
     { title: "연락처 보호",          body: "소개받은 분에게는 프로필만 보여요. 휴대폰 번호는 서로 매칭을 희망하고 두 분의 매칭권이 확인됐을 때만 공개돼요." },
-    { title: "응답 기한 규칙",       body: `매칭 희망을 받고 ${NO_REPLY_DAYS}일 동안 답하지 않거나, 서로 매칭 희망 후 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권이 ${free ? "확인되지" : "구매되지"} 않으면 이용이 정지돼요.` },
+    { title: "응답 기한 규칙",       body: `매칭 희망을 받고 ${NO_REPLY_DAYS}일 동안 답하지 않거나, 서로 매칭 희망 후 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권이 ${fixed ? "확인되지" : "구매되지"} 않으면 이용이 정지돼요.` },
     { title: "연결되지 못하면 매칭권 반환", body: returnNotice },
   ];
 
@@ -243,20 +245,20 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
   const privacy = [
     { icon: "lock-check", title: "암호화 통신과 안전한 로그인",                     body: "접속 내용은 암호화돼서 중간에 새어 나가지 않아요. 비밀번호는 운영진도 알 수 없게 저장하고, 누군가 내 계정에 들어오려고 비밀번호를 계속 틀리면 잠시 로그인을 막아요." },
     { icon: "file-check", title: "항목별 동의와 동의 기록",                         body: "개인정보 수집, 민감정보, 상대에게 내 프로필을 보여 주는 것까지 항목마다 따로 읽고 동의하게 해요. 어떤 안내문에 언제 동의했는지도 기록해 둬요." },
-    { icon: "trash",      title: `탈퇴하면 삭제, 분쟁 확인용만 ${WITHDRAWAL_KEEP_YEARS}년`, body: `마음이 바뀌어 탈퇴하면 프로필과 사진은 삭제돼요. ${free ? "분쟁이 생겼을 때" : "결제나 환불 분쟁이 생겼을 때"} 확인할 이름과 휴대폰 번호만 법에 따라 따로 떼어 ${WITHDRAWAL_KEEP_YEARS}년 보관하고, 기간이 지나면 자동으로 지워요.` },
+    { icon: "trash",      title: `탈퇴하면 삭제, 분쟁 확인용만 ${WITHDRAWAL_KEEP_YEARS}년`, body: `마음이 바뀌어 탈퇴하면 프로필과 사진은 삭제돼요. ${fixed ? "분쟁이 생겼을 때" : "결제나 환불 분쟁이 생겼을 때"} 확인할 이름과 휴대폰 번호만 법에 따라 따로 떼어 ${WITHDRAWAL_KEEP_YEARS}년 보관하고, 기간이 지나면 자동으로 지워요.` },
   ];
 
   const faqs = [
-    { q: free ? `${platform.name}에서 참여 신청했어요. 다음엔 뭘 하나요?` : `${platform.name}에서 구매했어요. 다음엔 뭘 하나요?`, a: `${free ? "참여를 확인한" : "구매를 확인한"} 운영진이 직접 연락드려 가입 방법과 이용 안내를 전해 드려요. 안내에 따라 프로필을 등록하면 심사 후 소개가 시작돼요.` },
+    { q: fixed ? `${platform.name}에서 참여 신청했어요. 다음엔 뭘 하나요?` : `${platform.name}에서 구매했어요. 다음엔 뭘 하나요?`, a: `${fixed ? "참여를 확인한" : "구매를 확인한"} 운영진이 직접 연락드려 가입 방법과 이용 안내를 전해 드려요. 안내에 따라 프로필을 등록하면 심사 후 소개가 시작돼요.` },
     { q: "오프라인 로테이블과 무엇이 다른가요?",              a: "오프라인은 정해진 날 한 장소에서 여러 분과 직접 대화해요. 온라인은 시간과 장소에 얽매이지 않고, 같은 운영진이 조건에 맞는 분을 골라 프로필로 소개해요." },
     { q: "소개는 언제부터 받나요?",                       a: `가입 심사가 끝나면 소개가 시작돼요. ${openingNotice}` },
     { q: "소개는 어떻게 받나요?",                              a: `이용권에 포함된 인원만큼, 운영진이 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요. 새 소개가 도착하면 알림으로 알려 드려요.` },
-    { q: "중요 조건은 몇 개까지 고를 수 있나요?",              a: free ? `오픈 기념 이벤트로 ${PREF_PICK_LIMIT.DEFAULT}개를 고를 수 있어요.` : `이용권에 ${PREF_PICK_LIMIT.DEFAULT}개가 포함돼요. 더 고르고 싶다면 이용권을 살 때 추가 옵션으로 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.` },
+    { q: "중요 조건은 몇 개까지 고를 수 있나요?",              a: fixed ? `오픈 기념 이벤트로 ${PREF_PICK_LIMIT.DEFAULT}개를 고를 수 있어요.` : `이용권에 ${PREF_PICK_LIMIT.DEFAULT}개가 포함돼요. 더 고르고 싶다면 이용권을 살 때 추가 옵션으로 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.` },
     { q: "학력이나 연봉도 상대에게 보이나요?",                 a: "학력, 연봉, 자산, 자차, 자가는 내가 공개하기로 한 항목만 보여요. 공개하지 않은 항목은 소개 화면에 나타나지 않아요." },
     { q: "내 정보는 안전하게 다뤄지나요?", a: "접속은 암호화되고, 비밀번호는 운영진도 알 수 없게 저장돼요. 개인정보는 항목마다 따로 동의받고, 탈퇴하면 프로필과 사진은 삭제돼요(분쟁 확인용 이름·연락처만 따로 5년 보관). 자세한 내용은 위 \'내 정보는 이렇게 지켜요\'를 확인해 주세요." },
-    ...(free
+    ...(fixed
       ? [
-        { q: "비용이 드나요?",                         a: `오픈 기념 이벤트(${OPEN_EVENT.period})로 ${OPEN_EVENT.offer}으로 제공해요.` },
+        { q: "참가비는 얼마인가요?",                     a: `${platform.name} 참가비는 ${feeLabel}이에요. 오픈 기념 이벤트(${OPEN_EVENT.period})로 ${OPEN_EVENT.package}을 제공해요.` },
         { q: "이벤트로 받은 매칭권은 어떻게 쓰나요?", a: `서로 매칭 희망이 되면 보유한 매칭권을 한 장 써서 연결돼요. 서로 매칭 희망이 된 시점부터 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 두 분 모두 매칭권이 확인되어야 연락처가 공개돼요.` },
         { q: "상대가 매칭권을 확인받지 못하면요?",   a: returnNotice },
       ]
@@ -280,18 +282,18 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         </div>
         <span className="dp-free-badge">🎁 {OPEN_EVENT.reason} · {OPEN_EVENT.period}</span>
         <p className="dp-hero-eyebrow">오프라인 소개팅 로테이블이 만든 온라인 소개팅</p>
-        {free ? (
-          <h1 className="dp-hero-title">지금 오픈 기념으로,<br /><em>온라인 소개팅을 무료</em>로 드려요</h1>
+        {fixed ? (
+          <h1 className="dp-hero-title">지금 오픈 기념으로,<br />온라인 소개팅을 <em>{feeLabel}</em>에 시작해요</h1>
         ) : (
           <h1 className="dp-hero-title">현장에서 지켜 온 기준 그대로,<br /><em>온라인에서도 직접</em> 소개해요</h1>
         )}
-        <p className="dp-hero-lead">{free ? <>운영진이 직접 고른 분을 소개해 드려요.<br />중요한 조건은 꼭 맞추고, 서로 원할 때만 연락처를 공개해요.</> : <>중요한 조건은 꼭 맞춘 분으로,<br />서로 원할 때만 연락처를 공개해요.</>}</p>
+        <p className="dp-hero-lead">{fixed ? <>운영진이 직접 고른 분을 소개해 드려요.<br />중요한 조건은 꼭 맞추고, 서로 원할 때만 연락처를 공개해요.</> : <>중요한 조건은 꼭 맞춘 분으로,<br />서로 원할 때만 연락처를 공개해요.</>}</p>
         <div className="dp-hero-photo">
           <img src={`${OFFLINE}/rotation-1.jpg`} alt="" />
           <span>로테이블 오프라인 1:1 로테이션 소개팅 현장</span>
         </div>
         {/* 구매 전에 알아야 할 핵심을 맨 위에 먼저 밝힌다(가입 심사·제출 서류·가입 조건). 자세한 내용은 아래 가입 조건에 있다. */}
-        <ul className="dp-facts" aria-label={free ? "참여 전 꼭 확인" : "구매 전 꼭 확인"}>
+        <ul className="dp-facts" aria-label={fixed ? "참여 전 꼭 확인" : "구매 전 꼭 확인"}>
           {facts.map((f) => (
             <li key={f.title}>
               <i className={`ti ti-${f.icon}`} aria-hidden="true" />
@@ -303,9 +305,29 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         {openingAlert}
         <div className="dp-event">
           <span className="dp-event-tag">{OPEN_EVENT.period}</span>
-          <b>{OPEN_EVENT.offer}</b>
+          <b>{fixed ? OPEN_EVENT.package : OPEN_EVENT.offer}</b>
+          {fixed ? <span className="dp-event-note">{platform.name} 참가비 {feeLabel}</span> : null}
         </div>
       </Section>
+
+      {/* 정액 참가비 플랫폼(문토): 소개부터 매칭권까지 참가비 한 번에 해결된다는 점을 바쁜 분께 와닿게 먼저 강조한다. 구성은 OPEN_EVENT.package(원본)를 나눠 쓴다. */}
+      {fixed ? (
+        <Section>
+          <Heading
+            eyebrow="For busy you"
+            title={<>소개부터 매칭권까지,<br /><em className="dp-em">{feeLabel}</em> 한 번에 끝내요</>}
+            lead="퇴근하면 지치고, 소개팅 알아볼 시간은 늘 부족하죠. 프로필을 하나하나 훑고 소개를 부탁하고 약속을 조율하는 번거로움을 줄였어요. 운영진이 어울리는 분을 직접 골라 소개해 드려요."
+          />
+          <div className="dp-chips">
+            {OPEN_EVENT.package.split(" + ").map((item) => <span key={item} className="dp-chip">{item}</span>)}
+          </div>
+          <div className="dp-event dp-event-block">
+            <span className="dp-event-tag">{platform.name} 참가비 · {OPEN_EVENT.period}</span>
+            <b>{feeLabel} 한 번으로 시작해요</b>
+            <span className="dp-event-note">고르고 기다리는 시간은 운영진이 덜어 드릴게요.</span>
+          </div>
+        </Section>
+      ) : null}
 
       {/* 걱정과 답 */}
       <Section className="dp-soft">
@@ -359,7 +381,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
 
       {/* 가입 조건: 이용 순서 바로 위에 두어 구매 전에 확인하게 한다 */}
       <Section>
-        <Heading eyebrow="Join" title={<>이런 분이라면<br />함께할 수 있어요</>} lead={`${free ? "참여" : "구매"} 전에 가입 조건을 꼭 확인해 주세요. ${year}년 기준이며, 조건에 맞지 않으면 가입이 승인되지 않아요.`} />
+        <Heading eyebrow="Join" title={<>이런 분이라면<br />함께할 수 있어요</>} lead={`${fixed ? "참여" : "구매"} 전에 가입 조건을 꼭 확인해 주세요. ${year}년 기준이며, 조건에 맞지 않으면 가입이 승인되지 않아요.`} />
         <div className="dp-join-people">
           {joinPeople.map((p) => (
             <div key={p.gender} className={`dp-join-person dp-join-${p.gender === GENDER.MALE ? "m" : "f"}`}>
@@ -373,7 +395,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
             </div>
           ))}
         </div>
-        {free ? (
+        {fixed ? (
           <>
             <p className="dp-subtitle">가입 안내</p>
             <p className="dp-price-note">가입에 필요한 준비물과 방법은 <b>참여 후 운영진이 직접 안내</b>해요.</p>
@@ -399,7 +421,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
 
       {/* 이용 순서(구매 → 만남) */}
       <Section className="dp-soft">
-        <Heading eyebrow="Online Rotable" title={<>{free ? "참여" : "구매"}부터 만남까지<br />이렇게 진행돼요</>} lead={`${free ? "참여" : "구매"}부터 연락처 공개까지, 단계마다 무엇을 하고 어떤 알림을 받는지 순서대로 보여 드려요.`} />
+        <Heading eyebrow="Online Rotable" title={<>{fixed ? "참여" : "구매"}부터 만남까지<br />이렇게 진행돼요</>} lead={`${fixed ? "참여" : "구매"}부터 연락처 공개까지, 단계마다 무엇을 하고 어떤 알림을 받는지 순서대로 보여 드려요.`} />
         <ol className="dp-timeline">
           {onlineFlow.map((f, i) => {
             const push = f.push ? PUSH_MESSAGE[f.push] : null;
@@ -450,7 +472,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         <Heading
           eyebrow="Your standards"
           title={<>놓치고 싶지 않은 조건,<br />중요 조건으로 고르세요</>}
-          lead={`원하는 분의 조건을 적고, 그중 꼭 지켜야 할 조건을 중요 조건으로 골라요. ${free ? `오픈 기념 이벤트로 ${PREF_PICK_LIMIT.DEFAULT}개를 고를 수 있어요.` : `이용권에 ${PREF_PICK_LIMIT.DEFAULT}개가 포함되고 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.`}`}
+          lead={`원하는 분의 조건을 적고, 그중 꼭 지켜야 할 조건을 중요 조건으로 골라요. ${fixed ? `오픈 기념 이벤트로 ${PREF_PICK_LIMIT.DEFAULT}개를 고를 수 있어요.` : `이용권에 ${PREF_PICK_LIMIT.DEFAULT}개가 포함되고 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.`}`}
         />
         <div className="dp-chips">
           {data.prefItems.map((label) => <span key={label} className="dp-chip">{label}</span>)}
@@ -469,9 +491,14 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
 
       {/* 이용 안내 */}
       <Section className="dp-soft">
-        <Heading eyebrow={free ? "Open Event" : "Pricing"} title={free ? "오픈 기념 이벤트 안내" : "이용 안내"} />
-        {free ? (
+        <Heading eyebrow={fixed ? "Open Event" : "Pricing"} title={fixed ? "오픈 기념 이벤트 안내" : "이용 안내"} />
+        {fixed ? (
           <div className="dp-cards">
+            <div className="dp-event dp-event-block" style={{ marginTop: 0 }}>
+              <span className="dp-event-tag">{platform.name} 참가비</span>
+              <b>{feeLabel}</b>
+              <span className="dp-event-note">오픈 기념 이벤트 · {OPEN_EVENT.period}</span>
+            </div>
             {[
               { pill: "소개", title: "운영진이 직접 소개", body: `이벤트로 드리는 소개 수만큼, 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요` },
               { pill: "중요 조건", title: `중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택`, body: "꼭 지켜야 할 조건에 맞는 분을 먼저 찾아요" },
@@ -483,7 +510,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
                   <p className="dp-card-title">{item.title}</p>
                   <p className="dp-card-body">{item.body}</p>
                 </div>
-                <span className="dp-price-tag">무료</span>
+                <span className="dp-price-tag">포함</span>
               </div>
             ))}
           </div>
@@ -517,9 +544,9 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
           <i className="ti ti-heart-handshake dp-keep-icon" aria-hidden="true" />
           <span className="dp-keep-tag">이용권이 끝나도</span>
           <p className="dp-keep-title">나를 선택한 분은<br />계속 알려 드려요</p>
-          <p className="dp-keep-body">소개를 모두 받은 뒤에도 다른 회원이 나를 매칭 희망하면 바로 알려 드려요.<br />{free ? <>마음이 맞으면 <b>바로 만남으로</b> 이어 갈 수 있어요.</> : <>마음이 맞으면 <b>이용권 없이 매칭권만으로</b> 만남을 이어 갈 수 있어요.</>}</p>
+          <p className="dp-keep-body">소개를 모두 받은 뒤에도 다른 회원이 나를 매칭 희망하면 바로 알려 드려요.<br />{fixed ? <>마음이 맞으면 <b>바로 만남으로</b> 이어 갈 수 있어요.</> : <>마음이 맞으면 <b>이용권 없이 매칭권만으로</b> 만남을 이어 갈 수 있어요.</>}</p>
         </div>
-        {free ? null : (
+        {fixed ? null : (
           <>
         <p className="dp-divider"><span>서로 매칭 희망 후</span></p>
         <div className="dp-card dp-price">
@@ -534,8 +561,8 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         )}
         <div className="dp-event dp-event-block">
           <span className="dp-event-tag">오픈 기념 이벤트 · {OPEN_EVENT.period}</span>
-          <b>{OPEN_EVENT.offer}</b>
-          <span className="dp-event-note">가입 승인 시 대상 회원에게 운영진이 지급해요.</span>
+          <b>{fixed ? OPEN_EVENT.package : OPEN_EVENT.offer}</b>
+          <span className="dp-event-note">{fixed ? `${platform.name} 참가비 ${feeLabel}으로 이용할 수 있어요.` : "가입 승인 시 대상 회원에게 운영진이 지급해요."}</span>
         </div>
       </Section>
 
@@ -587,10 +614,10 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         <Heading eyebrow="Notice" title="유의사항" />
         <ul className="dp-notice">
           <li>미혼(결혼 경험 없음)인 분만 가입할 수 있어요. 사실과 다른 것이 확인되면 이용이 정지되고 탈퇴 처리될 수 있어요.</li>
-          <li>가입 조건(나이·키·거주 지역)은 해마다 기준 연도에 맞춰 바뀌어요. {free ? "참여" : "구매"} 전에 꼭 확인해 주세요.</li>
+          <li>가입 조건(나이·키·거주 지역)은 해마다 기준 연도에 맞춰 바뀌어요. {fixed ? "참여" : "구매"} 전에 꼭 확인해 주세요.</li>
           <li>운영진 심사 후 승인된 분만 이용할 수 있어요.</li>
           <li>{openingNotice}</li>
-          <li>{free ? "참여 신청 후" : "구매 후"} 운영진이 연락드려 가입 방법을 안내해요. 심사 결과에 따라 이용이 어려울 수 있어요.</li>
+          <li>{fixed ? "참여 신청 후" : "구매 후"} 운영진이 연락드려 가입 방법을 안내해요. 심사 결과에 따라 이용이 어려울 수 있어요.</li>
           {policyNotices.map((text) => <li key={text}>{text}</li>)}
         </ul>
       </Section>
@@ -598,8 +625,8 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
       {/* 마무리 */}
       <Section className="dp-closing">
         <img src="/rotable-logo.png" alt="" width={122} height={122} />
-        <p className="dp-closing-lead">{free ? `${OPEN_EVENT.period}, 무료로 시작할 수 있어요` : `${OPEN_EVENT.reason}이 진행 중이에요 · ${OPEN_EVENT.period}`}</p>
-        <p className="dp-closing-title">{free ? "지금 참여하고 소개받아 보세요" : "지금 시작하고 이벤트 혜택을 받아 보세요"}</p>
+        <p className="dp-closing-lead">{fixed ? `${OPEN_EVENT.period}, ${feeLabel}으로 시작할 수 있어요` : `${OPEN_EVENT.reason}이 진행 중이에요 · ${OPEN_EVENT.period}`}</p>
+        <p className="dp-closing-title">{fixed ? "지금 참여하고 소개받아 보세요" : "지금 시작하고 이벤트 혜택을 받아 보세요"}</p>
         <span className="dp-closing-sub">오프라인과 온라인을 함께 운영하는 로테이블</span>
       </Section>
     </div>

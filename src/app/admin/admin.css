@@ -598,6 +598,7 @@ a, .page-link          { -webkit-user-drag: none; }
 .dp-strength-icon          { flex: none; font-size: 64px; color: var(--adm-primary); opacity: 0.85; }
 
 /* 중요 조건 */
+.dp-em                     { font-style: normal; color: var(--adm-primary); }
 .dp-chips                  { display: flex; flex-wrap: wrap; justify-content: center; gap: 17px; }
 .dp-chip                   { padding: 13.5px 30.5px; border-radius: 1686px; background: var(--adm-primary-soft); border: 1px solid var(--adm-dp-pink-2); font-size: 25.5px; font-weight: 700; color: var(--adm-primary-strong); white-space: nowrap; }
 

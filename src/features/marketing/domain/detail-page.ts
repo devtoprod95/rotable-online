@@ -2,13 +2,14 @@
  * 외부 판매 플랫폼(프립·문토)에 올리는 상세페이지 이미지 설정. 단일 저장소.
  * 가격은 플랫폼마다 달라서 상세페이지에 숫자를 적지 않고 "플랫폼 판매가"로만 안내한다(가격의 원본은 각 플랫폼 상품 옵션).
  * 새 플랫폼은 여기 한 줄만 추가하면 관리자 상세페이지 화면의 선택지와 문구가 같이 바뀐다.
- * free = 그 플랫폼에는 무료(오픈 기념 이벤트)로 올린다. 판매가·구매·환불 문구 대신 무료 이벤트 안내를 그린다(DetailPageArtwork).
+ * fixedPrice = 그 플랫폼이 정해 둔 고정 참가비(원). 문토는 1만원을 받아야 한다. null 이면 이용권 판매가를 따르는 플랫폼(프립).
+ * 정액이면 판매가·구매·환불 문구 대신 "오픈 기념 이벤트 + 참가비" 안내를 그린다(DetailPageArtwork). 무료로 올리지 않으므로 "무료" 표현은 쓰지 않는다.
  * 플랫폼은 외부 경로 안내를 금지하므로 사이트 주소·오픈채팅은 그림에 넣지 않는다. 구매하면 운영진이 직접 연락해 가입 링크와 안내를 전한다.
  */
 /** sliceHeight: 한 장의 최대 세로(px, 저장 배율 적용 후). 섹션 경계에서 묶어 이 높이를 넘지 않게 자르고, 섹션 하나가 이보다 길 때만 그 섹션 안에서 자른다. null = 섹션 경계에서 최대 DETAIL_MAX_PARTS 장. */
-export const DETAIL_PLATFORMS: Record<"frip" | "munto", { name: string; sliceHeight: number | null; free: boolean }> = {
-  frip:  { name: "프립", sliceHeight: null, free: false }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 문토와 같이 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
-  munto: { name: "문토", sliceHeight: null, free: true  }, // null = 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+export const DETAIL_PLATFORMS: Record<"frip" | "munto", { name: string; sliceHeight: number | null; fixedPrice: number | null }> = {
+  frip:  { name: "프립", sliceHeight: null, fixedPrice: null }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 문토와 같이 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+  munto: { name: "문토", sliceHeight: null, fixedPrice: 10_000 }, // null = 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
 };
 
 export type DetailPlatform = keyof typeof DETAIL_PLATFORMS;

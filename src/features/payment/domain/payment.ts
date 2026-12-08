@@ -90,10 +90,13 @@ export const FRIP_REASON = "프립 구매";
  * 오픈 기념 이벤트. 기간은 정하지 않고 "오픈 기간"으로만 알린다. 자동 지급은 없고, 운영진이 승인할 때(또는 회원 상세에서)
  * 이 명목으로 첫 이용권(Basic)과 매칭권 1장을 직접 지급한다. 랜딩·홈 안내·관리자 운영 정책 안내가 이 문구를 같이 쓴다.
  */
+const OPEN_EVENT_PACKAGE = `소개 8회 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택 + 매칭권 1회`;
+
 export const OPEN_EVENT = {
   reason: "오픈 기념 이벤트", // 지급 명목(payment_grants.reason). 예전 지급 기록(032 마이그레이션)과 같은 문구
   period: "오픈 기간 한정",
-  offer:  `소개 8회 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택 + 매칭권 1회 무료`,
+  package: OPEN_EVENT_PACKAGE,                  // 이벤트 구성(가격 표현 없음). 정액 참가비를 받는 플랫폼(문토)의 상세페이지가 쓴다
+  offer:  `${OPEN_EVENT_PACKAGE} 무료`,
 } as const;
 
 /**
