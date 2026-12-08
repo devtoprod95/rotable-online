@@ -6,6 +6,15 @@ export const SITE_KEYWORDS     = ["소개팅", "온라인 소개팅", "진지한
 export const KAKAO_SUPPORT_URL = "https://open.kakao.com/o/sgOVAPZi";
 // 오프라인 로테이블 신청 주소는 관리자가 고치는 DB 값이다(marketing_settings.offline_event_url, OfflinePromoCard 가 읽는다).
 
+/** 채팅방 안내 멘트에 적는 서비스 주소. 운영 주소(SITE_URL·Railway 도메인)를 쓰고, 개발 환경처럼 둘 다 없으면 운영 주소를 돌려준다(로컬 주소를 안내 멘트에 적지 않도록). */
+export const PRODUCTION_URL = "https://rotable-online-production.up.railway.app/";
+
+export function getGuideSiteUrl(): string {
+  const { SITE_URL, RAILWAY_PUBLIC_DOMAIN } = process.env;
+
+  return SITE_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}/` : PRODUCTION_URL);
+}
+
 /** 공개 주소. SITE_URL 을 우선하고, 없으면 Railway 가 주는 도메인, 그것도 없으면 로컬 주소. */
 export function getSiteUrl(): URL {
   const { SITE_URL, RAILWAY_PUBLIC_DOMAIN } = process.env;
