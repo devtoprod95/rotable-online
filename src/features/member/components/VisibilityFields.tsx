@@ -26,7 +26,6 @@ export function VisibilityFields({ defaultValue = [], showEditNote = true }: { d
       <div className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs leading-relaxed">
         <p className="font-extrabold text-zinc-900">{VISIBILITY_GUIDE.public.title}</p>
         <p className="mt-1 text-zinc-700"><span className="font-bold text-brand-700">좋은 점</span> {VISIBILITY_GUIDE.public.pros}</p>
-        <p className="mt-1 text-zinc-700"><span className="font-bold text-zinc-800">아쉬운 점</span> {VISIBILITY_GUIDE.public.cons}</p>
       </div>
 
       {showEditNote ? <p className="text-xs text-zinc-700">{VISIBILITY_GUIDE.editable}</p> : null}
