@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
 import { ADMIN_MENU, ADMIN_PAGE, menuLeaves, visibleMenu } from "@/features/admin/domain/admin-pages";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
-import { countMembersByStatus } from "@/features/member/server/repository";
+import { countMemberTodos, countMembersByStatus } from "@/features/member/server/repository";
 import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "대시보드" };
@@ -20,9 +20,10 @@ export default function AdminDashboardPage() {
 }
 
 async function Dashboard() {
-  const admin  = await requireAdminPage(null);
-  const menus  = menuLeaves(visibleMenu(ADMIN_MENU, admin));
-  const counts = canAccess(admin, ADMIN_PAGE.MEMBERS) ? await countMembersByStatus() : null;
+  const admin           = await requireAdminPage(null);
+  const menus           = menuLeaves(visibleMenu(ADMIN_MENU, admin));
+  const canMembers      = canAccess(admin, ADMIN_PAGE.MEMBERS);
+  const [counts, todos] = canMembers ? await Promise.all([countMembersByStatus(), countMemberTodos()]) : [null, null];
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -43,6 +44,17 @@ async function Dashboard() {
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.PENDING]} value={counts[MEMBER_STATUS.PENDING]} href="/admin/members?status=pending" icon="user-question" tone="yellow" />
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.ACTIVE]}  value={counts[MEMBER_STATUS.ACTIVE]}  href="/admin/members?status=active"  icon="user-check"    tone="green" />
           <Stat label="전체 회원" value={counts.pending + counts.active + counts.rejected + counts.suspended} href="/admin/members?status=all" icon="users" tone="primary" />
+        </div>
+      )}
+
+      {todos !== null && (
+        <div>
+          <div className="fw-bold mb-2">처리할 일</div>
+          <div className="row row-cards g-2 g-md-3">
+            <Stat label="소개 필요"     value={todos.introNeeded} href="/admin/members?intro=needed"    icon="heart-handshake" tone="blue" />
+            <Stat label="매칭권 미구매" value={todos.ticketHold}  href="/admin/members?hold=held"      icon="ticket"          tone="orange" />
+            <Stat label="재승인 요청"   value={todos.reapplied}   href="/admin/members?reapply=yes"    icon="user-exclamation" tone="red" />
+          </div>
         </div>
       )}
 
@@ -69,7 +81,7 @@ async function Dashboard() {
   );
 }
 
-function Stat({ label, value, href, icon, tone }: { label: string; value: number; href: string; icon: string; tone: "yellow" | "green" | "primary" }) {
+function Stat({ label, value, href, icon, tone }: { label: string; value: number; href: string; icon: string; tone: "yellow" | "green" | "primary" | "blue" | "orange" | "red" }) {
   return (
     <div className="col-4">
       <Link href={href} className="card card-link card-link-pop h-100 text-decoration-none">

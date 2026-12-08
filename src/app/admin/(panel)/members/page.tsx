@@ -5,6 +5,7 @@ import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/compo
 import { BulkStatusButton } from "@/features/member/components/BulkStatusButton";
 import { GrantButton, GrantSelectionProvider, MemberCheck, SelectAllCheck } from "@/features/payment/components/GrantSelection";
 import { DummyMembersCard } from "@/features/member/components/DummyMembersCard";
+import { MemberQuickView } from "@/features/member/components/MemberQuickView";
 import { ImpersonateButton } from "@/features/auth/components/ImpersonateButton";
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
 import { MemberPhotoPreview } from "@/features/member/components/MemberPhotoPreview";
@@ -237,20 +238,27 @@ function MemberIntroInfo({ member, now }: { member: IntroInfoMember; now: Date }
 }
 
 function MemberActions({ member, canIntroduce }: { member: { id: number; name: string; status: MemberStatus; ticketHold: MatchTicketHold | null }; canIntroduce: boolean }) {
-  const manage = canImpersonate(member.status);
+  const manage    = canImpersonate(member.status);
+  const quick     = member.status !== MEMBER_STATUS.WITHDRAWN;
+  const intro     = manage && canIntroduce && member.status === MEMBER_STATUS.ACTIVE && member.ticketHold === null;
+  // PC 에서는 버튼을 두 개씩 둔다. 짧은 버튼이 홀수면 마지막 하나가 한 줄을 다 써서 옆이 비지 않게 한다(글자가 긴 이력 버튼은 늘 맨 아래 한 줄).
+  const shorts    = (quick ? 1 : 0) + 1 + (intro ? 1 : 0) + (manage ? 1 : 0);
+  const lastWide  = shorts % 2 === 1;
+  const wideClass = (isLast: boolean): string => (isLast && lastWide ? "adm-btn-wide" : "");
 
   return (
     <div className="adm-btn-grid">
-      <Link href={`/admin/members/${member.id}`} className="btn btn-primary btn-sm text-nowrap">
+      {quick ? <MemberQuickView memberId={member.id} /> : null}
+      <Link href={`/admin/members/${member.id}`} className={`btn btn-primary btn-sm text-nowrap ${wideClass(!intro && !manage)}`}>
         <i className="ti ti-edit me-1" aria-hidden="true" />수정
       </Link>
-      {manage && canIntroduce && member.status === MEMBER_STATUS.ACTIVE && member.ticketHold === null ? <MemberIntroductionButton memberId={member.id} memberName={member.name} /> : null}
+      {intro ? <div className={wideClass(!manage)}><MemberIntroductionButton memberId={member.id} memberName={member.name} /></div> : null}
+      {manage ? <div className={wideClass(true)}><ImpersonateButton memberId={member.id} /></div> : null}
       {manage && canIntroduce ? (
-        <Link href={`/admin/members/${member.id}/history`} className="btn btn-outline-secondary btn-sm text-nowrap">
+        <Link href={`/admin/members/${member.id}/history`} className="btn btn-outline-secondary btn-sm text-nowrap adm-btn-wide">
           <i className="ti ti-history me-1" aria-hidden="true" />소개·매칭 이력
         </Link>
       ) : null}
-      {manage ? <ImpersonateButton memberId={member.id} /> : null}
     </div>
   );
 }
@@ -402,7 +410,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                     </div>
                   </td>
                   <td>
-                    <div className="text-secondary">{m.phone}</div>
+                    <div><AdminPhoneCopy phone={m.phone} /></div>
                     <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} lastActiveAt={m.lastActiveAt} />
                   </td>
                   <td><MemberIntroInfo member={m} now={now} /></td>

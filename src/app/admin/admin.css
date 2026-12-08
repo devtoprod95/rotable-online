@@ -90,6 +90,8 @@ h1, h2, h3, h4, h5, h6 { color: var(--adm-ink); letter-spacing: -0.01em; }
 /* ───────── 표 ───────── */
 .table thead th        { font-size: var(--adm-fs-xs); font-weight: 600; color: var(--adm-muted); text-transform: none; letter-spacing: 0; background: #fafbfd; white-space: nowrap; }
 .table tbody td        { font-size: var(--adm-fs-base); }
+.table th, .table td  { text-align: center; vertical-align: middle; } /* 관리자 표는 머리글·칸을 모두 가운데 정렬한다. 긴 글을 읽는 칸은 text-start 로 왼쪽에 맞춘다 */
+.table td .d-flex.flex-wrap { justify-content: center; } /* 칸 안의 배지 묶음도 가운데 */
 .table-hover tbody tr:hover > * { background: var(--adm-primary-soft); }
 .card-table tbody tr:last-child td { border-bottom: 0; }
 
@@ -381,11 +383,15 @@ fieldset:disabled .adm-range { cursor: default; opacity: 0.6; pointer-events: no
 .adm-fab-btn:focus-visible           { outline: 2px solid var(--adm-primary); outline-offset: 2px; }
 
 
-/* 회원 목록 표: 가로 스크롤 없이 카드 폭에 맞춘다. 작업 버튼은 한 줄에 하나씩 쌓는다(넓은 화면은 두 개씩). */
+/* 회원 목록 표: 가로 스크롤 없이 카드 폭에 맞춘다. PC 에서는 작업 버튼을 두 개씩 두고, 글자가 긴 버튼(adm-btn-wide)은 한 줄을 다 쓴다. */
 .adm-members-table                  { table-layout: auto; width: 100%; }
 .adm-members-table td               { white-space: normal; word-break: keep-all; }
 .adm-members-table .adm-btn-grid    { min-width: 8.5rem; max-width: none; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1600px) { .adm-members-table .adm-btn-grid { min-width: 15rem; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) {
+  .adm-members-table .adm-btn-grid                { min-width: 14rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-members-table .adm-btn-grid > .adm-btn-wide { grid-column: 1 / -1; }
+}
+@media (min-width: 1600px) { .adm-members-table .adm-btn-grid { min-width: 15rem; } }
 
 /* ───────── 운영 정책 안내(/admin/policy) ───────── */
 .adm-policy-toc          { position: sticky; top: 1rem; }
@@ -450,6 +456,11 @@ fieldset:disabled .adm-range { cursor: default; opacity: 0.6; pointer-events: no
 
 /* 회원 상세 사진 세 묶음(프로필·신분증·직업 증명): 같은 폭·같은 비율로 줄을 맞춘다 */
 .adm-photo-cols .adm-profile-photos { max-width: none; margin: 0; }
+.adm-quick-photo .adm-profile-photos { max-width: 12rem; } /* 회원 목록 상세 보기 모달: 사진만 작게 가운데(글자는 왼쪽) */
+.adm-quick-value                     { display: flex; align-items: center; min-height: 2rem; } /* 회원 ID·이름·휴대폰 값의 높이를 같게 해 한 줄로 맞춘다 */
+.adm-quick-value .btn                { min-height: 0; line-height: inherit; }
+.adm-phone-copy:hover, .adm-phone-copy:hover .ti { color: var(--adm-primary) !important; } /* 휴대폰 복사: 밑줄 대신 복사 아이콘, 올리면 강조색 */
+.adm-quick-pref-label                { width: 5rem; } /* 선호 조건 이름표 폭을 맞춰 값이 한 줄로 서게 한다 */
 @media (max-width: 767.98px) { .adm-photo-cols > .col-12 .adm-profile-photos { max-width: 20rem; margin: 0 auto; } }
 .adm-photo-col-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; min-height: 2.5rem; margin-bottom: 0.5rem; color: var(--adm-ink); font-weight: 700; }
 .adm-photo-col-title > span { font-size: var(--adm-fs-xs); }
