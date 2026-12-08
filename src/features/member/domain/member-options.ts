@@ -197,7 +197,7 @@ export const LIMITS = {
   STYLE_PHOTO_MAX:   4,
   ID_PHOTO_COUNT:    1,
   JOB_PHOTO_COUNT:   1,
-  PHOTO_MAX_BYTES:   5 * 1024 * 1024,
+  PHOTO_MAX_BYTES:   1024 * 1024, // 사진 한 장 상한(1MB). 브라우저가 이 아래로 줄여 보내고(resize-image.ts), 서버가 다시 확인한다
 } as const;
 /**
  * 가입 조건. 단일 저장소: 가입 화면·가입 API·랜딩 FAQ·판매 플랫폼 상세페이지가 같이 쓴다.

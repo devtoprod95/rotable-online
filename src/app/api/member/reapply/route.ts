@@ -7,7 +7,7 @@ import { getCurrentMember } from "@/features/auth/server/session";
 import { validateReapply } from "@/features/auth/server/signup-validator";
 import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 
-/** 사진 8장(2 + 최대 4 + 신분증 1 + 직업 증명 1) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
+/** 사진 8장(2 + 최대 4 + 신분증 1 + 직업 증명 1) × 1MB(LIMITS.PHOTO_MAX_BYTES) 보다 넉넉하게 잡은 값(예전 5MB 기준)에 필드 여유를 더한 요청 크기 상한 */
 const MAX_BODY_BYTES = 45 * 1024 * 1024;
 const MESSAGE_MAX    = 500;
 

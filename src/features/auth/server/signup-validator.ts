@@ -256,7 +256,7 @@ function validateForm(form: FormData, account: boolean, now: Date): SignupResult
     errors.jobPhotos = `직업 증명 사진 ${LIMITS.JOB_PHOTO_COUNT}장이 필요합니다.`;
   }
   if ([...facePhotos, ...stylePhotos, ...idPhotos, ...jobPhotos].some((f) => f.size > LIMITS.PHOTO_MAX_BYTES)) {
-    errors.photos = "사진은 한 장당 5MB 이하여야 합니다.";
+    errors.photos = "사진은 한 장당 1MB 이하여야 합니다. 다시 올려 주세요(앱이 자동으로 줄여 올려요).";
   }
 
   if (Object.keys(errors).length > 0 || phone === null

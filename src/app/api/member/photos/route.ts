@@ -4,7 +4,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardMember } from "@/features/auth/server/member-api";
 import { changePhotos, type PhotoChange } from "@/features/member/server/member-profile";
 
-/** 사진 6장(2 + 최대 4) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
+/** 사진 6장(2 + 최대 4) × 1MB(LIMITS.PHOTO_MAX_BYTES) 보다 넉넉하게 잡은 값(예전 5MB 기준)에 필드 여유를 더한 요청 크기 상한 */
 const MAX_BODY_BYTES = 35 * 1024 * 1024;
 
 const files = (form: FormData, key: string): File[] => form.getAll(key).filter((v): v is File => v instanceof File && v.size > 0);

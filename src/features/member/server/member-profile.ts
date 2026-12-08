@@ -29,7 +29,7 @@ export async function changePhotos(memberId: number, phone: string, face: PhotoC
   }
 
   if ([...face.files, ...style.files].some((f) => f.size > LIMITS.PHOTO_MAX_BYTES)) {
-    return { ok: false, message: "사진은 한 장당 5MB 이하여야 합니다.", status: 400 };
+    return { ok: false, message: "사진은 한 장당 1MB 이하여야 합니다. 다시 올려 주세요(앱이 자동으로 줄여 올려요).", status: 400 };
   }
 
   const badLayout = [face, style].some((c) => c.layout.filter((id) => id === null).length !== c.files.length);

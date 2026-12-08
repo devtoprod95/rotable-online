@@ -1,6 +1,6 @@
 import "server-only";
 import { normalizePhone } from "@/shared/lib/phone";
-import { PHOTO_KIND, type PhotoKind } from "@/features/member/domain/member-options";
+import { PHOTO_KIND, type PhotoKind, LIMITS } from "@/features/member/domain/member-options";
 import {
   createMember,
   reapplyWithRegistration,
@@ -79,6 +79,11 @@ export async function storePhotos(phone: string, groups: PhotoGroup[]): Promise<
       for (const [index, file] of files.entries()) {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const mime  = detectImageMime(bytes);
+        if (bytes.length > LIMITS.PHOTO_MAX_BYTES) {
+          await deletePhotos(saved.map((p) => p.fileKey));
+
+          return { ok: false, message: "사진은 한 장당 1MB 이하여야 합니다. 다시 올려 주세요(앱이 자동으로 줄여 올려요).", status: 400 };
+        }
         if (mime === null) {
           await deletePhotos(saved.map((p) => p.fileKey));
 

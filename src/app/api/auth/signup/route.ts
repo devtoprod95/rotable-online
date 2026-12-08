@@ -4,7 +4,7 @@ import { adminPushAfterResponse } from "@/features/push/server/push";
 import { signup } from "@/features/auth/server/auth";
 import { validateSignup } from "@/features/auth/server/signup-validator";
 
-/** 사진 8장(2 + 최대 4 + 신분증 1 + 직업 증명 1) × 5MB 에 필드 여유를 더한 요청 크기 상한 */
+/** 사진 8장(2 + 최대 4 + 신분증 1 + 직업 증명 1) × 1MB(LIMITS.PHOTO_MAX_BYTES) 보다 넉넉하게 잡은 값(예전 5MB 기준)에 필드 여유를 더한 요청 크기 상한 */
 const MAX_BODY_BYTES = 45 * 1024 * 1024;
 
 export async function POST(request: Request) {

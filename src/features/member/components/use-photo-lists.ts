@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { PickedPhoto } from "@/features/member/components/PhotoPicker";
+import { LIMITS } from "@/features/member/domain/member-options";
+import { resizeImage } from "@/shared/lib/resize-image";
 
 /** 기존 사진 id 목록. id·job(신분증·직업 증명)은 다시 등록할 때만 넘긴다. */
 export interface InitialPhotoIds {
@@ -38,7 +40,8 @@ export function usePhotoLists(initialIds?: InitialPhotoIds, onLoadFailed?: () =>
         throw new Error("photo");
       }
 
-      const blob = await res.blob();
+      const raw  = await res.blob();
+      const blob = raw.size > LIMITS.PHOTO_MAX_BYTES ? await resizeImage(raw) : raw; // 예전에 1MB 넘게 저장된 사진은 다시 보낼 때 줄인다
 
       return { blob, url: URL.createObjectURL(blob), id };
     };
