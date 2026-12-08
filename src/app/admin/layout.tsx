@@ -1,6 +1,7 @@
 import "@tabler/core/dist/css/tabler.min.css";
 import "@tabler/icons-webfont/dist/tabler-icons.min.css";
 import "./admin.css";
+import { splashImages } from "@/features/pwa/domain/splash";
 import type { Metadata } from "next";
 import { getSiteUrl } from "@/features/site/domain/site";
 import { AdminProgress } from "@/features/admin/components/AdminProgress";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   robots:          { index: false, follow: false },
   manifest:        "/admin-app.webmanifest", // 관리자 앱(PWA) 설치 정보. 회원 앱과 별개 앱으로 설치된다(src/app/admin-app.webmanifest/route.ts)
   applicationName: "Rotable(On) Admin",
-  appleWebApp:     { capable: true, title: "Rotable(On) Admin", statusBarStyle: "black-translucent" },
+  appleWebApp:     { capable: true, title: "Rotable(On) Admin", statusBarStyle: "black-translucent", startupImage: splashImages("admin") /* iOS 시작 화면(src/features/pwa/domain/splash.ts) */ },
   icons:           {
     // 브라우저 탭 파비콘도 관리자 로고(로고 아래 ADMIN). 회원 화면 파비콘(/favicon.ico)은 (site) 레이아웃에서만 건다.
     icon:  [{ url: "/admin-favicon-32.png", sizes: "32x32", type: "image/png" }, { url: "/admin-favicon-48.png", sizes: "48x48", type: "image/png" }, { url: "/admin-icon-192.png", sizes: "192x192", type: "image/png" }],
