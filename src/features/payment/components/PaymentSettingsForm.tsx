@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert } from "@/shared/components/admin/AdminModal";
-import { FormField, Section } from "@/shared/components/admin/ui";
+import { CollapsibleCard } from "@/shared/components/admin/CollapsibleCard";
+import { FormField } from "@/shared/components/admin/ui";
 import { PAYMENT_LIMITS } from "@/features/payment/domain/payment";
 import { adminFetch } from "@/features/admin/lib/admin-fetch";
 import type { PaymentSettings, PlanRow } from "@/features/payment/server/repository";
@@ -52,15 +53,7 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
   }
 
   return (
-    <Section
-      title="결제 설정"
-      icon="settings"
-      footer={
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
-          {busy ? "저장 중…" : "저장"}
-        </button>
-      }
-    >
+    <CollapsibleCard title="결제 설정" icon={<i className="ti ti-settings me-2 text-primary" aria-hidden="true" />} storageKey="admin.card.payment-settings" defaultExpanded>
       <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? "저장했어요" : "저장할 수 없어요"} message={notice?.message} onClose={() => setNotice(null)} />
 
       <div className="row">
@@ -104,6 +97,11 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
           <input type="url" className="form-control" maxLength={PAYMENT_LIMITS.FRIP_URL_MAX} value={fripUrl} onChange={(e) => setFripUrl(e.target.value)} />
         </FormField>
       </div>
-    </Section>
+      <div className="border-top pt-3 mt-3">
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
+          {busy ? "저장 중…" : "저장"}
+        </button>
+      </div>
+    </CollapsibleCard>
   );
 }

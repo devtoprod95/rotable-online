@@ -254,8 +254,39 @@ const ORDER_ORDER: Record<OrderSort, Prisma.PaymentOrderOrderByWithRelationInput
   amount: [{ amount: "desc" }, { id: "desc" }],
 };
 
-export async function listOrdersForAdmin(query: { status: OrderStatus | null; sort: OrderSort; page: number; size: number }): Promise<Paged<OrderRow>> {
-  const where: Prisma.PaymentOrderWhereInput = query.status === null ? {} : { status: query.status };
+/** 주문 검색 기준. 회원 이름·휴대폰 번호(숫자만, 부분 일치)·매칭권 상대 이름·주문 번호(#12 또는 12). 탈퇴 회원은 프로필이 없어 이름으로는 찾을 수 없다. */
+export type OrderSearchType = "name" | "phone" | "counterpart" | "order";
+
+function orderSearchWhere(type: OrderSearchType, q: string): Prisma.PaymentOrderWhereInput {
+  if (q === "") {
+    return {};
+  }
+
+  if (type === "name") {
+    return { member: { profile: { is: { name: { contains: q } } } } };
+  }
+
+  if (type === "phone") {
+    const digits = q.replace(/\D/g, "");
+
+    return { member: { phone: { contains: digits === "" ? q : digits } } };
+  }
+
+  if (type === "counterpart") {
+    return { introduction: { member: { profile: { is: { name: { contains: q } } } } } };
+  }
+
+  const id = Number(q.replace(/^#/, ""));
+
+  return Number.isInteger(id) && id > 0 ? { id } : { id: -1 }; // 숫자가 아니면 아무것도 찾지 않는다
+}
+
+export async function listOrdersForAdmin(query: { status: OrderStatus | null; kind: OrderKind | null; searchType: OrderSearchType; q: string; sort: OrderSort; page: number; size: number }): Promise<Paged<OrderRow>> {
+  const where: Prisma.PaymentOrderWhereInput = {
+    ...(query.status === null ? {} : { status: query.status }),
+    ...(query.kind === null ? {} : { kind: query.kind }),
+    ...orderSearchWhere(query.searchType, query.q),
+  };
   const total = await prisma.paymentOrder.count({ where });
   const page  = clampPage(query.page, total, query.size);
   const rows  = await prisma.paymentOrder.findMany({

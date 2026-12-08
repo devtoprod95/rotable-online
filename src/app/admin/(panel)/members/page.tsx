@@ -178,15 +178,22 @@ function MemberMobileInfo({ member, now }: { member: IntroInfoMember; now: Date 
         </div>
       ) : null}
       <UsageBadges member={member} />
-      {member.needsIntro || member.ticketHold ? (
+      {member.needsIntro || showHold(member) ? (
         <div className="d-flex flex-wrap gap-1">
           {member.needsIntro ? <span className="badge bg-orange-lt">소개 필요</span> : null}
-          <MatchTicketHoldBadge hold={member.ticketHold} />
+          {showHold(member) ? <MatchTicketHoldBadge hold={member.ticketHold} /> : null}
         </div>
       ) : null}
     </div>
   );
 }
+
+/**
+ * 매칭권 미구매 배지를 따로 보일지. 미구매로 묶이면 정지 예정(원인 match_unpaid)도 함께 생기고 그 배지가 같은 이름("매칭권 미구매")에 남은 시간까지 보여 주므로,
+ * 둘이 겹칠 때는 정지 예정 배지만 보인다(같은 상태가 두 번 보이지 않게).
+ */
+const showHold = (member: { ticketHold: MatchTicketHold | null; suspension: { cause: SuspensionCause } | null }): boolean =>
+  member.ticketHold !== null && member.suspension?.cause !== "match_unpaid";
 
 /** 정지 예정 배지: 원인과 남은 시간을 짧게 보여 주고, 마우스를 올리거나 누르면 정지 시각과 할 일을 보여 준다. */
 function SuspensionBadge({ suspension, now }: { suspension: { at: Date; cause: SuspensionCause } | null; now: Date }) {
@@ -220,7 +227,7 @@ function MemberIntroInfo({ member, now }: { member: IntroInfoMember; now: Date }
       {member.needsIntro || member.ticketHold || member.suspension ? (
         <div className="d-flex flex-wrap gap-1">
           {member.needsIntro ? <HintTip text={INTRO_NEEDED_HINT}><span className="badge bg-orange-lt">소개 필요</span></HintTip> : null}
-          <MatchTicketHoldBadge hold={member.ticketHold} />
+          {showHold(member) ? <MatchTicketHoldBadge hold={member.ticketHold} /> : null}
           <SuspensionBadge suspension={member.suspension} now={now} />
         </div>
       ) : null}

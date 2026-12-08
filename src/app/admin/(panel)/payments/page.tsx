@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { MemberNameLink } from "@/features/member/components/MemberNameLink";
 import { PaymentSettingsForm } from "@/features/payment/components/PaymentSettingsForm";
+import { SearchForm, type SearchFilter } from "@/shared/components/admin/SearchForm";
 import { SortSelect } from "@/shared/components/admin/SortSelect";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 import { OrderStatusBadge } from "@/features/payment/components/OrderStatusBadge";
-import { ORDER_KIND, orderPriceLabel, ORDER_KIND_LABEL, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderStatus } from "@/features/payment/domain/payment";
+import { ORDER_KIND, orderPriceLabel, ORDER_KIND_LABEL, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderKind, type OrderStatus } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
-import { PAGE_SIZE, buildQuery, parsePage, pick } from "@/shared/lib/pagination";
-import { getPaymentSettings, listOrdersForAdmin, listPlans, type OrderSort } from "@/features/payment/server/repository";
+import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/shared/lib/pagination";
+import { getPaymentSettings, listOrdersForAdmin, listPlans, type OrderSearchType, type OrderSort } from "@/features/payment/server/repository";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "결제 관리" };
@@ -18,6 +18,18 @@ export const metadata: Metadata = { title: "결제 관리" };
 const FILTERS = [
   { value: "all", label: "전체" },
   ...Object.values(ORDER_STATUS).map((status) => ({ value: status as string, label: ORDER_STATUS_LABEL[status] })),
+];
+
+const KIND_FILTERS = [
+  { value: "all", label: "전체" },
+  ...Object.values(ORDER_KIND).map((kind) => ({ value: kind as string, label: ORDER_KIND_LABEL[kind] })),
+];
+
+const SEARCH_TYPES: { value: OrderSearchType; label: string }[] = [
+  { value: "name",        label: "회원 이름" },
+  { value: "phone",       label: "휴대폰 번호" },
+  { value: "counterpart", label: "매칭권 상대 이름" },
+  { value: "order",       label: "주문 번호" },
 ];
 
 /** 정렬. 첫 항목(최신순)이 기본값이다. */
@@ -42,11 +54,19 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
 
   const params = await searchParams;
   const status = pick(params.status, FILTERS.map((f) => f.value), "all");
+  const kind   = pick(params.kind, KIND_FILTERS.map((f) => f.value), "all");
+  const type   = pick(params.type, SEARCH_TYPES.map((t) => t.value), "name");
+  const q      = parseQuery(params.q);
   const sort   = pick(params.sort, SORTS.map((s) => s.value), "newest");
+  const query  = { type: q === "" ? undefined : type, q: q === "" ? undefined : q, status: status === "all" ? undefined : status, kind: kind === "all" ? undefined : kind, sort: sort === "newest" ? undefined : sort };
+  const filters: SearchFilter[] = [
+    { name: "status", label: "상태", value: status, options: FILTERS },
+    { name: "kind",   label: "종류", value: kind,   options: KIND_FILTERS },
+  ];
   const [settings, plans, result] = await Promise.all([
     getPaymentSettings(),
     listPlans(),
-    listOrdersForAdmin({ status: status === "all" ? null : (status as OrderStatus), sort, page: parsePage(params.page), size: PAGE_SIZE }),
+    listOrdersForAdmin({ status: status === "all" ? null : (status as OrderStatus), kind: kind === "all" ? null : (kind as OrderKind), searchType: type, q, sort, page: parsePage(params.page), size: PAGE_SIZE }),
   ]);
 
   return (
@@ -58,23 +78,18 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
 
       <PaymentSettingsForm settings={settings} plans={plans} />
 
+      <SearchForm action="/admin/payments" searchTypes={SEARCH_TYPES} type={type} q={q} placeholder="검색어를 입력해 주세요" filters={filters} sort={query.sort} />
+
       <div className="card">
         <div className="card-header">
-          <h3 className="card-title">주문 목록</h3>
-          <div className="card-actions d-flex flex-wrap align-items-center justify-content-end gap-2">
-            <div className="btn-list justify-content-end">
-              {FILTERS.map((f) => (
-                <Link key={f.value} href={`/admin/payments${buildQuery({ status: f.value === "all" ? undefined : f.value, sort: sort === "newest" ? undefined : sort })}`} className={"btn btn-sm " + (status === f.value ? "btn-primary" : "btn-outline-secondary")}>
-                  {f.label}
-                </Link>
-              ))}
-            </div>
+          <h3 className="card-title">주문 목록 {result.total}건</h3>
+          <div className="card-actions">
             <SortSelect action="/admin/payments" value={sort} options={SORTS} />
           </div>
         </div>
         {result.items.length === 0 ? (
           <div className="card-body">
-            <EmptyState title="주문이 없어요" />
+            <EmptyState title="주문이 없어요" message={q === "" && status === "all" && kind === "all" ? undefined : "검색 조건을 바꾸거나 초기화해 보세요."} />
           </div>
         ) : (
           <div className="table-responsive">
@@ -118,7 +133,7 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
             </table>
           </div>
         )}
-        <Pagination page={result.page} total={result.total} size={result.size} hrefFor={(n) => `/admin/payments${buildQuery({ status: status === "all" ? undefined : status, sort: sort === "newest" ? undefined : sort, page: n > 1 ? n : undefined })}`} />
+        <Pagination page={result.page} total={result.total} size={result.size} hrefFor={(n) => `/admin/payments${buildQuery({ ...query, page: n > 1 ? n : undefined })}`} />
       </div>
     </div>
   );

@@ -41,8 +41,11 @@ export const MUTUAL_VISIBLE_NOTICE = `연락처가 공개된 뒤 ${MUTUAL_VISIBL
 
 /** 서로 매칭 희망 한 건을 목록에 보여 줄지. 연락처가 공개된 지(revealedAt) MUTUAL_VISIBLE_DAYS 일이 지나면 숨긴다. 홈·매칭 탭이 같이 쓴다. */
 export function isMutualVisible(revealedAt: Date | null, now: Date = new Date()): boolean {
-  return revealedAt === null || now.getTime() - revealedAt.getTime() < MUTUAL_VISIBLE_DAYS * 86_400_000;
+  return revealedAt === null || now < mutualVisibleUntil(revealedAt);
 }
+
+/** 연락처 공개(또는 매칭권 자동 반환) 시각 revealedAt 으로부터 이 화면에 보이는 마지막 시각. 목록 숨김과 "남은 시간" 표시가 같은 규칙을 쓴다. */
+export const mutualVisibleUntil = (revealedAt: Date): Date => new Date(revealedAt.getTime() + MUTUAL_VISIBLE_DAYS * 86_400_000);
 
 /** 매칭권을 돌려받은 이유. 주문 내역에 "매칭권 1회 돌려받음 · 이유"로 보인다. */
 export type MatchTicketReturnReason = "unpaid" | "withdrawn" | "suspended";

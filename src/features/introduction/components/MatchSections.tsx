@@ -9,7 +9,7 @@ import { IntroductionCarousel, ProfileCarousel } from "@/features/introduction/c
 import { PurchaseGuide, type BankInfo } from "@/features/payment/components/PurchaseGuide";
 import { Countdown } from "@/shared/components/Countdown";
 import { MINE_VISIBLE_NOTICE, NO_REPLY_NOTICE, noReplyDeadline } from "@/features/introduction/domain/introduction-rules";
-import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MUTUAL_VISIBLE_NOTICE, matchTicketDeadline, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
+import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MUTUAL_VISIBLE_NOTICE, matchTicketDeadline, mutualVisibleUntil, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/features/member/domain/member-options";
 import { MUTUAL_LABEL, ORDER_STATUS, type OrderStatus } from "@/features/payment/domain/payment";
 import { getMatchTicketDeadline, getMatchTicketHold, listChosenMe, listMyChoices, listNewIntroductions, listVisibleMutuals, type ChosenMe } from "@/features/introduction/server/repository";
@@ -26,7 +26,7 @@ function NewMark() {
   return <span className="ml-1 rounded-full bg-brand-500 px-1.5 py-0.5 align-middle text-[10px] font-extrabold text-white">N</span>;
 }
 
-function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function Section({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
   return (
     <section className="card-soft rounded-3xl bg-white p-5">
       <h2 className="text-base font-bold text-zinc-900">{title}</h2>
@@ -127,16 +127,33 @@ function MutualAction({ item, pay, now }: { item: ChosenMe; pay: { price: number
   );
 }
 
-/** 서로 매칭 희망: 두 분이 서로 매칭 희망한 분. 매칭권 구매와 만남 안내가 여기서만 이뤄진다. */
+/** 이 화면에 보이는 기간(MUTUAL_VISIBLE_DAYS)이 시작된 시각: 연락처가 공개됐거나 매칭권을 돌려받은 때. 아직 시작 전이면 null. */
+const visibleFrom = (item: ChosenMe): Date | null => item.revealedAt ?? item.ticketReturnedAt;
+
+/** 서로 매칭 희망: 두 분이 매칭권 구매와 만남 안내가 여기서만 이뤄진다. */
 export async function MutualSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
   const [mutual, hold, settings] = await Promise.all([listVisibleMutuals(memberId), getMatchTicketHold(memberId), getPaymentSettings()]); // 연락처 공개 3일 뒤에는 숨긴다
   const now                            = new Date();
   const year                           = now.getFullYear();
+  // 볼 수 있는 기간이 끝나는 시각(가까운 순). 연락처가 공개됐거나 매칭권을 돌려받은 카드만 있다(기간의 원본은 mutualVisibleUntil).
+  const ends                           = mutual.flatMap((item) => (item.withdrawn || item.profile === null ? [] : [visibleFrom(item)])).flatMap((from) => (from === null ? [] : [mutualVisibleUntil(from)])).sort((a, b) => a.getTime() - b.getTime());
   const pay                            = { price: settings.matchTicketPrice, bank: { name: settings.bankName, account: settings.bankAccount, holder: settings.bankHolder }, fripUrl: settings.fripUrl };
 
   return (
-    <Section title={MUTUAL_LABEL} description={`두 분이 서로 매칭 희망했어요. 두 분 모두 매칭권을 구매하면 서로의 연락처가 공개돼요. ${MUTUAL_VISIBLE_NOTICE}`}>
+    <Section
+      title={MUTUAL_LABEL}
+      description={
+        <>
+          두 분이 서로 매칭 희망했어요. 두 분 모두 매칭권을 구매하면 서로의 연락처가 공개돼요. {MUTUAL_VISIBLE_NOTICE}
+          {ends.length > 0 ? (
+            <>
+              {" "}{ends.length > 1 ? "가장 먼저 사라지는 분은 " : ""}<b className="text-zinc-700"><Countdown deadline={ends[0].toISOString()} initialNow={now.toISOString()} /></b> 남았어요.
+            </>
+          ) : null}
+        </>
+      }
+    >
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
       {mutual.length === 0 ? (
         <Empty>아직 없어요. 서로 매칭 희망이 되면 가장 먼저 알려 드릴게요.</Empty>
