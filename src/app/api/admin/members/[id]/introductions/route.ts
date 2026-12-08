@@ -12,6 +12,7 @@ import { getPrefPickState } from "@/features/member/server/member-prefs";
 import { canAccess } from "@/features/admin/server/admin-session";
 import { pushAfterResponse } from "@/features/push/server/push";
 import { publishToMember } from "@/features/system/server/realtime";
+import { parseIdParam } from "@/shared/lib/route-id";
 
 /** 선호 조건을 (다시) 골라야 하면 그 안내. 이용권이 바뀌어 고를 수 있는 개수가 달라졌을 때도 회원이 새로 고른 뒤에 소개한다. 아니면 null. */
 async function pickPendingMessage(memberId: number): Promise<string | null> {
@@ -31,8 +32,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return apiFail("이 기능을 쓸 권한이 없습니다.", 403);
   }
 
-  const id     = Number((await params).id);
-  const member = Number.isSafeInteger(id) && id > 0 ? await findMemberForAdmin(id) : null;
+  const id     = await parseIdParam(params);
+  const member = id !== null ? await findMemberForAdmin(id) : null;
   if (member === null || member.status !== MEMBER_STATUS.ACTIVE) {
     return apiFail("승인 완료 회원에게만 소개할 수 있어요.", 404);
   }
@@ -65,11 +66,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return admin;
   }
 
-  const id        = Number((await params).id);
+  const id        = await parseIdParam(params);
   const body      = await request.json().catch(() => null);
   const targetIds = Array.isArray(body?.targetIds) ? body.targetIds.map(Number) : [];
 
-  if (!Number.isInteger(id) || id < 1) {
+  if (id === null) {
     return apiFail("회원을 찾을 수 없습니다.", 404);
   }
   if (targetIds.length < 1 || targetIds.length > MAX_INTRODUCE || !targetIds.every((t: number) => Number.isInteger(t) && t > 0)) {

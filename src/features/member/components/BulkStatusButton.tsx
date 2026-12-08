@@ -8,7 +8,7 @@ import { ApproveGrantFields, approveGrantPayload, approveGrantValid, EMPTY_APPRO
 import type { GrantPlan } from "@/features/payment/components/GrantForm";
 import { useSelectedIds } from "@/features/payment/components/GrantSelection";
 import { BULK_STATUS_FROM, MEMBER_STATUS, MEMBER_STATUS_LABEL, PREF_PICK_LIMIT, STATUS_NEEDS_REASON, type MemberStatus } from "@/features/member/domain/member-options";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
 const TARGETS = Object.keys(BULK_STATUS_FROM) as MemberStatus[];
 
@@ -46,23 +46,18 @@ export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {
     setBusy(true);
 
     try {
-      const res  = await adminFetch("/api/admin/members/status", {
+      const res = await adminRequest("/api/admin/members/status", {
         method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({
+        json:    {
           memberIds: selection.ids,
           status:    target,
           ...(active ? { limit: Number(limit), grant: approveGrantPayload(grant) ?? undefined } : {}),
           ...(needsReason ? { reason: reason.trim() } : {}),
-        }),
+        },
       });
-      const json = await res.json().catch(() => null);
 
       setOpen(false);
-      setNotice({ message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, ok: res.ok });
-    } catch {
-      setOpen(false);
-      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
+      setNotice({ message: res.message, ok: res.ok });
     } finally {
       setBusy(false);
     }

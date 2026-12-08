@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AdminAlert } from "@/shared/components/admin/AdminModal";
 import { CollapsibleCard } from "@/shared/components/admin/CollapsibleCard";
 import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, PREF_PICK_LIMIT, SELECTABLE_MEMBER_STATUSES } from "@/features/member/domain/member-options";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
 const COUNTS         = [1, 5, 10, 20, 50];
 const STATUS_CHOICES = SELECTABLE_MEMBER_STATUSES.map((status) => ({ value: status as string, label: MEMBER_STATUS_LABEL[status] }));
@@ -40,19 +40,15 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
     setBusy(true);
 
     try {
-      const res  = await adminFetch("/api/admin/dev/dummy-members", {
+      const res = await adminRequest("/api/admin/dev/dummy-members", {
         method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ count: Number(count), status, gender, planId: Number(planId), basePicks: Number(base), extraPicks: Number(extra) }),
+        json:    { count: Number(count), status, gender, planId: Number(planId), basePicks: Number(base), extraPicks: Number(extra) },
       });
-      const json = await res.json().catch(() => null);
 
-      setNotice({ message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, ok: res.ok });
+      setNotice({ message: res.message, ok: res.ok });
       if (res.ok) {
         router.refresh();
       }
-    } catch {
-      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
     } finally {
       setBusy(false);
     }

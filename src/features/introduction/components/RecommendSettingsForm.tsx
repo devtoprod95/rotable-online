@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert } from "@/shared/components/admin/AdminModal";
 import { FormField, Section } from "@/shared/components/admin/ui";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import {
   RECOMMEND_GATE,
   RECOMMEND_LIMITS,
@@ -48,19 +48,15 @@ export function RecommendSettingsForm({ settings, canEdit }: { settings: Recomme
     setBusy(true);
 
     try {
-      const res  = await adminFetch("/api/admin/recommend-settings", {
+      const res = await adminRequest("/api/admin/recommend-settings", {
         method:  "PUT",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ sortKeys, recentActiveDays: Number(days), chosenPoints: Number(points) }),
+        json:    { sortKeys, recentActiveDays: Number(days), chosenPoints: Number(points) },
       });
-      const json = await res.json().catch(() => null);
 
-      setNotice({ message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, ok: res.ok });
+      setNotice({ message: res.message, ok: res.ok });
       if (res.ok) {
         router.refresh();
       }
-    } catch {
-      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
     } finally {
       setBusy(false);
     }

@@ -3,6 +3,7 @@ import { SCORE_ADJUST } from "@/features/introduction/domain/match-score";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { addAdminScore } from "@/features/introduction/server/score-repository";
+import { parseIdParam } from "@/shared/lib/route-id";
 
 /**
  * 회원 점수를 운영진이 직접 올리거나 내린다. body: { points: number(0 제외, ±SCORE_ADJUST.MAX), reason: string }
@@ -14,12 +15,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return admin;
   }
 
-  const id     = Number((await params).id);
+  const id     = await parseIdParam(params);
   const body   = await request.json().catch(() => null);
   const points = Number(body?.points);
   const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
 
-  if (!Number.isInteger(id) || id < 1) {
+  if (id === null) {
     return apiFail("회원을 찾을 수 없습니다.", 404);
   }
 

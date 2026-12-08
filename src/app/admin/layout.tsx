@@ -64,7 +64,9 @@ export default function AdminRootLayout({ children }: { children: ReactNode }) {
               style.textContent = rules.join("\\n");
               document.head.appendChild(style);
             }
-          } catch {}
+          } catch {
+            // localStorage 를 막은 브라우저(사생활 보호 모드 등)에서는 저장된 접힘 상태 없이 기본 모양으로 그린다. 화면 표시만 다르고 기능에는 영향이 없다.
+          }
         ` }} />
         <link
           rel="stylesheet"

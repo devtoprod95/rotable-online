@@ -9,6 +9,7 @@ import type { ReapplyInitial } from "@/features/member/domain/member-profile-for
 import { prefSliderRanges } from "@/features/member/domain/member-options";
 import { parsePreferences, prefValuesOf } from "@/features/member/domain/preference-form";
 import { activePrefItems, requiredPickCount, type ActivePrefItem } from "@/features/member/domain/pref-items";
+import { request } from "@/shared/lib/request";
 
 /** 중요 조건 고르기 정보. 승인 완료 회원만 있다(null 이면 이 칸을 숨긴다). */
 export interface PickInfo {
@@ -81,21 +82,17 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
     setBusy(true);
 
     try {
-      const res  = await fetch("/api/member/preferences", { method: "PUT", body: form });
-      const json = await res.json().catch(() => null);
+      const res = await request<{ errors?: Record<string, string> }>("/api/member/preferences", { method: "PUT", body: form, fallback: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." });
 
       setFormData(null);
       if (!res.ok) {
-        setErrors(json?.data?.errors ?? {});
-        setError(json?.message ?? "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        setErrors(res.data?.errors ?? {});
+        setError(res.message);
 
         return;
       }
 
       setDone(true);
-    } catch {
-      setFormData(null);
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }

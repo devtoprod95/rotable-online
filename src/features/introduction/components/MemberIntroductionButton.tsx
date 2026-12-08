@@ -4,8 +4,7 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AdminAlert } from "@/shared/components/admin/AdminModal";
 import { IntroductionCandidatePicker, type IntroductionCandidateData } from "@/features/introduction/components/IntroductionCandidatePicker";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
-import type { ApiBody } from "@/shared/lib/api-response";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
 export function MemberIntroductionButton({ memberId, memberName }: { memberId: number; memberName: string }) {
   const trigger               = useRef<HTMLButtonElement>(null);
@@ -24,16 +23,13 @@ export function MemberIntroductionButton({ memberId, memberName }: { memberId: n
 
     setLoading(true);
     try {
-      const res  = await adminFetch(`/api/admin/members/${memberId}/introductions`, { cache: "no-store" });
-      const json = await res.json().catch(() => null) as ApiBody<IntroductionCandidateData> | null;
+      const res = await adminRequest<IntroductionCandidateData>(`/api/admin/members/${memberId}/introductions`, { cache: "no-store", fallback: "소개 후보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요." });
 
-      if (res.ok && json?.data) {
-        setData(json.data);
+      if (res.ok && res.data) {
+        setData(res.data);
       } else {
-        setError(json?.message ?? "소개 후보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+        setError(res.message);
       }
-    } catch {
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setLoading(false);
     }

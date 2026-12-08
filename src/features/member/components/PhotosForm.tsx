@@ -8,6 +8,7 @@ import { PhotoPicker } from "@/features/member/components/PhotoPicker";
 import { usePhotoLists } from "@/features/member/components/use-photo-lists";
 import { AlertModal, ConfirmModal } from "@/shared/components/ui/Modal";
 import { LIMITS } from "@/features/member/domain/member-options";
+import { request } from "@/shared/lib/request";
 
 /** 내 정보의 프로필 사진 수정. 기존 사진을 불러와 순서를 바꾸거나 지우고 새로 올린 뒤, 저장하면 지금 목록으로 통째로 바뀐다. */
 export function PhotosForm({ initialIds }: { initialIds: { face: number[]; style: number[] } }) {
@@ -41,20 +42,16 @@ export function PhotosForm({ initialIds }: { initialIds: { face: number[]; style
     photos.style.filter((p) => p.id === undefined).forEach((p, i) => form.append("stylePhotos", p.blob, `style-${i + 1}.jpg`));
 
     try {
-      const res  = await fetch("/api/member/photos", { method: "PUT", body: form });
-      const json = await res.json().catch(() => null);
+      const res = await request("/api/member/photos", { method: "PUT", body: form, fallback: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." });
 
       setConfirm(false);
       if (!res.ok) {
-        setError(json?.message ?? "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        setError(res.message);
 
         return;
       }
 
       setDone(true);
-    } catch {
-      setConfirm(false);
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }

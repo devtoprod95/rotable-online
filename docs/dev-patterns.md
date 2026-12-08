@@ -68,6 +68,7 @@ src/
 - 서버/클라이언트: 기본은 Server Component. `'use client'` 는 상호작용이 필요한 말단 컴포넌트에만 붙인다.
 - 라우트 타입은 전역 `LayoutProps<'/...'>`, `PageProps<'/...'>` 헬퍼를 쓴다(`src/app/(site)/layout.tsx` 참고).
 - Route Handler 의 `GET` 은 기본 캐시되지 않는다. 캐시가 필요하면 `use cache` 를 별도 함수로 뺀다.
+- API 의 동적 경로 `[id]` 는 `parseIdParam(params)`(`src/shared/lib/route-id.ts`)로 읽는다. 양의 정수가 아니면 `null` 이라 404 로 응답한다.
 - 인증·인가는 `proxy.ts` 에서 1차 차단하되, 데이터 접근 지점(서비스/저장소)에서도 반드시 다시 확인한다. 관련 가이드: `01-app/02-guides/authentication.md`, `data-security.md`.
 - 환경변수 규칙: `01-app/02-guides/environment-variables.md`. 비밀 값은 코드에 쓰지 않는다.
 

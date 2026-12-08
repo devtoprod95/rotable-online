@@ -4,6 +4,7 @@ import { useState } from "react";
 import { inputClass } from "@/shared/components/form-ui";
 import { AlertModal, ConfirmModal } from "@/shared/components/ui/Modal";
 import { unsubscribeThisDevice } from "@/features/push/lib/push-client";
+import { request } from "@/shared/lib/request";
 
 /**
  * 회원 탈퇴(내 정보 > 로그아웃 옆). 모든 정보가 지워져 되돌릴 수 없으므로 비밀번호를 다시 받고 한 번 더 확인한다.
@@ -26,11 +27,10 @@ export function WithdrawButton() {
     setBusy(true);
 
     try {
-      const res  = await fetch("/api/member/withdraw", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
-      const json = await res.json().catch(() => null);
+      const res = await request("/api/member/withdraw", { method: "POST", json: { password }, fallback: "탈퇴를 처리하지 못했어요. 잠시 후 다시 시도해 주세요." });
 
       if (!res.ok) {
-        setError(json?.message ?? "탈퇴를 처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        setError(res.message);
 
         return;
       }
@@ -38,8 +38,6 @@ export function WithdrawButton() {
       await unsubscribeThisDevice({ removeOnServer: false }); // 서버는 탈퇴할 때 모든 기기의 구독을 지웠다. 이 기기의 브라우저 구독만 끊는다
       setOpen(false);
       setDone(true);
-    } catch {
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }

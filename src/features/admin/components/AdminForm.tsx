@@ -1,6 +1,6 @@
 "use client";
 
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
@@ -41,29 +41,17 @@ export function AdminForm({ roles, admin }: { roles: RoleOption[]; admin?: Admin
   async function call(url: string, method: string, body?: unknown): Promise<void> {
     setBusy(true);
 
-    try {
-      const res  = await adminFetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body:    body === undefined ? undefined : JSON.stringify(body),
-      });
-      const json = await res.json();
+    const res = await adminRequest(url, { method, json: body, fallback: "처리하지 못했어요. 다시 시도해 주세요." });
 
-      if (!res.ok) {
-        setConfirmDelete(false);
-        setError(json.message ?? "처리하지 못했어요. 다시 시도해 주세요.");
+    setConfirmDelete(false);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.message);
 
-        return;
-      }
-
-      setConfirmDelete(false);
-      setDone(method === "DELETE" ? "삭제되었습니다." : "저장되었습니다.");
-    } catch {
-      setConfirmDelete(false);
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
-    } finally {
-      setBusy(false);
+      return;
     }
+
+    setDone(method === "DELETE" ? "삭제되었습니다." : "저장되었습니다.");
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

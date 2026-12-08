@@ -3,6 +3,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { updateMemberProfile } from "@/features/member/server/repository";
 import { validateMemberEdit } from "@/features/member/server/member-edit";
+import { parseIdParam } from "@/shared/lib/route-id";
 
 /** 회원의 프로필·선호 조건 수정. body: MemberEditInput(JSON) */
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -11,8 +12,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     return admin;
   }
 
-  const id = Number((await params).id);
-  if (!Number.isInteger(id) || id < 1) {
+  const id = await parseIdParam(params);
+  if (id === null) {
     return apiFail("회원을 찾을 수 없습니다.", 404);
   }
 

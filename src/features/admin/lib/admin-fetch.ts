@@ -1,5 +1,7 @@
 "use client";
 
+import { readResult, toInit, type RequestOptions, type RequestResult } from "@/shared/lib/request";
+
 /**
  * 관리자 화면의 모든 AJAX 요청은 fetch 대신 이 함수를 쓴다.
  * 요청이 진행되는 동안 AdminProgress(app/admin/layout.tsx)가 위쪽 진행 막대를 보여 주고,
@@ -36,3 +38,7 @@ export async function adminFetch(input: string, init?: RequestInit): Promise<Res
     emit();
   }
 }
+
+/** 관리자 화면 요청: adminFetch(진행 표시) + 공통 응답 처리(src/shared/lib/request.ts). 예외를 던지지 않는다. */
+export const adminRequest = <T = unknown>(url: string, options: RequestOptions = {}): Promise<RequestResult<T>> =>
+  readResult<T>(() => adminFetch(url, toInit(options)), options.fallback);

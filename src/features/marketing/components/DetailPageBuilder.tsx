@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminAlert, AdminConfirm, AdminDialog } from "@/shared/components/admin/AdminModal";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import { DetailPageArtwork, type DetailPlan } from "@/features/marketing/components/DetailPageArtwork";
 import {
   DETAIL_LIMITS,
@@ -20,27 +20,7 @@ import {
 import { formatDateTime } from "@/shared/lib/format-date";
 import { safeScale, toPngUnderLimit, capturePart, splitTall, download, nextPaint } from "@/features/marketing/lib/detail-capture";
 import { MenuButton } from "@/features/marketing/components/DetailMenuButton";
-
-interface SaveSummary {
-  id:        number;
-  platform:  DetailPlatform;
-  title:     string;
-  adminName: string | null;
-  updatedAt: string;
-}
-
-type SaveSort = "recent" | "title";
-
-const SAVE_SORTS: { value: SaveSort; label: string }[] = [
-  { value: "recent", label: "최근 저장순" },
-  { value: "title",  label: "이름순" },
-];
-
-async function readJson<T>(res: Response): Promise<{ ok: boolean; message: string; data: T | null }> {
-  const json = (await res.json().catch(() => null)) as { success?: boolean; message?: string; data?: T } | null;
-
-  return { ok: res.ok && json?.success === true, message: json?.message ?? "요청을 처리하지 못했어요.", data: json?.data ?? null };
-}
+import { SAVE_SORTS, usePreviewFit, useSaveList, type SaveSort } from "@/features/marketing/components/use-detail-builder";
 
 /**
  * 상세페이지 편집·저장·다운로드(rotable 관리자 상세페이지와 같은 흐름).
@@ -51,10 +31,7 @@ async function readJson<T>(res: Response): Promise<{ ok: boolean; message: strin
  */
 export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefItems }: { initialPlatform: DetailPlatform; initialSaveId: number | null; plans: DetailPlan[]; prefItems: string[] }) {
   const templateRef                       = useRef<HTMLDivElement>(null);
-  const previewRef                        = useRef<HTMLDivElement>(null);
-  const frameRef                          = useRef<HTMLDivElement>(null);
-  const [fit, setFit]                     = useState(1); // 미리보기 축소 비율(1 = 원래 크기)
-  const [previewHeight, setPreviewHeight] = useState(0);
+  const { frameRef, previewRef, fit, previewHeight } = usePreviewFit();
   const fromPreview                       = useRef(false); // 미리보기에서 고친 변경이면 미리보기를 다시 그리지 않는다(커서 유지)
   const [platform, setPlatform]           = useState<DetailPlatform>(initialPlatform);
   const [html, setHtml]                   = useState("");
@@ -67,11 +44,21 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
   const [notice, setNotice]               = useState("");
   const [error, setError]                 = useState<string | null>(null);
   const [nameDialog, setNameDialog]       = useState<{ asNew: boolean; value: string } | null>(null);
-  const [saves, setSaves]                 = useState<SaveSummary[] | null>(null);    // null = 저장 목록 닫힘
-  const [saveSort, setSaveSort]           = useState<SaveSort>("recent");
-  const [removing, setRemoving]           = useState<SaveSummary | null>(null);
   const [discard, setDiscard]             = useState<(() => void) | null>(null);     // 저장하지 않은 내용을 버리고 할 일
   const [pick, setPick]                   = useState<{ labels: string[]; value: number } | null>(null);
+
+  // 저장 목록. 지금 편집 중인 저장본을 지우면 새 저장본으로 본다.
+  const list = useSaveList({
+    setBusy,
+    onError:   setError,
+    onRemoved: (id) => {
+      if (save?.id === id) {
+        setSave(null);
+        setDirty(true);
+      }
+    },
+  });
+  const { close: closeSaves } = list;
 
   // 기본 틀 불러오기. 같은 커밋에서 플랫폼이 바뀌었어도 숨긴 틀은 이미 새 플랫폼으로 그려져 있다.
   useEffect(() => {
@@ -82,25 +69,6 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
     }
   }, [templateTick]);
 
-  // 카드 폭·그림 높이가 바뀔 때마다 축소 비율을 다시 잰다(transform 은 offsetHeight 에 영향을 주지 않는다).
-  useEffect(() => {
-    const frame   = frameRef.current;
-    const preview = previewRef.current;
-    if (frame === null || preview === null) {
-      return;
-    }
-    const observer = new ResizeObserver(() => {
-      if (frame.clientWidth > 0) {
-        setFit(Math.min(1, frame.clientWidth / DETAIL_WIDTH));
-      }
-      setPreviewHeight(preview.offsetHeight);
-    });
-    observer.observe(frame);
-    observer.observe(preview);
-
-    return () => observer.disconnect();
-  }, []);
-
   // HTML 탭·불러오기로 바뀐 내용을 미리보기에 그린다.
   useEffect(() => {
     if (fromPreview.current) {
@@ -108,7 +76,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
     } else if (previewRef.current !== null) {
       previewRef.current.innerHTML = sanitizeDetailHtml(html);
     }
-  }, [html]);
+  }, [html, previewRef]); // previewRef 는 훅이 만든 같은 ref 라 바뀌지 않는다
 
   // 주소에 플랫폼·저장본을 남겨 새로고침해도 이어서 편집한다.
   useEffect(() => {
@@ -118,7 +86,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
   const loadSave = useCallback(async (id: number) => {
     setBusy("불러오는 중…");
     try {
-      const res = await readJson<{ id: number; platform: DetailPlatform; title: string; html: string }>(await adminFetch(`/api/admin/detail-pages/${id}`));
+      const res = await adminRequest<{ id: number; platform: DetailPlatform; title: string; html: string }>(`/api/admin/detail-pages/${id}`, { fallback: "요청을 처리하지 못했어요." });
       if (!res.ok || res.data === null) {
         setError(res.message);
 
@@ -128,12 +96,12 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
       setHtml(res.data.html);
       setSave({ id: res.data.id, title: res.data.title });
       setDirty(false);
-      setSaves(null);
+      closeSaves();
       setNotice(`"${res.data.title}"을 불러왔어요.`);
     } finally {
       setBusy("");
     }
-  }, []);
+  }, [closeSaves]);
 
   // 주소의 ?saveId 저장본을 처음 한 번 불러온다(첫 화면을 그린 뒤 요청한다).
   useEffect(() => {
@@ -171,13 +139,11 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
     setBusy("저장하는 중…");
     try {
       const target = asNew || save === null ? null : save.id;
-      const res    = await readJson<{ id: number }>(
-        await adminFetch(target === null ? "/api/admin/detail-pages" : `/api/admin/detail-pages/${target}`, {
-          method:  target === null ? "POST" : "PUT",
-          headers: { "Content-Type": "application/json" },
-          body:    JSON.stringify({ platform, title, html }),
-        }),
-      );
+      const res    = await adminRequest<{ id: number }>(target === null ? "/api/admin/detail-pages" : `/api/admin/detail-pages/${target}`, {
+        method:   target === null ? "POST" : "PUT",
+        json:     { platform, title, html },
+        fallback: "요청을 처리하지 못했어요.",
+      });
       if (!res.ok || res.data === null) {
         setError(res.message);
 
@@ -188,40 +154,6 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
       setNameDialog(null);
       setNotice(`"${title}"으로 저장했어요 · ${formatDateTime(new Date())}`);
     } finally {
-      setBusy("");
-    }
-  }
-
-  async function openSaves() {
-    setBusy("목록을 불러오는 중…");
-    try {
-      const res = await readJson<SaveSummary[]>(await adminFetch("/api/admin/detail-pages"));
-      if (res.ok) {
-        setSaves(res.data ?? []);
-      } else {
-        setError(res.message);
-      }
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function removeSave(target: SaveSummary) {
-    setBusy("삭제하는 중…");
-    try {
-      const res = await readJson<null>(await adminFetch(`/api/admin/detail-pages/${target.id}`, { method: "DELETE" }));
-      if (!res.ok) {
-        setError(res.message);
-
-        return;
-      }
-      setSaves((list) => list?.filter((s) => s.id !== target.id) ?? null);
-      if (save?.id === target.id) {
-        setSave(null);
-        setDirty(true);
-      }
-    } finally {
-      setRemoving(null);
       setBusy("");
     }
   }
@@ -317,7 +249,6 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
     setPick({ labels, value: 0 });
   }
 
-  const sortedSaves = [...(saves ?? [])].sort((a, b) => (saveSort === "title" ? a.title.localeCompare(b.title, "ko") : b.updatedAt.localeCompare(a.updatedAt)));
   const working     = busy !== "";
 
   return (
@@ -356,7 +287,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
               tone="btn-outline-primary"
               disabled={working}
               items={[
-                { icon: "list-details", label: "저장 목록",      onClick: () => void openSaves() },
+                { icon: "list-details", label: "저장 목록",      onClick: () => void list.open() },
                 { icon: "layout-board", label: "기본 틀로 새로", onClick: () => guard(() => setTemplateTick((n) => n + 1)) },
               ]}
             />
@@ -467,19 +398,19 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
         />
       ) : null}
 
-      {saves !== null ? (
-        <AdminDialog title="저장 목록" onClose={() => setSaves(null)}>
+      {list.saves !== null ? (
+        <AdminDialog title="저장 목록" onClose={list.close}>
           <div className="text-start mt-3">
             <div className="d-flex justify-content-end mb-2">
-              <select className="form-select form-select-sm w-auto" value={saveSort} aria-label="정렬" onChange={(e) => setSaveSort(e.target.value as SaveSort)}>
+              <select className="form-select form-select-sm w-auto" value={list.sort} aria-label="정렬" onChange={(e) => list.setSort(e.target.value as SaveSort)}>
                 {SAVE_SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
             </div>
-            {sortedSaves.length === 0 ? (
+            {list.sorted.length === 0 ? (
               <div className="text-center text-secondary py-4">아직 저장한 상세페이지가 없어요.</div>
             ) : (
               <div className="list-group">
-                {sortedSaves.map((s) => (
+                {list.sorted.map((s) => (
                   <div key={s.id} className={"list-group-item d-flex flex-wrap align-items-center gap-2" + (save?.id === s.id ? " active" : "")}>
                     <div className="flex-fill" style={{ minWidth: 0 }}>
                       <div className="fw-bold text-truncate">
@@ -488,7 +419,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
                       <div className="small text-secondary">{formatDateTime(new Date(s.updatedAt))} · {s.adminName ?? "지워진 관리자"}</div>
                     </div>
                     <button type="button" className="btn btn-sm btn-primary" disabled={working} onClick={() => guard(() => void loadSave(s.id))}>불러오기</button>
-                    <button type="button" className="btn btn-sm btn-outline-danger" disabled={working} onClick={() => setRemoving(s)}>삭제</button>
+                    <button type="button" className="btn btn-sm btn-outline-danger" disabled={working} onClick={() => list.setRemoving(s)}>삭제</button>
                   </div>
                 ))}
               </div>
@@ -498,14 +429,14 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
       ) : null}
 
       <AdminConfirm
-        open={removing !== null}
+        open={list.removing !== null}
         danger
         title="저장본을 삭제할까요?"
-        message={removing ? `"${removing.title}"을 지우면 되돌릴 수 없어요.` : undefined}
+        message={list.removing ? `"${list.removing.title}"을 지우면 되돌릴 수 없어요.` : undefined}
         confirmText="삭제"
         busy={working}
-        onConfirm={() => removing && void removeSave(removing)}
-        onClose={() => setRemoving(null)}
+        onConfirm={() => list.removing && void list.remove(list.removing)}
+        onClose={() => list.setRemoving(null)}
       />
 
       <AdminConfirm

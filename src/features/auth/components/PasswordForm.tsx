@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Field, inputClass, primaryButtonClass } from "@/shared/components/form-ui";
 import { AlertModal, ConfirmModal } from "@/shared/components/ui/Modal";
 import { LIMITS } from "@/features/member/domain/member-options";
+import { request } from "@/shared/lib/request";
 
 /** 비밀번호 변경: 지금 비밀번호 확인 + 새 비밀번호(영문·숫자 포함 8자 이상). 확인 모달을 거쳐 저장한다. */
 export function PasswordForm() {
@@ -33,24 +34,20 @@ export function PasswordForm() {
     setBusy(true);
 
     try {
-      const res  = await fetch("/api/member/password", {
+      const res = await request("/api/member/password", {
         method:  "PUT",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ current, next }),
+        json:    { current, next },
+        fallback: "바꾸지 못했어요. 잠시 후 다시 시도해 주세요.",
       });
-      const json = await res.json().catch(() => null);
 
       setConfirm(false);
       if (!res.ok) {
-        setError(json?.message ?? "바꾸지 못했어요. 잠시 후 다시 시도해 주세요.");
+        setError(res.message);
 
         return;
       }
 
       setDone(true);
-    } catch {
-      setConfirm(false);
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }

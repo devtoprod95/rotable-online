@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
 import { PUSH_TEST_TARGETS, pushTestBody } from "@/features/push/domain/push";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
 /** 회원 상세의 [테스트 알림]. 이 회원이 알림을 켠 모든 기기로 테스트 알림을 보낸다. devices: 알림을 켠 기기 수. */
 export function PushTestButton({ memberId, devices }: { memberId: number; devices: number }) {
@@ -19,15 +19,11 @@ export function PushTestButton({ memberId, devices }: { memberId: number; device
     setBusy(true);
 
     try {
-      const res  = await adminFetch(`/api/admin/members/${memberId}/push-test`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
-      const json = await res.json().catch(() => null);
+      const res = await adminRequest(`/api/admin/members/${memberId}/push-test`, { method: "POST", json: { path } });
 
       setConfirm(false);
-      setNotice(res.ok ? { title: "테스트 알림을 보냈어요", message: json?.message ?? "", tone: "success" } : { title: "보내지 못했어요", message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, tone: "danger" });
+      setNotice(res.ok ? { title: "테스트 알림을 보냈어요", message: res.message, tone: "success" } : { title: "보내지 못했어요", message: res.message, tone: "danger" });
       router.refresh();
-    } catch {
-      setConfirm(false);
-      setNotice({ title: "보내지 못했어요", message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", tone: "danger" });
     } finally {
       setBusy(false);
     }

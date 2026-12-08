@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { VisibilityFields } from "@/features/member/components/VisibilityFields";
 import { primaryButtonClass } from "@/shared/components/form-ui";
 import { AlertModal } from "@/shared/components/ui/Modal";
+import { request } from "@/shared/lib/request";
 
 /** 내 정보의 프로필 공개 설정. 학력·연봉·자산 규모·자차·자가를 소개 상대에게 공개할지 항목마다 고른다. */
 export function VisibilityForm({ initial }: { initial: string[] }) {
@@ -17,12 +18,9 @@ export function VisibilityForm({ initial }: { initial: string[] }) {
     setBusy(true);
 
     try {
-      const res  = await fetch("/api/member/visibility", { method: "PUT", body: new FormData(event.currentTarget) });
-      const json = await res.json().catch(() => null);
+      const res = await request("/api/member/visibility", { method: "PUT", body: new FormData(event.currentTarget), fallback: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." });
 
-      setNotice({ ok: res.ok, message: json?.message ?? "저장하지 못했어요. 잠시 후 다시 시도해 주세요." });
-    } catch {
-      setNotice({ ok: false, message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요." });
+      setNotice({ ok: res.ok, message: res.message });
     } finally {
       setBusy(false);
     }

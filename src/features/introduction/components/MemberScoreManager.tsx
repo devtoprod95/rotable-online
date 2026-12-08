@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
 import { Section } from "@/shared/components/admin/ui";
 import { SCORE_ADJUST, SCORE_ITEM_LABEL } from "@/features/introduction/domain/match-score";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import { formatDateTime } from "@/shared/lib/format-date";
 import { MemberNameLink } from "@/features/member/components/MemberNameLink";
 import type { MemberScore } from "@/features/introduction/server/score-repository";
@@ -27,22 +27,17 @@ export function MemberScoreManager({ memberId, score, canEdit }: { memberId: num
   async function submit() {
     setBusy(true);
     try {
-      const res  = await adminFetch(`/api/admin/members/${memberId}/score`, {
+      const res = await adminRequest(`/api/admin/members/${memberId}/score`, {
         method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ points: Number(points), reason }),
+        json:    { points: Number(points), reason },
       });
-      const json = await res.json().catch(() => null);
 
       setAsking(false);
-      setNotice({ message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, ok: res.ok });
+      setNotice({ message: res.message, ok: res.ok });
       if (res.ok) {
         setReason(DEFAULT_REASON);
         router.refresh();
       }
-    } catch {
-      setAsking(false);
-      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
     } finally {
       setBusy(false);
     }

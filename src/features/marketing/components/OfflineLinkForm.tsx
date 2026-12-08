@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert } from "@/shared/components/admin/AdminModal";
 import { FormField, Section } from "@/shared/components/admin/ui";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import { OFFLINE_EVENT_URL_MAX } from "@/features/marketing/domain/detail-page";
 
 /**
@@ -21,15 +21,12 @@ export function OfflineLinkForm({ url }: { url: string }) {
     setBusy(true);
 
     try {
-      const res  = await adminFetch("/api/admin/marketing-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ offlineEventUrl: value }) });
-      const json = await res.json().catch(() => null);
+      const res = await adminRequest("/api/admin/marketing-settings", { method: "PUT", json: { offlineEventUrl: value } });
 
-      setNotice({ message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, ok: res.ok });
+      setNotice({ message: res.message, ok: res.ok });
       if (res.ok) {
         router.refresh();
       }
-    } catch {
-      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
     } finally {
       setBusy(false);
     }

@@ -6,6 +6,7 @@ import { pushAfterResponse } from "@/features/push/server/push";
 import { applyApproveGrant, parseApproveGrant } from "@/features/payment/server/approve-grant";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
+import { parseIdParam } from "@/shared/lib/route-id";
 
 /**
  * 가입 승인 + 선호 조건 기본 개수 설정. body: { limit: number, grant?: { planId?, pickCount?, matchQuantity?, reason } }
@@ -17,11 +18,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return admin;
   }
 
-  const id    = Number((await params).id);
+  const id    = await parseIdParam(params);
   const body  = await request.json().catch(() => null);
   const limit = Number(body?.limit);
 
-  if (!Number.isInteger(id) || id < 1) {
+  if (id === null) {
     return apiFail("회원을 찾을 수 없습니다.", 404);
   }
 

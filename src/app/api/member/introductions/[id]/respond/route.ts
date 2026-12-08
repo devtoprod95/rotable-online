@@ -10,6 +10,7 @@ import { applyHeldTickets } from "@/features/payment/server/repository";
 import { notifyAppliedTickets } from "@/features/payment/server/grant-notify";
 import { pushAfterResponse } from "@/features/push/server/push";
 import { publishToMember } from "@/features/system/server/realtime";
+import { parseIdParam } from "@/shared/lib/route-id";
 
 /** 새로 도착한 소개에 답하기. body: { response: "ok"(매칭 희망) | "pass" }. 이미 답한 소개는 바꿀 수 없다. 매칭권 미구매로 묶였으면 답할 수 없다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -18,11 +19,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return member;
   }
 
-  const id       = Number((await params).id);
+  const id       = await parseIdParam(params);
   const body     = await request.json().catch(() => null);
   const response = body?.response;
 
-  if (!Number.isInteger(id) || id < 1) {
+  if (id === null) {
     return apiFail("소개를 찾을 수 없어요.", 404);
   }
 

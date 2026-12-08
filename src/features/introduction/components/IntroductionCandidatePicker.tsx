@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
 import { IntroCandidateCard } from "@/features/introduction/components/IntroCandidateCard";
 import { MAX_INTRODUCE } from "@/features/introduction/domain/introduction-rules";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
-import type { ApiBody } from "@/shared/lib/api-response";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import type { IntroCandidate, IntroCandidateList } from "@/features/introduction/server/repository";
+import { useCandidateList } from "@/features/introduction/components/use-candidate-list";
 
 export interface IntroductionCandidateData extends IntroCandidateList {
   remaining: number; // 지금 쓰는 이용권의 남은 소개 수(한 번에 소개할 수 있는 최대)
@@ -31,21 +31,17 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended
   const router                    = useRouter();
   const [selected, setSelected]   = useState<Map<number, IntroCandidate>>(() => new Map(recommendedList.map((c) => [c.id, c])));
   const [tab, setTab]             = useState<Tab>(recommendedList.length > 0 ? "chosen" : "others");
-  const [onlyMatched, setOnly]    = useState(true); // 다른 후보: 중요 조건을 모두 충족한 분만
-  const [query, setQuery]         = useState("");   // 다른 후보: 이름·휴대폰 번호로 직접 찾기(입력 중인 값)
-  const [searched, setSearched]   = useState("");   // 지금 목록에 적용된 검색어
-  const [list, setList]           = useState({ candidates: firstPage, total: firstTotal, page: firstPageNo });
-  const [loading, setLoading]     = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [confirming, setConfirm]  = useState(false);
   const [busy, setBusy]           = useState(false);
   const [notice, setNotice]       = useState<{ message: string; ok: boolean } | null>(null);
+
+  // 다른 후보 목록(쪽·필터·검색)
+  const { list, pageCount, onlyMatched, query, setQuery, searched, loading, loadError, load } = useCandidateList(memberId, { candidates: firstPage, total: firstTotal, page: firstPageNo }, pageSize);
 
   const recommended = new Set(recommendedList.map((c) => c.id));
   const maxPick     = Math.min(remaining, MAX_INTRODUCE);
   const full        = selected.size >= maxPick;
   const chosen      = [...selected.values()];
-  const pageCount   = Math.max(1, Math.ceil(list.total / pageSize));
   const showDialog  = dialog !== undefined && !confirming && notice === null;
 
   // 모달이 떠 있는 동안 Escape 로 닫고, 뒤 화면은 스크롤되지 않게 한다.
@@ -77,47 +73,21 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended
     });
   }
 
-  // 다른 후보의 쪽·필터를 바꾸면 서버에서 그 쪽만 다시 불러온다.
-  async function load(page: number, matched: boolean, q: string = searched) {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const res  = await adminFetch(`/api/admin/members/${memberId}/introductions?page=${page}&matched=${matched ? 1 : 0}&q=${encodeURIComponent(q)}`, { cache: "no-store" });
-      const json = await res.json().catch(() => null) as ApiBody<IntroCandidateList> | null;
-
-      if (res.ok && json?.data) {
-        setList({ candidates: json.data.candidates, total: json.data.total, page: json.data.page });
-        setOnly(matched);
-        setSearched(q);
-      } else {
-        setLoadError(json?.message ?? "후보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
-      }
-    } catch {
-      setLoadError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function introduce() {
     if (selected.size === 0 || busy) return;
 
     setBusy(true);
     try {
-      const res  = await adminFetch(`/api/admin/members/${memberId}/introductions`, {
+      const res = await adminRequest(`/api/admin/members/${memberId}/introductions`, {
         method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ targetIds: [...selected.keys()] }),
+        json:    { targetIds: [...selected.keys()] },
       });
-      const json = await res.json().catch(() => null);
 
-      setNotice({ message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, ok: res.ok });
+      setNotice({ message: res.message, ok: res.ok });
       if (res.ok) {
         setSelected(new Map());
         router.refresh();
       }
-    } catch {
-      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
     } finally {
       setConfirm(false);
       setBusy(false);

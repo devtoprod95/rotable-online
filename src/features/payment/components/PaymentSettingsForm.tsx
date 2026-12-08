@@ -6,7 +6,7 @@ import { AdminAlert } from "@/shared/components/admin/AdminModal";
 import { CollapsibleCard } from "@/shared/components/admin/CollapsibleCard";
 import { FormField } from "@/shared/components/admin/ui";
 import { PAYMENT_LIMITS } from "@/features/payment/domain/payment";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import type { PaymentSettings, PlanRow } from "@/features/payment/server/repository";
 
 /** 결제 설정: 이용권·매칭권 가격(안내용), 입금 계좌, 프립 링크. 가격 0 은 "아직 정하지 않음"이라 계좌이체 안내를 보여 주지 않는다. */
@@ -26,10 +26,9 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
     setBusy(true);
 
     try {
-      const res  = await adminFetch("/api/admin/payment-settings", {
+      const res = await adminRequest("/api/admin/payment-settings", {
         method:  "PUT",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({
+        json:    {
           matchTicketPrice: Number(matchPrice),
           prefPickPrice:    Number(pickPrice),
           bankName,
@@ -37,16 +36,13 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
           bankHolder:       holder,
           fripUrl,
           plans:            plans.map((p) => ({ id: p.id, price: Number(prices[p.id]) })),
-        }),
+        },
       });
-      const json = await res.json().catch(() => null);
 
-      setNotice({ message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, ok: res.ok });
+      setNotice({ message: res.message, ok: res.ok });
       if (res.ok) {
         router.refresh();
       }
-    } catch {
-      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
     } finally {
       setBusy(false);
     }

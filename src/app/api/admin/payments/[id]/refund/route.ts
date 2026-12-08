@@ -7,6 +7,7 @@ import { guardAdmin } from "@/features/admin/server/admin-api";
 import { refundMatchOrder } from "@/features/payment/server/repository";
 import { pushAfterResponse } from "@/features/push/server/push";
 import { publishToMember } from "@/features/system/server/realtime";
+import { parseIdParam } from "@/shared/lib/route-id";
 
 /** 매칭권 환불 처리. body: { reason }. 결제 완료된 매칭권만 된다. 실제 송금은 운영진이 하고 여기에는 기록만 남긴다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -15,11 +16,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return admin;
   }
 
-  const id     = Number((await params).id);
+  const id     = await parseIdParam(params);
   const body   = await request.json().catch(() => null);
   const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
 
-  if (!Number.isInteger(id) || id < 1) {
+  if (id === null) {
     return apiFail("주문을 찾을 수 없습니다.", 404);
   }
   if (reason === "" || reason.length > PAYMENT_LIMITS.REFUND_REASON_MAX) {

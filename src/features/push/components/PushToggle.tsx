@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
 import { APP_SETUP_PATH, PUSH_API_URL } from "@/features/push/domain/push";
 import { unsubscribeThisDevice } from "@/features/push/lib/push-client";
+import { request } from "@/shared/lib/request";
 
 /**
  * 이 기기의 웹 푸시 알림 켜기·끄기 버튼. 홈의 설치·알림 안내와 내 정보가 같이 쓴다.
@@ -99,9 +100,9 @@ export function PushToggle({ onStateChange, showNote = true, buttonClassName = "
 
       const reg = await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(publicKey) }));
-      const res = await fetch(PUSH_API_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub.toJSON()) });
+      const res = await request(PUSH_API_URL, { method: "POST", json: sub.toJSON(), fallback: "알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요." });
       if (!res.ok) {
-        setMessage((await res.json().catch(() => null))?.message ?? "알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.");
+        setMessage(res.message);
         return;
       }
 

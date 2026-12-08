@@ -3,11 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
-import { Field, PairRadios, Section, inputClass, primaryButtonClass, radioClass } from "@/shared/components/form-ui";
+import { Field, Section, inputClass, primaryButtonClass } from "@/shared/components/form-ui";
 import { ConsentSection } from "@/features/auth/components/ConsentSection";
 import { AlertModal, ConfirmModal, LoadingOverlay } from "@/shared/components/ui/Modal";
-import { MultiChips } from "@/shared/components/MultiChips";
-import { VisibilityFields } from "@/features/member/components/VisibilityFields";
 import { PhoneInput } from "@/features/member/components/PhoneInput";
 import { PhotoPicker } from "@/features/member/components/PhotoPicker";
 import { PreferenceFields, usePreferenceState } from "@/features/member/components/PreferenceFields";
@@ -16,38 +14,16 @@ import { fillDummyFields, makeDummyPhoto } from "@/features/auth/components/sign
 import { findEmptyFields } from "@/features/auth/components/signup-required";
 import {
   ASSET_OPTIONS,
-  DRINK_FREQUENCY_OPTIONS,
   EDUCATION_OPTIONS,
-  HAS_OPTIONS,
   INCOME_OPTIONS,
-  type LevelOption,
-  GENDER_OPTIONS,
-  HOBBY_OPTIONS,
   LIMITS,
-  JOIN_MIN_HEIGHT,
-  MBTI_OPTIONS,
-  PROFILE_TEXT_FIELDS,
-  REGION_OPTIONS,
-  RELIGION_OPTIONS,
   fitSliderRange,
-  joinAgeText,
   prefSliderRanges,
 } from "@/features/member/domain/member-options";
 import { CONSENT_ITEMS, REQUIRED_CONSENT_KINDS, type ConsentKind } from "@/features/auth/domain/consents";
 import type { ReapplyInitial } from "@/features/member/domain/member-profile-form";
-
-/** 순서 있는 선택지(학력·연봉·자산)를 라디오로 보여준다. 값은 level. */
-function LevelRadios({ name, options, defaultValue }: { name: string; options: LevelOption[]; defaultValue?: number }) {
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {options.map((o) => (
-        <label key={o.level} className={radioClass + " text-sm"}>
-          <input type="radio" name={name} value={o.level} defaultChecked={o.level === defaultValue} /> {o.label}
-        </label>
-      ))}
-    </div>
-  );
-}
+import { request } from "@/shared/lib/request";
+import { SignupBasicFields, SignupIntroFields } from "@/features/auth/components/SignupFields";
 
 /** 가입 결과 안내 모달. 상황마다 제목·아이콘·버튼을 다르게 보여준다. */
 interface Notice {
@@ -62,8 +38,6 @@ const NOTICE_VIEW: Record<Notice["kind"], { title: string; icon: string }> = {
   server:    { title: "가입을 마치지 못했어요",    icon: "⚠️" }, // 다시 등록할 때는 아래 serverTitle 로 바꿔 쓴다
   network:   { title: "연결이 불안정해요",         icon: "📶" },
 };
-
-const yesNo = (value: boolean): string => (value ? "yes" : "no");
 
 /**
  * 회원가입 폼. mode="reapply" 면 승인 거절된 회원이 같은 항목(프로필·선호 조건·사진)을 처음부터 다시 등록하는 화면이 된다:
@@ -81,9 +55,6 @@ export function SignupForm({
 }) {
   const reapply                          = mode === "reapply";
   const shift                            = reapply ? -1 : 0; // 계정 구역이 없으면 구역 번호가 하나씩 당겨진다
-  // 가입 조건(JOIN_AGE). 출생연도는 해마다 바뀌어 화면이 미리 그려질 때 고정되므로, 바뀌지 않는 연 나이로 안내한다(출생연도 범위는 가입 API 가 그해 기준으로 확인).
-  const joinHint                         = `연 나이 ${GENDER_OPTIONS.map((o) => `${o.label} ${joinAgeText(o.value)}`).join(" · ")}`;
-  const heightHint                       = GENDER_OPTIONS.flatMap((o) => (JOIN_MIN_HEIGHT[o.value] ? [`${o.label} ${JOIN_MIN_HEIGHT[o.value]}cm 이상`] : [])).join(" · ") || undefined;
   const router                           = useRouter();
   const photos                              = usePhotoLists(initialPhotos);
   const { face: facePhotos, setFace: setFacePhotos, style: stylePhotos, setStyle: setStylePhotos } = photos;
@@ -204,20 +175,21 @@ export function SignupForm({
     setConfirmForm(null);
     setPending(true);
     try {
-      const res  = await fetch(reapply ? "/api/member/reapply" : "/api/auth/signup", { method: "POST", body: form });
-      const json = await res.json().catch(() => null);
+      const res = await request<{ errors?: Record<string, string> }>(reapply ? "/api/member/reapply" : "/api/auth/signup", { method: "POST", body: form, fallback: "입력한 내용을 다시 확인해 주세요." });
 
       if (!res.ok) {
-        const serverErrors: Record<string, string> = json?.data?.errors ?? {};
+        const serverErrors: Record<string, string> = res.data?.errors ?? {};
         const lines                                = Object.values(serverErrors).map((m) => `• ${m}`);
         setErrors(serverErrors);
 
-        if (res.status === 409 && !reapply) {
+        if (res.status === 0) {
+          setNotice({ kind: "network", message: "인터넷 연결을 확인하고 다시 시도해 주세요. 입력한 내용은 그대로 있어요." });
+        } else if (res.status === 409 && !reapply) {
           setNotice({ kind: "duplicate", message: "이 휴대폰 번호로 가입한 계정이 있어요.\n로그인해서 이어서 이용해 주세요." });
         } else if (lines.length > 0) {
           setNotice({ kind: "invalid", message: `아래 내용을 확인해 주세요.\n\n${lines.join("\n")}` });
         } else if (res.status === 400) {
-          setNotice({ kind: "invalid", message: json?.message ?? "입력한 내용을 다시 확인해 주세요." });
+          setNotice({ kind: "invalid", message: res.message });
         } else {
           setNotice({ kind: "server", message: "잠시 문제가 생겼어요. 입력한 내용은 그대로 있으니 잠시 후 다시 시도해 주세요." });
         }
@@ -227,8 +199,6 @@ export function SignupForm({
 
       router.replace("/home");
       router.refresh();
-    } catch {
-      setNotice({ kind: "network", message: "인터넷 연결을 확인하고 다시 시도해 주세요. 입력한 내용은 그대로 있어요." });
     } finally {
       setPending(false);
     }
@@ -307,113 +277,11 @@ export function SignupForm({
       )}
 
       <Section step={2 + shift} title="기본 정보">
-        <Field label="성함" error={errors.name}>
-          <input name="name" autoComplete="name" maxLength={LIMITS.NAME_MAX} required defaultValue={initial?.name} className={inputClass} />
-        </Field>
-        <Field label="성별" error={errors.gender}>
-          <div className="grid grid-cols-2 gap-2">
-            {GENDER_OPTIONS.map((o) => (
-              <label key={o.value} className={radioClass}>
-                <input type="radio" name="gender" value={o.value} required defaultChecked={o.value === initial?.gender} onChange={() => changeGender(o.value)} /> {o.label}
-              </label>
-            ))}
-          </div>
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="출생연도" error={errors.birthYear} hint={joinHint}>
-            <input name="birthYear" type="number" inputMode="numeric" placeholder="1995" min={LIMITS.MIN_BIRTH_YEAR} required defaultValue={initial?.birthYear} className={inputClass} />
-          </Field>
-          <Field label="키(cm)" error={errors.height} hint={heightHint}>
-            <input name="height" type="number" inputMode="numeric" placeholder="170" min={LIMITS.HEIGHT_MIN} max={LIMITS.HEIGHT_MAX} required defaultValue={initial?.height} className={inputClass} />
-          </Field>
-        </div>
-        <Field label="직업" error={errors.job}>
-          <input name="job" maxLength={LIMITS.JOB_MAX} required defaultValue={initial?.job} className={inputClass} />
-        </Field>
-        <Field label="거주지" error={errors.region ?? errors.regionDetail}>
-          <div className="grid grid-cols-[7rem_1fr] gap-2">
-            <select name="region" required defaultValue={initial?.region ?? ""} aria-label="시·도" className={inputClass}>
-              <option value="" disabled>시·도</option>
-              {REGION_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-            <input name="regionDetail" maxLength={LIMITS.REGION_DETAIL_MAX} placeholder="예) 강남구" aria-label="구·동" required defaultValue={initial?.regionDetail} className={inputClass} />
-          </div>
-        </Field>
-        <Field label="MBTI" error={errors.mbti}>
-          <select name="mbti" required defaultValue={initial?.mbti ?? ""} className={inputClass}>
-            <option value="" disabled>선택</option>
-            {MBTI_OPTIONS.map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
-        </Field>
-        <Field label="흡연" error={errors.isSmoker}>
-          <div className="grid grid-cols-2 gap-2">
-            <label className={radioClass}><input type="radio" name="isSmoker" value="no" required defaultChecked={initial ? !initial.isSmoker : false} /> 비흡연</label>
-            <label className={radioClass}><input type="radio" name="isSmoker" value="yes" defaultChecked={initial?.isSmoker === true} /> 흡연</label>
-          </div>
-        </Field>
-        <Field label="음주" error={errors.drinkFrequency}>
-          <select name="drinkFrequency" required defaultValue={initial?.drinkFrequency ?? ""} className={inputClass}>
-            <option value="" disabled>선택</option>
-            {DRINK_FREQUENCY_OPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
-        </Field>
-        <Field label="종교" error={errors.religion}>
-          <select name="religion" required defaultValue={initial?.religion ?? ""} className={inputClass}>
-            <option value="" disabled>선택</option>
-            {RELIGION_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
-        </Field>
-        <Field label={`취미 (1~${LIMITS.HOBBY_MAX_COUNT}개)`} error={errors.hobbies}>
-          <MultiChips name="hobbies" options={HOBBY_OPTIONS} value={hobbies} onChange={setHobbies} max={LIMITS.HOBBY_MAX_COUNT} />
-        </Field>
-        {/* 학력·연봉·자산·자차·자가를 적기 전에 공개 여부와 운영진 사용 안내를 먼저 보여 준다(비공개로 둘 수 있다는 걸 알아야 사실대로 적는다). */}
-        <VisibilityFields defaultValue={initial?.publicFields ?? []} />
-        <Field label="학력" error={errors.educationLevel}>
-          <LevelRadios name="educationLevel" options={EDUCATION_OPTIONS} defaultValue={initial?.educationLevel} />
-        </Field>
-        <Field label="연봉" error={errors.incomeLevel} hint="세전 기준, 대략적인 구간이면 충분해요.">
-          <LevelRadios name="incomeLevel" options={INCOME_OPTIONS} defaultValue={initial?.incomeLevel} />
-        </Field>
-        <Field label="자산 규모" error={errors.assetLevel} hint="예금·부동산 등을 합친 대략적인 구간이에요.">
-          <LevelRadios name="assetLevel" options={ASSET_OPTIONS} defaultValue={initial?.assetLevel} />
-        </Field>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="자차" error={errors.hasCar}>
-            <PairRadios name="hasCar" options={HAS_OPTIONS} defaultValue={initial ? yesNo(initial.hasCar) : undefined} />
-          </Field>
-          <Field label="자가" error={errors.ownsHome}>
-            <PairRadios name="ownsHome" options={HAS_OPTIONS} defaultValue={initial ? yesNo(initial.ownsHome) : undefined} />
-          </Field>
-        </div>
-        <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-xs leading-relaxed text-zinc-500">
-          정확하게 적을수록 서로 실망 없는 만남이 돼요.
-        </p>
+        <SignupBasicFields errors={errors} initial={initial} onGender={changeGender} hobbies={hobbies} onHobbies={setHobbies} />
       </Section>
 
       <Section step={3 + shift} title="나를 소개해 주세요" description="소개받는 분이 가장 오래 읽는 곳이에요. 내용이 너무 짧거나 성의 없어 보이면 가입이 거절될 수 있어요.">
-        <div className="flex flex-col gap-2 rounded-2xl bg-brand-50 px-4 py-4 text-sm leading-relaxed text-zinc-700">
-          <p className="font-bold text-brand-700">💌 진심이 담긴 소개가 마음을 움직여요</p>
-          <p>
-            정성껏 쓴 프로필일수록 상대가 OK 할 확률이 높아요. 짧은 한 줄보다, 나를 처음 만나는 분에게 건네는 편지처럼 적어 주세요.
-          </p>
-          <ul className="flex flex-col gap-1 text-[13px] text-zinc-600">
-            <li>• 평소 하루는 어떻게 보내나요? 주말엔 무엇을 하나요?</li>
-            <li>• 주변에서 듣는 나의 장점, 나만의 작은 습관</li>
-            <li>• 연애에서 소중하게 여기는 것, 함께 해 보고 싶은 일</li>
-          </ul>
-        </div>
-        {PROFILE_TEXT_FIELDS.map((field) => (
-          <Field key={field.key} label={field.label} error={errors[field.key]} hint={`${LIMITS.TEXT_MIN}자 이상. ${field.hint}`}>
-            <textarea
-              name={field.key}
-              rows={field.rows}
-              maxLength={LIMITS.TEXT_MAX}
-              defaultValue={initial?.[field.key]}
-              placeholder={field.placeholder}
-              className={inputClass}
-            />
-          </Field>
-        ))}
+        <SignupIntroFields errors={errors} initial={initial} />
       </Section>
 
       <Section step={4 + shift} title="선호 조건" description="운영진이 이 조건을 보고 어울리는 분을 직접 골라 소개해 드려요. 상관없는 항목은 그대로 두세요.">

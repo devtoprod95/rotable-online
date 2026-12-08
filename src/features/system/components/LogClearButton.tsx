@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
 /** 기록(느린 쿼리·서버 오류)을 모두 지운다. rotable 대시보드의 로그 삭제와 같은 용도. */
 export function LogClearButton({ kind, label }: { kind: "slow_query" | "error"; label: string }) {
@@ -16,18 +16,14 @@ export function LogClearButton({ kind, label }: { kind: "slow_query" | "error"; 
     setBusy(true);
 
     try {
-      const res  = await adminFetch("/api/admin/server/logs/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind }) });
-      const json = await res.json().catch(() => null);
+      const res = await adminRequest("/api/admin/server/logs/clear", { method: "POST", json: { kind } });
 
       setConfirm(false);
       if (res.ok) {
         router.refresh();
       } else {
-        setError(json?.message ?? `서버에서 오류가 났어요. (${res.status})`);
+        setError(res.message);
       }
-    } catch {
-      setConfirm(false);
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }

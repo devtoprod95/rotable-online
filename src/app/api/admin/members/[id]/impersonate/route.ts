@@ -4,6 +4,7 @@ import { guardAdmin } from "@/features/admin/server/admin-api";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { findMemberForAdmin } from "@/features/member/server/repository";
 import { createSession } from "@/features/auth/server/session";
+import { parseIdParam } from "@/shared/lib/route-id";
 
 /**
  * 관리자 대행 로그인: 그 회원의 세션을 만들어 이 브라우저에서 회원 화면을 보게 한다(관리자 로그인은 그대로 유지).
@@ -15,8 +16,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     return admin;
   }
 
-  const id     = Number((await params).id);
-  const member = Number.isInteger(id) && id > 0 ? await findMemberForAdmin(id) : null;
+  const id     = await parseIdParam(params);
+  const member = id !== null ? await findMemberForAdmin(id) : null;
   if (member === null) {
     return apiFail("회원을 찾을 수 없습니다.", 404);
   }

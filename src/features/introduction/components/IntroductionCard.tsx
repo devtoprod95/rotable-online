@@ -10,6 +10,7 @@ import { WITHDRAWN_NAME } from "@/features/member/domain/member-options";
 import { MATCH_WISH_WARNING } from "@/features/payment/domain/match-ticket";
 import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, type IntroResponse } from "@/features/payment/domain/payment";
 import type { IntroProfile } from "@/features/introduction/server/repository";
+import { request } from "@/shared/lib/request";
 
 /**
  * 답할 수 있는 프로필 카드(받은 소개·나를 선택한 분). 프로필을 보고 매칭 희망 또는 패스로 답한다. 답은 한 번만 할 수 있어 확인을 한 번 더 받고,
@@ -53,16 +54,12 @@ export function IntroductionCard({ id, profile, year, endpoint, locked = false, 
     setBusy(true);
 
     try {
-      const res  = await fetch(endpoint ?? `/api/member/introductions/${id}/respond`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response }) });
-      const json = await res.json().catch(() => null);
+      const res = await request<{ mutual?: boolean }>(endpoint ?? `/api/member/introductions/${id}/respond`, { method: "POST", json: { response }, fallback: "처리하지 못했어요. 잠시 후 다시 시도해 주세요." });
 
       setChoice(null);
       toTop.current = res.ok;
       // 서로 매칭 희망이 되었는지는 서버가 알려 준다(나를 선택한 분에게 답했거나, 받은 소개에 답한 사이 상대가 먼저 나를 선택한 경우).
-      setNotice({ message: json?.message ?? "처리하지 못했어요. 잠시 후 다시 시도해 주세요.", ok: res.ok, mutual: res.ok && json?.data?.mutual === true });
-    } catch {
-      setChoice(null);
-      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false, mutual: false });
+      setNotice({ message: res.message, ok: res.ok, mutual: res.ok && res.data?.mutual === true });
     } finally {
       setBusy(false);
     }

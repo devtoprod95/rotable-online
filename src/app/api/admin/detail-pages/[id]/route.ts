@@ -1,16 +1,11 @@
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { deleteDetailPage, findDetailPage, parseDetailSave, updateDetailPage } from "@/features/marketing/server/repository";
+import { parseIdParam } from "@/shared/lib/route-id";
 
 type Context = { params: Promise<{ id: string }> };
 
 const NOT_FOUND = "저장본을 찾을 수 없어요.";
-
-async function idOf(params: Context["params"]): Promise<number | null> {
-  const id = Number((await params).id);
-
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
 
 /** 저장본 하나(내용 포함) 불러오기. */
 export async function GET(_request: Request, { params }: Context) {
@@ -19,7 +14,7 @@ export async function GET(_request: Request, { params }: Context) {
     return admin;
   }
 
-  const id   = await idOf(params);
+  const id   = await parseIdParam(params);
   const save = id === null ? null : await findDetailPage(id);
 
   return save === null ? apiFail(NOT_FOUND, 404) : apiSuccess(save);
@@ -32,7 +27,7 @@ export async function PUT(request: Request, { params }: Context) {
     return admin;
   }
 
-  const id    = await idOf(params);
+  const id    = await parseIdParam(params);
   const input = parseDetailSave((await request.json().catch(() => null)) ?? {});
   if (typeof input === "string") {
     return apiFail(input);
@@ -47,7 +42,7 @@ export async function DELETE(_request: Request, { params }: Context) {
     return admin;
   }
 
-  const id = await idOf(params);
+  const id = await parseIdParam(params);
 
   return id !== null && (await deleteDetailPage(id)) ? apiSuccess(null, "삭제했어요.") : apiFail(NOT_FOUND, 404);
 }

@@ -6,6 +6,7 @@ import { Field, inputClass, primaryButtonClass } from "@/shared/components/form-
 import { AlertModal, ConfirmModal } from "@/shared/components/ui/Modal";
 import { LIMITS, PROFILE_TEXT_FIELDS } from "@/features/member/domain/member-options";
 import type { ProfileTexts } from "@/features/member/domain/profile-text-form";
+import { request } from "@/shared/lib/request";
 
 /** 소개 세 문항 수정. 가입 화면과 같은 문항·안내·예시(PROFILE_TEXT_FIELDS)를 쓴다. 확인 모달을 거쳐 저장하고 내 정보로 돌아간다. */
 export function ProfileTextsForm({ initial }: { initial: ProfileTexts }) {
@@ -26,21 +27,17 @@ export function ProfileTextsForm({ initial }: { initial: ProfileTexts }) {
     setBusy(true);
 
     try {
-      const res  = await fetch("/api/member/profile-texts", { method: "PUT", body: form });
-      const json = await res.json().catch(() => null);
+      const res = await request<{ errors?: Record<string, string> }>("/api/member/profile-texts", { method: "PUT", body: form, fallback: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." });
 
       setFormData(null);
       if (!res.ok) {
-        setErrors(json?.data?.errors ?? {});
-        setError(json?.message ?? "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        setErrors(res.data?.errors ?? {});
+        setError(res.message);
 
         return;
       }
 
       setDone(true);
-    } catch {
-      setFormData(null);
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }

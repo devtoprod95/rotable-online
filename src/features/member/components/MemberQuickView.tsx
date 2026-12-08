@@ -2,7 +2,7 @@
 
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { AdminDialog } from "@/shared/components/admin/AdminModal";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import { ProfilePhotoCarousel } from "@/features/member/components/PhotoGallery";
 import { AdminPhoneCopy } from "@/features/member/components/AdminPhoneCopy";
 import { GenderBadge } from "@/features/member/components/GenderBadge";
@@ -35,16 +35,13 @@ export function MemberQuickView({ memberId }: { memberId: number }) {
     setLoading(true);
 
     try {
-      const res  = await adminFetch(`/api/admin/members/${memberId}/summary`);
-      const json = await res.json().catch(() => null);
+      const res = await adminRequest(`/api/admin/members/${memberId}/summary`);
 
-      if (res.ok && json?.data) {
-        setData(json.data as MemberSummary);
+      if (res.ok && res.data) {
+        setData(res.data as MemberSummary);
       } else {
-        setError(json?.message ?? `서버에서 오류가 났어요. (${res.status})`);
+        setError(res.message);
       }
-    } catch {
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setLoading(false);
     }

@@ -7,6 +7,7 @@ import { PhoneInput } from "@/features/member/components/PhoneInput";
 import { Field, inputClass, primaryButtonClass } from "@/shared/components/form-ui";
 import { AlertModal, ConfirmModal } from "@/shared/components/ui/Modal";
 import { KakaoSupportButton } from "@/features/site/components/KakaoSupportButton";
+import { request } from "@/shared/lib/request";
 
 export function LoginForm() {
   const router                    = useRouter();
@@ -25,29 +26,26 @@ export function LoginForm() {
     credentials.current = { phone: String(form.get("phone") ?? ""), password: String(form.get("password") ?? "") };
 
     try {
-      const res  = await fetch("/api/auth/login", {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ phone: form.get("phone"), password: form.get("password") }),
+      const res = await request<{ suspended?: { reason: string; at: string | null } }>("/api/auth/login", {
+        method:   "POST",
+        json:     { phone: form.get("phone"), password: form.get("password") },
+        fallback: "로그인하지 못했어요. 다시 시도해 주세요.",
       });
-      const json = await res.json();
 
       if (!res.ok) {
-        if (json?.data?.suspended) {
-          setSuspended(json.data.suspended);
+        if (res.data?.suspended) {
+          setSuspended(res.data.suspended);
 
           return;
         }
 
-        setError(json.message ?? "로그인하지 못했어요. 다시 시도해 주세요.");
+        setError(res.message);
 
         return;
       }
 
       router.replace("/home");
       router.refresh();
-    } catch {
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setPending(false);
     }
@@ -57,25 +55,18 @@ export function LoginForm() {
   async function leave() {
     setLeaving("busy");
 
-    try {
-      const res  = await fetch("/api/auth/withdraw", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(credentials.current) });
-      const json = await res.json().catch(() => null);
+    const res = await request("/api/auth/withdraw", { method: "POST", json: credentials.current, fallback: "탈퇴를 처리하지 못했어요. 잠시 후 다시 시도해 주세요." });
 
-      if (!res.ok) {
-        setLeaving(null);
-        setSuspended(null);
-        setError(json?.message ?? "탈퇴를 처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
-
-        return;
-      }
-
-      setSuspended(null);
-      setLeaving("done");
-    } catch {
+    if (!res.ok) {
       setLeaving(null);
       setSuspended(null);
-      setError("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
+      setError(res.message);
+
+      return;
     }
+
+    setSuspended(null);
+    setLeaving("done");
   }
 
   return (

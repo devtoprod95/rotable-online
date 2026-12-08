@@ -10,6 +10,7 @@ import { applyHeldTickets } from "@/features/payment/server/repository";
 import { notifyAppliedTickets } from "@/features/payment/server/grant-notify";
 import { pushAfterResponse } from "@/features/push/server/push";
 import { publishToMember } from "@/features/system/server/realtime";
+import { parseIdParam } from "@/shared/lib/route-id";
 
 /** 나를 선택한 분에게 답하기. id 는 상대가 나를 매칭 희망한 소개 행. body: { response: "ok" | "pass" }. 소개 수를 쓰지 않는다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -18,11 +19,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return member;
   }
 
-  const id       = Number((await params).id);
+  const id       = await parseIdParam(params);
   const body     = await request.json().catch(() => null);
   const response = body?.response;
 
-  if (!Number.isInteger(id) || id < 1) {
+  if (id === null) {
     return apiFail("찾을 수 없어요.", 404);
   }
 

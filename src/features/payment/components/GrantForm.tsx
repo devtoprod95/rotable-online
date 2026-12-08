@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { GRANT_LIMITS, GRANT_REASONS, ORDER_KIND, ORDER_KIND_LABEL, type OrderKind } from "@/features/payment/domain/payment";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
 export interface GrantPlan {
   id:           number;
@@ -46,21 +46,16 @@ export function GrantForm({ plans, memberIds, prefBase, onDone }: { plans: Grant
     setBusy(true);
 
     try {
-      const res  = await adminFetch("/api/admin/grants", {
+      const res = await adminRequest("/api/admin/grants", {
         method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ memberIds, kind, reason, ...(kind === ORDER_KIND.PLAN ? { planId: Number(planId), pickCount: Number(picks) } : { quantity: Number(quantity) }) }),
+        json:    { memberIds, kind, reason, ...(kind === ORDER_KIND.PLAN ? { planId: Number(planId), pickCount: Number(picks) } : { quantity: Number(quantity) }) },
       });
-      const json = await res.json().catch(() => null);
 
       setConfirm(false);
-      setNotice({ message: json?.message ?? `서버에서 오류가 났어요. (${res.status})`, ok: res.ok });
+      setNotice({ message: res.message, ok: res.ok });
       if (res.ok) {
         router.refresh();
       }
-    } catch {
-      setConfirm(false);
-      setNotice({ message: "연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.", ok: false });
     } finally {
       setBusy(false);
     }

@@ -2,7 +2,7 @@
 
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { AdminAlert } from "@/shared/components/admin/AdminModal";
-import { adminFetch } from "@/features/admin/lib/admin-fetch";
+import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
 /**
  * "대행 로그인": 새 탭에서 그 회원의 홈을 연다. 관리자 로그인은 그대로이고, 이 브라우저에 로그인돼 있던 회원은 대행 세션으로 바뀐다.
@@ -24,8 +24,7 @@ export function ImpersonateButton({ memberId }: { memberId: number }) {
     setBusy(true);
 
     try {
-      const res  = await adminFetch(`/api/admin/members/${memberId}/impersonate`, { method: "POST" });
-      const json = await res.json().catch(() => null);
+      const res = await adminRequest(`/api/admin/members/${memberId}/impersonate`, { method: "POST" });
 
       if (res.ok) {
         if (tab) {
@@ -35,11 +34,8 @@ export function ImpersonateButton({ memberId }: { memberId: number }) {
         }
       } else {
         tab?.close();
-        setNotice(json?.message ?? `서버에서 오류가 났어요. (${res.status})`);
+        setNotice(res.message);
       }
-    } catch {
-      tab?.close();
-      setNotice("연결이 잠시 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }
