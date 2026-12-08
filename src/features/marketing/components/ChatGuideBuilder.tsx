@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import { buildChatGuide, buildInviteMessage } from "@/features/marketing/domain/chat-guide";
-import { DETAIL_PLATFORMS, DETAIL_PLATFORM_KEYS, DEFAULT_DETAIL_PLATFORM, type DetailPlatform } from "@/features/marketing/domain/detail-page";
-import { GENDER, type Gender } from "@/features/member/domain/member-options";
+import { DETAIL_PLATFORMS, DETAIL_PLATFORM_KEYS, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 
 type Mode = "guide" | "invite";
+
+/** 멘트 화면을 열 때 선택돼 있는 플랫폼. 상세페이지 화면의 기본(DEFAULT_DETAIL_PLATFORM)과는 따로 정한다. */
+const DEFAULT_PLATFORM: DetailPlatform = "munto";
+/** 플랫폼 버튼 순서: 기본 플랫폼을 맨 앞에 둔다. */
+const PLATFORM_ORDER: DetailPlatform[] = [DEFAULT_PLATFORM, ...DETAIL_PLATFORM_KEYS.filter((key) => key !== DEFAULT_PLATFORM)];
 
 const MODES: { value: Mode; label: string; icon: string }[] = [
   { value: "guide",  label: "채팅방 안내 멘트", icon: "message-2" },
@@ -26,30 +30,30 @@ async function copyText(value: string): Promise<boolean> {
 /**
  * 플랫폼(프립·문토) 멘트 만들기 한 페이지.
  * - 채팅방 안내 멘트: 구매·참여한 분께 안내 사이트·가입 조건·소개 지연 안내를 보낸다. 안내 사이트 주소는 고칠 수 있고 따로 복사한다.
- * - 초대 멘트: 아직 가입하지 않은 분께 먼저 보내는 권유 메시지(플랫폼이 외부 주소를 금지하므로 주소 없이 프로필로 안내). 받는 분 성별을 고른다.
+ * - 초대 멘트: 아직 가입하지 않은 분께 먼저 보내는 권유 메시지(플랫폼이 외부 주소를 금지하므로 주소 없이 답장만 요청). 이용 조건(무료 기본 / 참가비 안내)을 고른다. 성별 구분은 없다.
  * 문구는 화면에서 자유롭게 고친 뒤 복사한다(저장하지 않는다). 옵션·주소를 바꾸면 기본 문구로 다시 채워진다. 문구의 원본은 buildChatGuide·buildInviteMessage.
  */
 export function ChatGuideBuilder({ url: initialUrl, year }: { url: string; year: number }) {
   const [mode, setMode]         = useState<Mode>("guide");
-  const [platform, setPlatform] = useState<DetailPlatform>(DEFAULT_DETAIL_PLATFORM);
-  const [gender, setGender]     = useState<Gender>(GENDER.FEMALE);
+  const [platform, setPlatform] = useState<DetailPlatform>(DEFAULT_PLATFORM);
+    const [free, setFree]         = useState(true);
   const [url, setUrl]           = useState(initialUrl);
   const [copied, setCopied]     = useState<"text" | "url" | null>(null);
 
-  const make                    = (m: Mode, p: DetailPlatform, g: Gender, u: string): string => (m === "guide" ? buildChatGuide({ platform: p, url: u, year }) : buildInviteMessage({ platform: p, gender: g }));
-  const [text, setText]         = useState(() => make("guide", DEFAULT_DETAIL_PLATFORM, GENDER.FEMALE, initialUrl));
+  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "guide" ? buildChatGuide({ platform: p, url: u, year }) : buildInviteMessage({ platform: p, free: f }));
+  const [text, setText]         = useState(() => make("guide", DEFAULT_PLATFORM, initialUrl, true));
 
-  function update(next: Partial<{ mode: Mode; platform: DetailPlatform; gender: Gender; url: string }>) {
+  function update(next: Partial<{ mode: Mode; platform: DetailPlatform; url: string; free: boolean }>) {
     const m = next.mode ?? mode;
     const p = next.platform ?? platform;
-    const g = next.gender ?? gender;
     const u = next.url ?? url;
+    const f = next.free ?? free;
 
     setMode(m);
     setPlatform(p);
-    setGender(g);
     setUrl(u);
-    setText(make(m, p, g, u));
+    setFree(f);
+    setText(make(m, p, u, f));
   }
 
   async function copy(kind: "text" | "url") {
@@ -74,7 +78,7 @@ export function ChatGuideBuilder({ url: initialUrl, year }: { url: string; year:
           <div className="col-12 col-md">
             <label className="form-label mb-1">플랫폼</label>
             <div className="btn-group w-100" role="group" aria-label="플랫폼">
-              {DETAIL_PLATFORM_KEYS.map((key) => (
+              {PLATFORM_ORDER.map((key) => (
                 <button key={key} type="button" className={"btn" + (key === platform ? " btn-primary" : "")} aria-pressed={key === platform} onClick={() => update({ platform: key })}>
                   {DETAIL_PLATFORMS[key].name}
                 </button>
@@ -82,13 +86,15 @@ export function ChatGuideBuilder({ url: initialUrl, year }: { url: string; year:
             </div>
           </div>
           {mode === "invite" ? (
-            <div className="col-12 col-md">
-              <label className="form-label mb-1">받는 분 성별</label>
-              <div className="btn-group w-100" role="group" aria-label="받는 분 성별">
-                <button type="button" className={"btn" + (gender === GENDER.MALE ? " btn-primary" : "")} aria-pressed={gender === GENDER.MALE} onClick={() => update({ gender: GENDER.MALE })}>👨 남성</button>
-                <button type="button" className={"btn" + (gender === GENDER.FEMALE ? " btn-primary" : "")} aria-pressed={gender === GENDER.FEMALE} onClick={() => update({ gender: GENDER.FEMALE })}>👩 여성</button>
+            <>
+              <div className="col-12 col-md">
+                <label className="form-label mb-1">이용 조건</label>
+                <div className="btn-group w-100" role="group" aria-label="이용 조건">
+                  <button type="button" className={"btn" + (free ? " btn-primary" : "")} aria-pressed={free} onClick={() => update({ free: true })}>무료</button>
+                  <button type="button" className={"btn" + (!free ? " btn-primary" : "")} aria-pressed={!free} onClick={() => update({ free: false })}>참가비 안내</button>
+                </div>
               </div>
-            </div>
+            </>
           ) : null}
         </div>
 
@@ -104,14 +110,14 @@ export function ChatGuideBuilder({ url: initialUrl, year }: { url: string; year:
             <div className="form-hint text-secondary small mt-1">주소를 고치면 아래 멘트에도 바로 들어가요. 멘트를 직접 고친 뒤 주소를 바꾸면 기본 문구로 다시 채워져요.</div>
           </div>
         ) : (
-          <div className="text-secondary small">플랫폼이 외부 주소 안내를 금지하므로, 초대 멘트에는 주소를 적지 않고 &ldquo;프로필을 눌러 상품 확인&rdquo;으로 안내해요.</div>
+          <div className="text-secondary small">플랫폼이 외부 주소 안내를 금지하므로, 초대 멘트에는 주소를 적지 않고 &ldquo;관심 있으면 답장만&rdquo; 요청해요. 안내는 답장이 온 뒤 따로 보내세요.</div>
         )}
 
         <div className="d-flex flex-wrap align-items-center gap-2">
           <span className="badge bg-pink-lt">{DETAIL_PLATFORMS[platform].name} · {MODES.find((m) => m.value === mode)?.label}</span>
           <span className="text-secondary small">자유롭게 고친 뒤 복사하세요. 저장되지 않아요.</span>
           <div className="ms-auto d-flex gap-2">
-            <button type="button" className="btn btn-outline-secondary" onClick={() => setText(make(mode, platform, gender, url))}>
+            <button type="button" className="btn btn-outline-secondary" onClick={() => setText(make(mode, platform, url, free))}>
               <i className="ti ti-refresh me-1" aria-hidden="true" />기본 문구로
             </button>
             <button type="button" className="btn btn-primary" onClick={() => copy("text")}>
