@@ -1,7 +1,7 @@
 import { REQUIRED_CONSENT_KINDS } from "@/features/auth/domain/consents";
 import type { SignupInput } from "@/features/auth/server/signup-validator";
 import { DRINK_FREQUENCY_OPTIONS, GENDER, RELIGION_OPTIONS, type Gender } from "@/features/member/domain/member-options";
-import { approveMember, createMember } from "@/features/member/server/repository";
+import { approveMember, createMember, replacePrefPicks } from "@/features/member/server/repository";
 import { grantToMembers } from "@/features/payment/server/repository";
 import { ORDER_KIND } from "@/features/payment/domain/payment";
 import { adminId, planId } from "./db";
@@ -84,6 +84,7 @@ export async function approvedMember(gender: Gender = GENDER.MALE): Promise<numb
 export async function readyMember(gender: Gender = GENDER.MALE): Promise<number> {
   const id = await approvedMember(gender);
   await grantToMembers([id], { kind: ORDER_KIND.PLAN, planId: await planId(), pickCount: 0 }, "테스트 지급", await adminId());
+  await replacePrefPicks(id, []); // 회원이 중요 조건을 0개로 저장한 상태(저장해야 소개할 수 있다)
 
   return id;
 }

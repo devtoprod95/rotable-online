@@ -29,7 +29,7 @@ export async function PUT(request: Request) {
 
   try {
     const state = member.status === MEMBER_STATUS.ACTIVE ? await previewPrefPickState(member.id, checked.prefs) : null;
-    const picks = state !== null && state.paid && state.required > 0 ? checkPickKeys(state, form.getAll("picks").map(String)) : null;
+    const picks = state !== null && state.paid ? checkPickKeys(state, form.getAll("picks").map(String)) : null;
     if (picks !== null && !picks.ok) {
       return apiRes(false, picks.message, { errors: { picks: picks.message } });
     }

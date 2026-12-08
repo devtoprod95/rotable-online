@@ -8,20 +8,18 @@ import { guardAdmin } from "@/features/admin/server/admin-api";
 import { createIntroductions, getMatchTicketHold, listIntroCandidates } from "@/features/introduction/server/repository";
 import { findMemberForAdmin } from "@/features/member/server/repository";
 import { getActiveTicketRemaining, getQuota } from "@/features/payment/server/repository";
-import { getPrefPickState } from "@/features/member/server/member-prefs";
 import { canAccess } from "@/features/admin/server/admin-session";
 import { pushAfterResponse } from "@/features/push/server/push";
 import { publishToMember } from "@/features/system/server/realtime";
 import { parseIdParam } from "@/shared/lib/route-id";
 import { readJsonBody } from "@/shared/lib/read-json-body";
+import { getPrefPickState } from "@/features/member/server/member-prefs";
 
-/** 선호 조건을 (다시) 골라야 하면 그 안내. 이용권이 바뀌어 고를 수 있는 개수가 달라졌을 때도 회원이 새로 고른 뒤에 소개한다. 아니면 null. */
-async function pickPendingMessage(memberId: number): Promise<string | null> {
+/** 회원이 결제 후 중요 조건을 아직 저장하지 않았으면 그 안내. 저장(0개도 가능)해야 소개한다. 아니면 null. */
+async function pickUnsavedMessage(memberId: number): Promise<string | null> {
   const pick = await getPrefPickState(memberId);
 
-  return pick !== null && pick.paid && !pick.done
-    ? `회원이 선호 조건 ${pick.required}개를 아직 고르지 않았어요. 회원이 선택을 마치면 소개할 수 있어요.`
-    : null;
+  return pick !== null && pick.paid && !pick.saved ? "회원이 아직 중요 조건을 저장하지 않았어요. 회원이 선호 조건 화면에서 저장하면(0개도 가능) 소개할 수 있어요." : null;
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -43,9 +41,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return apiFail("매칭권 미구매 회원이에요. 매칭권 결제가 확인될 때까지 소개할 수 없어요.", 409);
   }
 
-  const pending = await pickPendingMessage(member.id);
-  if (pending !== null) {
-    return apiFail(pending, 409);
+  const unsaved = await pickUnsavedMessage(member.id);
+  if (unsaved !== null) {
+    return apiFail(unsaved, 409);
   }
 
   const quota  = await getQuota(member.id);
@@ -78,9 +76,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return apiFail(`소개할 분을 1~${MAX_INTRODUCE}명 골라 주세요.`, 400);
   }
 
-  const pending = await pickPendingMessage(id);
-  if (pending !== null) {
-    return apiFail(pending, 409);
+  const unsaved = await pickUnsavedMessage(id);
+  if (unsaved !== null) {
+    return apiFail(unsaved, 409);
   }
 
   const result = await createIntroductions(id, targetIds, admin.adminId);

@@ -122,8 +122,8 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
               <span className="text-secondary">이용권 결제 전이라 아직 고르지 않았어요 (고를 수 있는 개수 {pick.base}개 + 이용권 추가분)</span>
             ) : (
               <>
-                <span className={`badge ${pick.done ? "bg-green-lt" : "bg-orange-lt"}`}>{pick.done ? "선택 마침" : "아직 안 고름"}</span>
-                <span className="text-secondary small">{pick.picks.length} / {pick.required}개</span>
+                <span className={`badge ${pick.saved ? "bg-green-lt" : "bg-yellow-lt"}`}>{pick.saved ? `저장함 · ${pick.picks.length}개` : "저장 전"}</span>
+                <span className="text-secondary small">{pick.saved ? `최대 ${pick.max}개` : "회원이 저장해야 소개할 수 있어요(0개 저장도 가능)"}</span>
                 {pick.items.filter((item) => pick.picks.includes(item.key)).map((item) => (
                   <span key={item.key} className="badge bg-pink-lt">{item.label} · {item.value}</span>
                 ))}

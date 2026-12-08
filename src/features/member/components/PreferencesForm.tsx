@@ -33,18 +33,11 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
   const [done, setDone]             = useState(false);
 
   // 중요 조건 고르기(후보는 저장하지 않은 입력에서 바로 계산한다)
-  const { items, canPick, need, chosen, full, pickMiss, toggle, bump } = useImportantPicks(formRef, state, pick);
+  const { items, canPick, need, chosen, full, toggle, bump } = useImportantPicks(formRef, state, pick);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrors({});
-    if (pickMiss) {
-      setErrors({ picks: `중요 조건을 ${need}개 골라 주세요.` });
-      document.getElementById("picks")?.scrollIntoView({ behavior: "smooth", block: "start" });
-
-      return;
-    }
-
     const data = new FormData(event.currentTarget);
     data.delete("picks");
     chosen.forEach((key) => data.append("picks", key));
@@ -78,7 +71,7 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
         open={done}
         icon="💗"
         title="선호 조건을 저장했어요"
-        message={canPick && need > 0 ? "운영진이 고른 중요 조건을 보고 어울리는 분을 소개해 드릴게요." : undefined}
+        message={canPick && chosen.length > 0 ? "운영진이 고른 중요 조건을 보고 어울리는 분을 소개해 드릴게요." : undefined}
         onClose={() => {
           setDone(false);
           router.replace("/me");
@@ -108,7 +101,7 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
         <section id="picks" className="card-soft flex scroll-mt-24 flex-col gap-4 rounded-3xl bg-white p-5">
           <div>
             <h2 className="text-lg font-extrabold text-zinc-900">2. 중요 조건 고르기</h2>
-            <p className="mt-1 text-sm leading-relaxed text-zinc-500">정한 조건 중에서 꼭 지켜야 할 조건을 골라요. 운영진은 이 조건에 맞는 분을 먼저 소개해요.</p>
+            <p className="mt-1 text-sm leading-relaxed text-zinc-500">정한 조건 중에서 꼭 지켜야 할 조건을 골라 저장해요. 운영진은 이 조건에 맞는 분만 소개해요. <b className="text-zinc-700">저장해야 소개가 시작되고</b>, 꼭 지킬 조건이 없으면 고르지 않고 저장해도 돼요.</p>
           </div>
 
           {!pick.paid ? (
@@ -122,7 +115,10 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
           ) : (
             <>
               <p className={"rounded-2xl px-4 py-3 text-sm font-semibold " + (errors.picks ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand-700")}>
-                {need}개 중 {chosen.length}개 골랐어요{items.length < pick.limit ? ` · 정한 조건이 ${items.length}개라서 모두 고르면 돼요` : ""}
+                최대 {need}개 중 {chosen.length}개 골랐어요 · 0개로 저장해도 돼요
+              </p>
+              <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800">
+                ⏳ 중요 조건을 많이 고를수록 모두 맞는 분이 적어져서 소개가 어렵고 늦어질 수 있어요. 꼭 지키고 싶은 조건만 골라 주세요.
               </p>
               <ul className="flex flex-col gap-2">
                 {items.map((item) => {
@@ -155,7 +151,7 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
       ) : null}
 
       <button type="submit" disabled={busy} className={primaryButtonClass}>
-        {pickMiss ? `중요 조건을 ${need - chosen.length}개 더 골라 주세요` : "저장하기"}
+        저장하기
       </button>
     </form>
   );

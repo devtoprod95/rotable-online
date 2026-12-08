@@ -49,7 +49,7 @@ describe("noReplyDeadline", () => {
 describe("needsIntroduction (소개 필요)", () => {
   const now    = at("2026-12-08T12:00:00+09:00");
   const hoursAgo = (h: number): Date => new Date(now.getTime() - h * HOUR);
-  const base   = { status: MEMBER_STATUS.ACTIVE, remaining: 3, lastIntroAt: null as Date | null };
+  const base   = { status: MEMBER_STATUS.ACTIVE, remaining: 3, lastIntroAt: null as Date | null, picksSaved: true };
 
   it("승인 완료 + 남은 소개 있음 + 소개받은 적 없음 → 필요", () => {
     expect(needsIntroduction(base, now)).toBe(true);
@@ -62,6 +62,10 @@ describe("needsIntroduction (소개 필요)", () => {
 
   it("남은 소개가 없으면 필요하지 않다", () => {
     expect(needsIntroduction({ ...base, remaining: 0 }, now)).toBe(false);
+  });
+
+  it("중요 조건을 저장하기 전에는 필요하지 않다(0개 저장도 저장)", () => {
+    expect(needsIntroduction({ ...base, picksSaved: false }, now)).toBe(false);
   });
 
   it("승인 완료가 아니면 필요하지 않다", () => {

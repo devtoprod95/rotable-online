@@ -127,6 +127,7 @@ export async function insertDummyMember(
         passwordHash,
         status,
         prefPickLimit: active?.prefPickLimit,
+        prefPicksSavedAt: active ? now : undefined, // 더미 승인 회원은 중요 조건을 저장한 상태로 만든다
         approvedAt:    status === "active" || status === "suspended" ? now : undefined,
         rejectReason:  status === "rejected" ? "더미 데이터: 얼굴이 잘 보이는 사진으로 다시 올려 주세요." : undefined,
         rejectedAt:    status === "rejected" ? now : undefined,

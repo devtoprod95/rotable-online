@@ -81,17 +81,18 @@ export const NO_REPLY_NOTICE = {
 export const INTRO_INTERVAL_HOURS = 48;
 
 /**
- * "소개 필요" 판정(회원 관리 목록의 필터·표시가 같이 쓴다): 승인 완료 회원이고, 남은 소개 수가 있고,
+ * "소개 필요" 판정(회원 관리 목록의 필터·표시가 같이 쓴다): 승인 완료 회원이고, 남은 소개 수가 있고, 중요 조건을 저장했고(0개도 저장),
  * 소개받은 적이 없거나 마지막 소개로부터 INTRO_INTERVAL_HOURS 가 지났다.
  */
-export function needsIntroduction(member: { status: string; remaining: number; lastIntroAt: Date | null }, now: Date): boolean {
+export function needsIntroduction(member: { status: string; remaining: number; lastIntroAt: Date | null; picksSaved: boolean }, now: Date): boolean {
   return member.status === MEMBER_STATUS.ACTIVE
     && member.remaining > 0
+    && member.picksSaved
     && (member.lastIntroAt === null || now.getTime() - member.lastIntroAt.getTime() >= INTRO_INTERVAL_HOURS * 3_600_000);
 }
 
 /** "소개 필요" 가 무엇인지 설명하는 문구(목록의 필터·배지에서 마우스를 올리면 보여 준다). needsIntroduction 과 같은 조건이다. */
-export const INTRO_NEEDED_HINT = `승인 완료 회원이고, 남은 소개 수가 1 이상이며, 소개받은 적이 없거나 마지막 소개 후 ${INTRO_INTERVAL_HOURS / 24}일(${INTRO_INTERVAL_HOURS}시간)이 지난 회원`;
+export const INTRO_NEEDED_HINT = `승인 완료 회원이고, 남은 소개 수가 1 이상이며, 중요 조건을 저장했고(0개 저장도 포함), 소개받은 적이 없거나 마지막 소개 후 ${INTRO_INTERVAL_HOURS / 24}일(${INTRO_INTERVAL_HOURS}시간)이 지난 회원`;
 
 export type SeekerPrefs = Pick<
   MemberProfileForm,

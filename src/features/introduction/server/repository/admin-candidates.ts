@@ -146,7 +146,7 @@ export async function listIntroCandidates(
     }, now, settings.recentActiveDays)])
     .sort(makeCandidateComparer(settings.sortKeys));
 
-  const recommendedIds = picks.length === 0 ? [] : ranked.filter((c) => c.unmet.length === 0).slice(0, recommendCount(remaining)).map((c) => c.id);
+  const recommendedIds = ranked.filter((c) => c.unmet.length === 0).slice(0, recommendCount(remaining)).map((c) => c.id);
   const filtered       = onlyMatched && q === "" ? ranked.filter((c) => c.unmet.length === 0) : ranked; // 검색할 때는 조건 충족과 관계없이 찾은 분을 모두 보여 준다
   const pageCount      = Math.max(1, Math.ceil(filtered.length / INTRO_PAGE_SIZE));
   const safePage       = Math.min(Math.max(1, Math.floor(page) || 1), pageCount);

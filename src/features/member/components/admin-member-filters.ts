@@ -44,11 +44,11 @@ export const AGE_FILTER: { value: MemberAgeGroup; label: string }[] = [
   { value: "50",  label: "50대 이상" },
 ];
 
-/** 중요 조건 선택을 마쳤는가(회원 화면과 같은 판정). "아직 안 고름"은 결제는 했는데 고르지 않았거나, 조건을 바꿔 다시 골라야 해서 소개를 못 받는 회원이다. */
+/** 중요 조건을 저장했는가(회원 화면과 같은 판정). 0개 저장도 저장이다. "저장 전"이면 소개 필요가 아니고 소개할 수 없다. */
 export const PICKED_FILTER = [
   { value: "all", label: "전체" },
-  { value: "yes", label: "선택 마침" },
-  { value: "no",  label: "아직 안 고름" },
+  { value: "yes", label: "저장함" },
+  { value: "no",  label: "저장 전" },
 ];
 
 /** 매칭권 미구매로 묶인 회원만. */
@@ -103,7 +103,7 @@ export const QUICK_FILTERS: QuickFilter[] = [
   { name: "intro",   value: "needed",              label: "소개 필요",       icon: "heart-handshake" },
   { name: "hold",    value: "held",                label: "매칭권 미구매",   icon: "ticket-off" },
   { name: "risk",    value: "yes",                 label: "정지 예정",       icon: "alarm" },
-  { name: "picked",  value: "no",                  label: "선호 조건 미선택", icon: "list-check" },
+  { name: "picked",  value: "no",                  label: "중요 조건 저장 전", icon: "list-check" },
 ];
 
 

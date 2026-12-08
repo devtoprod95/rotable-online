@@ -65,6 +65,7 @@ export type JourneyStep = (typeof JOURNEY_STEPS)[number];
 /**
  * 현재 단계 번호(0부터). 판정 규칙은 여기 한 곳에만 둔다.
  * 승인된 회원은 이용권 결제가 확인되기 전까지 2단계(결제), 결제 후 선호 선택을 마치기 전까지 3단계, 마친 뒤에는 4단계(소개)다.
+ * prefPicked(PrefPickState.done)는 결제 후 회원이 중요 조건을 한 번 저장했는가다(0개 저장도 저장).
  */
 export function resolveJourneyStep(status: MemberStatus, paid: boolean, prefPicked: boolean): number {
   if (status !== MEMBER_STATUS.ACTIVE) {

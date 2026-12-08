@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { PICKS_PATH } from "@/features/member/domain/pref-items";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense, type ReactNode } from "react";
 import { MatchesSeenMarker } from "@/features/introduction/components/MatchesSeenMarker";
@@ -12,6 +11,7 @@ import { getMatchCounts, getSuspensionDeadline, listVisibleMutuals } from "@/fea
 import { SUSPENSION_INFO } from "@/features/introduction/domain/introduction-rules";
 import { getPrefPickState } from "@/features/member/server/member-prefs";
 import { getCurrentMember } from "@/features/auth/server/session";
+import { PICKS_PATH } from "@/features/member/domain/pref-items";
 
 /**
  * 매칭 공통 틀. 소개를 받으려면 승인과 선호 선택이 끝나야 해서, 아직이면 지금 무엇을 하면 되는지 먼저 안내한다.
@@ -60,15 +60,8 @@ async function MatchesShell({ children }: { children: ReactNode }) {
     return <Notice title="이용권 결제가 먼저 필요해요" body="이용권을 결제하고 운영진이 확인하면 선호 조건을 고르고 소개를 받을 수 있어요." href="/tickets" action="이용권 보러 가기" />;
   }
 
-  if (pick !== null && !pick.done) {
-    return (
-      <Notice
-        title="선호 조건을 먼저 골라 주세요"
-        body={`내가 정한 선호 조건 중에서 가장 중요한 ${pick.required}개를 고르면 소개가 시작돼요. 아직 선택을 마치지 않았어요.`}
-        href={PICKS_PATH}
-        action="선호 조건 고르기"
-      />
-    );
+  if (pick !== null && !pick.saved) {
+    return <Notice title="중요 조건을 먼저 저장해 주세요" body="선호 조건 화면에서 중요 조건을 저장하면 소개가 시작돼요. 꼭 지키고 싶은 조건이 없으면 고르지 않고 저장해도 돼요." href={PICKS_PATH} action="중요 조건 저장하기" />;
   }
 
   return (

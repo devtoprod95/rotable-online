@@ -122,13 +122,11 @@ async function MemberStatus() {
       <InstallAppCard />
 
       {/* 승인 완료 + 결제 완료 회원의 우선순위: (매칭권 미구매 안내) > 서로 매칭 희망 > 새로 도착한 소개 = 나를 선택한 분 > 인삿말 = 진행 안내. 선호 조건을 아직 못 골랐다면 그 안내가 먼저다. */}
-      {pick !== null && pick.paid && !pick.done ? (
+      {pick !== null && pick.paid && !pick.saved ? (
         <section className="card-soft rounded-3xl bg-white p-5">
-          <h2 className="text-base font-bold text-zinc-900">{pick.picks.length === 0 ? "중요하게 보는 선호 조건을 골라 주세요" : "선호 조건을 다시 골라 주세요"}</h2>
+          <h2 className="text-base font-bold text-zinc-900">중요 조건을 저장하면 소개가 시작돼요</h2>
           <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
-            {pick.picks.length === 0
-              ? `내가 정한 선호 조건 중에서 가장 중요한 ${pick.required}개를 골라 주세요. 고르면 소개가 시작돼요.`
-              : `이용권이 바뀌어 고를 수 있는 선호 조건이 ${pick.required}개가 됐어요. ${pick.required}개를 다시 골라 주세요. 고르면 소개가 이어져요.`}
+            {`정한 선호 조건 중 꼭 지키고 싶은 조건을 최대 ${pick.max}개까지 골라 저장해 주세요. 없으면 고르지 않고 저장해도 돼요. 많이 고를수록 맞는 분이 적어 소개가 늦어질 수 있어요.`}
           </p>
           <Link href={PICKS_PATH} className={primaryButtonClass + " block text-center"}>
             선호 조건 고르기

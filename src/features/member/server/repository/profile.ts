@@ -52,18 +52,20 @@ export async function findPrefPickBase(memberId: number): Promise<number> {
   return row?.prefPickLimit ?? 0;
 }
 
-export async function findPickData(memberId: number): Promise<{ limit: number; profile: MemberProfileForm; picks: string[] } | null> {
+export async function findPickData(memberId: number): Promise<{ limit: number; profile: MemberProfileForm; picks: string[]; savedAt: Date | null } | null> {
   const account = await prisma.memberAccount.findUnique({ where: { id: memberId }, include: { prefPicks: true } });
   const profile = await findProfileForm(memberId);
 
-  return account && profile ? { limit: account.prefPickLimit, profile, picks: account.prefPicks.map((p) => p.prefKey) } : null;
+  return account && profile ? { limit: account.prefPickLimit, profile, picks: account.prefPicks.map((p) => p.prefKey), savedAt: account.prefPicksSavedAt } : null;
 }
 
 /** 고른 중요 선호 조건을 통째로 바꾼다. */
 export async function replacePrefPicks(memberId: number, keys: string[]): Promise<void> {
+  // 0개 저장도 "저장함"이라 저장 시각을 같이 남긴다(pref_picks_saved_at, 소개 필요 판정에 쓴다).
   await prisma.$transaction([
     prisma.memberPrefPick.deleteMany({ where: { memberId } }),
     prisma.memberPrefPick.createMany({ data: keys.map((prefKey) => ({ memberId, prefKey })) }),
+    prisma.memberAccount.update({ where: { id: memberId }, data: { prefPicksSavedAt: new Date() } }),
   ]);
 }
 
