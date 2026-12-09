@@ -69,12 +69,14 @@ export async function createMember(
   input:        SignupInput,
   passwordHash: string,
   photos:       PhotoToSave[],
+  visitId:      bigint | null = null, // 가입 직전 홈 접속 기록(유입 경로). 없으면 NULL
 ): Promise<{ id: number } | "duplicate_phone"> {
   try {
     const account = await prisma.memberAccount.create({
       data: {
         phone: input.phone,
         passwordHash,
+        signupVisitId: visitId,
         profile: { create: profileData(input) },
         consents: { create: input.consents.map((kind) => ({ kind, version: CONSENT_VERSION })) },
         photos:   { create: photos },

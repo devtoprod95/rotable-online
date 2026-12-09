@@ -1,29 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
-import { ADMIN_MENU, ADMIN_PAGE, menuLeaves, visibleMenu } from "@/features/admin/domain/admin-pages";
+import { TrafficSummary } from "@/features/marketing/components/TrafficParts";
+import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
 import { countMemberTodos, countMembersByStatus } from "@/features/member/server/repository";
+import { parseTrafficPeriod } from "@/features/marketing/domain/traffic-source";
+import { getTrafficBySource } from "@/features/marketing/server/traffic";
 import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "대시보드" };
 
-export default function AdminDashboardPage() {
+export default function AdminDashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   return (
     <AdminPage title="대시보드" breadcrumb={[{ label: "대시보드" }]}>
       <Suspense fallback={<TableSkeleton />}>
-        <Dashboard />
+        <Dashboard searchParams={searchParams} />
       </Suspense>
     </AdminPage>
   );
 }
 
-async function Dashboard() {
+/**
+ * 대시보드: 회원 수(심사 대기 · 승인 완료 · 전체 회원), 처리할 일(소개 필요 · 재승인 요청), 유입 경로 요약(최고관리자, 기간 선택). 메뉴 바로가기는 왼쪽 메뉴가 맡는다.
+ * 모바일(375px): 회원 수 3칸 한 줄, 처리할 일 2칸 한 줄, 유입 경로는 경로마다 한 줄(방문자·가입·결제 숫자 3칸).
+ */
+async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const admin           = await requireAdminPage(null);
-  const menus           = menuLeaves(visibleMenu(ADMIN_MENU, admin));
   const canMembers      = canAccess(admin, ADMIN_PAGE.MEMBERS);
   const [counts, todos] = canMembers ? await Promise.all([countMembersByStatus(), countMemberTodos()]) : [null, null];
+  await connection(); // 유입 경로 기간(현재 시각)을 요청 때 계산한다
+  const period          = parseTrafficPeriod((await searchParams).days); // 유입 경로 기간: 전체(기본) · 최근 7일 · 최근 30일
+  const traffic         = admin.isSuper ? await getTrafficBySource(period.days) : null;
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -51,39 +61,24 @@ async function Dashboard() {
         <div>
           <div className="fw-bold mb-2">처리할 일</div>
           <div className="row row-cards g-2 g-md-3">
-            <Stat label="소개 필요"     value={todos.introNeeded} href="/admin/members?intro=needed"    icon="heart-handshake" tone="blue" />
-            <Stat label="매칭권 미구매" value={todos.ticketHold}  href="/admin/members?hold=held"      icon="ticket"          tone="orange" />
-            <Stat label="재승인 요청"   value={todos.reapplied}   href="/admin/members?reapply=yes"    icon="user-exclamation" tone="red" />
+            <Stat label="소개 필요"   value={todos.introNeeded} href="/admin/members?intro=needed" icon="heart-handshake" tone="blue" wide />
+            <Stat label="재승인 요청" value={todos.reapplied}   href="/admin/members?reapply=yes"  icon="user-exclamation" tone="red" wide />
           </div>
         </div>
       )}
 
-      {menus.length === 0 ? (
+      {traffic !== null && <TrafficSummary rows={traffic} period={period} />}
+
+      {counts === null && traffic === null && (
         <div className="alert alert-info mb-0">아직 허용된 메뉴가 없어요. 최고관리자에게 권한을 요청해 주세요.</div>
-      ) : (
-        <nav className="row row-cards g-2 g-md-3" aria-label="빠른 메뉴">
-          {menus.map((m) => (
-            <div key={m.href} className="col-sm-6 col-lg-4">
-              <Link href={m.href ?? "/admin"} className="card card-link card-link-pop h-100 text-decoration-none">
-                <div className="card-body d-flex align-items-center gap-3 p-2 p-md-3">
-                  <span className="avatar bg-primary-lt flex-shrink-0">
-                    <i className={`ti ti-${m.icon} fs-2`} aria-hidden="true" />
-                  </span>
-                  <span className="fw-bold text-reset">{m.label}</span>
-                  <i className="ti ti-chevron-right ms-auto text-secondary" aria-hidden="true" />
-                </div>
-              </Link>
-            </div>
-          ))}
-        </nav>
       )}
     </div>
   );
 }
 
-function Stat({ label, value, href, icon, tone }: { label: string; value: number; href: string; icon: string; tone: "yellow" | "green" | "primary" | "blue" | "orange" | "red" }) {
+function Stat({ label, value, href, icon, tone, wide = false }: { label: string; value: number; href: string; icon: string; tone: "yellow" | "green" | "primary" | "blue" | "red"; wide?: boolean }) {
   return (
-    <div className="col-4">
+    <div className={wide ? "col-6" : "col-4"}>
       <Link href={href} className="card card-link card-link-pop h-100 text-decoration-none">
         <div className="card-body p-2 p-md-3">
           <div className="d-flex align-items-center gap-3">

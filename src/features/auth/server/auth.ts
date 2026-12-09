@@ -117,7 +117,7 @@ const registrationPhotoGroups = (input: ReapplyInput): PhotoGroup[] => [
 ];
 
 /** 사진 파일을 먼저 저장하고 DB 에 기록한다. DB 저장이 실패하면 저장한 파일을 지운다. */
-export async function signup(input: SignupInput): Promise<AuthResult> {
+export async function signup(input: SignupInput, visitId: bigint | null = null): Promise<AuthResult> {
   const stored = await storePhotos(input.phone, registrationPhotoGroups(input));
   if (!stored.ok) {
     return stored;
@@ -126,7 +126,7 @@ export async function signup(input: SignupInput): Promise<AuthResult> {
   let memberId: number;
 
   try {
-    const created = await createMember(input, await hashPassword(input.password), stored.saved);
+    const created = await createMember(input, await hashPassword(input.password), stored.saved, visitId);
     if (created === "duplicate_phone") {
       await deletePhotos(stored.saved.map((p) => p.fileKey));
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { buildChatGuide, buildInviteMessage } from "@/features/marketing/domain/chat-guide";
+import { TRAFFIC_PARAM, trackedUrl } from "@/features/marketing/domain/traffic-source";
 import { DETAIL_PLATFORMS, DETAIL_PLATFORM_KEYS, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 
 type Mode = "guide" | "invite";
@@ -57,7 +58,7 @@ export function ChatGuideBuilder({ url: initialUrl, year }: { url: string; year:
   }
 
   async function copy(kind: "text" | "url") {
-    if (await copyText(kind === "text" ? text : url)) {
+    if (await copyText(kind === "text" ? text : trackedUrl(url, platform))) {
       setCopied(kind);
       window.setTimeout(() => setCopied(null), 1500);
     }
@@ -107,6 +108,7 @@ export function ChatGuideBuilder({ url: initialUrl, year }: { url: string; year:
             </button>
           </div>
           <div className="form-hint text-secondary small mt-1">주소를 고치면 아래 멘트에도 바로 들어가요. 멘트를 직접 고친 뒤 주소를 바꾸면 기본 문구로 다시 채워져요.</div>
+          <div className="form-hint small mt-1">멘트와 복사되는 주소에는 유입 경로 확인용 <code>?{TRAFFIC_PARAM}={platform}</code> 가 자동으로 붙어요.</div>
         </div>
 
         <div className="d-flex flex-wrap align-items-center gap-2">

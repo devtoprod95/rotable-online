@@ -16,6 +16,7 @@ import { SITE_DESCRIPTION } from "@/features/site/domain/site";
 import { COMPARE_NOTE, CREW, OWN_STRENGTHS, compareRows, mannerRules, standardSteps } from "@/features/marketing/domain/brand-story";
 import { feeText } from "@/features/marketing/domain/detail-page";
 import { getCurrentMember } from "@/features/auth/server/session";
+import { TrackVisit } from "@/features/marketing/components/TrackVisit";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -134,6 +135,7 @@ const CARD           = "rounded-3xl border border-brand-100 bg-white p-5 sm:p-6"
 export default function Home() {
   return (
     <>
+      <TrackVisit />
       <Suspense>
         <MemberRedirect />
       </Suspense>

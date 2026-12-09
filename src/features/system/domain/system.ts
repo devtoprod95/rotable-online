@@ -12,7 +12,7 @@ export const SYSTEM_JOBS = [
     label:       "모니터링 기록 정리",
     cron:        "0 3 * * *",
     when:        "매일 새벽 3시",
-    description: "보관 기간(운영 7일, 개발 1일)이 지난 느린 쿼리·오류 기록과 작업 실행 기록을 지워요.",
+    description: "보관 기간(운영 7일, 개발 1일)이 지난 느린 쿼리·오류 기록과 작업 실행 기록을 지워요. 유입 경로 접속 기록은 7일 안에 가입하지 않은 것을 지워요.",
   },
   {
     key:         "purge-withdrawn-members",

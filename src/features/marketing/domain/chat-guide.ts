@@ -1,4 +1,5 @@
 import { DETAIL_PLATFORMS, feeText, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { trackedUrl } from "@/features/marketing/domain/traffic-source";
 import { OPEN_EVENT } from "@/features/payment/domain/payment";
 import { OPENING_NOTICE } from "@/features/introduction/domain/opening-notice";
 import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearText } from "@/features/member/domain/member-options";
@@ -7,10 +8,12 @@ import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearT
  * 판매 플랫폼(프립·문토) 채팅방에서 회원에게 보내는 안내 멘트. 플랫폼마다 인사 문구가 다르다.
  * 구성: 인사 → 안내 사이트(강조) → 가입 조건 → 소개가 늦어질 수 있다는 안내 → 추가 문의는 메시지로.
  * 무료 이벤트 플랫폼(freeEvent, 문토): 오픈 기간 이벤트 상품 중 하나를 무료로 주고, 사이트에서 가입한 뒤 원하는 상품을 말하면 운영진이 무료로 넣어 준다고 밝힌다.
+ * 안내 사이트 주소에는 플랫폼 이름의 ?src= 가 자동으로 붙는다(유입 경로 추적, traffic-source.ts).
  * 숫자·조건은 서비스의 원본 상수를 읽는다(가입 조건·이벤트 구성·참가비·오픈 초기 안내).
  * 문구는 관리자 화면(채팅방 안내 멘트)에서 고친 뒤 복사해 쓴다. 저장하지 않는다.
  */
-export function buildChatGuide({ platform, url, year }: { platform: DetailPlatform; url: string; year: number }): string {
+export function buildChatGuide({ platform, url: baseUrl, year }: { platform: DetailPlatform; url: string; year: number }): string {
+  const url   = trackedUrl(baseUrl, platform); // 주소 끝에 ?src=플랫폼 을 붙여 유입 경로를 센다
   const info  = DETAIL_PLATFORMS[platform];
   const fixed = info.fixedPrice !== null;
   const fee   = info.fixedPrice ?? 0;
@@ -71,7 +74,8 @@ export function buildChatGuide({ platform, url, year }: { platform: DetailPlatfo
  * 안내 사이트 주소(채팅방 안내 멘트와 같은 주소)를 넣어 먼저 둘러볼 수 있게 하고, 관심 있으면 답장을 달라고 한다. 자세한 안내는 운영자가 따로 보낸다.
  * 톤: 운영자가 직접 보내는 담백한 권유체 + 핵심 정보 + 가벼운 마무리.
  */
-export function buildInviteMessage({ platform, url, free = true }: { platform: DetailPlatform; url: string; free?: boolean }): string {
+export function buildInviteMessage({ platform, url: baseUrl, free = true }: { platform: DetailPlatform; url: string; free?: boolean }): string {
+  const url   = trackedUrl(baseUrl, platform); // 주소 끝에 ?src=플랫폼 을 붙여 유입 경로를 센다
   const info  = DETAIL_PLATFORMS[platform];
   const fixed = info.fixedPrice !== null;
   const fee   = info.fixedPrice ?? 0;
