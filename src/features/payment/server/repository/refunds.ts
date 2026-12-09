@@ -1,14 +1,14 @@
 import "server-only";
 import { MEMBER_STATUS, WITHDRAWN_NAME } from "@/features/member/domain/member-options";
 import { PAID_MATCH_STATUSES } from "@/features/payment/domain/match-ticket";
-import { ORDER_KIND, ORDER_STATUS, type OrderStatus } from "@/features/payment/domain/payment";
+import { ORDER_KIND, ORDER_STATUS, type OrderKind, type OrderStatus } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/shared/lib/pagination";
 import { prisma } from "@/shared/server/prisma";
 import { findReturnedMatchTickets } from "./match-tickets";
-import { ORDER_INCLUDE, type OrderRow, toOrderRow } from "./orders";
+import { ORDER_INCLUDE, type OrderRow, type OrderSearchType, orderSearchWhere, toOrderRow } from "./orders";
 
-/** 매칭권 환불. */
+/** 매칭권 환불, 소개권 반환(운영진이 지급·판매한 소개권을 되돌림). 둘 다 payment_refunds 에 사유를 남기고 주문을 refunded 로 바꾼다. */
 
 // ───────────── 매칭권 환불 ─────────────
 
@@ -73,6 +73,8 @@ export interface RefundRow {
   orderId:     number;
   memberId:    number;
   memberName:  string;
+  kind:        OrderKind;     // match = 매칭권 환불, plan = 소개권 반환
+  planName:    string | null; // 소개권 반환의 소개권 이름
   counterpart: string | null;
   amount:      number;
   reason:      string;
@@ -89,10 +91,13 @@ const REFUND_ORDER: Record<RefundSort, Prisma.PaymentRefundOrderByWithRelationIn
   amount: [{ amount: "desc" }, { id: "desc" }],
 };
 
-export async function listRefunds(query: { sort: RefundSort; page: number; size: number }): Promise<Paged<RefundRow>> {
-  const total = await prisma.paymentRefund.count();
+/** 환불·반환 이력. kind 로 매칭권 환불 / 소개권 반환을 거르고, 주문 목록과 같은 기준(orderSearchWhere)으로 회원·주문을 찾는다. */
+export async function listRefunds(query: { sort: RefundSort; page: number; size: number; kind: OrderKind | null; searchType: OrderSearchType; q: string }): Promise<Paged<RefundRow>> {
+  const where: Prisma.PaymentRefundWhereInput = { order: { ...(query.kind === null ? {} : { kind: query.kind }), ...orderSearchWhere(query.searchType, query.q) } };
+  const total = await prisma.paymentRefund.count({ where });
   const page  = clampPage(query.page, total, query.size);
   const rows  = await prisma.paymentRefund.findMany({
+    where,
     include: { admin: { select: { name: true } }, order: { include: ORDER_INCLUDE } },
     orderBy: REFUND_ORDER[query.sort],
     skip:    (page - 1) * query.size,
@@ -108,6 +113,8 @@ export async function listRefunds(query: { sort: RefundSort; page: number; size:
         orderId:     order.id,
         memberId:    order.memberId,
         memberName:  order.memberName,
+        kind:        order.kind,
+        planName:    order.planName,
         counterpart: order.counterpart,
         amount:      r.amount,
         reason:      r.reason,
@@ -125,6 +132,31 @@ export async function listRefunds(query: { sort: RefundSort; page: number; size:
 export async function refundMatchOrder(orderId: number, reason: string, adminId: number): Promise<OrderRow | null> {
   return prisma.$transaction(async (tx) => {
     const order = await tx.paymentOrder.findFirst({ where: { id: orderId, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED }, select: { amount: true } });
+    if (order === null) {
+      return null;
+    }
+
+    const { count } = await tx.paymentOrder.updateMany({ where: { id: orderId, status: ORDER_STATUS.CONFIRMED }, data: { status: ORDER_STATUS.REFUNDED } });
+    if (count === 0) {
+      return null;
+    }
+
+    await tx.paymentRefund.create({ data: { orderId, amount: order.amount, reason, adminId } });
+
+    const row = await tx.paymentOrder.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
+
+    return row ? toOrderRow(row) : null;
+  });
+}
+
+/**
+ * 소개권을 반환 처리한다(잘못 지급했거나 환불한 소개권을 되돌림): 결제 완료(confirmed) 소개권 주문을 refunded 로 바꾸고 사유를 남긴다.
+ * 소개 수는 결제 완료 주문만 세므로(quota.ts) 반환하면 받을 수 있는 소개 수에서 빠진다. 이미 받은 소개는 그대로 남는다.
+ * 금액은 주문 금액(운영진 지급은 0원)을 그대로 기록한다. 실제 송금이 있으면 운영진이 따로 한다. 대상이 아니면 null.
+ */
+export async function refundPlanOrder(orderId: number, reason: string, adminId: number): Promise<OrderRow | null> {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.paymentOrder.findFirst({ where: { id: orderId, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED }, select: { amount: true } });
     if (order === null) {
       return null;
     }

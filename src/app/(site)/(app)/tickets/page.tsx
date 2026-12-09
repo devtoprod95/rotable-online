@@ -76,7 +76,7 @@ async function TicketsBody() {
               <li key={t.orderId} className={`rounded-2xl px-4 py-3 ${t.active ? "bg-brand-50 ring-1 ring-brand-200" : "bg-zinc-50"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-bold text-zinc-900">{t.name}{t.reason ? ` · ${t.reason}` : ""}</p>
-                  <span className="shrink-0 text-xs font-bold text-brand-700">{t.remaining === 0 ? "모두 사용" : t.active ? "사용 중" : "대기"}</span>
+                  <span className="shrink-0 text-xs font-bold text-brand-700">{t.remaining === 0 ? "모두 사용" : t.active ? "사용 중" : t.unlimited ? "이어서 사용" : "대기"}</span>
                 </div>
                 <p className="mt-0.5 text-xs text-zinc-600">{t.unlimited ? `소개 횟수 제한 없음 · 받은 소개 ${t.used}명` : `소개 ${t.remaining}/${t.total}명 남음`}</p>
               </li>

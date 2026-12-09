@@ -53,7 +53,7 @@ export const ADMIN_MENU: AdminMenuItem[] = [
   { section: "회원 · 소개", label: "추천 설정",   icon: "arrows-sort",     href: "/admin/recommend",     page: ADMIN_PAGE.INTRODUCE }, // 보기는 소개 권한, 고치기는 최고관리자
   { section: "회원 · 소개", label: "탈퇴 회원",   icon: "user-off",        href: "/admin/withdrawals",   superOnly: true }, // 분리 보관(결제·분쟁 확인용)
   { section: "결제",        label: "결제 관리",   icon: "credit-card",     href: "/admin/payments",      page: ADMIN_PAGE.PAYMENTS },
-  { section: "결제",        label: "매칭권 환불", icon: "receipt-refund",  href: "/admin/refunds",       page: ADMIN_PAGE.PAYMENTS },
+  { section: "결제",        label: "환불 · 반환", icon: "receipt-refund",  href: "/admin/refunds",       page: ADMIN_PAGE.PAYMENTS },
   {
     section:   "시스템",
     label:     "기술",

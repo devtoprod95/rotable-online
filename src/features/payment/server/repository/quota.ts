@@ -127,9 +127,19 @@ export async function listPlanTickets(memberId: number): Promise<PlanTicket[]> {
   return tickets;
 }
 
-/** 지금 소개권: 지금 쓰는 소개권(listPlanTickets 의 active)의 이름. 없으면 null(소개권을 받은 적 없음). */
-export async function getCurrentPlan(memberId: number): Promise<{ name: string } | null> {
-  const current = (await listPlanTickets(memberId)).find((t) => t.active);
+/**
+ * 지금 소개권 표시 이름. 남은 소개가 있는 소개권을 쓰는 순서대로 " + " 로 잇는다(예: Basic 을 쓰는 중에 평생소개권도 있으면 "Basic + 평생소개권").
+ * 모두 다 썼으면 가장 최근 소개권 이름. 소개권을 받은 적 없으면 null. 회원 목록·상세 보기·홈·내 정보가 같이 쓴다.
+ */
+export function planLabel(tickets: PlanTicket[]): string | null {
+  const usable = tickets.filter((t) => t.remaining > 0).sort((a, b) => Number(a.unlimited) - Number(b.unlimited));
 
-  return current ? { name: current.name } : null;
+  return usable.length > 0 ? [...new Set(usable.map((t) => t.name))].join(" + ") : (tickets.find((t) => t.active)?.name ?? null);
+}
+
+/** 지금 소개권: 표시 이름(planLabel). 없으면 null(소개권을 받은 적 없음). */
+export async function getCurrentPlan(memberId: number): Promise<{ name: string } | null> {
+  const name = planLabel(await listPlanTickets(memberId));
+
+  return name === null ? null : { name };
 }

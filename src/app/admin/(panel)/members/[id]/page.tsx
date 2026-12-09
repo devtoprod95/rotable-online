@@ -7,6 +7,7 @@ import { PushTestButton } from "@/features/push/components/PushTestButton";
 import { countPushSubscriptions } from "@/features/push/server/push-repository";
 import { MemberDetailForm } from "@/features/member/components/MemberEditor";
 import { MemberStatusBadge } from "@/features/member/components/MemberStatusBadge";
+import { AdminPhoneCopy } from "@/features/member/components/AdminPhoneCopy";
 import { MatchTicketHoldBadge } from "@/features/payment/components/MatchTicketHoldBadge";
 import { getMatchTicketHold } from "@/features/introduction/server/repository";
 import { ProfilePhotoCarousel } from "@/features/member/components/PhotoGallery";
@@ -21,7 +22,7 @@ import { MemberScoreManager } from "@/features/introduction/components/MemberSco
 import { listIntroductionsForAdmin } from "@/features/introduction/server/repository";
 import { findMemberForAdmin } from "@/features/member/server/repository";
 import { getPrefPickState } from "@/features/member/server/member-prefs";
-import { getMatchTicketBalance, getQuota, listGrantsForMember, listPlans } from "@/features/payment/server/repository";
+import { getMatchTicketBalance, getQuota, listGrantsForMember, listPlanTickets, listPlans } from "@/features/payment/server/repository";
 import { getMemberScore } from "@/features/introduction/server/score-repository";
 import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
 
@@ -101,39 +102,83 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="d-flex flex-column gap-3">
       <Section title={`${member.name} (#${member.id})`} icon="user">
-        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-          <MemberStatusBadge status={member.status} />
-          {member.rejoined ? <span className="badge bg-purple-lt">재가입</span> : null}
-          <MatchTicketHoldBadge hold={hold} />
-          <span className="text-secondary">
-            {member.gender === "M" ? "남자" : "여자"} · {member.birthYear}년생 · {member.region} · {member.phone}
-          </span>
-          {member.status === MEMBER_STATUS.SUSPENDED || member.status === MEMBER_STATUS.WITHDRAWN ? null : (
-            <span className="adm-head-actions">
-              <PushTestButton memberId={member.id} devices={push} />
-              <ImpersonateButton memberId={member.id} />
-            </span>
-          )}
-        </div>
-        {pick !== null && member.status !== MEMBER_STATUS.WITHDRAWN ? (
-          <div className="mb-2">
-            <span className="fw-bold">가진 중요 조건</span> {pick.base}개 <span className="text-secondary small">(아래 지급 → 중요 조건에서 바꿔요)</span>
-          </div>
-        ) : null}
-        {pick !== null && member.status === MEMBER_STATUS.ACTIVE ? (
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-            <span className="fw-bold">고른 중요 조건</span>
-            {!pick.paid ? (
-              <span className="text-secondary">소개권 결제 전이라 아직 고르지 않았어요 (고를 수 있는 개수 {pick.base}개)</span>
-            ) : (
-              <>
-                <span className={`badge ${pick.saved ? "bg-green-lt" : "bg-yellow-lt"}`}>{pick.saved ? `저장함 · ${pick.picks.length}개` : "저장 전"}</span>
-                <span className="text-secondary small">{pick.saved ? `최대 ${pick.max}개` : "회원이 저장해야 소개할 수 있어요(0개 저장도 가능)"}</span>
-                {pick.items.filter((item) => pick.picks.includes(item.key)).map((item) => (
-                  <span key={item.key} className="badge bg-pink-lt">{item.label} · {item.value}</span>
-                ))}
-              </>
+        {/* 회원 정보: 상세 보기 모달과 같은 "이름표 + 값" 칸. PC 는 한 줄 다섯 칸, 모바일(375px)은 두 칸씩(휴대폰은 한 줄 전체) */}
+        <div className="card card-sm mb-3">
+          <div className={`card-status-start ${member.gender === "M" ? "bg-blue" : "bg-pink"}`} />
+          <div className="card-body p-3">
+            <div className="row g-3">
+              <div className="col-12 col-md-3">
+                <div className="text-secondary small mb-1">상태</div>
+                <div className="adm-quick-value flex-wrap gap-1">
+                  <MemberStatusBadge status={member.status} />
+                  {member.rejoined ? <span className="badge bg-purple-lt">재가입</span> : null}
+                  <MatchTicketHoldBadge hold={hold} />
+                </div>
+              </div>
+              <div className="col-6 col-md-2">
+                <div className="text-secondary small mb-1">성별</div>
+                <div className="adm-quick-value fw-bold">{member.gender === "M" ? "남자" : "여자"}</div>
+              </div>
+              <div className="col-6 col-md-2">
+                <div className="text-secondary small mb-1">출생</div>
+                <div className="adm-quick-value fw-bold">{member.birthYear}년생 ({new Date().getFullYear() - member.birthYear}세)</div>
+              </div>
+              <div className="col-6 col-md-2">
+                <div className="text-secondary small mb-1">사는 곳</div>
+                <div className="adm-quick-value fw-bold">{member.region}</div>
+              </div>
+              <div className="col-6 col-md-3">
+                <div className="text-secondary small mb-1">휴대폰 (누르면 복사)</div>
+                <div className="adm-quick-value"><AdminPhoneCopy phone={member.phone} large /></div>
+              </div>
+            </div>
+            {member.status === MEMBER_STATUS.SUSPENDED || member.status === MEMBER_STATUS.WITHDRAWN ? null : (
+              <div className="d-flex pt-3 mt-3 border-top"><div className="adm-head-actions">
+                <PushTestButton memberId={member.id} devices={push} />
+                <ImpersonateButton memberId={member.id} />
+              </div></div>
             )}
+          </div>
+        </div>
+
+        {/* 중요 조건: 가진 개수 · 저장 상태를 위에 크게, 고른 조건은 상세 보기 모달의 선호 조건처럼 한 줄에 하나씩 */}
+        {pick !== null && member.status !== MEMBER_STATUS.WITHDRAWN ? (
+          <div className="card card-sm mb-3">
+            <div className="card-header py-2">
+              <h4 className="card-title mb-0"><i className="ti ti-target-arrow me-1 text-secondary" aria-hidden="true" />중요 조건</h4>
+            </div>
+            <div className="card-body p-3">
+              <div className="row g-3">
+                <div className="col-6 col-md-3">
+                  <div className="text-secondary small mb-1">가진 개수</div>
+                  <div className="adm-quick-value fs-3 fw-bold lh-sm">{pick.base}개</div>
+                </div>
+                <div className="col-6 col-md-3">
+                  <div className="text-secondary small mb-1">저장 상태</div>
+                  <div className="adm-quick-value">
+                    {member.status !== MEMBER_STATUS.ACTIVE || !pick.paid
+                      ? <span className="badge bg-secondary-lt">소개권 결제 전</span>
+                      : <span className={`badge ${pick.saved ? "bg-green-lt" : "bg-yellow-lt"}`}>{pick.saved ? `저장함 · ${pick.picks.length}개 고름` : "저장 전"}</span>}
+                  </div>
+                </div>
+                <div className="col-12 col-md-6 text-secondary small d-flex align-items-center">
+                  {member.status === MEMBER_STATUS.ACTIVE && pick.paid && !pick.saved
+                    ? "회원이 저장해야 소개할 수 있어요(0개 저장도 가능)."
+                    : "개수는 아래 지급 → 중요 조건에서 바꿔요."}
+                </div>
+              </div>
+              {member.status === MEMBER_STATUS.ACTIVE && pick.paid && pick.picks.length > 0 ? (
+                <div className="d-flex flex-column pt-2 mt-3 border-top">
+                  {pick.items.filter((item) => pick.picks.includes(item.key)).map((item, i) => (
+                    <div key={item.key} className={"d-flex align-items-center gap-2 py-2" + (i > 0 ? " border-top" : "")}>
+                      <span className="text-secondary small fw-bold flex-shrink-0 adm-quick-pref-label">{item.label}</span>
+                      <span className="fw-bold text-break">{item.value}</span>
+                      <span className="badge bg-orange-lt ms-auto flex-shrink-0">중요</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </div>
         ) : null}
         <div className="d-flex flex-column gap-3">
@@ -183,6 +228,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount, unlimited: pl.unlimited }))}
           canGrant={canAccess(admin, ADMIN_PAGE.PAYMENTS)}
           picks={pick?.base ?? 1}
+          tickets={(await listPlanTickets(member.id)).map((t) => ({ ...t, remaining: Number.isFinite(t.remaining) ? t.remaining : -1 }))} // 평생소개권의 Infinity 는 클라이언트로 못 넘겨 -1 로
         />
       ) : null}
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { MemberQuickView } from "@/features/member/components/MemberQuickView";
 import { ImpersonateButton } from "@/features/auth/components/ImpersonateButton";
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
+import { TicketRevokeButton } from "@/features/payment/components/TicketRevokeButton";
 import { INTRO_NEEDED_HINT, SUSPENSION_INFO, shortTimeLeft, type SuspensionCause } from "@/features/introduction/domain/introduction-rules";
 import { HintTip } from "@/shared/components/admin/HintTip";
 import { MEMBER_STATUS, type MemberStatus } from "@/features/member/domain/member-options";
@@ -123,10 +124,11 @@ export function MemberIntroInfo({ member, now }: { member: IntroInfoMember; now:
   );
 }
 
-export function MemberActions({ member, canIntroduce }: { member: { id: number; name: string; status: MemberStatus; ticketHold: MatchTicketHold | null }; canIntroduce: boolean }) {
+export function MemberActions({ member, canIntroduce, canGrant }: { member: { id: number; name: string; status: MemberStatus; ticketHold: MatchTicketHold | null; planName: string | null }; canIntroduce: boolean; canGrant: boolean }) {
   const manage    = canImpersonate(member.status);
   const quick     = member.status !== MEMBER_STATUS.WITHDRAWN;
   const intro     = manage && canIntroduce && member.status === MEMBER_STATUS.ACTIVE && member.ticketHold === null;
+  const revoke    = canGrant && quick && member.planName !== null; // 받은 소개권이 있는 회원만(결제 관리 권한)
   // PC 에서는 버튼을 두 개씩 둔다. 짧은 버튼이 홀수면 마지막 하나가 한 줄을 다 써서 옆이 비지 않게 한다(글자가 긴 이력 버튼은 늘 맨 아래 한 줄).
   const shorts    = (quick ? 1 : 0) + 1 + (intro ? 1 : 0) + (manage ? 1 : 0);
   const lastWide  = shorts % 2 === 1;
@@ -145,6 +147,7 @@ export function MemberActions({ member, canIntroduce }: { member: { id: number; 
           <i className="ti ti-history me-1" aria-hidden="true" />소개·매칭 이력
         </Link>
       ) : null}
+      {revoke ? <div className="adm-btn-wide"><TicketRevokeButton memberId={member.id} memberName={member.name} /></div> : null}
     </div>
   );
 }

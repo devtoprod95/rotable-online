@@ -6,6 +6,7 @@ import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearT
 /**
  * 판매 플랫폼(프립·문토) 채팅방에서 회원에게 보내는 안내 멘트. 플랫폼마다 인사 문구가 다르다.
  * 구성: 인사 → 안내 사이트(강조) → 가입 조건 → 소개가 늦어질 수 있다는 안내 → 추가 문의는 메시지로.
+ * 무료 이벤트 플랫폼(freeEvent, 문토): 오픈 기간 이벤트 상품 중 하나를 무료로 주고, 사이트에서 가입한 뒤 원하는 상품을 말하면 운영진이 무료로 넣어 준다고 밝힌다.
  * 숫자·조건은 서비스의 원본 상수를 읽는다(가입 조건·이벤트 구성·참가비·오픈 초기 안내).
  * 문구는 관리자 화면(채팅방 안내 멘트)에서 고친 뒤 복사해 쓴다. 저장하지 않는다.
  */
@@ -22,7 +23,15 @@ export function buildChatGuide({ platform, url, year }: { platform: DetailPlatfo
     return `· ${name}: ${joinBirthYearText(gender, year)}${height ? `, 키 ${height}cm 이상` : ""}`;
   });
 
-  const greeting = fixed
+  const greeting = info.freeEvent
+    ? [
+      "안녕하세요 😊 로테이블입니다.",
+      `${info.name}에서 신청해 주셔서 감사합니다!`,
+      "",
+      `🎁 ${OPEN_EVENT.title}로 아래 중 하나를 무료로 드려요`,
+      ...freeEventLines(),
+    ]
+    : fixed
     ? [
       "안녕하세요 😊 로테이블입니다.",
       `${info.name}에서 ${OPEN_EVENT.title}(${OPEN_EVENT.planName})에 참여해 주셔서 감사합니다!`,
@@ -40,6 +49,7 @@ export function buildChatGuide({ platform, url, year }: { platform: DetailPlatfo
     "━━━━━━━━━━━━━━",
     "📌 안내 사이트 (꼭 확인해 주세요!)",
     `👉 ${url}`,
+    ...(info.freeEvent ? ["✅ 사이트에서 가입하신 뒤, 원하시는 혜택(1번 또는 2번)을 말씀해 주세요.", "   확인 후 운영진이 무료로 넣어 드려요!"] : []),
     "━━━━━━━━━━━━━━",
     "",
     "📋 가입 조건",
@@ -67,9 +77,10 @@ export function buildInviteMessage({ platform, url, free = true }: { platform: D
   const fee   = info.fixedPrice ?? 0;
   const label = fee % 10_000 === 0 ? `${fee / 10_000}만원` : `${fee.toLocaleString("ko-KR")}원`;
 
-  // free(무료 타입): 참가비 없이 이벤트 구성을 무료로 안내한다. 구성 문구는 OPEN_EVENT.package 를 그대로 읽는다.
-  const offer = free
-    ? `이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 ${OPEN_EVENT.planName}(${OPEN_EVENT.package})을 무료로 이용하실 수 있어요.`
+  // free(무료 타입, 무료 이벤트 플랫폼은 늘 무료): 오픈 기간 이벤트 상품 중 하나를 무료로 준다고 안내한다. 구성은 OPEN_EVENT.items 를 그대로 읽는다.
+  const isFree = free || info.freeEvent;
+  const offer  = isFree
+    ? [`🎁 이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 아래 중 하나를 무료로 드려요.`, ...freeEventLines()].join("\n")
     : fixed
     ? `이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 참가비 ${label} 한 번에 ${OPEN_EVENT.planName}(${OPEN_EVENT.package})을 이용하실 수 있어요.`
     : `지금 ${OPEN_EVENT.title}(${OPEN_EVENT.period})도 진행 중이에요. ${(info.options ?? []).filter((o) => o.group === "event").map((o, i) => `${i + 1}. ${o.name} ${feeText(o.price)}`).join(", ")} 중 하나를 고를 수 있어요.`;
@@ -82,7 +93,7 @@ export function buildInviteMessage({ platform, url, free = true }: { platform: D
     offer,
     "",
     "✔ 운영진이 가입 심사부터 소개까지 직접 해요",
-    "✔ 꼭 지키고 싶은 조건(중요 조건)에 맞는 분을 먼저 소개해요",
+    "✔ 꼭 지키고 싶은 조건(중요 조건)을 모두 충족하는 분만 소개해요",
     "✔ 서로 매칭을 희망할 때만 연락처가 공개돼요",
     "✔ 사진과 프로필을 한 분씩 확인하고, 조건에 맞는 분을 직접 골라 소개해요",
     "",
@@ -92,6 +103,7 @@ export function buildInviteMessage({ platform, url, free = true }: { platform: D
     "━━━━━━━━━━━━━━",
     "📌 안내 사이트 (먼저 둘러보세요!)",
     `👉 ${url}`,
+    ...(isFree ? ["✅ 가입하신 뒤 원하시는 혜택(1번 또는 2번)을 말씀해 주시면 무료로 넣어 드려요!"] : []),
     "━━━━━━━━━━━━━━",
     "",
     "관심 있으시면 답장만 남겨 주세요 💬",
@@ -99,4 +111,9 @@ export function buildInviteMessage({ platform, url, free = true }: { platform: D
   ];
 
   return lines.join("\n");
+}
+
+/** 무료로 주는 오픈 기간 이벤트 상품 목록(번호 · 이름 · 한 줄 구성). 두 멘트가 같이 쓴다. */
+function freeEventLines(): string[] {
+  return OPEN_EVENT.items.map((item, i) => `${i === 0 ? "1️⃣" : i === 1 ? "2️⃣" : `${i + 1}.`} ${item.name}: ${item.short}`);
 }

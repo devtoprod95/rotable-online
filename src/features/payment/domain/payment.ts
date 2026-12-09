@@ -110,12 +110,14 @@ export const OPEN_EVENT = {
       name:  LIFETIME_NAME,
       label: LIFETIME_LABEL,
       body:  `소개 횟수 제한 없이 계속 소개받아요. 원하는 선호 조건 중 ${PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 골라요. 한 계정에 한 번만 구매할 수 있고, 매칭권은 포함되지 않아요.`,
+      short: `소개 횟수 제한 없이 계속 소개 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개`, // 멘트·글 상세페이지의 한 줄 구성
       grant: `소개권 "${LIFETIME_NAME}"`,
     },
     {
       name:  "Basic 소개권 + 매칭권 1회",
       label: "1만원",
       body:  `소개를 8회 받고, 원하는 선호 조건 중 ${PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 골라요. 매칭권 1회가 포함돼, 처음으로 서로 매칭 희망이 되었을 때 바로 쓰여요.`,
+      short: `소개 8명 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 + 연락처 공개용 매칭권 1회`,
       grant: "소개권 \"Basic\"과 매칭권 1장",
     },
   ],

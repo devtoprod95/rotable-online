@@ -178,7 +178,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                     {m.rejoined ? <span className="badge bg-purple-lt ms-1">재가입</span> : null}
                     {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">선호 기본 {m.prefPickLimit}개</div> : null}
                   </td>
-                  <td><MemberActions member={m} canIntroduce={canIntroduce} /></td>
+                  <td><MemberActions member={m} canIntroduce={canIntroduce} canGrant={canGrant} /></td>
                 </tr>
               ))}
             </tbody>
@@ -215,7 +215,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                 <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} lastActiveAt={m.lastActiveAt} />
                 {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">점수 {m.score}</div> : null}
               </details>
-              <MemberActions member={m} canIntroduce={canIntroduce} />
+              <MemberActions member={m} canIntroduce={canIntroduce} canGrant={canGrant} />
             </div>
           ))}
         </div>

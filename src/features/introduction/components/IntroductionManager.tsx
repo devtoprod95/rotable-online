@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { GrantForm, type GrantPlan } from "@/features/payment/components/GrantForm";
 import { GrantHistory } from "@/features/payment/components/GrantHistory";
+import { HeldTickets, type HeldTicket } from "@/features/payment/components/HeldTickets";
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
 import { Section } from "@/shared/components/admin/ui";
 import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, formatRemaining, type IntroResponse } from "@/features/payment/domain/payment";
@@ -33,6 +34,7 @@ export function IntroductionManager({
   plans,
   canGrant,
   picks,
+  tickets,
 }: {
   memberId:      number;
   quota:         Quota;
@@ -46,6 +48,7 @@ export function IntroductionManager({
   plans:         GrantPlan[];
   canGrant:      boolean; // 결제 관리 권한이 있을 때만 지급 폼을 보여 준다
   picks:         number;  // 회원이 가진 중요 조건 개수(지급 폼의 "중요 조건" 탭 처음 값)
+  tickets:       HeldTicket[]; // 가진 소개권(쓰는 순서대로 보여 주고, 결제 관리 권한이면 반환할 수 있다)
 }) {
   const [tab, setTab] = useState<"intro" | "grant">("intro");
 
@@ -73,6 +76,8 @@ export function IntroductionManager({
           </div>
         ))}
       </div>
+
+      <HeldTickets tickets={tickets} canRevoke={canGrant} />
 
       <ul className="nav nav-tabs mb-3" role="tablist">
         {tabs.map((t) => (

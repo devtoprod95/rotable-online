@@ -1,6 +1,6 @@
 import { MAX_INTRODUCE, NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
 import { OPEN_EVENT } from "@/features/payment/domain/payment";
-import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, PREF_PICK_LIMIT, REGION_OPTIONS, joinBirthYearText } from "@/features/member/domain/member-options";
+import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearText } from "@/features/member/domain/member-options";
 import { DETAIL_PLATFORMS, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 
 /**
@@ -28,8 +28,8 @@ export function buildDetailText({ platform, year }: { platform: DetailPlatform; 
     "",
     `🎁 ${name} 신청자 무료 혜택 (${OPEN_EVENT.period})`,
     "아래 중 하나를 골라 무료로 받아요!",
-    `1️⃣ ${lifetime.name}: 소개 횟수 제한 없이 계속 소개 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개`,
-    `2️⃣ ${basic.name}: 소개 8명 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 + 연락처 공개용 매칭권 1회`,
+    `1️⃣ ${lifetime.name}: ${lifetime.short}`,
+    `2️⃣ ${basic.name}: ${basic.short}`,
     "👉 신청 후 운영진이 따로 연락해 가입 방법과 혜택 받는 법을 안내해 드려요.",
     "",
     "🌟 이런 분께 추천해요",
