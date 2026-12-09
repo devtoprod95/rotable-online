@@ -73,7 +73,7 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
     <div className="d-flex flex-column gap-3">
       <div className="alert alert-info mb-0" role="note">
         계좌이체·프립 구매는 서비스에 저장되지 않아요. 회원이 카카오톡 오픈채팅에 남긴 입금자명·구매한 상품(프립은 리뷰 인증)을 확인한 뒤,
-        회원 상세의 <b>소개 · 이용권 관리 &gt; 지급</b>에서 이용권·매칭권을 넣어 주세요(명목: 계좌이체 구매 / 프립 구매). 지급하면 아래 주문 목록에 생겨요.
+        회원 상세의 <b>소개 · 소개권 관리 &gt; 지급</b>에서 소개권·매칭권을 넣어 주세요(명목: 계좌이체 구매 / 프립 구매). 지급하면 아래 주문 목록에 생겨요.
       </div>
 
       <PaymentSettingsForm settings={settings} plans={plans.filter((p) => !p.unlimited)} />
@@ -107,7 +107,7 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
               <tbody>
                 {result.items.map((o) => {
                   const product = o.kind === ORDER_KIND.PLAN
-                    ? `이용권 ${o.planName} (${planCountText({ profileCount: o.profileCount, unlimited: o.planUnlimited })})`
+                    ? `소개권 ${o.planName} (${planCountText({ profileCount: o.profileCount, unlimited: o.planUnlimited })})`
                     : `매칭권 (상대: ${o.counterpart ?? "-"})`;
 
                   return (

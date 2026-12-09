@@ -7,12 +7,12 @@ import { OPEN_EVENT } from "@/features/payment/domain/payment";
 
 /** 승인 이후 이용 순서. 홈의 [이렇게 진행돼요]를 누르면 모달로 보여 준다. tag 는 그 단계에서 알아 둘 키워드. */
 const FLOW = [
-  { title: "이용권 결제",    tag: "소개 수",       body: `이용권을 결제해 주세요. 운영진이 결제를 확인하면 다음 단계로 넘어가요. 오픈 기간에는 ${OPEN_EVENT.offer}으로 소개 횟수 제한 없이 소개받을 수 있어요(한 계정에 한 번).` },
+  { title: "소개권 결제",    tag: "소개 수",       body: `소개권을 결제해 주세요. 운영진이 결제를 확인하면 다음 단계로 넘어가요. 오픈 기간에는 ${OPEN_EVENT.offer}으로 소개 횟수 제한 없이 소개받을 수 있어요(한 계정에 한 번).` },
   { title: "선호 조건 고르기", tag: "중요한 조건",   body: `내가 정한 선호 조건 중에서 가장 중요한 조건을 가진 개수만큼 골라 주세요. 기본 ${PREF_PICK_LIMIT.DEFAULT}개이고, 더 고르고 싶으면 따로 추가할 수 있어요.` },
-  { title: "소개받기",      tag: "매칭 희망 · 패스", body: "운영진이 직접 고른 분을 소개해 드려요. '받은 소개'에서 프로필을 보고 마음에 들면 매칭 희망을 보내 주세요. 매칭 희망은 되돌릴 수 없어요. 소개 수를 모두 받으면 이용권을 다시 구매해 주세요." },
+  { title: "소개받기",      tag: "매칭 희망 · 패스", body: "운영진이 직접 고른 분을 소개해 드려요. '받은 소개'에서 프로필을 보고 마음에 들면 매칭 희망을 보내 주세요. 매칭 희망은 되돌릴 수 없어요. 소개 수를 모두 받으면 소개권을 다시 구매해 주세요." },
   { title: "서로 매칭 희망", tag: "매칭권 필수",     body: "두 분이 모두 매칭 희망하면 서로 매칭 희망이 돼요. 이때부터는 매칭권을 구매해야만 서비스를 계속 이용할 수 있어요. 상대가 나를 먼저 선택하면 '나를 선택한 분'에 알려 드려요." },
   { title: "매칭권 결제",    tag: "두 분 모두",      body: "'서로 매칭 희망' 탭에서 계좌이체 또는 프립으로 매칭권을 구매하고, 카카오톡 오픈채팅에 입금자명과 구매한 상품(프립은 리뷰 인증)을 남겨 주세요. 운영진이 확인하면 매칭권을 드려요. 두 분 모두 매칭권을 구매해야 연락처가 공개돼요." },
-  { title: "만남",        tag: "연락처 공개",      body: "두 분 모두 결제가 확인되면 서로의 휴대폰 번호가 공개돼요. 상대가 기한 안에 구매하지 않거나 정지·탈퇴하면 매칭권은 자동으로 돌려드려요. 이용권·매칭권 환불은 구매일로부터 30일 이내, 서비스 제공 전에만 가능해요." },
+  { title: "만남",        tag: "연락처 공개",      body: "두 분 모두 결제가 확인되면 서로의 휴대폰 번호가 공개돼요. 상대가 기한 안에 구매하지 않거나 정지·탈퇴하면 매칭권은 자동으로 돌려드려요. 소개권·매칭권 환불은 구매일로부터 30일 이내, 서비스 제공 전에만 가능해요." },
 ] as const;
 
 /**
@@ -57,7 +57,7 @@ export function GuideFlowButton({ compact = false }: { compact?: boolean }) {
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-lg" aria-hidden="true">🧭</span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-extrabold leading-tight">이렇게 진행돼요</span>
-            <span className="block truncate text-[11px] font-semibold opacity-90">이용권부터 만남까지 6단계, 눌러서 확인해 보세요</span>
+            <span className="block truncate text-[11px] font-semibold opacity-90">소개권부터 만남까지 6단계, 눌러서 확인해 보세요</span>
           </span>
           <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-brand-600">보기 ›</span>
         </button>
@@ -76,7 +76,7 @@ export function GuideFlowButton({ compact = false }: { compact?: boolean }) {
         <span className="min-w-0 flex-1">
           <span className="block text-[11px] font-extrabold text-brand-600">처음이라면 꼭 확인해 주세요</span>
           <span className="mt-0.5 block text-base font-extrabold text-zinc-900">이렇게 진행돼요</span>
-          <span className="mt-0.5 block text-xs text-zinc-600">이용권부터 만남까지, 6단계로 알려 드려요</span>
+          <span className="mt-0.5 block text-xs text-zinc-600">소개권부터 만남까지, 6단계로 알려 드려요</span>
         </span>
         <span className="shrink-0 rounded-full bg-brand-500 px-3 py-1.5 text-xs font-bold text-white">보기</span>
       </button>

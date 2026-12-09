@@ -46,7 +46,7 @@ export async function respondToChosenBy(memberId: number, partnerId: number, res
   return { status: res.status, body: await res.json() };
 }
 
-/** 남자 한 명·여자 한 명을 이용권 지급까지 마친 상태로 만들고, 남자가 여자를 소개받게 한다. */
+/** 남자 한 명·여자 한 명을 소개권 지급까지 마친 상태로 만들고, 남자가 여자를 소개받게 한다. */
 export async function introducedPair(): Promise<{ man: number; woman: number }> {
   const [man, woman] = [await readyMember(GENDER.MALE), await readyMember(GENDER.FEMALE)];
   expectOk(await introduce(man, [woman]));

@@ -11,8 +11,8 @@ import { OPEN_EVENT } from "@/features/payment/domain/payment";
  */
 /**
  * 판매 플랫폼 상품 옵션 한 줄(상세페이지의 가격표). 가격의 원본은 그 플랫폼 상품 옵션이고, 여기는 상세페이지에 그리려고 옮겨 둔 값이다.
- * 플랫폼에서 옵션이나 가격을 바꾸면 여기도 같이 고친다(서비스 안의 이용권 가격 ticket_plans.price 와는 별개).
- * group: event = 오픈 기간 이벤트(택1), plan = 소개권, extra = 따로 사는 것. plan 은 ticket_plans 의 이용권 이름(소개 수는 DB 에서 읽는다).
+ * 플랫폼에서 옵션이나 가격을 바꾸면 여기도 같이 고친다(서비스 안의 소개권 가격 ticket_plans.price 와는 별개).
+ * group: event = 오픈 기간 이벤트(택1), plan = 소개권, extra = 따로 사는 것. plan 은 ticket_plans 의 소개권 이름(소개 수는 DB 에서 읽는다).
  * list = 정가(없으면 null, 줄 그어 보여 준다). once = 한 계정에 한 번만 살 수 있음.
  */
 export interface DetailOption {
@@ -33,7 +33,7 @@ const FRIP_OPTIONS: readonly DetailOption[] = [
   { group: "plan",  name: "Standard 소개권",            plan: "Standard", body: "중요 조건 1개",                             list: 50_000,  price: 16_000 },
   { group: "plan",  name: "Premium 소개권",             plan: "Premium",  body: "중요 조건 1개",                             list: 100_000, price: 30_000 },
   { group: "extra", name: "매칭권",                     plan: null,       body: "서로 매칭 희망이 되면 연락처 공개에 써요", list: 35_000,  price: 10_000 },
-  { group: "extra", name: "중요 조건 1개 추가",         plan: null,       body: "한 번 늘리면 이용권과 관계없이 계속 써요", list: 10_000,  price: 2_500 },
+  { group: "extra", name: "중요 조건 1개 추가",         plan: null,       body: "한 번 늘리면 소개권과 관계없이 계속 써요", list: 10_000,  price: 2_500 },
 ];
 
 /** 가격 표기. 1만원 단위로 떨어지면 "1만원", 아니면 "5,000원". */

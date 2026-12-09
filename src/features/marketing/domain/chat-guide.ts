@@ -30,7 +30,7 @@ export function buildChatGuide({ platform, url, year }: { platform: DetailPlatfo
     ]
     : [
       "안녕하세요 😊 로테이블입니다.",
-      `${info.name}에서 이용권을 구매해 주셔서 감사합니다!`,
+      `${info.name}에서 소개권을 구매해 주셔서 감사합니다!`,
       "구매하신 소개권은 확인 후 운영진이 직접 넣어 드려요.",
     ];
 

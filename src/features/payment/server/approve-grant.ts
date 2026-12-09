@@ -36,7 +36,7 @@ export function parseApproveGrant(value: unknown): ApproveGrantInput | null | "i
   return { ...(plan === undefined ? {} : { planId: plan }), ...(qty === undefined ? {} : { matchQuantity: qty }), reason };
 }
 
-/** 방금 승인한 회원들에게 지급한다. 이용권이 없어서 못 준 경우 false. */
+/** 방금 승인한 회원들에게 지급한다. 소개권이 없어서 못 준 경우 false. */
 export async function applyApproveGrant(memberIds: number[], grant: ApproveGrantInput, adminId: number): Promise<boolean> {
   if (grant.planId !== undefined) {
     const result = await grantToMembers(memberIds, { kind: ORDER_KIND.PLAN, planId: grant.planId }, grant.reason, adminId);

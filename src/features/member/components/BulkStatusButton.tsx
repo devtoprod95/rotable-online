@@ -14,7 +14,7 @@ const TARGETS = Object.keys(BULK_STATUS_FROM) as MemberStatus[];
 
 /**
  * 회원 목록의 [상태 변경]. 고른 회원의 상태를 한 번에 바꾼다(현재 상태가 맞지 않는 회원은 서버가 건너뛴다. 규칙은 BULK_STATUS_FROM).
- * 승인 완료로 바꾸면 심사 대기는 승인(중요 조건은 기본 1개)이고 이용권·매칭권을 함께 지급할 수 있다. 승인 거절·정지는 사유를 적는다(회원도 본다).
+ * 승인 완료로 바꾸면 심사 대기는 승인(중요 조건은 기본 1개)이고 소개권·매칭권을 함께 지급할 수 있다. 승인 거절·정지는 사유를 적는다(회원도 본다).
  * 고른 회원이 없으면 비활성이다.
  */
 export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {

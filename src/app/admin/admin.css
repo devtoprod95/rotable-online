@@ -630,7 +630,7 @@ a, .page-link          { -webkit-user-drag: none; }
 .dp-pill-soft              { background: var(--adm-dp-pink-2); color: var(--adm-primary-strong); }
 .dp-pill-deep              { background: var(--adm-primary-strong); }
 .dp-price-tag              { flex: none; padding: 13.5px 23.5px; border-radius: 20px; background: var(--adm-dp-soft); font-size: 25.5px; font-weight: 800; color: var(--adm-primary-strong); }
-/* 이용권이 끝나도 나를 선택한 분은 계속: 이용 안내에서 가장 눈에 띄게(분홍 테두리 + 큰 제목) */
+/* 소개권이 끝나도 나를 선택한 분은 계속: 이용 안내에서 가장 눈에 띄게(분홍 테두리 + 큰 제목) */
 .dp-keep                   { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 32px; padding: 48px 44px 44px; border-radius: 40.5px; border: 3px solid var(--adm-primary); background: #fff; box-shadow: 0 20px 48px rgba(255, 45, 138, 0.18); text-align: center; }
 .dp-keep-icon              { font-size: 72px; line-height: 1; color: var(--adm-primary); }
 .dp-keep-tag               { padding: 8px 26px; border-radius: 1686px; background: var(--adm-primary); color: #fff; font-size: 24px; font-weight: 800; }

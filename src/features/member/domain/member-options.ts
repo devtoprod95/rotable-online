@@ -291,7 +291,7 @@ export const PROFILE_TEXT_LABEL = Object.fromEntries(PROFILE_TEXT_FIELDS.map((f)
 
 
 /**
- * 회원이 가진 중요 조건 개수(member_accounts.pref_pick_limit)의 범위. 이용권과 관계없이 영구적으로 쓴다.
+ * 회원이 가진 중요 조건 개수(member_accounts.pref_pick_limit)의 범위. 소개권과 관계없이 영구적으로 쓴다.
  * 더 갖고 싶으면 따로 결제(1개당 payment_settings.pref_pick_price 원)하고, 운영진이 회원 상세에서 개수를 바꾼다. 조건 항목은 11가지(나이~자가).
  * MIN·MAX 는 DB CHECK(1~6)와 같은 값이다.
  */

@@ -58,7 +58,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   return apiSuccess({ ...list, remaining: ticket, year: new Date().getFullYear() });
 }
 
-/** 회원에게 상대 여러 명을 소개한다. body: { targetIds }. 이용권의 남은 소개 수가 상대 수 이상이어야 한다. */
+/** 회원에게 상대 여러 명을 소개한다. body: { targetIds }. 소개권의 남은 소개 수가 상대 수 이상이어야 한다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await guardAdmin(ADMIN_PAGE.INTRODUCE);
   if (admin instanceof Response) {
@@ -85,7 +85,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const fails  = {
     invalid:     ["승인된 이성 회원끼리만 소개할 수 있어요.", 409],
     duplicate:   ["이미 소개한 분이 있어요. 목록을 새로 불러와 주세요.", 409],
-    no_quota:    ["이용권의 남은 소개 수가 모자라요. 소개할 인원을 줄이거나 회원이 이용권을 결제해야 해요.", 409],
+    no_quota:    ["소개권의 남은 소개 수가 모자라요. 소개할 인원을 줄이거나 회원이 소개권을 결제해야 해요.", 409],
     ticket_hold: ["매칭권 미구매 회원이 있어요. 서로 매칭 희망 뒤 매칭권을 사지 않은 회원은 소개받거나 소개될 수 없어요.", 409],
   } as const;
 

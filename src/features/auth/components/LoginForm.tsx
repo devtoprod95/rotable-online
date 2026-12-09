@@ -98,7 +98,7 @@ export function LoginForm() {
         open={leaving === "confirm" || leaving === "busy"}
         icon="⚠️"
         title="정말 탈퇴할까요?"
-        message="탈퇴하면 프로필·사진·이용권 등 모든 정보가 지워지고 되돌릴 수 없어요. 같은 번호로 다시 가입할 수 있어요."
+        message="탈퇴하면 프로필·사진·소개권 등 모든 정보가 지워지고 되돌릴 수 없어요. 같은 번호로 다시 가입할 수 있어요."
         confirmText={leaving === "busy" ? "처리 중…" : "탈퇴하기"}
         cancelText="돌아가기"
         busy={leaving === "busy"}

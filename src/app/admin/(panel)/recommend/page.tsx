@@ -33,7 +33,7 @@ async function RecommendBody() {
           <div className="card card-sm h-100"><div className="card-body">
             <div className="text-secondary small">후보</div>
             <div className="fw-bold">아직 서로 소개된 적 없는 이성</div>
-            <div className="small text-secondary">이용권이 없는 사람도 후보예요.</div>
+            <div className="small text-secondary">소개권이 없는 사람도 후보예요.</div>
           </div></div>
         </div>
         <div className="col-12 col-md-4">

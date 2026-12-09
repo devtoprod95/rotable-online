@@ -17,7 +17,7 @@ export interface OrderRow {
   amount:         number;
   profileCount:   number;
   planUnlimited:  boolean;       // 평생소개권 주문(소개 횟수 제한 없음, profile_count 0)
-  planName:       string | null; // 이용권 주문의 이용권 이름
+  planName:       string | null; // 소개권 주문의 소개권 이름
   counterpart:    string | null; // 매칭권 주문의 상대 이름(운영진이 결제·환불을 확인할 때 필요)
   counterpartId:  number | null; // 매칭권 주문의 상대 회원
   introductionId: number | null;

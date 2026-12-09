@@ -14,7 +14,7 @@ import { getCurrentMember } from "@/features/auth/server/session";
 export const metadata: Metadata = { title: "주문" };
 
 /**
- * 주문(하단 탭): 이용권 구매 안내(계좌이체·프립)와 중요 조건 추가 구매 안내. 승인된 회원만 쓴다.
+ * 주문(하단 탭): 소개권 구매 안내(계좌이체·프립)와 중요 조건 추가 구매 안내. 승인된 회원만 쓴다.
  * 평생소개권은 받은 적이 없을 때만 보여 주고, 가격은 OPEN_EVENT.price 다(DB 가격 0).
  * 구매는 안내만 하고, 운영진이 확인해 지급하면 주문 내역(/tickets/history)에 생긴다.
  */
@@ -45,8 +45,8 @@ async function TicketsBody() {
   if (member.status !== MEMBER_STATUS.ACTIVE) {
     return (
       <section className="card-soft rounded-3xl bg-white p-5 text-sm leading-relaxed text-zinc-600">
-        <p className="font-bold text-zinc-900">승인이 끝나면 이용권을 구매할 수 있어요</p>
-        <p className="mt-1">운영진이 가입 정보를 확인하고 승인하면 이곳에서 이용권과 주문 내역을 볼 수 있어요.</p>
+        <p className="font-bold text-zinc-900">승인이 끝나면 소개권을 구매할 수 있어요</p>
+        <p className="mt-1">운영진이 가입 정보를 확인하고 승인하면 이곳에서 소개권과 주문 내역을 볼 수 있어요.</p>
       </section>
     );
   }
@@ -68,7 +68,7 @@ async function TicketsBody() {
     <>
       <section className="card-soft rounded-3xl bg-white p-5">
         <h2 className="text-base font-bold text-zinc-900">
-          내 이용권 {tickets.length === 0 ? <span className="ml-1 text-sm font-bold text-brand-600">아직 없어요</span> : null}
+          내 소개권 {tickets.length === 0 ? <span className="ml-1 text-sm font-bold text-brand-600">아직 없어요</span> : null}
         </h2>
         {tickets.length > 0 ? (
           <ul className="mt-3 flex flex-col gap-2">
@@ -96,7 +96,7 @@ async function TicketsBody() {
           ))}
         </div>
         <p className="mt-3 text-[13px] leading-relaxed text-zinc-700">
-          {quota.unlimited ? `${OPEN_EVENT.planName}이 있어 소개 횟수 제한 없이 소개받아요.` : "소개 수를 모두 받으면 소개가 멈춰요. 이용권을 더 구매하면 남은 소개를 다 쓴 뒤 이어서 사용돼요."}
+          {quota.unlimited ? `${OPEN_EVENT.planName}이 있어 소개 횟수 제한 없이 소개받아요.` : "소개 수를 모두 받으면 소개가 멈춰요. 소개권을 더 구매하면 남은 소개를 다 쓴 뒤 이어서 사용돼요."}
           {" "}중요 조건은 {base}개를 가지고 있어요.
         </p>
       </section>

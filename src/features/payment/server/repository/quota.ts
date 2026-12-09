@@ -2,10 +2,10 @@ import "server-only";
 import { ORDER_KIND, ORDER_STATUS, INTRO_SOURCE } from "@/features/payment/domain/payment";
 import { prisma } from "@/shared/server/prisma";
 
-/** 소개 수(받을 수 있는 수·남은 수)와 지금 쓰는 이용권. */
+/** 소개 수(받을 수 있는 수·남은 수)와 지금 쓰는 소개권. */
 
 export interface Quota {
-  granted:   number;  // 받을 수 있는 소개 수 = 결제 완료된 이용권의 소개 수 합(평생소개권은 0 으로 더한다)
+  granted:   number;  // 받을 수 있는 소개 수 = 결제 완료된 소개권의 소개 수 합(평생소개권은 0 으로 더한다)
   used:      number;  // 지금까지 소개받은 수
   remaining: number;  // 남은 소개 수. 평생소개권이 있으면 Infinity(화면은 formatRemaining 으로 "무제한"이라 쓴다)
   unlimited: boolean; // 평생소개권(ticket_plans.unlimited)을 가졌는가
@@ -18,12 +18,12 @@ export interface MemberQuota extends Quota {
   lastIntroAt: Date | null;
 }
 
-/** 결제 완료된 이용권 주문 조건. 소개 수 계산·이용권 목록·평생소개권 확인이 같이 쓴다. */
+/** 결제 완료된 소개권 주문 조건. 소개 수 계산·소개권 목록·평생소개권 확인이 같이 쓴다. */
 const PLAN_ORDER = { kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED } as const;
 
 /**
  * 소개 수 계산. 판정 규칙은 여기 한 곳이다(회원 화면·관리자 화면·소개 만들기 트랜잭션·회원 목록이 같이 쓴다). db 에 트랜잭션을 넘길 수 있다.
- * 받을 수 있는 수 = 결제 완료된 이용권 주문의 profile_count 합(운영진 지급 이용권도 같은 주문), 남은 수 = 받을 수 있는 수 - 소개받은 건수(반환된 소개 제외).
+ * 받을 수 있는 수 = 결제 완료된 소개권 주문의 profile_count 합(운영진 지급 소개권도 같은 주문), 남은 수 = 받을 수 있는 수 - 소개받은 건수(반환된 소개 제외).
  * 평생소개권(ticket_plans.unlimited) 주문이 있으면 남은 수는 Infinity 다.
  * 여러 회원을 한 번에 계산한다(테이블마다 쿼리 한 번). 마지막 소개 시각은 match_introductions 의 가장 최근 created_at 이다.
  */
@@ -72,22 +72,22 @@ export async function findLifetimeHolders(db: Pick<typeof prisma, "paymentOrder"
 }
 
 /**
- * 이용권 한 장(결제 완료된 이용권 주문). 소개는 먼저 받은 이용권부터 차례로 쓴다(저장하지 않고 소개받은 건수를 오래된 이용권부터 채워 계산한다).
- * 평생소개권은 앞의 이용권이 다 쓰인 뒤 남은 소개를 모두 맡는다(남은 수 Infinity).
- * 중요 조건 개수는 이용권과 관계없다(member_accounts.pref_pick_limit).
+ * 소개권 한 장(결제 완료된 소개권 주문). 소개는 먼저 받은 소개권부터 차례로 쓴다(저장하지 않고 소개받은 건수를 오래된 소개권부터 채워 계산한다).
+ * 평생소개권은 앞의 소개권이 다 쓰인 뒤 남은 소개를 모두 맡는다(남은 수 Infinity).
+ * 중요 조건 개수는 소개권과 관계없다(member_accounts.pref_pick_limit).
  */
 export interface PlanTicket {
   orderId:   number;
   name:      string;
-  total:     number;  // 이 이용권의 소개 수(평생소개권은 0)
-  used:      number;  // 이 이용권으로 받은 소개 수
-  remaining: number;  // 이 이용권에 남은 소개 수(평생소개권은 Infinity)
+  total:     number;  // 이 소개권의 소개 수(평생소개권은 0)
+  used:      number;  // 이 소개권으로 받은 소개 수
+  remaining: number;  // 이 소개권에 남은 소개 수(평생소개권은 Infinity)
   unlimited: boolean;
-  reason:    string | null; // 운영진이 지급한 이용권의 명목. NULL = 회원이 직접 산 이용권
-  active:    boolean; // 지금 쓰는 이용권(남은 소개가 있는 가장 오래된 것)
+  reason:    string | null; // 운영진이 지급한 소개권의 명목. NULL = 회원이 직접 산 소개권
+  active:    boolean; // 지금 쓰는 소개권(남은 소개가 있는 가장 오래된 것)
 }
 
-/** 결제 완료된 이용권 목록(받은 순). 지금 쓰는 이용권이 없으면(모두 소진) 가장 최근 이용권을 active 로 본다. */
+/** 결제 완료된 소개권 목록(받은 순). 지금 쓰는 소개권이 없으면(모두 소진) 가장 최근 소개권을 active 로 본다. */
 export async function listPlanTickets(memberId: number): Promise<PlanTicket[]> {
   const [orders, used] = await Promise.all([
     prisma.paymentOrder.findMany({
@@ -98,7 +98,7 @@ export async function listPlanTickets(memberId: number): Promise<PlanTicket[]> {
     prisma.matchIntroduction.count({ where: { memberId, source: INTRO_SOURCE.ADMIN, returnedAt: null } }), // 반환된 소개는 소개 수를 쓰지 않는다
   ]);
 
-  // 소개 수가 정해진 이용권부터 받은 순으로 채우고, 남은 소개는 평생소개권이 맡는다.
+  // 소개 수가 정해진 소개권부터 받은 순으로 채우고, 남은 소개는 평생소개권이 맡는다.
   let left = used;
   const limited = orders.filter((o) => !o.plan?.unlimited).map((o) => {
     const consumed = Math.min(left, o.profileCount);
@@ -127,7 +127,7 @@ export async function listPlanTickets(memberId: number): Promise<PlanTicket[]> {
   return tickets;
 }
 
-/** 지금 이용권: 지금 쓰는 이용권(listPlanTickets 의 active)의 이름. 없으면 null(이용권을 받은 적 없음). */
+/** 지금 소개권: 지금 쓰는 소개권(listPlanTickets 의 active)의 이름. 없으면 null(소개권을 받은 적 없음). */
 export async function getCurrentPlan(memberId: number): Promise<{ name: string } | null> {
   const current = (await listPlanTickets(memberId)).find((t) => t.active);
 

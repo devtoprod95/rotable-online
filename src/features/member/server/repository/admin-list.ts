@@ -71,7 +71,7 @@ export interface MemberListQuery {
   ticketHold: boolean;              // 매칭권 미구매로 묶인 회원만(src/features/payment/domain/match-ticket.ts)
   atRisk:     boolean;              // 정지 예정(매칭권 미구매 또는 무응답 기한 진행 중)인 회원만(findAtRiskMemberIds)
   tickets:    "all" | "has" | "none"; // 보유 매칭권이 있는 / 없는 회원
-  plan:       "all" | "none" | number; // 이 이용권(ticket_plans.id)을 받은 적 있는 회원 / 이용권을 받은 적 없는 회원
+  plan:       "all" | "none" | number; // 이 소개권(ticket_plans.id)을 받은 적 있는 회원 / 소개권을 받은 적 없는 회원
   joinedDays: number | null;        // 최근 N일 안에 가입한 회원만
   login:      "all" | "today" | "7" | "30" | "inactive"; // 최근 로그인: 오늘·7일·30일 안 / inactive = 30일 넘게 로그인 안 함(기록 없음 포함)
   page:       number;
@@ -88,7 +88,7 @@ export interface AdminMemberListItem extends AdminMemberSummary {
   ticketHold:  MatchTicketHold | null; // 매칭권 미구매. 묶이지 않았으면 null
   suspension:  { at: Date; cause: SuspensionCause } | null; // 정지 예정(원인·시각). 없으면 null(getSuspensionDeadlines)
   matchTickets: number;                // 보유 매칭권
-  planName:    string | null;          // 지금 쓰는 이용권 이름. 없으면 null
+  planName:    string | null;          // 지금 쓰는 소개권 이름. 없으면 null
 }
 
 /** intro(마지막 소개 오래된순)는 소개 정보를 계산한 뒤 코드에서 정렬하므로 여기에는 없다(같은 시각·소개 없음끼리는 가입 오래된순). */
@@ -182,7 +182,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
         return false;
       }
       if (query.picked === "no" && (state.saved || !state.paid)) {
-        return false; // 저장 전 = 이용권 결제가 확인됐는데 중요 조건을 아직 저장하지 않음(소개할 수 없다)
+        return false; // 저장 전 = 소개권 결제가 확인됐는데 중요 조건을 아직 저장하지 않음(소개할 수 없다)
       }
 
       return query.prefKey === null || state.picks.includes(query.prefKey);

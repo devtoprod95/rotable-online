@@ -3,14 +3,14 @@ import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 
 /** 주문 종류 (payment_orders.kind) */
 export const ORDER_KIND = {
-  PLAN:  "plan",  // 이용권
+  PLAN:  "plan",  // 소개권
   MATCH: "match", // 매칭권
 } as const;
 
 export type OrderKind = (typeof ORDER_KIND)[keyof typeof ORDER_KIND];
 
 export const ORDER_KIND_LABEL: Record<OrderKind, string> = {
-  [ORDER_KIND.PLAN]:  "이용권",
+  [ORDER_KIND.PLAN]:  "소개권",
   [ORDER_KIND.MATCH]: "매칭권",
 };
 
@@ -48,7 +48,7 @@ export const INTRO_RESPONSE_LABEL: Record<IntroResponse, string> = {
 
 /** 소개 행의 출처 (match_introductions.source) */
 export const INTRO_SOURCE = {
-  ADMIN: "admin", // 운영진이 소개함. 소개 수(이용권)에서 뺀다
+  ADMIN: "admin", // 운영진이 소개함. 소개 수(소개권)에서 뺀다
   REPLY: "reply", // 나를 선택한 분에게 회원이 직접 답함. 소개 수에서 빼지 않는다
 } as const;
 
@@ -71,11 +71,11 @@ export const INTRO_RETURN_LABEL: Record<IntroReturn, string> = {
 export const MUTUAL_LABEL = "서로 매칭 희망";
 
 /**
- * 이용권·매칭권 구매 취소·환불 규정. 단일 저장소: 문의 FAQ·랜딩 FAQ·구매 전 확인사항·이용약관 동의·상세페이지가 이 문장을 그대로 쓴다.
+ * 소개권·매칭권 구매 취소·환불 규정. 단일 저장소: 문의 FAQ·랜딩 FAQ·구매 전 확인사항·이용약관 동의·상세페이지가 이 문장을 그대로 쓴다.
  * 매칭권은 "환불"이 아니라, 상대가 사지 않아 연결되지 못하면 쓴 매칭권을 되돌려준다(MATCH_TICKET_RETURN_NOTICE, match-ticket.ts).
  */
 export const REFUND_POLICY = [
-  "이용권 및 매칭권 환불은 구매일로부터 30일 이내이며 서비스 제공 전인 경우 환불이 가능합니다.",
+  "소개권 및 매칭권 환불은 구매일로부터 30일 이내이며 서비스 제공 전인 경우 환불이 가능합니다.",
   "환불을 원하실 경우에는 문의해 주셔야 하며, 임의로 취소할 경우 수수료가 발생할 수 있습니다.",
   "운영진이 직접 취소를 진행한 경우에만 100% 환불이 가능하며, 서비스가 제공된 이후에는 환불이 불가하오니 이용 전 꼭 확인해 주시기 바랍니다.",
 ] as const;
@@ -93,7 +93,7 @@ const LIFETIME_NAME  = "평생소개권"; // ticket_plans 의 평생소개권 �
 /**
  * 오픈 기간 이벤트. 기간은 정하지 않고 "오픈 기간 한정"으로만 알린다. 이벤트 상품은 items 순서대로 번호를 붙여 보여 주고, 회원은 그중 하나를 고른다.
  * 1. 평생소개권: 소개 횟수 제한 없음 + 중요 조건 기본 개수. 매칭권은 포함하지 않는다(서로 매칭 희망이 된 뒤 따로 구매). 한 계정에 한 번만 받는다(grants.ts).
- * 2. Basic 이용권 + 매칭권 1회: 운영진이 Basic 이용권과 매칭권 1장을 함께 지급한다. 소개 수 8은 ticket_plans 의 Basic 과 같은 값이다(랜딩은 빌드 때 그려 DB 를 읽지 않는다).
+ * 2. Basic 소개권 + 매칭권 1회: 운영진이 Basic 소개권과 매칭권 1장을 함께 지급한다. 소개 수 8은 ticket_plans 의 Basic 과 같은 값이다(랜딩은 빌드 때 그려 DB 를 읽지 않는다).
  * 운영진이 구매를 확인하고 이 명목으로 직접 지급한다. 랜딩·상세페이지·멘트·문의·운영 정책 안내가 이 문구를 같이 쓴다.
  */
 export const OPEN_EVENT = {
@@ -110,19 +110,19 @@ export const OPEN_EVENT = {
       name:  LIFETIME_NAME,
       label: LIFETIME_LABEL,
       body:  `소개 횟수 제한 없이 계속 소개받아요. 원하는 선호 조건 중 ${PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 골라요. 한 계정에 한 번만 구매할 수 있고, 매칭권은 포함되지 않아요.`,
-      grant: `이용권 "${LIFETIME_NAME}"`,
+      grant: `소개권 "${LIFETIME_NAME}"`,
     },
     {
-      name:  "Basic 이용권 + 매칭권 1회",
+      name:  "Basic 소개권 + 매칭권 1회",
       label: "1만원",
       body:  `소개를 8회 받고, 원하는 선호 조건 중 ${PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 골라요. 매칭권 1회가 포함돼, 처음으로 서로 매칭 희망이 되었을 때 바로 쓰여요.`,
-      grant: "이용권 \"Basic\"과 매칭권 1장",
+      grant: "소개권 \"Basic\"과 매칭권 1장",
     },
   ],
 } as const;
 
 /**
- * 운영진 직접 지급(payment_grants). 이용권은 한 장, 매칭권은 보유 수로 준다. 중요 조건 개수는 지급과 따로 회원 상세에서 바꾼다.
+ * 운영진 직접 지급(payment_grants). 소개권은 한 장, 매칭권은 보유 수로 준다. 중요 조건 개수는 지급과 따로 회원 상세에서 바꾼다.
  * 명목은 아래 정해진 항목이나 직접 입력한 문구다(회원이 주문 화면에서 본다).
  */
 export const GRANT_REASONS = [BANK_REASON, FRIP_REASON, OPEN_EVENT.reason, "이벤트 보상", "오류·불편 보상", "환불 대체", "신규 가입 혜택"] as const;
@@ -142,7 +142,7 @@ export const PAYMENT_LIMITS = {
   REFUND_REASON_MAX: 500, // payment_refunds.reason VARCHAR(500)
 } as const;
 
-/** 이용권의 소개 수 표시. 예) "소개 8명", 평생소개권은 "소개 무제한". 회원·관리자 화면의 이용권 이름 옆에 같이 쓴다. */
+/** 소개권의 소개 수 표시. 예) "소개 8명", 평생소개권은 "소개 무제한". 회원·관리자 화면의 소개권 이름 옆에 같이 쓴다. */
 export const planCountText = (plan: { profileCount: number; unlimited: boolean }): string => (plan.unlimited ? "소개 무제한" : `소개 ${plan.profileCount}명`);
 
 /** 남은 소개 수 표시. 평생소개권(남은 수 Infinity)은 "무제한". 예) "3명" */

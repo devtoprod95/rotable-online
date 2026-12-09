@@ -24,7 +24,7 @@ import { SAVE_SORTS, usePreviewFit, useSaveList, type SaveSort } from "@/feature
 
 /**
  * 상세페이지 편집·저장·다운로드(rotable 관리자 상세페이지와 같은 흐름).
- * - 기본 틀: 숨겨 둔 DetailPageArtwork(서비스 상수·이용권으로 그림)의 HTML 을 가져온다.
+ * - 기본 틀: 숨겨 둔 DetailPageArtwork(서비스 상수·소개권으로 그림)의 HTML 을 가져온다.
  * - 편집: [미리보기에서 바로 편집]은 글자를 직접 고치고, [HTML 편집]은 코드를 고친다. 두 탭이 같은 HTML 하나를 고친다.
  * - 저장: 이름을 붙여 marketing_detail_pages 에 저장하고, 저장 목록에서 다시 불러온다. 주소에 ?saveId 가 남아 새로고침해도 이어서 편집한다.
  * - 다운로드: 섹션(data-dp-section) 경계에서 장을 나눠(프립은 장당 세로 sliceHeight 이하, 문토는 최대 DETAIL_MAX_PARTS 장) 전부 또는 원하는 장만 내려받는다.
@@ -317,7 +317,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
               <i className="ti ti-chevron-down adm-guide-chevron" aria-hidden="true" />
             </summary>
             <div className="mt-2">
-              <div><b>1.</b> 처음이면 <b>불러오기 ▾ → 기본 틀로 새로</b>. 서비스 정책·이용권이 바뀌면 기본 틀에 바로 반영돼요.</div>
+              <div><b>1.</b> 처음이면 <b>불러오기 ▾ → 기본 틀로 새로</b>. 서비스 정책·소개권이 바뀌면 기본 틀에 바로 반영돼요.</div>
               <div><b>2.</b> <b>미리보기</b> 탭에서 글자를 눌러 고치거나, <b>HTML</b> 탭에서 코드를 고쳐요.</div>
               <div><b>3.</b> <b>저장</b>은 편집 중인 저장본을 덮어써요. 새 버전은 <b>저장 ▾ → 다른 이름으로 저장</b>.</div>
               <div><b>4.</b> 가로 {DETAIL_EXPORT_WIDTH}px 무손실 PNG 로 내려받아요. 섹션(<code>data-dp-section</code>) 경계에서 높이가 고르게 최대 {DETAIL_MAX_PARTS}장으로 나눠, 구역이 바뀌는 곳에서만 잘려요. 장이 짧을수록 해상도를 줄이지 않고 그대로 저장돼요.</div>

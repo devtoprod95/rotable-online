@@ -7,7 +7,7 @@ import { notifyGrantResult } from "@/features/payment/server/grant-notify";
 import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /**
- * 운영진이 이용권이나 매칭권(보유 수)을 직접 지급한다. 평생소개권은 한 계정에 한 번만 준다(이미 받은 회원은 건너뛴다). 회원 상세(1명)와 회원 목록(여러 명)이 같이 쓴다.
+ * 운영진이 소개권이나 매칭권(보유 수)을 직접 지급한다. 평생소개권은 한 계정에 한 번만 준다(이미 받은 회원은 건너뛴다). 회원 상세(1명)와 회원 목록(여러 명)이 같이 쓴다.
  * body: { memberIds: number[], kind: "plan" | "match", reason: string,
  *         planId?: number, quantity?: number }
  * 승인 완료·심사 대기가 아닌 회원은 건너뛴다.
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     const planId = Number(body.planId);
 
     if (!Number.isInteger(planId) || planId < 1) {
-      return apiFail("이용권을 골라 주세요.");
+      return apiFail("소개권을 골라 주세요.");
     }
 
     input = { kind: ORDER_KIND.PLAN, planId };
@@ -49,12 +49,12 @@ export async function POST(request: Request) {
 
     input = { kind: ORDER_KIND.MATCH, quantity };
   } else {
-    return apiFail("이용권 또는 매칭권을 골라 주세요.");
+    return apiFail("소개권 또는 매칭권을 골라 주세요.");
   }
 
   const result = await grantToMembers(ids, input, reason, admin.adminId);
   if (result === "no_plan") {
-    return apiFail("이용권을 찾을 수 없어요.", 404);
+    return apiFail("소개권을 찾을 수 없어요.", 404);
   }
 
   if (result.granted === 0) {

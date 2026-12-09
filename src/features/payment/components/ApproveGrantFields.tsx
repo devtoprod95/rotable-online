@@ -5,7 +5,7 @@ import { GRANT_LIMITS, GRANT_REASONS, planCountText } from "@/features/payment/d
 
 const CUSTOM = "__custom__"; // 명목 select 의 "직접 입력"
 
-/** 승인할 때 함께 지급할 내용. planId "" = 이용권 지급 안 함, matchQty "0" = 매칭권 지급 안 함. */
+/** 승인할 때 함께 지급할 내용. planId "" = 소개권 지급 안 함, matchQty "0" = 매칭권 지급 안 함. */
 export interface ApproveGrant {
   planId:   string;
   matchQty: string;
@@ -42,7 +42,7 @@ export function approveGrantValid(g: ApproveGrant): boolean {
     && (g.matchQty === "0" || (Number.isInteger(Number(g.matchQty)) && Number(g.matchQty) >= 1 && Number(g.matchQty) <= GRANT_LIMITS.QUANTITY_MAX));
 }
 
-/** 승인 화면(한 명·일괄)에 끼우는 "승인과 함께 지급" 입력. 이용권과 매칭권 장수를 고른다. 중요 조건은 기본 1개이고 회원 상세에서 바꾼다. 아무것도 고르지 않으면 지급하지 않는다. */
+/** 승인 화면(한 명·일괄)에 끼우는 "승인과 함께 지급" 입력. 소개권과 매칭권 장수를 고른다. 중요 조건은 기본 1개이고 회원 상세에서 바꾼다. 아무것도 고르지 않으면 지급하지 않는다. */
 export function ApproveGrantFields({ plans, value, onChange }: { plans: GrantPlan[]; value: ApproveGrant; onChange: (value: ApproveGrant) => void }) {
   const set = (patch: Partial<ApproveGrant>) => onChange({ ...value, ...patch });
 
@@ -51,7 +51,7 @@ export function ApproveGrantFields({ plans, value, onChange }: { plans: GrantPla
       <div className="fw-bold">승인과 함께 지급 (선택)</div>
       <div className="row g-2">
         <div className="col-12 col-md-8">
-          <label className="form-label mb-1" htmlFor="ag-plan">이용권</label>
+          <label className="form-label mb-1" htmlFor="ag-plan">소개권</label>
           <select id="ag-plan" className="form-select" value={value.planId} onChange={(e) => set({ planId: e.target.value })}>
             <option value="">지급 안 함</option>
             {plans.map((p) => <option key={p.id} value={p.id}>{p.name} · {planCountText(p)}</option>)}

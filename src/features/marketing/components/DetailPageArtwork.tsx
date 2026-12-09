@@ -5,6 +5,7 @@ import { MAX_INTRODUCE } from "@/features/introduction/domain/introduction-rules
 import { GENDER, PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { PUSH_MESSAGE } from "@/features/push/domain/push";
 import { discountRate, feeText, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { COMPARE_NOTE } from "@/features/marketing/domain/brand-story";
 import { detailArtworkContent } from "@/features/marketing/components/detail-artwork-content";
 import { OFFLINE, SAMPLE_PROFILES, Section, Heading, SampleProfile } from "@/features/marketing/components/DetailPageArtworkParts";
 
@@ -25,7 +26,7 @@ export interface DetailPageData {
 
 /**
  * 프립·문토에 올릴 상세페이지 그림(폭 DETAIL_WIDTH). 관리자 상세페이지 화면이 미리보기로 그리고, 그대로 이미지로 내보낸다.
- * 숫자·문구는 서비스의 원본 상수와 DB 값을 그대로 읽는다(기한·중요 조건 개수·한 번에 소개하는 인원·이용권·오픈 기간 이벤트(평생소개권)·매칭권 정책·알림 문구).
+ * 숫자·문구는 서비스의 원본 상수와 DB 값을 그대로 읽는다(기한·중요 조건 개수·한 번에 소개하는 인원·소개권·오픈 기간 이벤트(평생소개권)·매칭권 정책·알림 문구).
  * 흐름: 첫 화면 → 운영진 소개 → 문제 제기(앱은 가볍고 결혼정보회사는 부담) → 비교표 → 걱정과 답 → 오프라인 신뢰 → 온라인으로 옮긴 기준 → 중요 조건
  *       → 운영·개발을 직접 하는 강점 → 가입 심사 단계 → 매너 관리 → 프로필 미리보기 → 가입 조건 → 이용 순서 → 가격표 → 개인정보 → 질문(말풍선) → 유의사항 → 마무리.
  */
@@ -178,7 +179,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
             </div>
           ))}
         </div>
-        <p className="dp-caption">일반적인 이용 방식을 비교한 것이며, 서비스마다 다를 수 있어요.</p>
+        <p className="dp-caption">{COMPARE_NOTE}</p>
       </Section>
 
       {/* 걱정과 답 */}
@@ -401,13 +402,13 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         ) : (
           <PriceTable options={options} plans={data.plans} platformName={platform.name} />
         )}
-        {/* 이용권을 다 써도 "나를 선택한 분"은 계속 온다: 구매를 망설이는 분께 가장 큰 장점이라 카드보다 크게 강조한다. 평생소개권(정액)은 소개가 끝나지 않아 보여 주지 않는다 */}
+        {/* 소개권을 다 써도 "나를 선택한 분"은 계속 온다: 구매를 망설이는 분께 가장 큰 장점이라 카드보다 크게 강조한다. 평생소개권(정액)은 소개가 끝나지 않아 보여 주지 않는다 */}
         {fixed ? null : (
         <div className="dp-keep">
           <i className="ti ti-heart-handshake dp-keep-icon" aria-hidden="true" />
-          <span className="dp-keep-tag">이용권이 끝나도</span>
+          <span className="dp-keep-tag">소개권이 끝나도</span>
           <p className="dp-keep-title">나를 선택한 분은<br />계속 알려 드려요</p>
-          <p className="dp-keep-body">소개를 모두 받은 뒤에도 다른 회원이 나를 매칭 희망하면 바로 알려 드려요.<br />마음이 맞으면 <b>이용권 없이 매칭권만으로</b> 만남을 이어 갈 수 있어요.</p>
+          <p className="dp-keep-body">소개를 모두 받은 뒤에도 다른 회원이 나를 매칭 희망하면 바로 알려 드려요.<br />마음이 맞으면 <b>소개권 없이 매칭권만으로</b> 만남을 이어 갈 수 있어요.</p>
         </div>
         )}
         {fixed ? (

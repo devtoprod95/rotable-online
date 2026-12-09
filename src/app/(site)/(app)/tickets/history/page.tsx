@@ -38,7 +38,7 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
   // 승인 전 회원도 주문 탭의 [주문 내역] 버튼으로 들어올 수 있으므로 쫓아내지 않는다. 내역이 없으면 빈 목록 안내가 나온다.
   const [orders, grants, returned, tickets] = await Promise.all([listOrdersForMember(member.id), listGrantsForMember(member.id, 200), listReturnedIntroductions(member.id), findReturnedMatchTickets([member.id])]);
 
-  // 주문에 더해, 아직 주문으로 바뀌지 않은 운영진 지급 매칭권(보유분)도 같은 목록에 시간순으로 보여 준다. 이용권 지급은 주문으로 이미 들어 있다.
+  // 주문에 더해, 아직 주문으로 바뀌지 않은 운영진 지급 매칭권(보유분)도 같은 목록에 시간순으로 보여 준다. 소개권 지급은 주문으로 이미 들어 있다.
   const history = [
     ...orders.map((order) => ({ type: "order" as const, at: order.createdAt, order })),
     ...grants.filter((grant) => grant.kind === ORDER_KIND.MATCH).map((grant) => ({ type: "grant" as const, at: grant.createdAt, grant })),

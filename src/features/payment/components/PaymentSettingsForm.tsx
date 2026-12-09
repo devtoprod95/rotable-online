@@ -9,10 +9,10 @@ import { PAYMENT_LIMITS } from "@/features/payment/domain/payment";
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import type { PaymentSettings, PlanRow } from "@/features/payment/server/repository";
 
-/** 결제 설정: 이용권·매칭권 가격(안내용), 입금 계좌, 프립 링크. 가격 0 은 "아직 정하지 않음"이라 계좌이체 안내를 보여 주지 않는다. */
+/** 결제 설정: 소개권·매칭권 가격(안내용), 입금 계좌, 프립 링크. 가격 0 은 "아직 정하지 않음"이라 계좌이체 안내를 보여 주지 않는다. */
 export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSettings; plans: PlanRow[] }) {
   const router                = useRouter();
-  // 입력 칸 값(모두 문자열로 두고 보낼 때 숫자로 바꾼다). 이용권 가격은 이용권 id 별로 따로 둔다.
+  // 입력 칸 값(모두 문자열로 두고 보낼 때 숫자로 바꾼다). 소개권 가격은 소개권 id 별로 따로 둔다.
   const [form, setForm]     = useState({
     matchPrice: String(settings.matchTicketPrice),
     pickPrice:  String(settings.prefPickPrice),
@@ -60,7 +60,7 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
       <div className="row">
         {plans.map((plan) => (
           <div key={plan.id} className="col-12 col-md-4">
-            <FormField label={`${plan.name} 이용권 가격 (소개 ${plan.profileCount}명)`} hint="원 단위. 0 이면 회원이 구매할 수 없어요.">
+            <FormField label={`${plan.name} 소개권 가격 (소개 ${plan.profileCount}명)`} hint="원 단위. 0 이면 회원이 구매할 수 없어요.">
               <input type="number" min={0} max={PAYMENT_LIMITS.PRICE_MAX} className="form-control" value={prices[plan.id]} onChange={(e) => setPrices((p) => ({ ...p, [plan.id]: e.target.value }))} />
             </FormField>
           </div>
@@ -73,7 +73,7 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
           </FormField>
         </div>
         <div className="col-12 col-md-3">
-          <FormField label="중요 조건 1개 추가" hint="원 단위. 이용권과 따로 사는 중요 조건 1개 가격이에요. 결제를 확인하면 지급 → 중요 조건에서 개수를 바꿔 주세요. 0 이면 구매 안내를 숨겨요.">
+          <FormField label="중요 조건 1개 추가" hint="원 단위. 소개권과 따로 사는 중요 조건 1개 가격이에요. 결제를 확인하면 지급 → 중요 조건에서 개수를 바꿔 주세요. 0 이면 구매 안내를 숨겨요.">
             <input type="number" min={0} max={PAYMENT_LIMITS.PRICE_MAX} className="form-control" value={pickPrice} onChange={set("pickPrice")} />
           </FormField>
         </div>
@@ -94,7 +94,7 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
         </div>
       </div>
       <div className="border-top pt-3 mt-2">
-        <FormField label="프립 구매 링크" hint="https:// 로 시작하는 주소. 이용권·매칭권 구매 화면의 [프립으로 구매]가 새 창으로 이 주소를 열어요. 프립의 가격·옵션은 프립 사이트 기준이에요. 회원이 구매하고 카카오톡으로 리뷰를 인증하면 회원 상세의 지급(명목 ‘프립 구매’)으로 이용권·매칭권을 주세요. 비우면 프립 버튼이 보이지 않아요.">
+        <FormField label="프립 구매 링크" hint="https:// 로 시작하는 주소. 소개권·매칭권 구매 화면의 [프립으로 구매]가 새 창으로 이 주소를 열어요. 프립의 가격·옵션은 프립 사이트 기준이에요. 회원이 구매하고 카카오톡으로 리뷰를 인증하면 회원 상세의 지급(명목 ‘프립 구매’)으로 소개권·매칭권을 주세요. 비우면 프립 버튼이 보이지 않아요.">
           <input type="url" className="form-control" maxLength={PAYMENT_LIMITS.FRIP_URL_MAX} value={fripUrl} onChange={set("fripUrl")} />
         </FormField>
       </div>

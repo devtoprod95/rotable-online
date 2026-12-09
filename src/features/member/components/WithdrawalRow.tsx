@@ -8,7 +8,7 @@ import { formatDateTime } from "@/shared/lib/format-date";
 import type { OrderRow } from "@/features/payment/server/repository";
 import type { WithdrawalRow as Withdrawal } from "@/features/member/server/repository";
 
-/** 주문 한 건이 무엇이었는지. 이용권은 이름·소개 수, 매칭권은 상대 이름. */
+/** 주문 한 건이 무엇이었는지. 소개권은 이름·소개 수, 매칭권은 상대 이름. */
 function orderContent(order: OrderRow): string {
   if (order.kind === ORDER_KIND.MATCH) {
     return `${ORDER_KIND_LABEL[order.kind]}${order.counterpart ? ` · ${order.counterpart}님` : ""}`;

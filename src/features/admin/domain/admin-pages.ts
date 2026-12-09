@@ -24,8 +24,8 @@ export const GRANTABLE_PAGES: { key: AdminPageKey; label: string; description: s
   { key: ADMIN_PAGE.MEMBERS,        label: "회원 관리", description: "회원 목록·상세(사진 포함)를 볼 수 있어요." },
   { key: ADMIN_PAGE.MEMBER_APPROVE, label: "승인 · 승인 거절", description: "심사 대기 회원을 승인하거나, 사유를 적어 거절해요. 회원 관리와 함께 허용해야 해요." },
   { key: ADMIN_PAGE.MEMBER_EDIT,    label: "회원 정보 수정", description: "회원의 프로필과 선호 조건을 고쳐 저장해요. 회원 관리와 함께 허용해야 해요." },
-  { key: ADMIN_PAGE.INTRODUCE,      label: "소개 관리", description: "회원 상세에서 이용권의 남은 소개 수만큼 상대를 소개하고, 소개·매칭 이력을 봐요. 회원 관리와 함께 허용해야 해요." },
-  { key: ADMIN_PAGE.PAYMENTS,       label: "결제 관리 · 설정", description: "주문 내역을 보고, 매칭권을 환불 처리하며, 이용권·매칭권 가격과 입금 계좌·프립 링크를 설정하고, 오픈채팅에서 구매를 확인한 회원에게 이용권·매칭권을 직접 지급하고, 회원이 가진 중요 조건 개수를 바꿔요." },
+  { key: ADMIN_PAGE.INTRODUCE,      label: "소개 관리", description: "회원 상세에서 소개권의 남은 소개 수만큼 상대를 소개하고, 소개·매칭 이력을 봐요. 회원 관리와 함께 허용해야 해요." },
+  { key: ADMIN_PAGE.PAYMENTS,       label: "결제 관리 · 설정", description: "주문 내역을 보고, 매칭권을 환불 처리하며, 소개권·매칭권 가격과 입금 계좌·프립 링크를 설정하고, 오픈채팅에서 구매를 확인한 회원에게 소개권·매칭권을 직접 지급하고, 회원이 가진 중요 조건 개수를 바꿔요." },
 ];
 
 export const isGrantablePage = (value: string): value is AdminPageKey =>

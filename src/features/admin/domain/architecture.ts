@@ -41,7 +41,7 @@ export const FEATURES: FeatureInfo[] = [
     key:    "payment",
     name:   "결제",
     icon:   "credit-card",
-    role:   "이용권·매칭권 안내와 지급, 주문 내역, 환불, 결제 설정(계좌·프립 링크)",
+    role:   "소개권·매칭권 안내와 지급, 주문 내역, 환불, 결제 설정(계좌·프립 링크)",
     tables: ["ticket_plans", "payment_settings", "payment_orders", "payment_grants", "payment_refunds"],
     routes: ["/tickets/*", "/admin/payments · refunds", "/api/admin/grants · payments · payment-settings"],
   },

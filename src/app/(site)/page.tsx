@@ -13,6 +13,8 @@ import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_RETURN_NOTICE } from "@/featur
 import { OPEN_EVENT, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
 import { GENDER, JOIN_MIN_HEIGHT, PREF_PICK_LIMIT, joinAgeText } from "@/features/member/domain/member-options";
 import { SITE_DESCRIPTION } from "@/features/site/domain/site";
+import { COMPARE_NOTE, CREW, OWN_STRENGTHS, compareRows, mannerRules, standardSteps } from "@/features/marketing/domain/brand-story";
+import { feeText } from "@/features/marketing/domain/detail-page";
 import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = {
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
 const BENEFITS = [
   {
     title: "생활 방식이 맞는 분을 만나고 싶어요",
-    body:  "나이, 거주 지역, 흡연 여부 등 놓치고 싶지 않은 조건을 골라 주세요. 운영진이 그 기준과 두 분의 프로필을 함께 살펴 소개해요.",
+    body:  "나이, 거주 지역, 흡연 여부 등 놓치고 싶지 않은 조건을 중요 조건으로 골라 주세요. 그 조건을 모두 충족하는 분만, 운영진이 두 분의 프로필을 함께 살펴 소개해요.",
   },
   {
     title: "누가 소개하는지 알고 싶어요",
@@ -38,7 +40,7 @@ const BENEFITS = [
 const STEPS = [
   { title: "프로필 작성",   body: "사진을 등록하고, 나의 성격과 매력포인트, 만나고 싶은 분을 적어 주세요." },
   { title: "가입 결과 확인", body: "운영진이 사진과 프로필을 검토해요. 심사 결과는 로그인한 뒤 확인할 수 있어요." },
-  { title: "소개 받기",    body: "승인 후 이용권을 마련하고 중요 조건을 고르면, 운영진이 어울리는 분을 소개해요." },
+  { title: "소개 받기",    body: "승인 후 소개권을 마련하고 중요 조건을 고르면, 운영진이 어울리는 분을 소개해요." },
   { title: "마음 표현하기",  body: "소개받은 분의 프로필을 보고 매칭 희망 또는 패스를 선택해요." },
   { title: "만남 정하기",   body: "서로 매칭을 희망하고 두 분의 매칭권 결제가 확인되면 연락처가 공개돼요." },
 ];
@@ -62,7 +64,7 @@ const FAQS = [
   },
   {
     question: "가입 후 언제 소개받나요?",
-    answer:   "가입 승인 후 이용권을 마련하고 중요 조건을 고르면 소개를 받을 수 있어요. 소개 시점은 조건과 소개 가능한 회원에 따라 달라져요.",
+    answer:   "가입 승인 후 소개권을 마련하고 중요 조건을 고르면 소개를 받을 수 있어요. 소개 시점은 조건과 소개 가능한 회원에 따라 달라져요.",
   },
   {
     question: "사진과 휴대폰 번호는 누구에게 보이나요?",
@@ -84,7 +86,9 @@ const FAQS = [
 
 const SECTIONS = [
   { id: "offline",      label: "오프라인" },
+  { id: "crew",         label: "운영진" },
   { id: "why-rotable",  label: "소개 방식" },
+  { id: "safety",       label: "안심 장치" },
   { id: "how-it-works", label: "이용 절차" },
   { id: "passes",       label: "비용 안내" },
   { id: "faq",          label: "가입 FAQ" },
@@ -111,7 +115,13 @@ const OFFLINE_EVENTS = [
   },
 ];
 
-/* 배경: 첫 화면(.bg-app)과 같은 느낌의 bg-section-soft 와 흰 배경을 번갈아 쓴다(오프라인 흰색 → 소개 방식 분홍 → 이용 절차 흰색 → 비용 분홍 → FAQ 흰색 → 가입 분홍).
+/** 운영진·강점·비교·심사·매너 문구의 원본은 brand-story.ts(판매 플랫폼 상세페이지와 같다). 사이트 가입은 신분증·직업 증명까지 받으므로 fixed=false. */
+const COMPARE  = compareRows(feeText(OPEN_EVENT.price), false); // 가장 싼 상품: 오픈 이벤트 평생소개권
+const STANDARD = standardSteps(false);
+const MANNER   = mannerRules(false);
+
+/* 배경: 첫 화면(.bg-app)과 같은 느낌의 bg-section-soft 와 흰 배경을 번갈아 쓴다
+   (오프라인 흰색 → 운영진 분홍 → 비교 흰색 → 소개 방식 분홍 → 안심 장치 흰색 → 이용 절차 분홍 → 비용 흰색 → FAQ 분홍 → 가입 흰색).
    간격 기준(모든 섹션 공통): 섹션 위아래 SECTION_SPACE, 제목 → 설명 LEAD(mt-3), 제목·설명 → 내용 BLOCK_GAP, 카드 사이 gap-4, 카드 안 CARD. */
 const SECTION_SCROLL = "scroll-mt-[calc(8rem+env(safe-area-inset-top))] md:scroll-mt-[calc(6.5rem+env(safe-area-inset-top))]";
 const CONTENT_WIDTH  = "mx-auto w-full max-w-6xl px-4 sm:px-8";
@@ -208,6 +218,51 @@ export default function Home() {
           </div>
         </section>
 
+        {/* 운영진: 소개팅을 운영해 온 사람들이 서비스까지 직접 만들었다는 강점 */}
+        <section id="crew" aria-labelledby="crew-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-section-soft`}>
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <p className="text-sm font-bold text-brand-700">로테이블 운영진</p>
+            <h2 id="crew-title" className={`mt-2 ${H2}`}>운영도, 개발도 로테이블이 직접 해요</h2>
+            <p className={LEAD}>소개팅을 직접 운영해 온 사람들이 온라인 서비스까지 직접 만들었어요. 처음 심사부터 소개, 연락처 공개까지 같은 운영진이 맡아요.</p>
+            <ul className={`${BLOCK_GAP} flex flex-wrap gap-2`}>
+              {CREW.map((c) => <li key={c.title} className="rounded-full bg-white px-4 py-2 text-sm font-bold break-keep text-brand-700 ring-1 ring-brand-200">{c.title}</li>)}
+            </ul>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {OWN_STRENGTHS.map((item, index) => (
+                <article key={item.title} className={CARD}>
+                  <p className="text-sm font-extrabold text-brand-500">{String(index + 1).padStart(2, "0")}</p>
+                  <h3 className="mt-1 text-lg font-extrabold break-keep text-zinc-900 sm:text-xl">{item.title}</h3>
+                  <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">{item.body}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 비교표. 모바일(375px): 항목 이름을 위 한 줄로 두고, 아래에 세 방식을 세 칸으로 나란히(로테이블 칸 강조) */}
+        <section aria-labelledby="compare-title" className="border-t border-brand-100 bg-white">
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <h2 id="compare-title" className={H2}>비교해 보세요</h2>
+            <div className={`${BLOCK_GAP} overflow-hidden rounded-3xl border border-brand-100`}>
+              <div className="grid grid-cols-3 bg-brand-50 text-center text-xs font-bold text-zinc-600 sm:grid-cols-[8rem_1fr_1fr_1fr] sm:text-sm">
+                <span className="hidden sm:block" />
+                <span className="px-2 py-3">결혼정보회사</span>
+                <span className="px-2 py-3">소개팅 앱</span>
+                <span className="bg-brand-500 px-2 py-3 font-extrabold text-white">로테이블</span>
+              </div>
+              {COMPARE.map((row) => (
+                <div key={row.label} className="grid grid-cols-3 border-t border-brand-100 text-center text-[13px] leading-snug break-keep sm:grid-cols-[8rem_1fr_1fr_1fr] sm:text-base">
+                  <b className="col-span-3 bg-zinc-50 px-3 py-2 text-left text-sm font-extrabold text-zinc-900 sm:col-span-1 sm:bg-transparent sm:py-4 sm:text-center">{row.label}</b>
+                  <span className="px-2 py-3 text-zinc-500 sm:py-4">{row.agency}</span>
+                  <span className="px-2 py-3 text-zinc-500 sm:py-4">{row.app}</span>
+                  <span className="bg-brand-50 px-2 py-3 font-extrabold text-brand-700 sm:py-4">{row.ours}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-sm break-keep text-zinc-500">{COMPARE_NOTE}</p>
+          </div>
+        </section>
+
         <section id="why-rotable" aria-labelledby="benefits-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-section-soft`}>
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE} grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12`}>
             <div>
@@ -232,7 +287,43 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="how-it-works" aria-labelledby="steps-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
+        {/* 안심 장치: 가입 심사 단계 + 매너 관리. 모바일은 위아래로, 데스크톱은 두 칸 */}
+        <section id="safety" aria-labelledby="safety-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <h2 id="safety-title" className={H2}>믿을 수 있는 분만, 약속을 지키는 분만</h2>
+            <p className={LEAD}>가입한 분을 운영진이 한 분씩 확인하고, 응답 기한과 이용 정지 규칙으로 성실한 회원만 남게 관리해요.</p>
+            <div className={`${BLOCK_GAP} grid gap-4 lg:grid-cols-2`}>
+              <article className={CARD}>
+                <h3 className="text-xl font-extrabold break-keep text-zinc-900">가입 전 {STANDARD.length}단계 확인</h3>
+                <ol className="mt-4 flex flex-col gap-4">
+                  {STANDARD.map((step, index) => (
+                    <li key={step.title} className="flex gap-3">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-500 text-sm font-extrabold text-white" aria-hidden="true">{index + 1}</span>
+                      <div>
+                        <p className="font-extrabold break-keep text-zinc-900">{step.title}</p>
+                        <p className="mt-1 text-sm leading-relaxed text-pretty break-keep text-zinc-600">{step.body}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-4 text-sm break-keep text-zinc-500">신분증과 직업 증명은 운영진만 확인하고, 다른 회원에게는 보이지 않아요.</p>
+              </article>
+              <article className={`${CARD} bg-zinc-900`}>
+                <h3 className="text-xl font-extrabold break-keep text-white">매너 관리</h3>
+                <ul className="mt-4 flex flex-col gap-4">
+                  {MANNER.map((rule) => (
+                    <li key={rule.title}>
+                      <p className="font-extrabold break-keep text-brand-200">{rule.title}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-pretty break-keep text-zinc-300">{rule.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section id="how-it-works" aria-labelledby="steps-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-section-soft`}>
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
             <h2 id="steps-title" className={H2}>가입부터 만남까지</h2>
             <ol className={`${BLOCK_GAP} grid gap-4 sm:grid-cols-2 lg:grid-cols-5`}>
@@ -251,7 +342,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="passes" aria-labelledby="passes-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-section-soft`}>
+        <section id="passes" aria-labelledby="passes-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
             <h2 id="passes-title" className={H2}>언제 비용이 드나요?</h2>
             <p className={LEAD}>프로필을 등록하고 가입 심사를 받는 데는 결제가 필요 없어요.</p>
@@ -274,9 +365,9 @@ export default function Home() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <article className={CARD}>
                   <p className="text-sm font-bold break-keep text-brand-700">소개받고 싶을 때</p>
-                  <h3 className="mt-2 text-2xl font-extrabold text-zinc-900">이용권</h3>
+                  <h3 className="mt-2 text-2xl font-extrabold text-zinc-900">소개권</h3>
                   <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">
-                    이용권에 따라 소개받을 인원이 달라져요. 중요 조건은 기본 {PREF_PICK_LIMIT.DEFAULT}개이고, 더 고르고 싶으면 따로 추가할 수 있어요. 가입이 승인되면 주문 화면에서 이용권 종류와 가격을 확인할 수 있어요.
+                    소개권에 따라 소개받을 인원이 달라져요. 중요 조건은 기본 {PREF_PICK_LIMIT.DEFAULT}개이고, 더 고르고 싶으면 따로 추가할 수 있어요. 가입이 승인되면 주문 화면에서 소개권 종류와 가격을 확인할 수 있어요.
                   </p>
                 </article>
                 <article className={CARD}>
@@ -291,7 +382,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="faq" aria-labelledby="faq-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
+        <section id="faq" aria-labelledby="faq-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-section-soft`}>
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE} grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12`}>
             <h2 id="faq-title" className={H2}>가입 전 궁금한 점</h2>
             <div>
@@ -314,7 +405,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="signup-title" className="border-t border-brand-100 bg-section-soft">
+        <section aria-labelledby="signup-title" className="border-t border-brand-100 bg-white">
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
             <div className="card-soft rounded-3xl border border-brand-100 bg-white px-5 py-8 text-center sm:px-8 sm:py-10">
               <h2 id="signup-title" className={H2}>프로필부터 등록해 볼까요?</h2>

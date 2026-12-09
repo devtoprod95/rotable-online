@@ -9,7 +9,7 @@ export const PUSH_KIND = {
   INTRODUCTION:    "introduction",    // 운영진이 새로운 소개를 보냄
   CHOSEN_ME:       "chosen_me",       // 상대가 나에게 매칭 희망을 보냄
   MUTUAL:          "mutual",          // 서로 매칭 희망이 됨
-  PLAN_CONFIRMED:  "plan_confirmed",  // 이용권 결제 확인
+  PLAN_CONFIRMED:  "plan_confirmed",  // 소개권 결제 확인
   MATCH_CONFIRMED: "match_confirmed", // 매칭권 결제 확인(상대는 아직)
   CONTACT_OPEN:    "contact_open",    // 두 분 모두 매칭권 결제 → 연락처 공개
   REFUNDED:        "refunded",        // 매칭권 환불 완료
@@ -34,11 +34,11 @@ export const PUSH_MESSAGE: Record<PushKind, PushMessage> = {
   [PUSH_KIND.INTRODUCTION]:    { title: "💌 새로운 소개가 도착했어요",        body: "운영진이 고른 분의 프로필을 확인해 보세요.",                     url: MATCH_TAB_PATH.RECEIVED },
   [PUSH_KIND.CHOSEN_ME]:       { title: "💗 나를 선택한 분이 있어요",          body: "나에게 매칭 희망을 보낸 분이 있어요. 프로필을 확인해 보세요.",  url: MATCH_TAB_PATH.CHOSEN },
   [PUSH_KIND.MUTUAL]:          { title: "💞 서로 매칭 희망이 되었어요",        body: "매칭권을 구매하면 서로의 연락처가 공개돼요.",                   url: MATCH_TAB_PATH.MUTUAL },
-  [PUSH_KIND.PLAN_CONFIRMED]:  { title: "이용권 결제가 확인되었어요",          body: "이제 운영진이 직접 고른 분을 소개해 드릴게요.",                 url: "/home" },
+  [PUSH_KIND.PLAN_CONFIRMED]:  { title: "소개권 결제가 확인되었어요",          body: "이제 운영진이 직접 고른 분을 소개해 드릴게요.",                 url: "/home" },
   [PUSH_KIND.MATCH_CONFIRMED]: { title: "매칭권 결제가 확인되었어요",          body: "상대도 매칭권을 구매하면 서로의 연락처가 공개돼요.",            url: MATCH_TAB_PATH.MUTUAL },
   [PUSH_KIND.CONTACT_OPEN]:    { title: "📞 상대의 연락처가 공개되었어요",     body: "두 분 모두 매칭권을 구매했어요. 먼저 연락해 보세요.",           url: MATCH_TAB_PATH.MUTUAL },
   [PUSH_KIND.REFUNDED]:        { title: "매칭권 환불이 처리되었어요",          body: "환불 내용을 확인해 주세요.",                                    url: MATCH_TAB_PATH.MUTUAL },
-  [PUSH_KIND.APPROVED]:        { title: "🎉 가입이 승인되었어요",              body: "이용권을 결제하면 운영진이 소개를 시작해요.",                   url: "/home" },
+  [PUSH_KIND.APPROVED]:        { title: "🎉 가입이 승인되었어요",              body: "소개권을 결제하면 운영진이 소개를 시작해요.",                   url: "/home" },
   [PUSH_KIND.REJECTED]:        { title: "가입 심사 결과가 나왔어요",           body: "홈에서 심사 결과와 안내를 확인해 주세요.",                      url: "/home" },
   [PUSH_KIND.SUSPENDED]:       { title: "이용이 정지되었어요",                 body: "로그인하면 정지 사유를 확인하고 문의할 수 있어요.",               url: "/login" },
   [PUSH_KIND.TEST]:            { title: "🔔 테스트 알림이에요",               body: "운영진이 알림이 잘 도착하는지 확인하고 있어요.",                url: "/home" },
@@ -57,7 +57,7 @@ export const PUSH_TEST_TARGETS = [
   { path: MATCH_TAB_PATH.RECEIVED, label: "받은 소개" },
   { path: MATCH_TAB_PATH.CHOSEN,   label: "나를 선택한 분" },
   { path: MATCH_TAB_PATH.MINE,     label: "내가 선택한 분" },
-  { path: "/tickets",              label: "주문(이용권)" },
+  { path: "/tickets",              label: "주문(소개권)" },
   { path: "/me",                   label: "내 정보" },
   { path: "/me/notifications",     label: "홈 화면 추가 · 알림 설정" },
 ] as const;

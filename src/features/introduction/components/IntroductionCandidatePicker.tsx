@@ -237,7 +237,7 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended
       <AdminConfirm
         open={confirming}
         title={`${dialog ? `${dialog.memberName}님에게 ` : ""}${selected.size}명을 소개할까요?`}
-        message={<>{chosen.map((c) => c.name).join(", ")}<br />소개하면 이용권의 남은 소개 수가 소개한 인원만큼 줄어요.</>}
+        message={<>{chosen.map((c) => c.name).join(", ")}<br />소개하면 소개권의 남은 소개 수가 소개한 인원만큼 줄어요.</>}
         confirmText={busy ? "처리 중…" : "소개하기"}
         busy={busy}
         onConfirm={introduce}

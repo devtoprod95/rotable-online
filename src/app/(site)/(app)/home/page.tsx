@@ -87,7 +87,7 @@ async function MemberStatus() {
   const current  = member === null ? 0 : resolveJourneyStep(member.status, paid, pick?.done ?? false);
   const step     = JOURNEY_STEPS[current];
 
-  // 승인 완료 회원의 인사 카드에는 지금 이용권 등급과 남은 소개 수, 보유 매칭권을 함께 보여 준다.
+  // 승인 완료 회원의 인사 카드에는 지금 소개권 등급과 남은 소개 수, 보유 매칭권을 함께 보여 준다.
   const ticket = active && paid ? { plan: plan.name, remaining: formatRemaining((await getQuota(member.id)).remaining), matchTickets: (await getMatchTicketBalance(member.id)).remaining } : null;
 
   return (
@@ -150,7 +150,7 @@ async function MemberStatus() {
           {ticket ? (
             <div className="mt-4 grid grid-cols-2 gap-2">
               <Link href="/tickets" className="flex flex-col rounded-2xl bg-brand-50/70 px-3 py-2.5">
-                <span className="text-[11px] font-semibold text-zinc-500">{ticket.plan} 이용권</span>
+                <span className="text-[11px] font-semibold text-zinc-500">{ticket.plan} 소개권</span>
                 <span className="text-sm font-extrabold text-zinc-900">남은 소개 {ticket.remaining}</span>
               </Link>
               {picked.length === 0 ? (
@@ -189,7 +189,7 @@ async function MemberStatus() {
           {ticket ? (
             <div className="mt-4 flex flex-col gap-2">
               <Link href="/tickets" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
-                <span>{ticket.plan} 이용권 · 남은 소개 {ticket.remaining} · 매칭권 {ticket.matchTickets}장</span>
+                <span>{ticket.plan} 소개권 · 남은 소개 {ticket.remaining} · 매칭권 {ticket.matchTickets}장</span>
                 <span aria-hidden="true">›</span>
               </Link>
               <Link href={PICKS_PATH} className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
@@ -201,15 +201,15 @@ async function MemberStatus() {
         </section>
       )}
 
-      {/* 승인 완료 뒤 이용권 구매 전: 구매 안내로 보낸다(계좌이체·프립으로 구매하고 오픈채팅에 남기면 운영진이 지급한다). */}
+      {/* 승인 완료 뒤 소개권 구매 전: 구매 안내로 보낸다(계좌이체·프립으로 구매하고 오픈채팅에 남기면 운영진이 지급한다). */}
       {active && !paid ? (
         <section className="card-soft rounded-3xl bg-white p-5">
-          <h2 className="text-base font-bold text-zinc-900">이용권을 구매해 주세요</h2>
+          <h2 className="text-base font-bold text-zinc-900">소개권을 구매해 주세요</h2>
           <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
-            이용권과 함께 고를 선호 조건 수를 정해 구매해 주세요. 운영진이 확인하면 소개가 시작돼요.
+            소개권과 함께 고를 선호 조건 수를 정해 구매해 주세요. 운영진이 확인하면 소개가 시작돼요.
           </p>
           <Link href="/tickets" className={primaryButtonClass + " block text-center"}>
-            이용권 보러 가기
+            소개권 보러 가기
           </Link>
         </section>
       ) : null}

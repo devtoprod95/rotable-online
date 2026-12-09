@@ -3,7 +3,7 @@ import { TEST_SCHEMA } from "../setup/constants";
 
 /**
  * 테스트마다 회원·주문·소개를 모두 지우고 번호를 1부터 다시 시작한다.
- * 테스트 전용 스키마일 때만 실행한다(개발 데이터를 지우는 사고를 막는다). 이용권 종류·관리자 계정 같은 기본 데이터는 남긴다.
+ * 테스트 전용 스키마일 때만 실행한다(개발 데이터를 지우는 사고를 막는다). 소개권 종류·관리자 계정 같은 기본 데이터는 남긴다.
  */
 export async function resetDb(): Promise<void> {
   if (process.env.DB_SCHEMA !== TEST_SCHEMA) {
@@ -21,7 +21,7 @@ export async function adminId(): Promise<number> {
   return Number(admin.id);
 }
 
-/** 이름이 name 인 이용권 종류의 번호(Basic = 소개 8명). */
+/** 이름이 name 인 소개권 종류의 번호(Basic = 소개 8명). */
 export async function planId(name = "Basic"): Promise<number> {
   const plan = await prisma.ticketPlan.findFirstOrThrow({ where: { name }, select: { id: true } });
 

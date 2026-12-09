@@ -13,7 +13,7 @@ import { formatDateTime } from "@/shared/lib/format-date";
 
 /** 대행 로그인은 회원 화면에 들어갈 수 있는 회원(정지·탈퇴 제외)만 된다. */
 /** "중요 조건 저장 전" 배지 설명. 판정 원본은 member_accounts.pref_picks_saved_at(회원 화면·소개 API 와 같다). */
-const PICKS_UNSAVED_HINT = "이용권은 있지만 회원이 선호 조건 화면에서 중요 조건을 아직 저장하지 않았어요(0개 저장도 저장이에요). 저장해야 소개 필요가 되고 소개할 수 있어요.";
+const PICKS_UNSAVED_HINT = "소개권은 있지만 회원이 선호 조건 화면에서 중요 조건을 아직 저장하지 않았어요(0개 저장도 저장이에요). 저장해야 소개 필요가 되고 소개할 수 있어요.";
 
 const canImpersonate = (status: MemberStatus): boolean => status !== MEMBER_STATUS.SUSPENDED && status !== MEMBER_STATUS.WITHDRAWN;
 
@@ -29,11 +29,11 @@ export function MemberActivity({ createdAt, lastLoginAt, lastActiveAt }: { creat
 
 type IntroInfoMember = { status: MemberStatus; remaining: number; lastIntroAt: Date | null; needsIntro: boolean; picksUnsaved: boolean; score: number; ticketHold: MatchTicketHold | null; suspension: { at: Date; cause: SuspensionCause } | null; matchTickets: number; planName: string | null };
 
-/** 이용 요약 배지: 지금 이용권 · 남은 소개 · 보유 매칭권(0 이면 회색). PC 표와 모바일 카드가 같이 쓴다. */
+/** 이용 요약 배지: 지금 소개권 · 남은 소개 · 보유 매칭권(0 이면 회색). PC 표와 모바일 카드가 같이 쓴다. */
 function UsageBadges({ member }: { member: IntroInfoMember }) {
   return (
     <div className="d-flex flex-wrap gap-1">
-      <span className="badge bg-blue-lt" title="지금 쓰는 이용권"><i className="ti ti-ticket me-1" aria-hidden="true" />{member.planName ?? "이용권 없음"}</span>
+      <span className="badge bg-blue-lt" title="지금 쓰는 소개권"><i className="ti ti-ticket me-1" aria-hidden="true" />{member.planName ?? "소개권 없음"}</span>
       <span className={`badge ${member.remaining > 0 ? "bg-green-lt" : "bg-secondary-lt"}`} title="남은 소개 수">소개 {Number.isFinite(member.remaining) ? member.remaining : "무제한"}</span>
       <span className={`badge ${member.matchTickets > 0 ? "bg-purple-lt" : "bg-secondary-lt"}`} title="보유 매칭권"><i className="ti ti-hearts me-1" aria-hidden="true" />매칭권 {member.matchTickets}</span>
     </div>
@@ -98,7 +98,7 @@ function SuspensionBadge({ suspension, now }: { suspension: { at: Date; cause: S
 
 /**
  * 소개·이용 정보. 승인 완료 회원만 보여 준다.
- * 한 줄 요약(이용권 · 남은 소개 · 매칭권)을 먼저 두고, 상태 배지(소개 필요 · 매칭권 미구매 · 정지 예정)를 그 아래에, 마지막 소개·점수는 작은 글씨로 둔다.
+ * 한 줄 요약(소개권 · 남은 소개 · 매칭권)을 먼저 두고, 상태 배지(소개 필요 · 매칭권 미구매 · 정지 예정)를 그 아래에, 마지막 소개·점수는 작은 글씨로 둔다.
  */
 export function MemberIntroInfo({ member, now }: { member: IntroInfoMember; now: Date }) {
   if (member.status !== MEMBER_STATUS.ACTIVE) {

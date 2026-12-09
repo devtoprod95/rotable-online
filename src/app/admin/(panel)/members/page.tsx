@@ -97,7 +97,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     { name: "intro",   label: "소개 필요",    options: INTRO_FILTER,    section: "이용 현황" },
     { name: "quota",   label: "남은 소개",    options: QUOTA_FILTER,    section: "이용 현황" },
     { name: "tickets", label: "보유 매칭권",  options: TICKETS_FILTER,  section: "이용 현황" },
-    { name: "plan",    label: "이용권",       options: PLAN_FILTER,     section: "이용 현황" },
+    { name: "plan",    label: "소개권",       options: PLAN_FILTER,     section: "이용 현황" },
     { name: "hold",    label: "매칭권 미구매", options: HOLD_FILTER,    section: "이용 현황" },
     { name: "risk",    label: "정지 예정",    options: RISK_FILTER,     section: "이용 현황" },
     { name: "joined",  label: "가입일",       options: JOINED_FILTER,   section: "활동" },

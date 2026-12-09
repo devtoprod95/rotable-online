@@ -101,7 +101,7 @@ function Summary({ data }: { data: MemberSummary }) {
           </div>
           {data.usage !== null ? (
             <div className="d-flex flex-wrap justify-content-center gap-1 pt-3 border-top">
-              <span className="badge bg-blue-lt"><i className="ti ti-ticket me-1" aria-hidden="true" />{data.usage.planName ?? "이용권 없음"}</span>
+              <span className="badge bg-blue-lt"><i className="ti ti-ticket me-1" aria-hidden="true" />{data.usage.planName ?? "소개권 없음"}</span>
               <span className="badge bg-green-lt">소개 {data.usage.remaining}</span>
               <span className="badge bg-purple-lt"><i className="ti ti-hearts me-1" aria-hidden="true" />매칭권 {data.usage.tickets}</span>
             </div>

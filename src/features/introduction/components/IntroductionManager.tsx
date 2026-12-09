@@ -17,7 +17,7 @@ const RESPONSE_LABEL: Record<IntroResponse, { label: string; color: string }> = 
 };
 
 /**
- * 회원 상세의 소개·이용권 관리(승인된 회원). 남은 소개 수·보유 매칭권, 소개한 분, 이용권·매칭권 지급을 한곳에서 본다.
+ * 회원 상세의 소개·소개권 관리(승인된 회원). 남은 소개 수·보유 매칭권, 소개한 분, 소개권·매칭권 지급을 한곳에서 본다.
  * 상대를 고르는 화면은 회원 목록과 같은 [소개하기] 버튼(MemberIntroductionButton)으로 따로 연다. 회원이 고른 중요 선호 조건은 그 화면 맨 위에 보인다.
  */
 export function IntroductionManager({
@@ -55,7 +55,7 @@ export function IntroductionManager({
   ].filter((t) => t.show);
 
   return (
-    <Section title="소개 · 이용권 관리" icon="heart-handshake">
+    <Section title="소개 · 소개권 관리" icon="heart-handshake">
 
       <div className="row g-2 mb-3">
         {[
@@ -91,7 +91,7 @@ export function IntroductionManager({
               <MemberIntroductionButton memberId={memberId} memberName={memberName} />
             </div>
           ) : null}
-          {quota.remaining === 0 ? <p className="text-secondary">남은 소개 수가 없어요. 회원이 이용권을 구매하면 확인해서 지급하면 소개할 수 있어요.</p> : null}
+          {quota.remaining === 0 ? <p className="text-secondary">남은 소개 수가 없어요. 회원이 소개권을 구매하면 확인해서 지급하면 소개할 수 있어요.</p> : null}
           {introductions.length === 0 ? (
             <div className="text-secondary">아직 소개한 분이 없어요.</div>
           ) : (

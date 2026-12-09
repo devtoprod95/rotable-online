@@ -30,7 +30,7 @@ export async function notifyAppliedTickets(applied: AppliedTicket[]): Promise<vo
   }
 }
 
-/** 운영진 지급 결과를 알린다: 이용권을 받은 회원에게 "이용권 확인", 매칭권이 바로 쓰였으면 notifyAppliedTickets. */
+/** 운영진 지급 결과를 알린다: 소개권을 받은 회원에게 "소개권 확인", 매칭권이 바로 쓰였으면 notifyAppliedTickets. */
 export async function notifyGrantResult(result: GrantResult): Promise<void> {
   for (const id of result.planMembers) {
     pushAfterResponse(id, PUSH_KIND.PLAN_CONFIRMED);

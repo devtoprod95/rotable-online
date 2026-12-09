@@ -86,7 +86,7 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
         {status === MEMBER_STATUS.ACTIVE ? (
           <div className="row g-2 align-items-end mt-1">
             <div className="col-12 col-md-4">
-              <label className="form-label">이용권 (결제 완료로 만들어요)</label>
+              <label className="form-label">소개권 (결제 완료로 만들어요)</label>
               <select className="form-select" value={planId} onChange={(e) => setPlanId(e.target.value)}>
                 {plans.map((p) => <option key={p.id} value={p.id}>{p.name} · {planCountText(p)}</option>)}
               </select>
@@ -99,7 +99,7 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
             </div>
           </div>
         ) : null}
-        <div className="text-secondary small mt-2">비밀번호는 모두 1234예요. 점수는 1~10점을 랜덤으로 줘요. 사진은 만들지 않아요. 승인 완료는 고른 이용권(결제 완료)과 선호 선택까지 만들어 바로 소개받을 수 있어요.</div>
+        <div className="text-secondary small mt-2">비밀번호는 모두 1234예요. 점수는 1~10점을 랜덤으로 줘요. 사진은 만들지 않아요. 승인 완료는 고른 소개권(결제 완료)과 선호 선택까지 만들어 바로 소개받을 수 있어요.</div>
       </CollapsibleCard>
     </>
   );

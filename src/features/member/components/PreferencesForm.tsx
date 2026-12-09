@@ -12,8 +12,8 @@ import { useImportantPicks } from "@/features/member/components/use-important-pi
 
 /** 중요 조건 고르기 정보. 승인 완료 회원만 있다(null 이면 이 칸을 숨긴다). */
 export interface PickInfo {
-  paid:  boolean;  // 이용권 결제가 확인됐는가. 아니면 고를 수 없다는 안내만 보인다
-  limit: number;   // 고를 수 있는 개수(기본 + 이용권 추가). 실제로 고를 수는 후보 수와 비교해 정한다(requiredPickCount)
+  paid:  boolean;  // 소개권 결제가 확인됐는가. 아니면 고를 수 없다는 안내만 보인다
+  limit: number;   // 고를 수 있는 개수(기본 + 소개권 추가). 실제로 고를 수는 후보 수와 비교해 정한다(requiredPickCount)
   picks: string[]; // 지금 저장된 선택
 }
 
@@ -106,7 +106,7 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
 
           {!pick.paid ? (
             <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-sm leading-relaxed text-zinc-600">
-              이용권을 결제하고 운영진이 확인하면 중요 조건을 고를 수 있어요. 선호 조건은 지금 저장해 둘 수 있어요.
+              소개권을 결제하고 운영진이 확인하면 중요 조건을 고를 수 있어요. 선호 조건은 지금 저장해 둘 수 있어요.
             </p>
           ) : need === 0 ? (
             <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-sm leading-relaxed text-zinc-600">

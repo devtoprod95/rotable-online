@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "내 정보" };
 
 /**
  * 내 정보 메뉴. 비슷한 것끼리 묶어 짧게 보여 준다(프로필 · 선호 조건 · 계정·앱).
- * 메뉴 이름은 열리는 화면의 제목과 같게 쓴다. 이용권·주문은 하단 탭(주문)에 있다.
+ * 메뉴 이름은 열리는 화면의 제목과 같게 쓴다. 소개권·주문은 하단 탭(주문)에 있다.
  * 고칠 수 있는 것: 선호 조건, 프로필 사진, 소개 글(세 문항), 프로필 공개 설정, 비밀번호. 그 밖의 프로필 본문은 고치지 않는다.
  * onlyOpen: 승인 거절된 회원은 홈에서 다시 등록하므로 숨긴다. onlyActive: 승인 완료 회원만.
  */
@@ -81,7 +81,7 @@ export default function MePage() {
 async function MemberCard() {
   const member = await getCurrentMember();
 
-  // 승인 완료 회원은 지금 이용권·남은 소개 수·보유 매칭권을 함께 보여 준다(주문 탭과 같은 계산).
+  // 승인 완료 회원은 지금 소개권·남은 소개 수·보유 매칭권을 함께 보여 준다(주문 탭과 같은 계산).
   const active  = member?.status === MEMBER_STATUS.ACTIVE;
   const [plan, quota, tickets, suspension] = active && member
     ? await Promise.all([getCurrentPlan(member.id), getQuota(member.id), getMatchTicketBalance(member.id), getSuspensionDeadline(member.id)])
@@ -110,7 +110,7 @@ async function MemberCard() {
       {quota !== null && tickets !== null ? (
         <Link href="/tickets" className="grid grid-cols-3 gap-2 text-center">
           {[
-            { label: "내 이용권",   value: plan ? plan.name : "없음" },
+            { label: "내 소개권",   value: plan ? plan.name : "없음" },
             { label: "남은 소개",   value: formatRemaining(quota.remaining) },
             { label: "보유 매칭권", value: `${tickets.remaining}장` },
           ].map((item) => (

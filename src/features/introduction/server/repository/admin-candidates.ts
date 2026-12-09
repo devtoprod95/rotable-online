@@ -81,7 +81,7 @@ export async function listIntroductionsForAdmin(memberId: number): Promise<Admin
 }
 
 /**
- * 소개할 수 있는 후보: 승인된 이성 회원 중 서로 소개 기록이 없는 분. 이용권은 보지 않는다(소개받는 쪽은 이용권 없이도 답하고 매칭권을 살 수 있다).
+ * 소개할 수 있는 후보: 승인된 이성 회원 중 서로 소개 기록이 없는 분. 소개권은 보지 않는다(소개받는 쪽은 소개권 없이도 답하고 매칭권을 살 수 있다).
  * 한 번 소개한 분, 그리고 반대로 이 회원을 이미 소개받은 분(이미 답했거나 "나를 선택한 분"으로 보이는 분)은 다시 나오지 않는다.
  * 정렬: 매칭 가능성이 높은 순(makeCandidateComparer, introduction-rules.ts). 회원의 중요 조건 충족(고정) 다음은 관리자 추천 설정(match_settings)의 기준 순서.
  * 추천은 중요 조건을 모두 충족한 분만 대상이고, 회원이 중요 조건을 아직 고르지 않았으면 추천하지 않는다.
@@ -207,7 +207,7 @@ export async function listIntroCandidates(
 export type CreateIntroResult = "ok" | "no_quota" | "invalid" | "duplicate" | "ticket_hold";
 
 /**
- * 운영진이 회원에게 상대 여러 명을 한 번에 소개한다. 이용권의 남은 소개 수가 상대 수 이상이어야 하고,
+ * 운영진이 회원에게 상대 여러 명을 한 번에 소개한다. 소개권의 남은 소개 수가 상대 수 이상이어야 하고,
  * 둘 다 승인된 이성 회원이어야 하며, 같은 상대를 두 번 소개하지 않는다. 하나라도 어긋나면 아무도 소개하지 않는다.
  * 소개 수 확인과 생성을 한 트랜잭션에서 한다.
  */

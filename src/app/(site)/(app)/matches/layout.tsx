@@ -57,7 +57,7 @@ async function MatchesShell({ children }: { children: ReactNode }) {
   const urgentHref                          = suspension === null ? null : SUSPENSION_INFO[suspension.cause].href; // 정지 예정 원인을 풀 수 있는 탭
   const mutualCount                         = { count: mutuals.length, hasNew: mutuals.some((m) => m.isNew) }; // 목록과 같은 기준(연락처 공개 3일 뒤 숨김)
   if (pick !== null && !pick.paid) {
-    return <Notice title="이용권 결제가 먼저 필요해요" body="이용권을 결제하고 운영진이 확인하면 선호 조건을 고르고 소개를 받을 수 있어요." href="/tickets" action="이용권 보러 가기" />;
+    return <Notice title="소개권 결제가 먼저 필요해요" body="소개권을 결제하고 운영진이 확인하면 선호 조건을 고르고 소개를 받을 수 있어요." href="/tickets" action="소개권 보러 가기" />;
   }
 
   if (pick !== null && !pick.saved) {

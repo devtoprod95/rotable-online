@@ -50,19 +50,19 @@ export function MemberDetailForm({
   reappliedAt:      string | null; // 재승인을 요청한 시각(표시용 문자열)
   canEdit:          boolean;
   canApprove:       boolean;
-  plans:            GrantPlan[];   // 승인과 함께 지급할 이용권 목록
+  plans:            GrantPlan[];   // 승인과 함께 지급할 소개권 목록
   year:             number; // 선호 나이 ↔ 출생연도 변환에 쓰는 올해(서버가 요청 시점에 계산해 넘긴다)
 }) {
   const router                  = useRouter();
   const [form, setForm]           = useState<MemberProfileForm>(initial);
   const [reason, setReason]       = useState("");
-  const [grant, setGrant]         = useState<ApproveGrant>(EMPTY_APPROVE_GRANT); // 승인과 함께 지급할 이용권·매칭권
+  const [grant, setGrant]         = useState<ApproveGrant>(EMPTY_APPROVE_GRANT); // 승인과 함께 지급할 소개권·매칭권
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy]     = useState(false);
   const [notice, setNotice] = useState<{ title: string; message: string; ok: boolean } | null>(null);
 
   const grantPayload = approveGrantPayload(grant);
-  const grantSummary = grantPayload === null ? "없음" : [grantPayload.planId === undefined ? "" : `이용권 ${plans.find((p) => p.id === grantPayload.planId)?.name ?? ""}`, grantPayload.matchQuantity === undefined ? "" : `매칭권 ${grantPayload.matchQuantity}장`].filter(Boolean).join(" · ") + ` (${grantPayload.reason})`;
+  const grantSummary = grantPayload === null ? "없음" : [grantPayload.planId === undefined ? "" : `소개권 ${plans.find((p) => p.id === grantPayload.planId)?.name ?? ""}`, grantPayload.matchQuantity === undefined ? "" : `매칭권 ${grantPayload.matchQuantity}장`].filter(Boolean).join(" · ") + ` (${grantPayload.reason})`;
   const reviewing = canApprove && status === MEMBER_STATUS.PENDING;
   const canSave   = canEdit && status !== MEMBER_STATUS.REJECTED; // 승인 거절된 회원은 고치지 않는다(회원이 다시 요청할 때까지 그대로 둔다)
 
@@ -103,7 +103,7 @@ export function MemberDetailForm({
 
     if ((!canEdit || (await saveProfile())) && (await call(`/api/admin/members/${memberId}/approve`, "POST", { grant: approveGrantPayload(grant) ?? undefined }, "승인할 수 없어요"))) {
       setDialog(null);
-      setNotice({ title: "승인되었습니다.", message: "이용권이 지급되고 회원이 중요 조건을 저장하면 소개할 수 있어요.", ok: true });
+      setNotice({ title: "승인되었습니다.", message: "소개권이 지급되고 회원이 중요 조건을 저장하면 소개할 수 있어요.", ok: true });
       router.refresh();
     } else {
       setDialog(null);

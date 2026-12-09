@@ -10,7 +10,7 @@ import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /**
  * 가입 승인. body: { grant?: { planId?, matchQuantity?, reason } }. 중요 조건 개수는 회원 기본값(1)이고 회원 상세에서 바꾼다.
- * grant 가 있으면 승인한 뒤 이용권·매칭권을 함께 지급한다(명목 reason).
+ * grant 가 있으면 승인한 뒤 소개권·매칭권을 함께 지급한다(명목 reason).
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await guardAdmin(ADMIN_PAGE.MEMBER_APPROVE);
@@ -27,16 +27,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const grant = parseApproveGrant(body?.grant);
   if (grant === "invalid") {
-    return apiFail("함께 지급할 이용권·매칭권과 명목을 다시 확인해 주세요.");
+    return apiFail("함께 지급할 소개권·매칭권과 명목을 다시 확인해 주세요.");
   }
 
   if (!(await approveMember(id))) {
     return apiFail("이미 승인됐거나 심사 대기 중인 회원이 아니에요.", 409);
   }
 
-  // 승인과 함께 고른 이용권·매칭권을 지급한다.
+  // 승인과 함께 고른 소개권·매칭권을 지급한다.
   const given = grant !== null && (await applyApproveGrant([id], grant, admin.adminId));
   pushAfterResponse(id, PUSH_KIND.APPROVED);
 
-  return apiSuccess({ given }, `승인했어요.${given ? " 선택한 이용권·매칭권을 지급했어요." : ""}`);
+  return apiSuccess({ given }, `승인했어요.${given ? " 선택한 소개권·매칭권을 지급했어요." : ""}`);
 }

@@ -187,7 +187,7 @@ model MemberPrefPick {
   @@map("member_pref_picks")
 }
 
-// ───────────── 이용권·결제·소개(ticket_, payment_, match_) ─────────────
+// ───────────── 소개권·결제·소개(ticket_, payment_, match_) ─────────────
 
 model TicketPlan {
   id           BigInt   @id @default(autoincrement())

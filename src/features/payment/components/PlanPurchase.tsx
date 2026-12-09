@@ -8,13 +8,13 @@ interface Plan {
   id:           number;
   name:         string;
   profileCount: number;
-  price:        number;  // 이용권 가격(계좌이체). 0 이면 아직 정하지 않아 보여 주지 않는다. 평생소개권은 OPEN_EVENT.price 를 넘겨받는다
+  price:        number;  // 소개권 가격(계좌이체). 0 이면 아직 정하지 않아 보여 주지 않는다. 평생소개권은 OPEN_EVENT.price 를 넘겨받는다
   unlimited:    boolean; // 평생소개권(소개 횟수 제한 없음, 한 계정에 한 번)
 }
 
 /**
- * 이용권 구매 안내. 이용권을 고른 뒤 맨 아래 [계좌이체] [프립] 버튼으로 구매 과정을 안내받는다(PurchaseGuide).
- * 주문은 만들지 않고, 운영진이 오픈채팅에서 확인해 이용권을 지급한다. 중요 조건 추가는 이용권과 따로 PrefPickPurchase 에서 산다.
+ * 소개권 구매 안내. 소개권을 고른 뒤 맨 아래 [계좌이체] [프립] 버튼으로 구매 과정을 안내받는다(PurchaseGuide).
+ * 주문은 만들지 않고, 운영진이 오픈채팅에서 확인해 소개권을 지급한다. 중요 조건 추가는 소개권과 따로 PrefPickPurchase 에서 산다.
  * 프립의 가격은 프립 사이트에 적혀 있다.
  */
 export function PlanPurchase({ plans, bank, fripUrl }: { plans: Plan[]; bank: BankInfo; fripUrl: string }) {
@@ -28,9 +28,9 @@ export function PlanPurchase({ plans, bank, fripUrl }: { plans: Plan[]; bank: Ba
 
   return (
     <section className="card-soft flex flex-col gap-4 rounded-3xl bg-white p-5">
-      <h2 className="text-base font-bold text-zinc-900">이용권 구매</h2>
+      <h2 className="text-base font-bold text-zinc-900">소개권 구매</h2>
 
-      <div role="radiogroup" aria-label="이용권" className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label="소개권" className="flex flex-col gap-2">
         {sellable.map((p) => (
           <button
             key={p.id}
@@ -52,7 +52,7 @@ export function PlanPurchase({ plans, bank, fripUrl }: { plans: Plan[]; bank: Ba
       {plan !== undefined ? (
         <div className="flex flex-col gap-2">
           <p className="text-center text-sm text-zinc-700">{plan.name} · 결제 방법을 골라 주세요</p>
-          <PurchaseGuide product={`이용권 ${plan.name} (${planCountText(plan)})`} amount={plan.price} bank={bank} fripUrl={fripUrl} />
+          <PurchaseGuide product={`소개권 ${plan.name} (${planCountText(plan)})`} amount={plan.price} bank={bank} fripUrl={fripUrl} />
         </div>
       ) : null}
     </section>
@@ -60,7 +60,7 @@ export function PlanPurchase({ plans, bank, fripUrl }: { plans: Plan[]; bank: Ba
 }
 
 /**
- * 중요 조건 추가 구매 안내. 이용권과 따로 사고, 산 개수는 계속 쓴다(member_accounts.pref_pick_limit).
+ * 중요 조건 추가 구매 안내. 소개권과 따로 사고, 산 개수는 계속 쓴다(member_accounts.pref_pick_limit).
  * 주문은 만들지 않고, 운영진이 입금을 확인해 회원 상세에서 개수를 늘린다. 계좌이체만 안내한다(프립 상품에는 이 옵션이 없다).
  * 모바일: 설명과 −/+ 버튼이 한 줄에 들어가고, 버튼은 40px 이다.
  */
@@ -77,7 +77,7 @@ export function PrefPickPurchase({ held, room, price, bank }: { held: number; ro
         <h2 className="text-base font-bold text-zinc-900">
           중요 조건 추가 <span className="ml-1 text-sm font-bold text-brand-600">지금 {held}개</span>
         </h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-zinc-700">꼭 맞출 조건을 더 고르고 싶을 때 따로 구매해요. 늘린 개수는 이용권이 바뀌어도 계속 쓸 수 있어요.</p>
+        <p className="mt-1 text-[13px] leading-relaxed text-zinc-700">꼭 맞출 조건을 더 고르고 싶을 때 따로 구매해요. 늘린 개수는 소개권이 바뀌어도 계속 쓸 수 있어요.</p>
       </div>
       <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3">
         <span className="flex flex-col">

@@ -50,7 +50,7 @@ async function WithdrawalList({ searchParams }: { searchParams: Search }) {
   return (
     <div className="d-flex flex-column gap-3">
       <div className="alert alert-info mb-0" role="note">
-        탈퇴하면 프로필·사진은 바로 지우고, 결제·환불 분쟁을 확인할 수 있도록 이름·휴대폰 번호만 여기에 따로 보관해요. 행을 누르면 산 이용권·매칭권을 볼 수 있어요(전자상거래법, 탈퇴 후 {WITHDRAWAL_KEEP_YEARS}년).
+        탈퇴하면 프로필·사진은 바로 지우고, 결제·환불 분쟁을 확인할 수 있도록 이름·휴대폰 번호만 여기에 따로 보관해요. 행을 누르면 산 소개권·매칭권을 볼 수 있어요(전자상거래법, 탈퇴 후 {WITHDRAWAL_KEEP_YEARS}년).
         기한이 지나면 자동으로 지워져요. 같은 번호로 다시 가입할 수 있고, 다시 가입하면 새 회원으로 시작해요.
       </div>
 

@@ -14,7 +14,7 @@ const REASON_MAX = 500;
 /**
  * 회원 상태 일괄 변경(회원 목록). body: { memberIds: number[], status, reason?: string, grant?: {...} }
  * - status: 바꿀 상태(BULK_STATUS_FROM 의 키). 현재 상태가 맞지 않는 회원은 건너뛴다.
- * - active: 심사 대기는 승인되고, grant 가 있으면 바뀐 회원에게 이용권·매칭권을 함께 지급한다.
+ * - active: 심사 대기는 승인되고, grant 가 있으면 바뀐 회원에게 소개권·매칭권을 함께 지급한다.
  * - rejected·suspended: reason(사유, 회원도 본다) 필요.
  */
 export async function POST(request: Request) {
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
   const grant = target === "active" ? parseApproveGrant(body?.grant) : null;
   if (grant === "invalid") {
-    return apiFail("함께 지급할 이용권·매칭권과 명목을 다시 확인해 주세요.");
+    return apiFail("함께 지급할 소개권·매칭권과 명목을 다시 확인해 주세요.");
   }
 
   const changed: number[] = [];
@@ -73,5 +73,5 @@ export async function POST(request: Request) {
 
   const skipped = ids.length - changed.length;
 
-  return apiSuccess({ changed: changed.length, skipped }, `${changed.length}명을 ${MEMBER_STATUS_LABEL[target]}(으)로 바꿨어요.${grant !== null ? " 선택한 이용권·매칭권을 함께 지급했어요." : ""}${skipped > 0 ? ` 바꿀 수 없는 상태의 ${skipped}명은 건너뛰었어요.` : ""}`);
+  return apiSuccess({ changed: changed.length, skipped }, `${changed.length}명을 ${MEMBER_STATUS_LABEL[target]}(으)로 바꿨어요.${grant !== null ? " 선택한 소개권·매칭권을 함께 지급했어요." : ""}${skipped > 0 ? ` 바꿀 수 없는 상태의 ${skipped}명은 건너뛰었어요.` : ""}`);
 }

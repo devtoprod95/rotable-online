@@ -20,8 +20,8 @@ const PICK   = "pick";       // 폼의 세 번째 탭: 중요 조건 개수 바�
 type Tab = OrderKind | typeof PICK;
 
 /**
- * 이용권·매칭권(보유 수) 지급과 중요 조건 개수 바꾸기 폼. 회원 상세(1명)와 회원 목록 일괄 지급(여러 명)이 같이 쓴다.
- * 이용권은 따로 한 장이 더 생긴다. 소개 수가 정해진 이용권은 먼저 받은 것부터 쓰고, 평생소개권은 한 계정에 한 번만 준다(서버가 건너뛴다).
+ * 소개권·매칭권(보유 수) 지급과 중요 조건 개수 바꾸기 폼. 회원 상세(1명)와 회원 목록 일괄 지급(여러 명)이 같이 쓴다.
+ * 소개권은 따로 한 장이 더 생긴다. 소개 수가 정해진 소개권은 먼저 받은 것부터 쓰고, 평생소개권은 한 계정에 한 번만 준다(서버가 건너뛴다).
  * 중요 조건은 지급(더하기)이 아니라 N개로 바꾼다. 명목은 없고 주문 내역에도 남지 않는다. picks 는 1명일 때 지금 가진 개수다.
  * 보내기 전에 확인 모달을 한 번 거친다.
  */
@@ -46,7 +46,7 @@ export function GrantForm({ plans, memberIds, picks, onDone }: { plans: GrantPla
   const reason = (choice === CUSTOM ? custom : choice).trim();
   const plan   = plans.find((p) => String(p.id) === planId);
   const target = kind === ORDER_KIND.PLAN
-    ? `이용권 ${plan?.name ?? ""} (${plan ? planCountText(plan) : ""})`
+    ? `소개권 ${plan?.name ?? ""} (${plan ? planCountText(plan) : ""})`
     : kind === ORDER_KIND.MATCH ? `매칭권 ${quantity}장` : `중요 조건 ${limit}개로 바꾸기`;
   const valid  = memberIds.length > 0 && (isPick
     ? Number.isInteger(Number(limit)) && Number(limit) >= PREF_PICK_LIMIT.MIN && Number(limit) <= PREF_PICK_LIMIT.MAX && Number(limit) !== picks
@@ -117,14 +117,14 @@ export function GrantForm({ plans, memberIds, picks, onDone }: { plans: GrantPla
 
       {kind === ORDER_KIND.PLAN ? (
         <div>
-          <label className="form-label mb-1" htmlFor="grant-plan">이용권</label>
+          <label className="form-label mb-1" htmlFor="grant-plan">소개권</label>
           <select id="grant-plan" className="form-select" value={planId} onChange={(e) => set("planId", e.target.value)}>
             {plans.map((p) => <option key={p.id} value={p.id}>{p.name} · {planCountText(p)}</option>)}
           </select>
           <div className="form-hint mt-1">
             {plan?.unlimited
               ? `소개 횟수 제한 없이 소개할 수 있어요. 한 계정에 한 번만 지급되고, 이미 받은 회원은 건너뛰어요. 오픈 이벤트로 주면 명목을 "${OPEN_EVENT.reason}"으로 골라 주세요.`
-              : "지급한 이용권은 따로 한 장이 더 생겨요. 먼저 받은 이용권의 소개를 다 쓴 뒤에 쓰고, 평생소개권이 있으면 이 이용권을 먼저 써요."}
+              : "지급한 소개권은 따로 한 장이 더 생겨요. 먼저 받은 소개권의 소개를 다 쓴 뒤에 쓰고, 평생소개권이 있으면 이 소개권을 먼저 써요."}
           </div>
         </div>
       ) : kind === ORDER_KIND.MATCH ? (
@@ -138,7 +138,7 @@ export function GrantForm({ plans, memberIds, picks, onDone }: { plans: GrantPla
           <label className="form-label mb-1" htmlFor="grant-limit">가질 중요 조건 개수 {picks !== undefined ? <span className="text-secondary fw-normal">(지금 {picks}개)</span> : null}</label>
           <input id="grant-limit" type="number" inputMode="numeric" min={PREF_PICK_LIMIT.MIN} max={PREF_PICK_LIMIT.MAX} className="form-control" value={limit} onChange={(e) => set("limit", e.target.value)} />
           <div className="form-hint mt-1">
-            더하는 것이 아니라 이 개수({PREF_PICK_LIMIT.MIN}~{PREF_PICK_LIMIT.MAX}개)로 바꿔요. 기본은 {PREF_PICK_LIMIT.DEFAULT}개이고, 이용권과 관계없이 계속 써요.
+            더하는 것이 아니라 이 개수({PREF_PICK_LIMIT.MIN}~{PREF_PICK_LIMIT.MAX}개)로 바꿔요. 기본은 {PREF_PICK_LIMIT.DEFAULT}개이고, 소개권과 관계없이 계속 써요.
             따로 결제받은 만큼 늘려 주세요. 이미 고른 조건보다 줄이면 고른 조건이 지워져요.
           </div>
         </div>

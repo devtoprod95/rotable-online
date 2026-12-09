@@ -25,8 +25,8 @@ describe("운영진이 소개하기", () => {
     expect(woman).not.toBe(man);
   });
 
-  it("이용권이 없는 회원에게는 소개할 수 없다", async () => {
-    const man   = await approvedMember(GENDER.MALE); // 승인만 하고 이용권은 지급하지 않음
+  it("소개권이 없는 회원에게는 소개할 수 없다", async () => {
+    const man   = await approvedMember(GENDER.MALE); // 승인만 하고 소개권은 지급하지 않음
     const woman = await readyMember(GENDER.FEMALE);
 
     expect(await introduce(man, [woman])).toBe("no_quota");

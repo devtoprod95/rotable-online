@@ -43,7 +43,7 @@ src/
 | `auth` | 회원 가입·로그인·세션·비밀번호·탈퇴·관리자 대리 로그인, 약관 동의 |
 | `member` | 회원 프로필·사진·선호 조건·공개 범위·상태, 관리자 회원 목록·수정, 더미 회원 |
 | `introduction` | 소개·응답·상호 OK, 매칭 점수, 관리자 소개 관리 |
-| `payment` | 이용권·매칭권, 지급·환불·주문 내역, 결제 설정 |
+| `payment` | 소개권·매칭권, 지급·환불·주문 내역, 결제 설정 |
 | `push` | 웹 푸시 구독·발송(회원·관리자) |
 | `pwa` | 앱 설치 안내, 서비스 워커 등록 |
 | `site` | 랜딩, 회원 앱 상단·하단 메뉴 |
@@ -147,7 +147,7 @@ src/
 
 ## 선호 선택·내 정보
 
-- **선호 선택**: 회원이 가진 중요 조건 개수(`member_accounts.pref_pick_limit`, 기본 1, 이용권과 관계없음)만큼, 회원이 **자신이 제한을 건 선호 조건**(후보: "상관없음"이 아닌 항목) 중에서 중요한 조건을 고른다(`/picks`, `POST /api/member/pref-picks`). 항목 목록·후보 판정은 `src/features/member/domain/pref-items.ts`, 선택 결과는 `member_pref_picks`(마이그레이션 012), 완료 판정은 `src/features/member/server/member-prefs.ts` 한 곳(후보가 한도보다 적으면 후보 수만큼). 선택을 마쳐야 홈 진행 단계가 "소개"로 넘어가고, 마치기 전에는 홈·매칭 화면이 선택을 안내한다.
+- **선호 선택**: 회원이 가진 중요 조건 개수(`member_accounts.pref_pick_limit`, 기본 1, 소개권과 관계없음)만큼, 회원이 **자신이 제한을 건 선호 조건**(후보: "상관없음"이 아닌 항목) 중에서 중요한 조건을 고른다(`/picks`, `POST /api/member/pref-picks`). 항목 목록·후보 판정은 `src/features/member/domain/pref-items.ts`, 선택 결과는 `member_pref_picks`(마이그레이션 012), 완료 판정은 `src/features/member/server/member-prefs.ts` 한 곳(후보가 한도보다 적으면 후보 수만큼). 선택을 마쳐야 홈 진행 단계가 "소개"로 넘어가고, 마치기 전에는 홈·매칭 화면이 선택을 안내한다.
 - **내 정보에서 고칠 수 있는 것**은 선호 조건(`/me/preferences`), 프로필 사진(`/me/photos`), 비밀번호(`/me/password`)까지다. 선호 조건을 바꿔도 이미 고른 중요 조건은 그대로 둔다. 프로필 본문은 회원이 고치지 않는다(운영진이 회원 상세에서 고친다). 승인 거절된 회원은 홈에서 다시 등록한다.
 - 화면 이름은 "매칭 결과"가 아니라 **"매칭"**이다.
 
@@ -193,7 +193,7 @@ docker compose down                        # 업로드 사진 볼륨은 유지. 
 
 - 도구는 Vitest. 테스트 파일은 `tests/*.test.ts` 이고, 설정은 `vitest.config.mts`(`@` 는 `src` 를 가리킨다).
 - 실행: `npm test`(전체, 한 번 돌고 끝), `npm run test:watch`(고칠 때마다 다시), `npx vitest run tests/flow-matching.test.ts`(한 파일).
-- **기능 테스트(`tests/flow-*.test.ts`)**: 가입 → 승인·거절 → 이용권 지급 → 운영진 소개 → 매칭 희망·패스 → 서로 매칭 희망 → 매칭권·연락처 공개 → 기한 정지·탈퇴까지 실제 DB 로 돌린다.
+- **기능 테스트(`tests/flow-*.test.ts`)**: 가입 → 승인·거절 → 소개권 지급 → 운영진 소개 → 매칭 희망·패스 → 서로 매칭 희망 → 매칭권·연락처 공개 → 기한 정지·탈퇴까지 실제 DB 로 돌린다.
   회원 응답은 실제 API 코드(`app/api/member/.../respond`)를 부르고, 로그인 확인·푸시·실시간·Next 캐시만 대신한다(`tests/setup/mocks.ts`). 기한이 지난 상황은 시각을 과거로 돌려 만든다.
 - **테스트 전용 스키마**: 같은 DB 서버의 `public_online_test` 만 쓴다(개발 데이터 `public_online`·rotable `public` 은 건드리지 않는다). 첫 실행에 `tests/setup/global.ts` 가 스키마를 만들고 마이그레이션을 적용하며,
   마이그레이션을 새로 추가하면 다음 실행 때 테스트 스키마에도 자동으로 적용된다. 테스트마다 회원·주문·소개를 지운다(`resetDb`). `.env` 의 DB 접속 정보가 필요하다.

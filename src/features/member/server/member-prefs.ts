@@ -6,8 +6,8 @@ import { getCurrentPlan } from "@/features/payment/server/repository";
 
 export interface PrefPickState {
   base:     number;           // 회원이 가진 중요 조건 개수(member_accounts.pref_pick_limit, 기본 1. 운영진이 회원 상세에서 바꾼다)
-  paid:     boolean;          // 결제가 확인된 이용권이 있는가. 없으면 아직 고를 수 없다
-  limit:    number;           // 지금 고를 수 있는 개수 = 가진 개수(이용권과 관계없다). 결제 전이면 0
+  paid:     boolean;          // 결제가 확인된 소개권이 있는가. 없으면 아직 고를 수 없다
+  limit:    number;           // 지금 고를 수 있는 개수 = 가진 개수(소개권과 관계없다). 결제 전이면 0
   max:      number;           // 고를 수 있는 가장 많은 수(limit 과 후보 수 중 작은 쪽). 0~max 개를 고르면 된다(안 골라도 된다)
   items:    ActivePrefItem[]; // 후보: 회원이 "상관없음"이 아니라 제한을 건 선호 조건
   picks:    string[];         // 지금 고른 항목 키(후보에 없는 것은 뺀다)
@@ -17,8 +17,8 @@ export interface PrefPickState {
 
 /**
  * 회원의 선호 선택 상태. "마쳤는가"의 판정은 여기 한 곳에서만 한다(홈·매칭·선택 화면이 같이 쓴다).
- * 선호 조건은 이용권 결제가 확인된 뒤에 고른다. 고를 수 있는 개수는 회원이 가진 개수(member_accounts.pref_pick_limit) 하나가 원본이고,
- * 이용권이 바뀌어도 그대로다(중요 조건은 따로 결제해 운영진이 개수를 바꾼다).
+ * 선호 조건은 소개권 결제가 확인된 뒤에 고른다. 고를 수 있는 개수는 회원이 가진 개수(member_accounts.pref_pick_limit) 하나가 원본이고,
+ * 소개권이 바뀌어도 그대로다(중요 조건은 따로 결제해 운영진이 개수를 바꾼다).
  * 올해 값이 필요하므로 요청이 들어온 뒤(getCurrentMember 이후)에 불러야 한다.
  */
 /** 저장된 값(또는 저장 전 미리보기 값)으로 선택 상태를 계산한다. 판정은 여기 한 곳. */

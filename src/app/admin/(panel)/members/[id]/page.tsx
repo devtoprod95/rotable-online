@@ -124,7 +124,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
             <span className="fw-bold">고른 중요 조건</span>
             {!pick.paid ? (
-              <span className="text-secondary">이용권 결제 전이라 아직 고르지 않았어요 (고를 수 있는 개수 {pick.base}개)</span>
+              <span className="text-secondary">소개권 결제 전이라 아직 고르지 않았어요 (고를 수 있는 개수 {pick.base}개)</span>
             ) : (
               <>
                 <span className={`badge ${pick.saved ? "bg-green-lt" : "bg-yellow-lt"}`}>{pick.saved ? `저장함 · ${pick.picks.length}개` : "저장 전"}</span>
@@ -156,7 +156,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
       </Section>
 
       {member.status === MEMBER_STATUS.PENDING && canAccess(admin, ADMIN_PAGE.PAYMENTS) ? (
-        <Section title="이용권·매칭권 지급" icon="gift">
+        <Section title="소개권·매칭권 지급" icon="gift">
           <div className="row g-4">
             <div className="col-12 col-lg-5">
               <GrantForm plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount, unlimited: pl.unlimited }))} memberIds={[member.id]} picks={pick?.base} />

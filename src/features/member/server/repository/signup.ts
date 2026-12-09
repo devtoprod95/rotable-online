@@ -93,7 +93,7 @@ export async function createMember(
 }
 
 /**
- * 승인 완료 더미 회원이 함께 받는 데이터: 가진 중요 조건 개수(member_accounts.pref_pick_limit), 결제 완료된 이용권 주문 1건, 고른 중요 선호 조건.
+ * 승인 완료 더미 회원이 함께 받는 데이터: 가진 중요 조건 개수(member_accounts.pref_pick_limit), 결제 완료된 소개권 주문 1건, 고른 중요 선호 조건.
  */
 export interface DummyActiveData {
   prefPickLimit: number;
@@ -105,7 +105,7 @@ export interface DummyActiveData {
 /**
  * 로컬 개발용 더미 회원 한 명을 원하는 상태로 만든다(사진은 있으면 함께 저장). 번호가 이미 있으면 "duplicate_phone".
  * 상태별로 승인·거절 기록 컬럼도 실제 승인·거절 때와 같게 채운다. 운영에서는 호출하지 않는다(API 가 막는다).
- * 승인 완료(active)는 active 인자로 받은 이용권 주문(결제 완료)과 선호 선택까지 한 번에 만들어, 가입부터 선호 선택까지 마친 회원과 같은 상태가 된다.
+ * 승인 완료(active)는 active 인자로 받은 소개권 주문(결제 완료)과 선호 선택까지 한 번에 만들어, 가입부터 선호 선택까지 마친 회원과 같은 상태가 된다.
  */
 export async function insertDummyMember(
   phone:        string,

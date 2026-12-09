@@ -10,7 +10,7 @@ const isPrice = (value: unknown): value is number => Number.isInteger(value) && 
 const text    = (value: unknown, max: number): string | null => (typeof value === "string" && value.trim().length <= max ? value.trim() : null);
 
 /**
- * 결제 설정 저장: 매칭권 가격, 입금 계좌, 프립 링크, 이용권별 가격, 선호 조건 1개 추가 가격.
+ * 결제 설정 저장: 매칭권 가격, 입금 계좌, 프립 링크, 소개권별 가격, 선호 조건 1개 추가 가격.
  * body: { matchTicketPrice, prefPickPrice, fripUrl, bankName, bankAccount, bankHolder, plans: [{ id, price }] }
  * 가격 0 = 아직 정하지 않음.
  */
@@ -35,7 +35,7 @@ export async function PUT(request: Request) {
   const given = Array.isArray(body?.plans) ? body.plans : [];
   const prices = plans.map((plan) => ({ id: plan.id, price: given.find((p: { id?: unknown }) => p?.id === plan.id)?.price }));
   if (prices.some((p) => !isPrice(p.price))) {
-    return apiFail("이용권 가격을 모두 0 이상의 숫자로 입력해 주세요.");
+    return apiFail("소개권 가격을 모두 0 이상의 숫자로 입력해 주세요.");
   }
 
   await updatePaymentSettings(
