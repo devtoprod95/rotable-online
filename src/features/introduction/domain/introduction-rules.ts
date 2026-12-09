@@ -40,6 +40,22 @@ export const SUSPEND_REASON_NO_REPLY = `매칭 희망을 받고 ${NO_REPLY_DAYS}
 export const noReplyDeadline = (chosenAt: Date): Date => new Date(chosenAt.getTime() + NO_REPLY_DAYS * 86_400_000);
 
 /**
+ * 매칭 탭 목록 순서(네 탭 공통, 이 비교 한 곳에서 정한다): 하지 않으면 정지되는 항목(deadline 이 있음)을 기한이 가까운 순으로 먼저 두고,
+ * 나머지는 최근(at 이 늦은) 순으로 둔다. at 이 없으면 맨 뒤.
+ */
+export function compareByUrgency(a: { deadline: Date | null; at: Date | null }, b: { deadline: Date | null; at: Date | null }): number {
+  if (a.deadline !== null && b.deadline !== null) {
+    return a.deadline.getTime() - b.deadline.getTime();
+  }
+
+  if (a.deadline !== null || b.deadline !== null) {
+    return a.deadline !== null ? -1 : 1;
+  }
+
+  return (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0);
+}
+
+/**
  * "내가 선택한 분"에 보여 주는 기간: 내가 매칭 희망을 보낸 시각부터 NO_REPLY_DAYS 일. 상대의 답(패스·답 대기)과 관계없이 같다.
  * 그 안에 답이 없으면 무응답으로 소개 수를 돌려주므로(expire-no-reply) 같은 기간을 쓴다. 지나면 목록에서만 숨긴다(데이터·이력은 그대로).
  */

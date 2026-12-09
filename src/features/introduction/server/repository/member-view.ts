@@ -1,7 +1,8 @@
 import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, type Gender, type PhotoKind } from "@/features/member/domain/member-options";
-import { holdOf, isMutualVisible, PAID_MATCH_STATUSES, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
-import { INTRO_RESPONSE, ORDER_KIND, ORDER_STATUS, type OrderStatus } from "@/features/payment/domain/payment";
+import { compareByUrgency, noReplyDeadline } from "@/features/introduction/domain/introduction-rules";
+import { holdOf, isMutualVisible, matchTicketDeadline, PAID_MATCH_STATUSES, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
+import { INTRO_RESPONSE, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type OrderStatus } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/server/prisma";
 import { findReturnedMatchTickets } from "@/features/payment/server/repository";
@@ -119,12 +120,16 @@ export async function listNewIntroductions(memberId: number): Promise<NewIntrodu
     orderBy: { id: "desc" },
   });
 
-  return rows.flatMap((row) => {
+  // 순서: 답하지 않으면 정지되는 소개(운영진 소개, 상대가 정지·탈퇴하지 않음)를 기한이 가까운 순으로, 나머지는 최근에 받은 순(compareByUrgency).
+  const items = rows.flatMap((row) => {
     const profile = toIntroProfile(row.target);
+    const urgent  = row.source === INTRO_SOURCE.ADMIN && row.target.status !== MEMBER_STATUS.WITHDRAWN && row.target.status !== MEMBER_STATUS.SUSPENDED;
 
     // 프로필이 없는 것은 탈퇴한 회원뿐이다(가입은 프로필과 함께 만들어진다).
-    return profile || row.target.status === MEMBER_STATUS.WITHDRAWN ? [{ id: Number(row.id), profile, isNew: row.seenAt === null, createdAt: row.createdAt }] : [];
+    return profile || row.target.status === MEMBER_STATUS.WITHDRAWN ? [{ item: { id: Number(row.id), profile, isNew: row.seenAt === null, createdAt: row.createdAt }, deadline: urgent ? noReplyDeadline(row.createdAt) : null }] : [];
   });
+
+  return items.sort((a, b) => compareByUrgency({ deadline: a.deadline, at: a.item.createdAt }, { deadline: b.deadline, at: b.item.createdAt }) || b.item.id - a.item.id).map((x) => x.item);
 }
 
 /**
@@ -149,7 +154,7 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
   const myRow    = new Map(mine.map((m) => [Number(m.targetId), m]));
   const returned = new Map((await findReturnedMatchTickets([memberId])).map((r) => [r.orderId, r.returnedAt]));
 
-  return rows.flatMap((row) => {
+  const items = rows.flatMap((row) => {
     const profile   = toIntroProfile(row.member);
     const withdrawn = row.member.status === MEMBER_STATUS.WITHDRAWN;
     const back      = myRow.get(Number(row.memberId));
@@ -193,6 +198,18 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
       profile,
     }];
   });
+
+  // 순서(compareByUrgency): 하지 않으면 정지되는 것을 기한이 가까운 순으로 먼저 둔다. 서로 매칭 희망이면 내가 아직 사지 않은 것(매칭권 기한), 아니면 내가 아직 답하지 않은 것(무응답 기한).
+  // 나머지는 최근 순(서로 매칭 희망이 된 시각, 아니면 상대가 나를 선택한 시각). 기한 규칙은 deadlines.ts 의 getSuspensionDeadlines 와 같다.
+  const deadlineOf = (c: ChosenMe): Date | null => {
+    if (c.mutual) {
+      return c.hold !== null && c.mutualAt !== null ? matchTicketDeadline(c.mutualAt) : null;
+    }
+
+    return !c.withdrawn && !c.partnerSuspended && c.orderStatus === null && c.chosenAt !== null ? noReplyDeadline(c.chosenAt) : null;
+  };
+
+  return items.sort((a, b) => compareByUrgency({ deadline: deadlineOf(a), at: a.mutualAt ?? a.chosenAt }, { deadline: deadlineOf(b), at: b.mutualAt ?? b.chosenAt }) || b.id - a.id);
 }
 
 /** 목록에 보여 줄 서로 매칭 희망. 연락처가 공개되거나 매칭권을 돌려받은 지 3일이 지난 것과, 상대가 정지·탈퇴했는데 내가 결제하지 않은 것은 뺀다. 홈·매칭 탭·탭 숫자가 같이 쓴다. */

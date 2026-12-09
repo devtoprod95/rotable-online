@@ -1,6 +1,6 @@
 import "server-only";
 import { MEMBER_STATUS, WITHDRAWN_NAME } from "@/features/member/domain/member-options";
-import { mineVisibleSince } from "@/features/introduction/domain/introduction-rules";
+import { compareByUrgency, mineVisibleSince } from "@/features/introduction/domain/introduction-rules";
 import { INTRO_RESPONSE, INTRO_SOURCE, type IntroResponse } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/server/prisma";
@@ -37,7 +37,7 @@ export async function listMyChoices(memberId: number): Promise<MyChoice[]> {
   });
   const answer = new Map(back.map((b) => [Number(b.memberId), b.response]));
 
-  return rows.map((row) => ({
+  const choices = rows.map((row) => ({
     id:        Number(row.id),
     withdrawn: row.target.profile === null,
     name:      row.target.profile?.name ?? WITHDRAWN_NAME,
@@ -50,6 +50,9 @@ export async function listMyChoices(memberId: number): Promise<MyChoice[]> {
     chosenAt:  row.respondedAt,
     profile:   toIntroProfile(row.target),
   }));
+
+  // 이 탭에는 답하지 않으면 정지되는 항목이 없다(no_reply_* 는 받은 소개·나를 선택한 분 탭). 그래서 기한은 없고(compareByUrgency 는 최근 순), 상대가 패스한 분은 맨 뒤로 보낸다.
+  return choices.sort((a, b) => Number(a.passed) - Number(b.passed) || compareByUrgency({ deadline: null, at: a.chosenAt }, { deadline: null, at: b.chosenAt }) || b.id - a.id);
 }
 
 /** 매칭 탭을 열었을 때 새 소개·나를 선택한 분을 "확인함"으로 바꾼다. 홈의 N 표시가 이 값으로 정해진다. */
