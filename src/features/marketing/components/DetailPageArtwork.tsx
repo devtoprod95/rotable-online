@@ -1,9 +1,10 @@
 /* eslint-disable @next/next/no-img-element -- 이미지로 내보낼 그림이라 next/image(지연 로딩·srcset) 대신 원본 img 를 그대로 그린다 */
+import { Fragment } from "react";
 import { OPEN_EVENT } from "@/features/payment/domain/payment";
 import { MAX_INTRODUCE } from "@/features/introduction/domain/introduction-rules";
 import { GENDER, PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { PUSH_MESSAGE } from "@/features/push/domain/push";
-import type { DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { discountRate, feeText, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 import { detailArtworkContent } from "@/features/marketing/components/detail-artwork-content";
 import { OFFLINE, SAMPLE_PROFILES, Section, Heading, SampleProfile } from "@/features/marketing/components/DetailPageArtworkParts";
 
@@ -25,7 +26,8 @@ export interface DetailPageData {
 /**
  * 프립·문토에 올릴 상세페이지 그림(폭 DETAIL_WIDTH). 관리자 상세페이지 화면이 미리보기로 그리고, 그대로 이미지로 내보낸다.
  * 숫자·문구는 서비스의 원본 상수와 DB 값을 그대로 읽는다(기한·중요 조건 개수·한 번에 소개하는 인원·이용권·오픈 기간 이벤트(평생소개권)·매칭권 정책·알림 문구).
- * 흐름: 오프라인에서 쌓은 신뢰 → 그 기준을 그대로 옮긴 온라인 소개 → 실제 화면 → 구매·이용 → 안심 → 질문·유의사항.
+ * 흐름: 첫 화면 → 운영진 소개 → 문제 제기(앱은 가볍고 결혼정보회사는 부담) → 비교표 → 걱정과 답 → 오프라인 신뢰 → 온라인으로 옮긴 기준 → 중요 조건
+ *       → 운영·개발을 직접 하는 강점 → 가입 심사 단계 → 매너 관리 → 프로필 미리보기 → 가입 조건 → 이용 순서 → 가격표 → 개인정보 → 질문(말풍선) → 유의사항 → 마무리.
  */
 export function DetailPageArtwork({ data }: { data: DetailPageData }) {
   const {
@@ -39,11 +41,16 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
     facts,
     bridge,
     onlineFlow,
-    strengths,
+    options,
+    events,
+    compare,
+    crew,
+    ownStrengths,
+    standards,
+    manner,
     year,
     joinPeople,
     joinDocs,
-    safety,
     privacy,
     faqs,
   } = detailArtworkContent(data);
@@ -61,9 +68,9 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         {fixed ? (
           <h1 className="dp-hero-title">지금 오픈 기간에만,<br />{OPEN_EVENT.planName}을 <em>{feeLabel}</em>에 드려요</h1>
         ) : (
-          <h1 className="dp-hero-title">현장에서 지켜 온 기준 그대로,<br /><em>온라인에서도 직접</em> 소개해요</h1>
+          <h1 className="dp-hero-title">데이팅 앱은 너무 가볍고,<br />결혼정보회사는 <em>너무 부담</em>스러웠다면</h1>
         )}
-        <p className="dp-hero-lead">{fixed ? <>운영진이 직접 고른 분을 소개해 드려요.<br />중요한 조건은 꼭 맞추고, 서로 원할 때만 연락처를 공개해요.</> : <>중요한 조건은 꼭 맞춘 분으로,<br />서로 원할 때만 연락처를 공개해요.</>}</p>
+        <p className="dp-hero-lead">{fixed ? <>운영진이 직접 고른 분을 소개해 드려요.<br />중요한 조건은 꼭 맞추고, 서로 원할 때만 연락처를 공개해요.</> : <>오프라인 소개팅을 운영하는 로테이블이<br />심사한 회원만, 운영진이 직접 소개해요.</>}</p>
         <div className="dp-hero-photo">
           <img src={`${OFFLINE}/rotation-1.jpg`} alt="" />
           <span>로테이블 오프라인 1:1 로테이션 소개팅 현장</span>
@@ -80,9 +87,31 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         </ul>
         {openingAlert}
         <div className="dp-event">
-          <span className="dp-event-tag">{OPEN_EVENT.period}</span>
-          <b>{fixed ? `${OPEN_EVENT.planName} · ${OPEN_EVENT.package}` : `1. ${OPEN_EVENT.offer}`}</b>
-          {fixed ? <span className="dp-event-note">{platform.name} 참가비 {feeLabel}</span> : null}
+          <span className="dp-event-tag">{fixed ? OPEN_EVENT.period : `🎁 ${OPEN_EVENT.title} · ${OPEN_EVENT.period}`}</span>
+          {fixed ? (
+            <>
+              <b>{`${OPEN_EVENT.planName} · ${OPEN_EVENT.package}`}</b>
+              <span className="dp-event-note">{platform.name} 참가비 {feeLabel}</span>
+            </>
+          ) : (
+            <>
+              {/* 이벤트 옵션마다 흰 칸: 번호 · 이름 · 구성 · 가격. 두 칸을 나란히 두고 가운데에 "또는" */}
+              <div className="dp-event-options">
+                {events.map((o, i) => (
+                  <Fragment key={o.name}>
+                    {i > 0 ? <span className="dp-event-or">또는</span> : null}
+                    <div className="dp-event-option">
+                      <span className="dp-event-option-no">{i + 1}</span>
+                      <p className="dp-event-option-name">{o.name}</p>
+                      <p className="dp-event-option-body">{o.body}</p>
+                      <p className="dp-event-option-price">{feeText(o.price)}</p>
+                    </div>
+                  </Fragment>
+                ))}
+              </div>
+              <span className="dp-event-note">{events.length}가지 중 하나를 골라요</span>
+            </>
+          )}
         </div>
       </Section>
 
@@ -104,6 +133,53 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
           </div>
         </Section>
       ) : null}
+
+      {/* 운영진 소개: 첫 화면 바로 다음에 누가 소개하는지 먼저 밝힌다 */}
+      <Section>
+        <Heading eyebrow="Crew Rotable" title={<>소개팅을<br /><em className="dp-em">직접 운영해 온 전문 운영진</em>이 해요</>} lead="처음 심사부터 소개, 연락처 공개까지 같은 운영진이 맡아요. 알고리즘에만 맡기지 않고 사람이 직접 보고 골라요." />
+        <div className="dp-crew-photo">
+          <img src={`${OFFLINE}/rotation-4.jpg`} alt="" />
+          <span>로테이블 운영진이 진행하는 오프라인 소개팅 현장</span>
+        </div>
+        <div className="dp-crew">
+          {crew.map((c) => (
+            <div key={c.title} className="dp-crew-item">
+              <span className="dp-crew-icon"><i className={`ti ti-${c.icon}`} aria-hidden="true" /></span>
+              <div>
+                <p className="dp-card-title">{c.title}</p>
+                <p className="dp-card-body">{c.body}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* 문제 제기: 앱과 결혼정보회사 사이 */}
+      <Section className="dp-soft">
+        <div className="dp-ask">
+          <p className="dp-ask-q">진지한 만남에<br />수백만 원까지 필요할까요?</p>
+          <div className="dp-ask-ring">
+            <span className="dp-ask-left">심사를 통과한 회원</span>
+            <img src="/rotable-logo.png" alt="" width={140} height={140} />
+            <span className="dp-ask-right">오프라인 운영진</span>
+          </div>
+          <p className="dp-ask-a"><b>심사를 통과한 회원</b>만,<br /><b>오프라인 운영진</b>이 직접 소개해요.</p>
+        </div>
+      </Section>
+
+      {/* 비교표 */}
+      <Section>
+        <Heading eyebrow="Why Rotable" title="비교해 보세요" />
+        <div className="dp-compare">
+          <div className="dp-compare-head"><span /><span>결혼정보회사</span><span>소개팅 앱</span><span className="dp-compare-ours">로테이블</span></div>
+          {compare.map((row) => (
+            <div key={row.label} className="dp-compare-row">
+              <b>{row.label}</b><span>{row.agency}</span><span>{row.app}</span><span className="dp-compare-ours">{row.ours}</span>
+            </div>
+          ))}
+        </div>
+        <p className="dp-caption">일반적인 이용 방식을 비교한 것이며, 서비스마다 다를 수 있어요.</p>
+      </Section>
 
       {/* 걱정과 답 */}
       <Section className="dp-soft">
@@ -226,18 +302,18 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         {openingAlert}
       </Section>
 
-      {/* 차별점 */}
+      {/* 로테이블만의 강점: 운영도 개발도 직접 */}
       <Section>
-        <Heading eyebrow="What's different" title="로테이블 온라인은 이렇게 달라요" />
+        <Heading eyebrow="Made by Rotable" title={<>운영도, 개발도<br /><em className="dp-em">로테이블이 직접</em> 해요</>} lead="소개팅을 직접 운영해 온 사람들이 온라인 서비스까지 직접 만들었어요. 그래서 소개는 꼼꼼하고, 시스템은 빈틈없어요." />
         <div className="dp-cards">
-          {strengths.map((s, i) => (
-            <div key={s.title} className="dp-card dp-strength">
+          {ownStrengths.map((item, i) => (
+            <div key={item.title} className="dp-card dp-strength">
               <div>
                 <p className="dp-no">{String(i + 1).padStart(2, "0")}</p>
-                <p className="dp-card-title">{s.title}</p>
-                <p className="dp-card-body">{s.body}</p>
+                <p className="dp-card-title">{item.title}</p>
+                <p className="dp-card-body">{item.body}</p>
               </div>
-              <i className={`ti ti-${s.icon} dp-strength-icon`} aria-hidden="true" />
+              <i className={`ti ti-${item.icon} dp-strength-icon`} aria-hidden="true" />
             </div>
           ))}
         </div>
@@ -246,14 +322,46 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
       {/* 중요 조건 */}
       <Section className="dp-soft">
         <Heading
-          eyebrow="Your standards"
-          title={<>놓치고 싶지 않은 조건,<br />중요 조건으로 고르세요</>}
+          eyebrow="Must-have"
+          title={<>포기할 수 없는 조건,<br />꼭 맞춰서 소개해요</>}
           lead={`원하는 분의 조건을 적고, 그중 꼭 지켜야 할 조건을 중요 조건으로 골라요. ${fixed ? `${OPEN_EVENT.planName}으로 ${PREF_PICK_LIMIT.DEFAULT}개를 고를 수 있어요.` : `기본 ${PREF_PICK_LIMIT.DEFAULT}개를 계속 쓰고, 따로 추가해 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.`}`}
         />
         <div className="dp-chips">
           {data.prefItems.map((label) => <span key={label} className="dp-chip">{label}</span>)}
         </div>
-        <p className="dp-pick-ok"><i className="ti ti-circle-check" aria-hidden="true" /> 고른 중요 조건에 맞는 분을 먼저 찾아 소개해요</p>
+        <p className="dp-pick-ok"><i className="ti ti-circle-check" aria-hidden="true" /> 고른 중요 조건을 모두 충족하는 분만 소개해요</p>
+        <p className="dp-caption">지인에게 말하기 망설여지는 조건도 괜찮아요. 솔직하게 적을수록 더 잘 맞는 분을 소개해요.</p>
+      </Section>
+
+      {/* 가입 심사 단계 */}
+      <Section>
+        <Heading eyebrow="Our standards" title={<>믿을 수 있는 분만,<br />가입 전 {standards.length}단계 확인</>} lead="가입한 분의 정보를 운영진이 한 분씩 직접 확인하고, 통과한 분만 소개받고 소개돼요." />
+        <ol className="dp-steps">
+          {standards.map((step, i) => (
+            <li key={step.title}>
+              <span className="dp-steps-no"><i className="ti ti-check" aria-hidden="true" /></span>
+              <div>
+                <p className="dp-steps-title">{i + 1}단계 · {step.title}</p>
+                <p className="dp-card-body">{step.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        {fixed ? null : <p className="dp-caption">신분증과 직업 증명은 운영진만 확인하고, 다른 회원에게는 보이지 않아요.</p>}
+      </Section>
+
+      {/* 매너 관리 */}
+      <Section className="dp-dark">
+        <Heading eyebrow="Manner & Safety" title={<>약속을 지키는 회원만<br />남도록 관리해요</>} />
+        <div className="dp-manner">
+          {manner.map((m) => (
+            <div key={m.title} className="dp-manner-item">
+              <i className={`ti ti-${m.icon}`} aria-hidden="true" />
+              <p className="dp-card-title">{m.title}</p>
+              <p className="dp-card-body">{m.body}</p>
+            </div>
+          ))}
+        </div>
       </Section>
 
       {/* 프로필 미리보기 */}
@@ -267,7 +375,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
 
       {/* 이용 안내 */}
       <Section className="dp-soft">
-        <Heading eyebrow={fixed ? "Open Event" : "Pricing"} title={fixed ? `${OPEN_EVENT.title} 안내` : "이용 안내"} />
+        <Heading eyebrow={fixed ? "Open Event" : "Membership"} title={fixed ? `${OPEN_EVENT.title} 안내` : "가격 안내"} lead={fixed ? undefined : `${OPEN_EVENT.title}는 ${OPEN_EVENT.period}이에요. 이벤트 옵션은 한 분이 하나만 고를 수 있어요.`} />
         {fixed ? (
           <div className="dp-cards">
             <div className="dp-event dp-event-block" style={{ marginTop: 0 }}>
@@ -291,29 +399,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
             ))}
           </div>
         ) : (
-          <>
-        <p className="dp-price-note"><i className="ti ti-info-circle" aria-hidden="true" /> 가격은 <b>{platform.name} 판매가</b>를 따라요. 플랫폼마다 가격이 다를 수 있으니 상품 옵션에서 확인해 주세요.</p>
-        <div className="dp-cards">
-          {data.plans.map((plan) => (
-            <div key={plan.name} className="dp-card dp-price">
-              <div>
-                <span className="dp-pill">{plan.name}</span>
-                <p className="dp-card-title">{plan.name} 이용권</p>
-                <p className="dp-card-body">소개 {plan.profileCount}명</p>
-              </div>
-              <span className="dp-price-tag">{platform.name} 판매가</span>
-            </div>
-          ))}
-          <div className="dp-card dp-price">
-            <div>
-              <span className="dp-pill dp-pill-soft">추가 옵션</span>
-              <p className="dp-card-title">중요 조건 추가</p>
-              <p className="dp-card-body">기본 {PREF_PICK_LIMIT.DEFAULT}개에 1개씩 따로 추가, 최대 {PREF_PICK_LIMIT.MAX}개까지</p>
-            </div>
-            <span className="dp-price-tag">{platform.name} 판매가</span>
-          </div>
-        </div>
-          </>
+          <PriceTable options={options} plans={data.plans} platformName={platform.name} />
         )}
         {/* 이용권을 다 써도 "나를 선택한 분"은 계속 온다: 구매를 망설이는 분께 가장 큰 장점이라 카드보다 크게 강조한다. 평생소개권(정액)은 소개가 끝나지 않아 보여 주지 않는다 */}
         {fixed ? null : (
@@ -324,38 +410,13 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
           <p className="dp-keep-body">소개를 모두 받은 뒤에도 다른 회원이 나를 매칭 희망하면 바로 알려 드려요.<br />마음이 맞으면 <b>이용권 없이 매칭권만으로</b> 만남을 이어 갈 수 있어요.</p>
         </div>
         )}
-        {fixed ? null : (
-          <>
-        <p className="dp-divider"><span>서로 매칭 희망 후</span></p>
-        <div className="dp-card dp-price">
-          <div>
-            <span className="dp-pill dp-pill-deep">Match</span>
-            <p className="dp-card-title">매칭권 1회</p>
-            <p className="dp-card-body">두 분 모두 매칭권이 확인되면 연락처가 공개돼요</p>
+        {fixed ? (
+          <div className="dp-event dp-event-block">
+            <span className="dp-event-tag">{OPEN_EVENT.title} · {OPEN_EVENT.period}</span>
+            <b>{`${OPEN_EVENT.planName} · ${OPEN_EVENT.package}`}</b>
+            <span className="dp-event-note">{`${platform.name} 참가비 ${feeLabel}으로 이용할 수 있어요. 한 계정에 한 번만 받을 수 있어요.`}</span>
           </div>
-          <span className="dp-price-tag">{platform.name} 판매가</span>
-        </div>
-          </>
-        )}
-        <div className="dp-event dp-event-block">
-          <span className="dp-event-tag">{OPEN_EVENT.title} · {OPEN_EVENT.period}</span>
-          <b>{fixed ? `${OPEN_EVENT.planName} · ${OPEN_EVENT.package}` : `1. ${OPEN_EVENT.offer}`}</b>
-          <span className="dp-event-note">{fixed ? `${platform.name} 참가비 ${feeLabel}으로 이용할 수 있어요. 한 계정에 한 번만 받을 수 있어요.` : "구매를 확인하면 운영진이 지급해요. 한 계정에 한 번만 받을 수 있어요."}</span>
-        </div>
-      </Section>
-
-      {/* 안심 */}
-      <Section className="dp-dark">
-        <Heading eyebrow="Safe meeting" title={<>안심하고 만날 수 있게,<br />로테이블이 지켜요</>} />
-        <div className="dp-cards">
-          {safety.map((s, i) => (
-            <div key={s.title} className="dp-card dp-safe">
-              <p className="dp-no">{i + 1}</p>
-              <p className="dp-card-title">{s.title}</p>
-              <p className="dp-card-body">{s.body}</p>
-            </div>
-          ))}
-        </div>
+        ) : null}
       </Section>
 
       {/* 개인정보 보호 */}
@@ -377,11 +438,11 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
       {/* 자주 묻는 질문 */}
       <Section>
         <Heading eyebrow="Q&A" title="자주 묻는 질문" />
-        <dl className="dp-faq">
+        <dl className="dp-qna">
           {faqs.map((f) => (
             <div key={f.q}>
-              <dt><span>Q.</span>{f.q}</dt>
-              <dd><span>A.</span>{f.a}</dd>
+              <dt>{f.q}</dt>
+              <dd>{f.a}</dd>
             </div>
           ))}
         </dl>
@@ -404,9 +465,56 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
       <Section className="dp-closing">
         <img src="/rotable-logo.png" alt="" width={122} height={122} />
         <p className="dp-closing-lead">{fixed ? `${OPEN_EVENT.period}, ${feeLabel}으로 시작할 수 있어요` : `${OPEN_EVENT.title}가 진행 중이에요 · ${OPEN_EVENT.period}`}</p>
-        <p className="dp-closing-title">{fixed ? "지금 참여하고 소개받아 보세요" : "지금 시작하고 이벤트 혜택을 받아 보세요"}</p>
+        <p className="dp-closing-title">다음 소개는 당신 차례예요</p>
         <span className="dp-closing-sub">오프라인과 온라인을 함께 운영하는 로테이블</span>
       </Section>
+    </div>
+  );
+}
+
+/**
+ * 옵션 플랫폼(프립)의 가격표. 묶음마다(오픈 이벤트 택1 → 소개권 → 따로 사는 것) 이름·구성·정가(줄 그음)·판매가·할인율을 보여 준다.
+ * 소개권의 소개 수는 ticket_plans(plans)에서 읽고, 가격은 플랫폼 옵션(DETAIL_PLATFORMS.options)이 원본이다.
+ */
+function PriceTable({ options, plans, platformName }: { options: readonly DetailOption[]; plans: DetailPlan[]; platformName: string }) {
+  const groups = [
+    { key: "event", title: `${OPEN_EVENT.title} · 택1`, tag: OPEN_EVENT.period },
+    { key: "plan",  title: "소개권",                     tag: "소개 수만큼" },
+    { key: "extra", title: "필요할 때 따로",             tag: "추가 구매" },
+  ] as const;
+
+  return (
+    <div className="dp-plans">
+      {groups.map((g) => {
+        const rows = options.filter((o) => o.group === g.key);
+        if (rows.length === 0) {
+          return null;
+        }
+
+        return (
+          <div key={g.key} className={`dp-plans-group dp-plans-${g.key}`}>
+            <p className="dp-plans-title">{g.title} <span>{g.tag}</span></p>
+            {rows.map((o) => {
+              const count = o.plan === null ? null : plans.find((p) => p.name === o.plan)?.profileCount ?? null;
+              const rate  = discountRate(o);
+
+              return (
+                <div key={o.name} className="dp-plans-row">
+                  <div>
+                    <p className="dp-plans-name">{o.name}{o.once ? <span className="dp-plans-once">1인 1회</span> : null}</p>
+                    <p className="dp-plans-body">{count !== null ? `소개 ${count}명 · ` : ""}{o.body}</p>
+                  </div>
+                  <div className="dp-plans-price">
+                    {o.list !== null ? <s>{o.list.toLocaleString("ko-KR")}원</s> : null}
+                    <b>{rate !== null ? <em>{rate}%</em> : null}{o.price.toLocaleString("ko-KR")}원</b>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+      <p className="dp-caption">{platformName} 리뷰 약속 특가예요. 옵션과 가격은 {platformName} 상품 화면을 기준으로 해요.</p>
     </div>
   );
 }

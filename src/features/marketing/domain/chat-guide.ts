@@ -1,4 +1,4 @@
-import { DETAIL_PLATFORMS, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { DETAIL_PLATFORMS, feeText, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 import { OPEN_EVENT } from "@/features/payment/domain/payment";
 import { OPENING_NOTICE } from "@/features/introduction/domain/opening-notice";
 import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearText } from "@/features/member/domain/member-options";
@@ -31,7 +31,7 @@ export function buildChatGuide({ platform, url, year }: { platform: DetailPlatfo
     : [
       "안녕하세요 😊 로테이블입니다.",
       `${info.name}에서 이용권을 구매해 주셔서 감사합니다!`,
-      `구매하신 이용권은 확인 후 운영진이 직접 넣어 드려요. 지금은 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 ${OPEN_EVENT.offer}도 진행 중이에요.`,
+      "구매하신 소개권은 확인 후 운영진이 직접 넣어 드려요.",
     ];
 
   const lines = [
@@ -72,7 +72,7 @@ export function buildInviteMessage({ platform, url, free = true }: { platform: D
     ? `이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 ${OPEN_EVENT.planName}(${OPEN_EVENT.package})을 무료로 이용하실 수 있어요.`
     : fixed
     ? `이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 참가비 ${label} 한 번에 ${OPEN_EVENT.planName}(${OPEN_EVENT.package})을 이용하실 수 있어요.`
-    : `지금 ${OPEN_EVENT.title}(${OPEN_EVENT.period})도 진행 중이에요. ${OPEN_EVENT.offer}으로 소개 횟수 제한 없이 소개받을 수 있어요.`;
+    : `지금 ${OPEN_EVENT.title}(${OPEN_EVENT.period})도 진행 중이에요. ${(info.options ?? []).filter((o) => o.group === "event").map((o, i) => `${i + 1}. ${o.name} ${feeText(o.price)}`).join(", ")} 중 하나를 고를 수 있어요.`;
 
   const lines = [
     "안녕하세요 😊 로테이블입니다.",

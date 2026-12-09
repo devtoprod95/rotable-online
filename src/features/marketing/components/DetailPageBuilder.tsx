@@ -320,7 +320,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
               <div><b>1.</b> 처음이면 <b>불러오기 ▾ → 기본 틀로 새로</b>. 서비스 정책·이용권이 바뀌면 기본 틀에 바로 반영돼요.</div>
               <div><b>2.</b> <b>미리보기</b> 탭에서 글자를 눌러 고치거나, <b>HTML</b> 탭에서 코드를 고쳐요.</div>
               <div><b>3.</b> <b>저장</b>은 편집 중인 저장본을 덮어써요. 새 버전은 <b>저장 ▾ → 다른 이름으로 저장</b>.</div>
-              <div><b>4.</b> 가로 {DETAIL_EXPORT_WIDTH}px 무손실 PNG 로 내려받아요. 프립은 구역 경계에서 묶어 장당 세로 {DETAIL_PLATFORMS.frip.sliceHeight}px 이하로 받고, 그 밖의 플랫폼은 섹션(<code>data-dp-section</code>) 경계에서 최대 {DETAIL_MAX_PARTS}장으로 나눠요.</div>
+              <div><b>4.</b> 가로 {DETAIL_EXPORT_WIDTH}px 무손실 PNG 로 내려받아요. 섹션(<code>data-dp-section</code>) 경계에서 높이가 고르게 최대 {DETAIL_MAX_PARTS}장으로 나눠, 구역이 바뀌는 곳에서만 잘려요. 장이 짧을수록 해상도를 줄이지 않고 그대로 저장돼요.</div>
             </div>
           </details>
         </div>

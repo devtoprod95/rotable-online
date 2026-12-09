@@ -4,18 +4,51 @@ import { OPEN_EVENT } from "@/features/payment/domain/payment";
  * 외부 판매 플랫폼(프립·문토)에 올리는 상세페이지 이미지 설정. 단일 저장소.
  * 가격은 플랫폼마다 달라서 상세페이지에 숫자를 적지 않고 "플랫폼 판매가"로만 안내한다(가격의 원본은 각 플랫폼 상품 옵션).
  * 새 플랫폼은 여기 한 줄만 추가하면 관리자 상세페이지 화면의 선택지와 문구가 같이 바뀐다.
- * fixedPrice = 그 플랫폼에 올리는 고정 참가비(원). 프립·문토 모두 OPEN_EVENT.price(평생소개권 가격)를 쓴다.
- * null 이면 이용권 판매가를 따르는 플랫폼.
+ * fixedPrice = 그 플랫폼에 올리는 고정 참가비(원). 문토는 OPEN_EVENT.price(평생소개권 가격) 하나만 판다.
+ * null 이면 옵션(options)으로 여러 상품을 파는 플랫폼이다(프립: 오픈 이벤트 2종·소개권 3종·매칭권·중요 조건 추가).
  * 정액이면 판매가·구매·환불 문구 대신 "오픈 기간 이벤트(평생소개권) + 참가비" 안내를 그린다(DetailPageArtwork). 무료로 올리지 않으므로 "무료" 표현은 쓰지 않는다.
  * 플랫폼은 외부 경로 안내를 금지하므로 사이트 주소·오픈채팅은 그림에 넣지 않는다. 구매하면 운영진이 직접 연락해 가입 링크와 안내를 전한다.
  */
 /**
+ * 판매 플랫폼 상품 옵션 한 줄(상세페이지의 가격표). 가격의 원본은 그 플랫폼 상품 옵션이고, 여기는 상세페이지에 그리려고 옮겨 둔 값이다.
+ * 플랫폼에서 옵션이나 가격을 바꾸면 여기도 같이 고친다(서비스 안의 이용권 가격 ticket_plans.price 와는 별개).
+ * group: event = 오픈 기간 이벤트(택1), plan = 소개권, extra = 따로 사는 것. plan 은 ticket_plans 의 이용권 이름(소개 수는 DB 에서 읽는다).
+ * list = 정가(없으면 null, 줄 그어 보여 준다). once = 한 계정에 한 번만 살 수 있음.
+ */
+export interface DetailOption {
+  group: "event" | "plan" | "extra";
+  name:  string;
+  plan:  string | null;
+  body:  string;
+  list:  number | null;
+  price: number;
+  once?: boolean;
+}
+
+/** 프립 상품 옵션(2026-12-09 기준). 옵션 이름 앞의 [리뷰약속]은 후기 작성을 약속하면 받는 특가라 가격표에 "리뷰 약속 특가"로 밝힌다. */
+const FRIP_OPTIONS: readonly DetailOption[] = [
+  { group: "event", name: OPEN_EVENT.planName,          plan: null,       body: "소개 횟수 제한 없음 · 중요 조건 1개",       list: null,    price: OPEN_EVENT.price, once: true },
+  { group: "event", name: "Basic 소개권 + 매칭권 1회", plan: "Basic",    body: "중요 조건 1개 · 매칭권 1회 포함",           list: 30_000,  price: 10_000 },
+  { group: "plan",  name: "Basic 소개권",               plan: "Basic",    body: "중요 조건 1개",                             list: 25_000,  price: 10_000 },
+  { group: "plan",  name: "Standard 소개권",            plan: "Standard", body: "중요 조건 1개",                             list: 50_000,  price: 16_000 },
+  { group: "plan",  name: "Premium 소개권",             plan: "Premium",  body: "중요 조건 1개",                             list: 100_000, price: 30_000 },
+  { group: "extra", name: "매칭권",                     plan: null,       body: "서로 매칭 희망이 되면 연락처 공개에 써요", list: 35_000,  price: 10_000 },
+  { group: "extra", name: "중요 조건 1개 추가",         plan: null,       body: "한 번 늘리면 이용권과 관계없이 계속 써요", list: 10_000,  price: 2_500 },
+];
+
+/** 가격 표기. 1만원 단위로 떨어지면 "1만원", 아니면 "5,000원". */
+export const feeText = (won: number): string => (won % 10_000 === 0 ? `${won / 10_000}만원` : `${won.toLocaleString("ko-KR")}원`);
+
+/** 할인율(정수 %). 정가가 없으면 null. */
+export const discountRate = (o: DetailOption): number | null => (o.list === null || o.list <= o.price ? null : Math.round((1 - o.price / o.list) * 100));
+
+/**
  * sliceHeight: 한 장의 최대 세로(px, 저장 배율 적용 후). 섹션 경계에서 이 높이를 넘지 않게 자르고,
  * 섹션 하나가 더 길 때만 그 안에서 자른다. null = 섹션 경계에서 최대 DETAIL_MAX_PARTS 장.
  */
-export const DETAIL_PLATFORMS: Record<"frip" | "munto", { name: string; sliceHeight: number | null; fixedPrice: number | null }> = {
-  frip:  { name: "프립", sliceHeight: null, fixedPrice: OPEN_EVENT.price }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 문토와 같이 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
-  munto: { name: "문토", sliceHeight: null, fixedPrice: OPEN_EVENT.price }, // null = 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+export const DETAIL_PLATFORMS: Record<"frip" | "munto", { name: string; sliceHeight: number | null; fixedPrice: number | null; options: readonly DetailOption[] | null }> = {
+  frip:  { name: "프립", sliceHeight: null, fixedPrice: null, options: FRIP_OPTIONS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 문토와 같이 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+  munto: { name: "문토", sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // null = 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
 };
 
 export type DetailPlatform = keyof typeof DETAIL_PLATFORMS;
@@ -24,8 +57,11 @@ export const DETAIL_PLATFORM_KEYS = Object.keys(DETAIL_PLATFORMS) as DetailPlatf
 
 export const DEFAULT_DETAIL_PLATFORM: DetailPlatform = "frip";
 
-/** 다운로드할 이미지의 최대 장수. 섹션 경계에서만 나눈다(글씨가 잘리지 않게). */
-export const DETAIL_MAX_PARTS = 5;
+/**
+ * 다운로드할 이미지의 최대 장수. 섹션 경계에서만 나눈다(글씨·카드가 잘리지 않고, 구역이 바뀌는 곳이라 이어 붙여도 자연스럽다).
+ * 장을 잘게 나눌수록 한 장이 짧아져 캔버스 한도(safeScale)와 10MB 상한(toPngUnderLimit) 때문에 해상도를 줄일 일이 줄어든다(프립은 최대 10장).
+ */
+export const DETAIL_MAX_PARTS = 10;
 
 /** 한 장 파일 크기 상한(바이트, 10MB). 판매 플랫폼 업로드 한도에 맞춰, 넘는 장만 가로세로를 같은 비율로 조금씩 줄여 이 크기 안으로 맞춘다. */
 export const DETAIL_MAX_BYTES = 10 * 1024 * 1024;

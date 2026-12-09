@@ -585,6 +585,13 @@ a, .page-link          { -webkit-user-drag: none; }
 .dp-event-tag              { padding: 8px 26px; border-radius: 1686px; background: #fff; color: var(--adm-primary-strong); font-size: 24px; font-weight: 800; }
 .dp-event-note             { font-size: 23.5px; color: rgba(255, 255, 255, 0.9); }
 .dp-event-block            { margin-top: 36px; }
+.dp-event-options          { display: flex; align-items: stretch; gap: 14px; width: 100%; }
+.dp-event-option           { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 34px 20px 30px; border-radius: 30px; background: #fff; text-align: center; }
+.dp-event-option-no        { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--adm-primary-soft); color: var(--adm-primary-strong); font-size: 26px; font-weight: 800; }
+.dp-event-option-name      { margin: 4px 0 0; font-size: 31px; font-weight: 800; line-height: 1.3; color: var(--adm-ink); }
+.dp-event-option-body      { margin: 0; font-size: 21px; line-height: 1.45; color: var(--adm-dp-muted); }
+.dp-event-option-price     { margin: auto 0 0; padding-top: 10px; font-size: 46px; font-weight: 800; color: var(--adm-primary-strong); }
+.dp-event-or               { align-self: center; flex: none; font-size: 22px; font-weight: 800; color: #fff; }
 
 /* 걱정과 답 */
 .dp-worries                { display: flex; flex-direction: column; gap: 22px; }
@@ -629,28 +636,86 @@ a, .page-link          { -webkit-user-drag: none; }
 .dp-keep-tag               { padding: 8px 26px; border-radius: 1686px; background: var(--adm-primary); color: #fff; font-size: 24px; font-weight: 800; }
 .dp-keep-title             { margin: 6px 0 0; font-size: 44px; font-weight: 800; line-height: 1.3; color: var(--adm-ink); }
 .dp-keep-body              { margin: 0; font-size: 25px; line-height: 1.6; color: var(--adm-dp-text); }
-.dp-divider                { display: flex; align-items: center; gap: 27px; margin: 36px 0 24px; font-size: 27px; font-weight: 700; color: var(--adm-primary-strong); }
-.dp-divider::before,
-.dp-divider::after         { content: ""; flex: 1; height: 1px; background: var(--adm-dp-pink-2); }
 
 /* 안심 */
 .dp-dark                   { background: var(--adm-dp-dark); }
 .dp-dark .dp-title         { color: #fff; }
 .dp-dark .dp-eyebrow       { color: var(--adm-dp-gold); }
-.dp-safe                   { background: var(--adm-dp-dark-2); border-color: transparent; }
-.dp-safe .dp-no            { color: var(--adm-dp-gold); }
-.dp-safe .dp-card-title    { color: var(--adm-dp-gold); }
-.dp-safe .dp-card-body     { color: #e4e4e7; }
 
 /* 자주 묻는 질문 */
-.dp-faq                    { margin: 0; }
-.dp-faq > div              { padding: 28px 0; border-bottom: 1px solid #e4e4e7; }
-.dp-faq dt,
-.dp-faq dd                 { display: flex; gap: 20px; margin: 0; font-size: 25px; line-height: 1.65; }
-.dp-faq dt                 { font-size: 27px; font-weight: 800; color: var(--adm-primary-strong); }
-.dp-faq dd                 { margin-top: 17px; color: var(--adm-dp-text); }
-.dp-faq span               { flex: none; font-weight: 800; color: var(--adm-dp-muted); }
-.dp-faq dt span            { color: var(--adm-primary); }
+
+/* 운영진 소개: 현장 사진 + 역할 세 줄(아이콘 원 · 제목 · 설명) */
+.dp-crew-photo             { position: relative; margin-bottom: 28px; border-radius: 40px; overflow: hidden; }
+.dp-crew-photo img         { width: 100%; height: 420px; object-fit: cover; }
+.dp-crew-photo span        { position: absolute; left: 27px; bottom: 27px; padding: 10px 20px; border-radius: 1686px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 22px; }
+.dp-crew                   { display: flex; flex-direction: column; gap: 18px; }
+.dp-crew-item              { display: flex; align-items: flex-start; gap: 28px; padding: 36px 40px; border-radius: 34px; background: var(--adm-dp-soft); }
+.dp-crew-icon              { flex: none; display: grid; place-items: center; width: 82px; height: 82px; border-radius: 50%; background: var(--adm-primary); color: #fff; font-size: 42px; }
+.dp-crew-item .dp-card-body { margin-top: 10px; }
+
+/* 문제 제기: 질문 → 로고를 가운데 둔 두 반원(심사 회원 · 오프라인 운영진) → 답 */
+.dp-ask                    { display: flex; flex-direction: column; align-items: center; gap: 44px; padding: 24px 0; text-align: center; }
+.dp-ask-q                  { margin: 0; font-size: 34px; line-height: 1.55; color: var(--adm-dp-text); }
+.dp-ask-ring               { position: relative; display: grid; place-items: center; width: 640px; height: 330px; }
+.dp-ask-ring::before,
+.dp-ask-ring::after        { content: ""; position: absolute; width: 300px; height: 300px; border: 2px solid var(--adm-primary); border-radius: 50%; }
+.dp-ask-ring::before       { left: 40px; top: 0; border-bottom-color: transparent; border-right-color: transparent; transform: rotate(45deg); }
+.dp-ask-ring::after        { right: 40px; bottom: 0; border-top-color: transparent; border-left-color: transparent; transform: rotate(45deg); }
+.dp-ask-ring img           { position: relative; z-index: 1; border-radius: 50%; background: #fff; box-shadow: 0 0 60px 20px var(--adm-dp-pink-2); }
+.dp-ask-left,
+.dp-ask-right              { position: absolute; font-size: 24px; font-weight: 700; color: var(--adm-primary-strong); }
+.dp-ask-left               { left: 0; top: 196px; }
+.dp-ask-right              { right: 0; top: 104px; }
+.dp-ask-a                  { margin: 0; font-size: 40px; line-height: 1.6; font-weight: 600; color: var(--adm-ink); }
+
+/* 비교표: 결혼정보회사 · 소개팅 앱 · 로테이블(강조 열) */
+.dp-compare                { border-radius: 34px; overflow: hidden; background: #fff; border: 1px solid var(--adm-dp-pink-2); }
+.dp-compare-head,
+.dp-compare-row            { display: grid; grid-template-columns: 150px 1fr 1fr 1.15fr; align-items: center; text-align: center; }
+.dp-compare-head           { font-size: 24px; font-weight: 800; color: var(--adm-dp-muted); }
+.dp-compare-head span      { padding: 26px 10px; }
+.dp-compare-row            { border-top: 1px solid var(--adm-dp-pink-2); }
+.dp-compare-row > *        { padding: 26px 12px; font-size: 22.5px; line-height: 1.45; color: var(--adm-dp-muted); }
+.dp-compare-row b          { font-size: 23.5px; color: var(--adm-ink); }
+.dp-compare-ours           { height: 100%; display: grid; place-items: center; background: var(--adm-primary-soft); font-weight: 800; color: var(--adm-primary-strong) !important; }
+.dp-compare-head .dp-compare-ours { background: var(--adm-primary); color: #fff !important; font-family: "Lilita One", sans-serif; font-size: 28px; letter-spacing: 0.03em; }
+
+/* 가입 심사 단계: 왼쪽 세로선에 체크 원, 오른쪽에 단계 설명 */
+.dp-steps                  { position: relative; margin: 0; padding: 0 0 0 20px; list-style: none; display: flex; flex-direction: column; gap: 30px; }
+.dp-steps::before          { content: ""; position: absolute; left: 50px; top: 30px; bottom: 30px; width: 2px; background: var(--adm-dp-pink-2); }
+.dp-steps li               { position: relative; display: flex; gap: 30px; align-items: flex-start; }
+.dp-steps-no               { flex: none; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: var(--adm-primary); color: #fff; font-size: 32px; }
+.dp-steps-title            { margin: 8px 0 0; font-size: 31px; font-weight: 800; color: var(--adm-ink); }
+
+/* 매너 관리(어두운 구역): 아이콘 + 규칙 카드 */
+.dp-manner                 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.dp-manner-item            { padding: 38px 34px; border-radius: 30px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); }
+.dp-manner-item:last-child { grid-column: 1 / -1; }
+.dp-manner-item i          { font-size: 46px; color: var(--adm-dp-gold); }
+.dp-manner-item .dp-card-title { margin-top: 16px; color: #fff; }
+.dp-manner-item .dp-card-body  { color: #e4e4e7; }
+
+/* 가격표(옵션 플랫폼): 묶음 제목 → 이름·구성 | 정가(줄 그음)·할인율·판매가 */
+.dp-plans                  { display: flex; flex-direction: column; gap: 28px; }
+.dp-plans-group            { padding: 14px 40px 10px; border-radius: 34px; background: #fff; border: 1px solid var(--adm-dp-pink-2); }
+.dp-plans-event            { border: 3px solid var(--adm-primary); }
+.dp-plans-title            { margin: 22px 0 6px; font-size: 30px; font-weight: 800; color: var(--adm-primary-strong); }
+.dp-plans-title span       { margin-left: 12px; padding: 4px 18px; border-radius: 1686px; background: var(--adm-primary-soft); font-size: 20px; font-weight: 700; vertical-align: middle; }
+.dp-plans-row              { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 26px 0; border-top: 1px solid var(--adm-dp-pink-2); }
+.dp-plans-title + .dp-plans-row { border-top: 0; }
+.dp-plans-name             { margin: 0; font-size: 29px; font-weight: 800; color: var(--adm-ink); }
+.dp-plans-once             { margin-left: 12px; padding: 3px 14px; border-radius: 1686px; background: var(--adm-primary); color: #fff; font-size: 18px; font-weight: 700; vertical-align: middle; }
+.dp-plans-body             { margin: 8px 0 0; font-size: 22px; color: var(--adm-dp-muted); }
+.dp-plans-price            { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.dp-plans-price s          { font-size: 20px; color: var(--adm-dp-muted); }
+.dp-plans-price b          { font-size: 34px; font-weight: 800; color: var(--adm-ink) !important; white-space: nowrap; }
+.dp-plans-price em         { margin-right: 10px; font-style: normal; color: var(--adm-primary); }
+
+/* 질문(말풍선): 질문은 진한 말풍선 왼쪽, 답은 흰 말풍선 오른쪽 */
+.dp-qna                    { margin: 0; display: flex; flex-direction: column; gap: 26px; }
+.dp-qna > div              { display: flex; flex-direction: column; gap: 16px; }
+.dp-qna dt                 { align-self: flex-start; max-width: 82%; padding: 24px 34px; border-radius: 40px 40px 40px 8px; background: var(--adm-ink); color: #fff; font-size: 25px; font-weight: 700; line-height: 1.5; }
+.dp-qna dd                 { align-self: flex-end; max-width: 86%; margin: 0; padding: 26px 34px; border-radius: 40px 40px 8px 40px; background: var(--adm-dp-soft); border: 1px solid var(--adm-dp-pink-2); font-size: 23.5px; line-height: 1.65; color: var(--adm-dp-text); }
 
 /* 유의사항 */
 .dp-notice                 { margin: 0; padding-left: 37px; display: flex; flex-direction: column; gap: 23.5px; font-size: 23.5px; line-height: 1.65; }
