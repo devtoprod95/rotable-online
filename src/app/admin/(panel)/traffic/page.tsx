@@ -110,7 +110,7 @@ async function TrafficBody({ searchParams }: { searchParams: Promise<Record<stri
       ) : null}
 
       <div className="text-secondary small">
-        방문자는 같은 브라우저를 한 명으로 센 수예요. 가입하지 않은 접속은 {VISIT_KEEP_DAYS}일 뒤 지워서, 최근 {VISIT_KEEP_DAYS}일보다 긴 기간의 방문자 수와 가입률은 최근 {VISIT_KEEP_DAYS}일 기준이에요. 가입·승인·결제는 기간 안에 가입한 회원 기준이고, 막대와 비율은 바로 앞 단계 대비예요(결제 = 매칭권 결제 완료).
+        방문자는 같은 브라우저를 한 명으로 센 수예요. {VISIT_KEEP_DAYS}일이 지난 접속은 스냅샷(날짜별 합계)만 남겨서, 그보다 긴 기간의 방문자는 날짜별로 합친 수예요(다른 날 다시 온 같은 분은 중복). 가입·승인·결제는 기간 안에 가입한 회원 기준이고, 막대와 비율은 바로 앞 단계 대비예요(결제 = 매칭권 결제 완료).
         
       </div>
     </div>

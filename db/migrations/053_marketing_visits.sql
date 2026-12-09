@@ -12,7 +12,7 @@ CREATE TABLE marketing_visits (
 );
 CREATE INDEX marketing_visits_created_idx ON marketing_visits (created_at DESC);
 CREATE INDEX marketing_visits_source_idx  ON marketing_visits (source, created_at DESC);
-COMMENT ON TABLE  marketing_visits             IS '홈 접속 기록(유입 경로 추적). 한 브라우저 세션에서 경로마다 1건. 가입 연결은 member_accounts.signup_visit_id. 7일 안에 가입하지 않은 기록은 예약 작업이 지운다(VISIT_KEEP_DAYS)';
+COMMENT ON TABLE  marketing_visits             IS '홈 접속 기록(유입 경로 추적). 한 브라우저 세션에서 경로마다 1건. 가입 연결은 member_accounts.signup_visit_id. 7일 안에 가입하지 않은 기록은 예약 작업이 지운다(VISIT_KEEP_DAYS). 지우기 전에 스냅샷를 marketing_visit_snapshot 에 스냅샷으로 남긴다';
 COMMENT ON COLUMN marketing_visits.source      IS '유입 경로: munto(문토) | frip(프립) | offline(오프라인 로테이블) | other(그 밖의 ?src= 값) | direct(?src= 없음). 값 목록의 원본은 TRAFFIC_SOURCE(src/features/marketing/domain/traffic-source.ts)';
 COMMENT ON COLUMN marketing_visits.visitor_key IS '방문자 구분용 임의의 값(브라우저가 만들어 보관). 같은 사람의 재방문을 하나로 세는 데만 쓴다. 사람을 알아볼 수 없다';
 

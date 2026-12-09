@@ -23,3 +23,4 @@ inclusion: always
 - 어느 도메인에도 속하지 않는 인프라 테이블(세션, 캐시 등)은 prefix 없이 둔다.
 - 테이블명은 저장소 계층(`src/features/<기능>/server/repository`)의 한 곳에서만 선언한다.
 - `status` 등 코드값 컬럼은 가능한 값을 comment 로 남긴다.
+- 원본을 지우기 전에 합계를 옮겨 두는 스냅샷(집계 복사본) 테이블은 이름 끝에 `_snapshot` 을 붙인다(예: `marketing_visit_snapshot`). 원본이 어느 테이블인지는 컬럼 comment 에 적는다.

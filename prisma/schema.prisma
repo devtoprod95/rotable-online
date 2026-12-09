@@ -481,6 +481,17 @@ model MarketingDetailPage {
   @@map("marketing_detail_pages")
 }
 
+/// 유입 경로 방문자의 스냅샷(db/migrations/054_marketing_visit_snapshot.sql). 보관 기간이 지나 지운 접속 기록의 합계.
+model MarketingVisitSnapshot {
+  visitDate DateTime @map("visit_date") @db.Date
+  source    String   @db.VarChar(10)
+  visits    Int      @default(dbgenerated("0"))
+  visitors  Int      @default(dbgenerated("0"))
+
+  @@id([visitDate, source])
+  @@map("marketing_visit_snapshot")
+}
+
 /// 홈 접속 기록(유입 경로 추적, db/migrations/053_marketing_visits.sql). 접속·가입 수는 저장하지 않고 조회할 때 센다.
 model MarketingVisit {
   id         BigInt   @id @default(autoincrement())

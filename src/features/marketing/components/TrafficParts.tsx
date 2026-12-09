@@ -123,8 +123,8 @@ export function TrafficSummary({ rows, period }: { rows: Map<string, TrafficCoun
           );
         })}
       </div>
-      {period.days !== VISIT_KEEP_DAYS ? (
-        <div className="card-body py-2 text-secondary small">방문자는 {VISIT_KEEP_DAYS}일만 보관해서, 이 기간의 방문자 수는 최근 {VISIT_KEEP_DAYS}일 기준이에요.</div>
+      {period.days === null || period.days > VISIT_KEEP_DAYS ? (
+        <div className="card-body py-2 text-secondary small">{VISIT_KEEP_DAYS}일이 지난 방문자는 날짜별로 합쳐 세요. 다른 날 다시 온 같은 분은 중복돼요.</div>
       ) : null}
       <div className="card-footer d-grid d-md-flex justify-content-md-end">
         <Link href={`/admin/traffic${periodQuery(period)}`} className="btn btn-outline-primary" style={{ minHeight: "2.5rem" }}>
