@@ -35,6 +35,7 @@ async function DetailPageBody({ searchParams }: { searchParams: Promise<Record<s
       initialSaveId={Number.isInteger(saveId) && saveId > 0 ? saveId : null}
       plans={plans.map((p) => ({ name: p.name, profileCount: p.profileCount }))}
       prefItems={PREF_ITEMS.map((item) => item.label)}
+      year={new Date().getFullYear()}
     />
   );
 }

@@ -19,6 +19,7 @@ import {
 } from "@/features/marketing/domain/detail-page";
 import { formatDateTime } from "@/shared/lib/format-date";
 import { safeScale, toPngUnderLimit, capturePart, splitTall, download, nextPaint } from "@/features/marketing/lib/detail-capture";
+import { DetailTextBuilder } from "@/features/marketing/components/DetailTextBuilder";
 import { MenuButton } from "@/features/marketing/components/DetailMenuButton";
 import { SAVE_SORTS, usePreviewFit, useSaveList, type SaveSort } from "@/features/marketing/components/use-detail-builder";
 
@@ -29,7 +30,7 @@ import { SAVE_SORTS, usePreviewFit, useSaveList, type SaveSort } from "@/feature
  * - 저장: 이름을 붙여 marketing_detail_pages 에 저장하고, 저장 목록에서 다시 불러온다. 주소에 ?saveId 가 남아 새로고침해도 이어서 편집한다.
  * - 다운로드: 섹션(data-dp-section) 경계에서 장을 나눠(프립은 장당 세로 sliceHeight 이하, 문토는 최대 DETAIL_MAX_PARTS 장) 전부 또는 원하는 장만 내려받는다.
  */
-export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefItems }: { initialPlatform: DetailPlatform; initialSaveId: number | null; plans: DetailPlan[]; prefItems: string[] }) {
+export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefItems, year }: { initialPlatform: DetailPlatform; initialSaveId: number | null; plans: DetailPlan[]; prefItems: string[]; year: number }) {
   const templateRef                       = useRef<HTMLDivElement>(null);
   const { frameRef, previewRef, fit, previewHeight } = usePreviewFit();
   const fromPreview                       = useRef(false); // 미리보기에서 고친 변경이면 미리보기를 다시 그리지 않는다(커서 유지)
@@ -250,6 +251,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
   }
 
   const working     = busy !== "";
+  const textOnly    = DETAIL_PLATFORMS[platform].format === "text"; // 문토: 이미지 대신 글 복사(DetailTextBuilder)
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -271,8 +273,8 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
             </span>
           </div>
 
-          {/* 버튼 3개만 꺼내고, 나머지는 각 버튼의 ▾ 메뉴에 둔다. 모바일은 3칸을 같은 폭으로 */}
-          <div className="adm-detail-actions">
+          {/* 버튼 3개만 꺼내고, 나머지는 각 버튼의 ▾ 메뉴에 둔다. 모바일은 3칸을 같은 폭으로. 글 플랫폼은 버튼이 필요 없다 */}
+          <div className={"adm-detail-actions" + (textOnly ? " d-none" : "")}>
             <MenuButton
               label="저장"
               icon="device-floppy"
@@ -311,7 +313,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
           ) : null}
 
           {/* 사용법은 접어 둔다 */}
-          <details className="adm-guide rounded border bg-light px-3 py-2 small">
+          <details hidden={textOnly} className="adm-guide rounded border bg-light px-3 py-2 small">
             <summary>
               <span><i className="ti ti-help-circle me-1" aria-hidden="true" />사용 방법</span>
               <i className="ti ti-chevron-down adm-guide-chevron" aria-hidden="true" />
@@ -326,7 +328,10 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
         </div>
       </div>
 
-      <div className="card">
+      {textOnly ? <DetailTextBuilder key={platform} platform={platform} year={year} /> : null}
+
+      {/* 그림 편집 카드. 글 플랫폼에서는 숨기기만 한다(그림 편집 상태를 잃지 않게) */}
+      <div className={"card" + (textOnly ? " d-none" : "")}>
         <div className="card-header">
           <ul className="nav nav-tabs card-header-tabs">
             <li className="nav-item">

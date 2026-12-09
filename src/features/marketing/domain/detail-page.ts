@@ -46,9 +46,12 @@ export const discountRate = (o: DetailOption): number | null => (o.list === null
  * sliceHeight: 한 장의 최대 세로(px, 저장 배율 적용 후). 섹션 경계에서 이 높이를 넘지 않게 자르고,
  * 섹션 하나가 더 길 때만 그 안에서 자른다. null = 섹션 경계에서 최대 DETAIL_MAX_PARTS 장.
  */
-export const DETAIL_PLATFORMS: Record<"frip" | "munto", { name: string; sliceHeight: number | null; fixedPrice: number | null; options: readonly DetailOption[] | null }> = {
-  frip:  { name: "프립", sliceHeight: null, fixedPrice: null, options: FRIP_OPTIONS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 문토와 같이 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
-  munto: { name: "문토", sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // null = 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+/**
+ * format: image = 상세페이지 그림을 이미지로 내려받아 올린다(프립). text = 이미지를 못 올려 글로 붙여 넣는다(문토, 복사하기만, buildDetailText).
+ */
+export const DETAIL_PLATFORMS: Record<"frip" | "munto", { name: string; format: "image" | "text"; sliceHeight: number | null; fixedPrice: number | null; options: readonly DetailOption[] | null }> = {
+  frip:  { name: "프립", format: "image", sliceHeight: null, fixedPrice: null, options: FRIP_OPTIONS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+  munto: { name: "문토", format: "text",  sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
 };
 
 export type DetailPlatform = keyof typeof DETAIL_PLATFORMS;
