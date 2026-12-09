@@ -14,6 +14,7 @@ import { APP_SETUP_PATH } from "@/features/push/domain/push";
 import { Countdown } from "@/shared/components/Countdown";
 import { getSuspensionDeadline } from "@/features/introduction/server/repository";
 import { SUSPENSION_INFO } from "@/features/introduction/domain/introduction-rules";
+import { formatRemaining } from "@/features/payment/domain/payment";
 import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/features/payment/server/repository";
 import { getCurrentMember } from "@/features/auth/server/session";
 
@@ -110,7 +111,7 @@ async function MemberCard() {
         <Link href="/tickets" className="grid grid-cols-3 gap-2 text-center">
           {[
             { label: "내 이용권",   value: plan ? plan.name : "없음" },
-            { label: "남은 소개",   value: `${quota.remaining}명` },
+            { label: "남은 소개",   value: formatRemaining(quota.remaining) },
             { label: "보유 매칭권", value: `${tickets.remaining}장` },
           ].map((item) => (
             <span key={item.label} className="flex flex-col rounded-2xl bg-brand-50 px-2 py-2.5">

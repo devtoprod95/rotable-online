@@ -10,25 +10,19 @@ import type { DetailPageData } from "@/features/marketing/components/DetailPageA
 
 /**
  * 상세페이지 그림(DetailPageArtwork)에 들어가는 문구·목록. 숫자·문구는 서비스의 원본 상수와 DB 값을 그대로 읽는다.
- * 플랫폼이 정액 참가비(fixed, 오픈 기념 이벤트)인지에 따라 판매가·구매·환불 문구가 달라진다. 화면 배치는 DetailPageArtwork 가 정한다.
+ * 플랫폼이 정액 참가비(fixed, 오픈 기간 이벤트의 평생소개권)인지에 따라 판매가·구매·환불 문구가 달라진다. 화면 배치는 DetailPageArtwork 가 정한다.
  */
 export function detailArtworkContent(data: DetailPageData) {
   const platform = DETAIL_PLATFORMS[data.platform];
-  const fixed     = platform.fixedPrice !== null; // 정액 참가비 플랫폼(문토): 판매가·구매·환불 문구 대신 오픈 기념 이벤트와 참가비 안내를 그린다
+  const fixed     = platform.fixedPrice !== null; // 정액 참가비 플랫폼: 판매가·구매·환불 문구 대신 오픈 기간 이벤트(평생소개권)와 참가비 안내를 그린다
   const fee       = platform.fixedPrice ?? 0;
   const feeLabel  = fee % 10_000 === 0 ? `${fee / 10_000}만원` : `${fee.toLocaleString("ko-KR")}원`;
 
-  // 무료 이벤트 판의 매칭권 안내. 구매를 전제로 한 문장 대신, 매칭권이 "확인"되는지로 쓴다(규칙은 match-ticket.ts 와 같다).
-  const returnNotice = fixed
-    ? `이벤트로 받은 매칭권은 상대가 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권을 확인받지 못하거나 정지·탈퇴해 연결되지 못하면 자동으로 돌려드려요. 다음 매칭에 그대로 쓸 수 있어요.`
-    : MATCH_TICKET_RETURN_NOTICE;
+  // 매칭권 안내. 평생소개권에는 매칭권이 없어 정액 플랫폼도 서로 매칭 희망 뒤 각자 구매한다(규칙은 match-ticket.ts 와 같다).
+  // 정액 플랫폼은 참가비 환불을 플랫폼이 맡으므로 서비스 환불 규정(REFUND_POLICY)은 빼고 보여 준다.
+  const returnNotice  = MATCH_TICKET_RETURN_NOTICE;
   const policyNotices = fixed
-    ? [
-      "매칭 희망은 되돌릴 수 없어요. 상대도 매칭 희망을 보내 서로 매칭 희망이 되면, 매칭권이 확인되지 않을 경우 서비스를 이용할 수 없어요.",
-      `서로 매칭 희망이 된 뒤 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권이 확인되지 않으면 이용이 정지돼요.`,
-      returnNotice,
-      MATCH_TICKET_POLICY[MATCH_TICKET_POLICY.length - 1], // 귀책사유 이용 제한
-    ]
+    ? [MATCH_WISH_WARNING, MATCH_TICKET_POLICY[0], returnNotice, MATCH_TICKET_POLICY[MATCH_TICKET_POLICY.length - 1]] // 마지막은 귀책사유 이용 제한
     : [MATCH_WISH_WARNING, ...MATCH_TICKET_POLICY];
 
   // 막 오픈해 소개할 회원을 모집하는 중이라는 안내. 이용 순서·질문·유의사항에서 같은 문구를 쓴다(원본은 여기 한 곳).
@@ -71,16 +65,16 @@ export function detailArtworkContent(data: DetailPageData) {
    */
   const onlineFlow: { icon: string; title: string; body: string; note?: string; push?: PushKind }[] = [
     fixed
-      ? { icon: "gift",               title: `${platform.name}에서 참여 신청해요`, body: `오픈 기념 이벤트로 온라인 소개팅을 ${feeLabel}에 제공해요.`,                                                    note: "참여 신청을 마치면 다음 안내를 보내 드려요." }
+      ? { icon: "gift",               title: `${platform.name}에서 참여 신청해요`, body: `${OPEN_EVENT.title}로 ${OPEN_EVENT.planName}을 ${feeLabel}에 제공해요.`,                                                    note: "참여 신청을 마치면 다음 안내를 보내 드려요." }
       : { icon: "shopping-bag",       title: `${platform.name}에서 이용권을 구매해요`, body: "원하는 이용권을 골라 구매해요.",                                                                         note: "중요 조건을 더 고르고 싶다면 추가 옵션을 함께 담아 주세요." },
     { icon: "message-heart",          title: "운영진이 직접 연락드려요",                body: fixed ? "참여를 확인한 운영진이 가입 방법과 이용 안내를 직접 보내 드려요." : "구매를 확인한 운영진이 가입 방법과 이용 안내를 직접 보내 드려요." },
     { icon: "user-edit",              title: "프로필을 등록해요",                    body: fixed ? "안내에 따라 사진과 소개 글(성격 및 연애관·매력포인트·만나고 싶은 분)을 등록해요. 가입 심사에 필요한 준비물은 운영진이 알려 드려요." : "안내에 따라 사진과 소개 글(성격 및 연애관·매력포인트·만나고 싶은 분), 신분증과 직업 증명을 등록해요.",                                                   note: "필요한 사진과 서류는 아래 가입 조건에서 확인해 주세요." },
     { icon: "rosette-discount-check", title: "운영진이 승인해요",                    body: fixed ? "등록한 내용을 운영진이 한 분씩 확인하고 승인해요." : "등록한 사진·소개 글·신분증·직업 증명을 운영진이 한 분씩 확인하고 승인해요.",                                               push: PUSH_KIND.APPROVED },
-    { icon: "adjustments-alt",        title: "중요 조건을 골라요",                   body: `원하는 분의 조건 중 꼭 지켜야 할 조건을 기본 ${PREF_PICK_LIMIT.DEFAULT}개, 최대 ${PREF_PICK_LIMIT.MAX}개까지 골라요.`, note: "운영진은 고른 중요 조건에 맞는 분을 먼저 찾아요." },
-    { icon: "mail-heart",             title: "운영진이 고른 소개가 도착해요",             body: `남은 소개 수에 맞춰 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요. 한꺼번에 쏟아지지 않아 한 분 한 분 천천히 볼 수 있어요.`,         note: "휴대폰 홈 화면에 앱처럼 설치하면 알림으로 바로 받아요.", push: PUSH_KIND.INTRODUCTION },
+    { icon: "adjustments-alt",        title: "중요 조건을 골라요",                   body: `원하는 분의 조건 중 꼭 지켜야 할 조건을 기본 ${PREF_PICK_LIMIT.DEFAULT}개 골라요. 따로 추가하면 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.`, note: "운영진은 고른 중요 조건에 맞는 분을 먼저 찾아요." },
+    { icon: "mail-heart",             title: "운영진이 고른 소개가 도착해요",             body: `${fixed ? "소개 횟수 제한 없이," : "남은 소개 수에 맞춰"} 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요. 한꺼번에 쏟아지지 않아 한 분 한 분 천천히 볼 수 있어요.`,         note: "휴대폰 홈 화면에 앱처럼 설치하면 알림으로 바로 받아요.", push: PUSH_KIND.INTRODUCTION },
     { icon: "id-badge-2",             title: "프로필을 보고 마음을 정해요",              body: "사진, 기본 정보, 취미, 성격 및 연애관, 매력포인트, 만나고 싶은 분까지 보고 매칭 희망 또는 패스를 골라요.",                                           note: "학력·연봉·자산·자차·자가는 본인이 공개하기로 한 항목만 보여요." },
     { icon: "heart-plus",             title: "나를 선택한 분도 알려 드려요",             body: `상대가 먼저 나에게 매칭 희망을 보내면 알려 드려요. ${NO_REPLY_DAYS}일 안에 매칭 희망 또는 패스로 답해 주세요.`,                   note: "이 답은 내 소개 수를 쓰지 않아요.",            push: PUSH_KIND.CHOSEN_ME },
-    { icon: "hearts",                 title: "서로 매칭 희망이 되면 매칭권",             body: fixed ? `두 분 모두 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권이 필요해요. 이벤트로 받은 매칭권 1회를 쓸 수 있어요.` : `두 분 모두 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권을 구매해요.`,                           push: PUSH_KIND.MUTUAL },
+    { icon: "hearts",                 title: "서로 매칭 희망이 되면 매칭권",             body: fixed ? `두 분 모두 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권을 구매해요. ${OPEN_EVENT.planName}에는 매칭권이 포함되지 않아요.` : `두 분 모두 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권을 구매해요.`,                           push: PUSH_KIND.MUTUAL },
     { icon: "phone-call",             title: "연락처가 공개되고 만남으로",               body: "두 분의 매칭권이 확인되면 서로의 휴대폰 번호가 공개돼요. 이제 직접 연락해 만남을 정해요.",                                       push: PUSH_KIND.CONTACT_OPEN },
   ];
 
@@ -133,15 +127,15 @@ export function detailArtworkContent(data: DetailPageData) {
     { q: fixed ? `${platform.name}에서 참여 신청했어요. 다음엔 뭘 하나요?` : `${platform.name}에서 구매했어요. 다음엔 뭘 하나요?`, a: `${fixed ? "참여를 확인한" : "구매를 확인한"} 운영진이 직접 연락드려 가입 방법과 이용 안내를 전해 드려요. 안내에 따라 프로필을 등록하면 심사 후 소개가 시작돼요.` },
     { q: "오프라인 로테이블과 무엇이 다른가요?",              a: "오프라인은 정해진 날 한 장소에서 여러 분과 직접 대화해요. 온라인은 시간과 장소에 얽매이지 않고, 같은 운영진이 조건에 맞는 분을 골라 프로필로 소개해요." },
     { q: "소개는 언제부터 받나요?",                       a: `가입 심사가 끝나면 소개가 시작돼요. ${openingNotice}` },
-    { q: "소개는 어떻게 받나요?",                              a: `이용권에 포함된 인원만큼, 운영진이 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요. 새 소개가 도착하면 알림으로 알려 드려요.` },
-    { q: "중요 조건은 몇 개까지 고를 수 있나요?",              a: fixed ? `오픈 기념 이벤트로 ${PREF_PICK_LIMIT.DEFAULT}개를 고를 수 있어요.` : `이용권에 ${PREF_PICK_LIMIT.DEFAULT}개가 포함돼요. 더 고르고 싶다면 이용권을 살 때 추가 옵션으로 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.` },
+    { q: "소개는 어떻게 받나요?",                              a: `${fixed ? `${OPEN_EVENT.planName}은 소개 횟수 제한 없이` : "이용권에 포함된 인원만큼"}, 운영진이 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요. 새 소개가 도착하면 알림으로 알려 드려요.` },
+    { q: "중요 조건은 몇 개까지 고를 수 있나요?",              a: fixed ? `${OPEN_EVENT.planName}으로 ${PREF_PICK_LIMIT.DEFAULT}개를 고를 수 있어요. 더 고르고 싶다면 가입 후 따로 추가할 수 있어요(최대 ${PREF_PICK_LIMIT.MAX}개).` : `기본 ${PREF_PICK_LIMIT.DEFAULT}개를 이용권과 관계없이 계속 써요. 더 고르고 싶다면 추가 옵션으로 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.` },
     { q: "학력이나 연봉도 상대에게 보이나요?",                 a: "학력, 연봉, 자산, 자차, 자가는 내가 공개하기로 한 항목만 보여요. 공개하지 않은 항목은 소개 화면에 나타나지 않아요." },
     { q: "내 정보는 안전하게 다뤄지나요?", a: "접속은 암호화되고, 비밀번호는 운영진도 알 수 없게 저장돼요. 개인정보는 항목마다 따로 동의받고, 탈퇴하면 프로필과 사진은 삭제돼요(분쟁 확인용 이름·연락처만 따로 5년 보관). 자세한 내용은 위 \'내 정보는 이렇게 지켜요\'를 확인해 주세요." },
     ...(fixed
       ? [
-        { q: "참가비는 얼마인가요?",                     a: `${platform.name} 참가비는 ${feeLabel}이에요. 오픈 기념 이벤트(${OPEN_EVENT.period})로 ${OPEN_EVENT.package}을 제공해요.` },
-        { q: "이벤트로 받은 매칭권은 어떻게 쓰나요?", a: `서로 매칭 희망이 되면 보유한 매칭권을 한 장 써서 연결돼요. 서로 매칭 희망이 된 시점부터 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 두 분 모두 매칭권이 확인되어야 연락처가 공개돼요.` },
-        { q: "상대가 매칭권을 확인받지 못하면요?",   a: returnNotice },
+        { q: "참가비는 얼마인가요?",           a: `${platform.name} 참가비는 ${feeLabel}이에요. ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 ${OPEN_EVENT.planName}(${OPEN_EVENT.package})을 제공해요. 한 계정에 한 번만 받을 수 있어요.` },
+        { q: "매칭권도 포함되나요?",           a: `${OPEN_EVENT.planName}에는 매칭권이 포함되지 않아요. 서로 매칭 희망이 된 시점부터 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 두 분 모두 매칭권을 구매해야 연락처가 공개돼요. 구매 방법은 운영진이 안내해 드려요.` },
+        { q: "상대가 매칭권을 사지 않으면요?", a: returnNotice },
       ]
       : [
         { q: "매칭권은 언제 구매하나요?",              a: `서로 매칭을 희망한 뒤에 구매해요. 서로 매칭 희망이 된 시점부터 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 구매해 주세요.` },

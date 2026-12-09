@@ -13,5 +13,5 @@ export interface MemberSummary {
   hobbies: string[];
   texts:   { label: string; text: string }[];
   prefs:   { label: string; value: string; picked: boolean }[];
-  usage:   { planName: string | null; remaining: number; tickets: number } | null; // 승인 완료 회원만
+  usage:   { planName: string | null; remaining: string; tickets: number } | null; // 승인 완료 회원만. remaining 은 "3명"·"무제한"(formatRemaining, JSON 이 Infinity 를 못 담아 글자로 보낸다)
 }

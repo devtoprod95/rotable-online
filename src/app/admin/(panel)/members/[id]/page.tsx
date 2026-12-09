@@ -96,7 +96,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
   const quota = member.status === MEMBER_STATUS.ACTIVE ? await getQuota(member.id) : null;
   const hold  = await getMatchTicketHold(member.id);
   const push  = await countPushSubscriptions(member.id); // 알림을 켠 기기 수(테스트 알림)
-  const pick  = await getPrefPickState(member.id);       // 중요 선호 조건(회원 홈·회원 목록 필터와 같은 판정). base 0 = 아직 개수를 정하지 않음(승인 전)
+  const pick  = await getPrefPickState(member.id);       // 중요 선호 조건(회원 홈·회원 목록 필터와 같은 판정). base = 가진 개수(member_accounts.pref_pick_limit)
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -115,11 +115,16 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
             </span>
           )}
         </div>
-        {pick !== null && pick.base > 0 ? (
+        {pick !== null && member.status !== MEMBER_STATUS.WITHDRAWN ? (
+          <div className="mb-2">
+            <span className="fw-bold">가진 중요 조건</span> {pick.base}개 <span className="text-secondary small">(아래 지급 → 중요 조건에서 바꿔요)</span>
+          </div>
+        ) : null}
+        {pick !== null && member.status === MEMBER_STATUS.ACTIVE ? (
           <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-            <span className="fw-bold">중요 선호 조건</span>
+            <span className="fw-bold">고른 중요 조건</span>
             {!pick.paid ? (
-              <span className="text-secondary">이용권 결제 전이라 아직 고르지 않았어요 (고를 수 있는 개수 {pick.base}개 + 이용권 추가분)</span>
+              <span className="text-secondary">이용권 결제 전이라 아직 고르지 않았어요 (고를 수 있는 개수 {pick.base}개)</span>
             ) : (
               <>
                 <span className={`badge ${pick.saved ? "bg-green-lt" : "bg-yellow-lt"}`}>{pick.saved ? `저장함 · ${pick.picks.length}개` : "저장 전"}</span>
@@ -154,7 +159,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         <Section title="이용권·매칭권 지급" icon="gift">
           <div className="row g-4">
             <div className="col-12 col-lg-5">
-              <GrantForm plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount }))} memberIds={[member.id]} />
+              <GrantForm plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount, unlimited: pl.unlimited }))} memberIds={[member.id]} picks={pick?.base} />
             </div>
             <div className="col-12 col-lg-7">
               <div className="text-secondary small mb-1">지급 내역 (승인 뒤에 쓸 수 있어요)</div>
@@ -175,9 +180,9 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           memberName={member.name}
           balance={await getMatchTicketBalance(member.id)}
           grants={await listGrantsForMember(member.id)}
-          plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount }))}
+          plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount, unlimited: pl.unlimited }))}
           canGrant={canAccess(admin, ADMIN_PAGE.PAYMENTS)}
-          prefBase={member.prefPickLimit}
+          picks={pick?.base ?? 1}
         />
       ) : null}
 
@@ -194,10 +199,9 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         suspendedAt={member.suspendedAt ? formatDateTime(member.suspendedAt) : null}
         reapplyMessage={member.reapplyMessage}
         reappliedAt={member.reappliedAt ? formatDateTime(member.reappliedAt) : null}
-        prefPickLimit={member.prefPickLimit}
         canEdit={canAccess(admin, ADMIN_PAGE.MEMBER_EDIT)}
         canApprove={canAccess(admin, ADMIN_PAGE.MEMBER_APPROVE)}
-        plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount }))}
+        plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount, unlimited: pl.unlimited }))}
         year={new Date().getFullYear()}
       />
     </div>

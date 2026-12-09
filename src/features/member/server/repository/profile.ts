@@ -45,11 +45,49 @@ export async function updateMemberProfile(id: number, data: MemberEditInput): Pr
 // ───────────────────────── 선호 선택·내 정보 수정 ─────────────────────────
 
 /** 선호 선택 화면에 필요한 값: 운영진이 정한 개수, 선호 조건(프로필), 이미 고른 항목 키. 회원이 없으면 null. */
-/** 회원이 무료로 고를 수 있는 선호 조건 기본 개수(승인할 때 운영진이 정한 값). 없거나 승인 전이면 0. */
+/** 회원이 가진 중요 조건 개수(member_accounts.pref_pick_limit, 기본 1). 회원이 없으면 0. */
 export async function findPrefPickBase(memberId: number): Promise<number> {
   const row = await prisma.memberAccount.findUnique({ where: { id: memberId }, select: { prefPickLimit: true } });
 
   return row?.prefPickLimit ?? 0;
+}
+
+/**
+ * 회원이 가진 중요 조건 개수를 limit 개로 바꾼다(더하는 것이 아니라 그 값으로 바꾼다). 운영진이 지급 폼에서 따로 결제받은 개수를 넣거나 고칠 때 쓴다.
+ * 이미 고른 조건이 새 개수보다 많으면 고른 조건을 지우고 저장 전으로 돌려, 회원이 새 개수 안에서 다시 고르게 한다(소개는 다시 저장한 뒤에 한다).
+ * 돌려주는 값: "ok" | "reset"(고른 조건을 지움) | false(회원 없음).
+ */
+export async function updatePrefPickLimit(memberId: number, limit: number): Promise<"ok" | "reset" | false> {
+  return prisma.$transaction(async (tx) => {
+    const picks = await tx.memberPrefPick.count({ where: { memberId } });
+    const { count } = await tx.memberAccount.updateMany({ where: { id: memberId }, data: { prefPickLimit: limit } });
+    if (count === 0) {
+      return false as const;
+    }
+
+    if (picks <= limit) {
+      return "ok" as const;
+    }
+
+    await tx.memberPrefPick.deleteMany({ where: { memberId } });
+    await tx.memberAccount.update({ where: { id: memberId }, data: { prefPicksSavedAt: null } });
+
+    return "reset" as const;
+  });
+}
+
+/** 여러 회원의 중요 조건 개수를 한 번에 limit 개로 바꾼다(회원 목록 일괄). 바꾼 수와, 고른 조건을 지운 수를 돌려준다. 승인 완료·심사 대기 회원만 바꾼다. */
+export async function updatePrefPickLimits(memberIds: number[], limit: number): Promise<{ changed: number; reset: number; skipped: number }> {
+  const targets = (await prisma.memberAccount.findMany({ where: { id: { in: memberIds }, status: { in: ["active", "pending"] } }, select: { id: true } })).map((m) => Number(m.id));
+  let reset = 0;
+
+  for (const id of targets) {
+    if ((await updatePrefPickLimit(id, limit)) === "reset") {
+      reset += 1;
+    }
+  }
+
+  return { changed: targets.length, reset, skipped: memberIds.length - targets.length };
 }
 
 export async function findPickData(memberId: number): Promise<{ limit: number; profile: MemberProfileForm; picks: string[]; savedAt: Date | null } | null> {

@@ -1,6 +1,6 @@
 /**
  * 선호 조건 항목과 "제한을 걸었는가" 판정. 단일 저장소.
- * 회원은 자신이 제한을 건 선호 조건 중에서, 운영진이 승인할 때 정한 수(member_accounts.pref_pick_limit)만큼을 중요 조건으로 고른다.
+ * 회원은 자신이 제한을 건 선호 조건 중에서, 가진 개수(member_accounts.pref_pick_limit, 기본 1)만큼을 중요 조건으로 고른다.
  * 값의 원본은 member_profiles 의 pref_* 컬럼이고, 고른 결과는 member_pref_picks 에 항목 키만 저장한다.
  */
 import {

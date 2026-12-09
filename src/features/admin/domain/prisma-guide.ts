@@ -494,7 +494,7 @@ const ticketBy = new Map(sums.map((r) => [Number(r.memberId), r._sum.quantity ??
         code: `// 심사 대기일 때만 승인한다. 두 관리자가 동시에 눌러도 한 명만 count 1 이 된다
 const { count } = await prisma.memberAccount.updateMany({
   where: { id, status: "pending" },
-  data:  { status: "active", prefPickLimit: limit, approvedAt: new Date() },
+  data:  { status: "active", approvedAt: new Date() },
 });
 
 if (count === 0) {

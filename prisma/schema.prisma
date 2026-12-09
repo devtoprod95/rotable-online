@@ -24,7 +24,7 @@ model MemberAccount {
   lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(6)
   lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
   lastActiveAt     DateTime  @default(now()) @map("last_active_at") @db.Timestamptz(6) // 최근 활동 시각(1분 간격 갱신)
-  prefPickLimit    Int       @default(dbgenerated("0")) @map("pref_pick_limit") @db.SmallInt
+  prefPickLimit    Int       @default(dbgenerated("1")) @map("pref_pick_limit") @db.SmallInt // 가진 중요 조건 개수(기본 1). 운영진이 회원 상세에서 바꾼다
   prefPicksSavedAt DateTime? @map("pref_picks_saved_at") @db.Timestamptz(6) // 중요 조건을 저장한 시각. NULL=아직 저장 안 함(0개 저장도 저장)
   matchScore       Int       @default(dbgenerated("0")) @map("match_score") // 점수 합계(복사본). 원본은 match_score_entries, 트리거가 같이 더한다
   rejectReason     String    @default(dbgenerated("''")) @map("reject_reason")
@@ -195,6 +195,7 @@ model TicketPlan {
   profileCount Int      @map("profile_count") @db.SmallInt
   price        Int      @default(dbgenerated("0"))
   sortOrder    Int      @default(dbgenerated("0")) @map("sort_order") @db.SmallInt
+  unlimited    Boolean  @default(false) // 소개 횟수 제한 없음(평생소개권). profile_count = 0
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -282,7 +283,6 @@ model PaymentOrder {
   introductionId BigInt?   @map("introduction_id")
   grantId        BigInt?   @map("grant_id")
   profileCount   Int       @default(dbgenerated("0")) @map("profile_count") @db.SmallInt
-  pickCount      Int       @default(dbgenerated("0")) @map("pick_count") @db.SmallInt
   amount         Int
   status         String    @default(dbgenerated("'confirmed'")) @db.VarChar(10)
   confirmedAt    DateTime? @map("confirmed_at") @db.Timestamptz(6)

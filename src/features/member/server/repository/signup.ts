@@ -93,13 +93,11 @@ export async function createMember(
 }
 
 /**
- * 승인 완료 더미 회원이 함께 받는 데이터: 승인 때 정하는 선호 조건 기본 개수, 결제 완료된 이용권 주문 1건(추가 개수 포함), 고른 중요 선호 조건.
- * 실제 흐름과 같게 기본 개수는 member_accounts.pref_pick_limit, 추가 개수는 주문의 pick_count 에 저장한다.
+ * 승인 완료 더미 회원이 함께 받는 데이터: 가진 중요 조건 개수(member_accounts.pref_pick_limit), 결제 완료된 이용권 주문 1건, 고른 중요 선호 조건.
  */
 export interface DummyActiveData {
   prefPickLimit: number;
   plan:          { id: number; profileCount: number };
-  pickCount:     number;
   amount:        number;
   picks:         string[];
 }
@@ -137,7 +135,7 @@ export async function insertDummyMember(
         ...(active === null
           ? {}
           : {
-              orders:    { create: { kind: "plan", planId: active.plan.id, profileCount: active.plan.profileCount, pickCount: active.pickCount, amount: active.amount, status: "confirmed", confirmedAt: now } },
+              orders:    { create: { kind: "plan", planId: active.plan.id, profileCount: active.plan.profileCount, amount: active.amount, status: "confirmed", confirmedAt: now } },
               prefPicks: { create: active.picks.map((prefKey) => ({ prefKey })) },
             }),
       },

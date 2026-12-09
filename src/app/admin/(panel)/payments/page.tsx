@@ -7,7 +7,7 @@ import { SortSelect } from "@/shared/components/admin/SortSelect";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 import { OrderStatusBadge } from "@/features/payment/components/OrderStatusBadge";
-import { ORDER_KIND, orderPriceLabel, ORDER_KIND_LABEL, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderKind, type OrderStatus } from "@/features/payment/domain/payment";
+import { ORDER_KIND, orderPriceLabel, planCountText, ORDER_KIND_LABEL, ORDER_STATUS, ORDER_STATUS_LABEL, type OrderKind, type OrderStatus } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
 import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/shared/lib/pagination";
 import { getPaymentSettings, listOrdersForAdmin, listPlans, type OrderSearchType, type OrderSort } from "@/features/payment/server/repository";
@@ -76,7 +76,7 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
         회원 상세의 <b>소개 · 이용권 관리 &gt; 지급</b>에서 이용권·매칭권을 넣어 주세요(명목: 계좌이체 구매 / 프립 구매). 지급하면 아래 주문 목록에 생겨요.
       </div>
 
-      <PaymentSettingsForm settings={settings} plans={plans} />
+      <PaymentSettingsForm settings={settings} plans={plans.filter((p) => !p.unlimited)} />
 
       <SearchForm action="/admin/payments" searchTypes={SEARCH_TYPES} type={type} q={q} placeholder="검색어를 입력해 주세요" filters={filters} sort={query.sort} />
 
@@ -107,7 +107,7 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
               <tbody>
                 {result.items.map((o) => {
                   const product = o.kind === ORDER_KIND.PLAN
-                    ? `이용권 ${o.planName} (소개 ${o.profileCount}명${o.pickCount > 0 ? `, 선호 조건 ${o.pickCount}개 추가` : ""})`
+                    ? `이용권 ${o.planName} (${planCountText({ profileCount: o.profileCount, unlimited: o.planUnlimited })})`
                     : `매칭권 (상대: ${o.counterpart ?? "-"})`;
 
                   return (

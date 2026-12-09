@@ -110,7 +110,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const values = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
 
   return (
-    <GrantSelectionProvider plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount }))}>
+    <GrantSelectionProvider plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount, unlimited: p.unlimited }))}>
     <div className="d-flex flex-column gap-3">
       {process.env.NODE_ENV !== "production" || admin.isSuper ? <DummyMembersCard plans={plans} /> : null}
       <MemberSearch action="/admin/members" values={values} groups={groups} quick={QUICK_FILTERS} />
@@ -120,7 +120,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
         <div className="card-header adm-list-head">
           <h3 className="card-title">회원 목록 <span className="text-secondary fw-normal">{result.total}명</span></h3>
           <div className="adm-list-actions">
-            {canApprove ? <BulkStatusButton plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount }))} /> : null}
+            {canApprove ? <BulkStatusButton plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount, unlimited: p.unlimited }))} /> : null}
             {canGrant ? <GrantButton /> : null}
             <div className="adm-list-sort"><SortSelect action="/admin/members" value={sort} options={SORT_FILTER} /></div>
           </div>

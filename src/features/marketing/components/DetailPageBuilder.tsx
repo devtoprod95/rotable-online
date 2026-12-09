@@ -388,7 +388,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
               className="form-control mt-3"
               autoFocus
               maxLength={DETAIL_LIMITS.TITLE_MAX}
-              placeholder={`예: ${DETAIL_PLATFORMS[platform].name} 오픈 기념 상세페이지`}
+              placeholder={`예: ${DETAIL_PLATFORMS[platform].name} 평생소개권 상세페이지`}
               value={nameDialog.value}
               onChange={(e) => setNameDialog({ ...nameDialog, value: e.target.value })}
             />

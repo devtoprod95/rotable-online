@@ -5,9 +5,10 @@ import { prisma } from "@/shared/server/prisma";
 /** 소개 수(받을 수 있는 수·남은 수)와 지금 쓰는 이용권. */
 
 export interface Quota {
-  granted:   number; // 받을 수 있는 소개 수 = 결제 완료된 이용권의 소개 수 합
-  used:      number; // 지금까지 소개받은 수
-  remaining: number;
+  granted:   number;  // 받을 수 있는 소개 수 = 결제 완료된 이용권의 소개 수 합(평생소개권은 0 으로 더한다)
+  used:      number;  // 지금까지 소개받은 수
+  remaining: number;  // 남은 소개 수. 평생소개권이 있으면 Infinity(화면은 formatRemaining 으로 "무제한"이라 쓴다)
+  unlimited: boolean; // 평생소개권(ticket_plans.unlimited)을 가졌는가
 }
 
 type Db = Pick<typeof prisma, "paymentOrder" | "matchIntroduction">;
@@ -17,55 +18,71 @@ export interface MemberQuota extends Quota {
   lastIntroAt: Date | null;
 }
 
+/** 결제 완료된 이용권 주문 조건. 소개 수 계산·이용권 목록·평생소개권 확인이 같이 쓴다. */
+const PLAN_ORDER = { kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED } as const;
+
 /**
  * 소개 수 계산. 판정 규칙은 여기 한 곳이다(회원 화면·관리자 화면·소개 만들기 트랜잭션·회원 목록이 같이 쓴다). db 에 트랜잭션을 넘길 수 있다.
  * 받을 수 있는 수 = 결제 완료된 이용권 주문의 profile_count 합(운영진 지급 이용권도 같은 주문), 남은 수 = 받을 수 있는 수 - 소개받은 건수(반환된 소개 제외).
- * 여러 회원을 한 번에 계산한다(테이블마다 groupBy 한 번). 마지막 소개 시각은 match_introductions 의 가장 최근 created_at 이다.
+ * 평생소개권(ticket_plans.unlimited) 주문이 있으면 남은 수는 Infinity 다.
+ * 여러 회원을 한 번에 계산한다(테이블마다 쿼리 한 번). 마지막 소개 시각은 match_introductions 의 가장 최근 created_at 이다.
  */
 export async function computeQuotas(db: Db, memberIds: number[]): Promise<Map<number, MemberQuota>> {
-  const result = new Map<number, MemberQuota>(memberIds.map((id) => [id, { granted: 0, used: 0, remaining: 0, lastIntroAt: null }]));
+  const result = new Map<number, MemberQuota>(memberIds.map((id) => [id, { granted: 0, used: 0, remaining: 0, unlimited: false, lastIntroAt: null }]));
   if (memberIds.length === 0) {
     return result;
   }
 
-  const [plans, used] = await Promise.all([
-    db.paymentOrder.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED }, _sum: { profileCount: true } }),
+  const [plans, lifetime, used] = await Promise.all([
+    db.paymentOrder.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, ...PLAN_ORDER }, _sum: { profileCount: true } }),
+    db.paymentOrder.findMany({ where: { memberId: { in: memberIds }, ...PLAN_ORDER, plan: { unlimited: true } }, select: { memberId: true }, distinct: ["memberId"] }),
     // 나를 선택한 분에게 직접 답한 행(source=reply)은 운영진 소개가 아니라서 세지 않는다.
     db.matchIntroduction.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, source: INTRO_SOURCE.ADMIN, returnedAt: null }, _count: { _all: true }, _max: { createdAt: true } }),
   ]);
 
-  const planSum = new Map(plans.map((r) => [Number(r.memberId), r._sum.profileCount ?? 0]));
-  const usedBy  = new Map(used.map((r) => [Number(r.memberId), { count: r._count._all, last: r._max.createdAt }]));
+  const planSum   = new Map(plans.map((r) => [Number(r.memberId), r._sum.profileCount ?? 0]));
+  const unlimited = new Set(lifetime.map((r) => Number(r.memberId)));
+  const usedBy    = new Map(used.map((r) => [Number(r.memberId), { count: r._count._all, last: r._max.createdAt }]));
 
   for (const id of memberIds) {
-    const granted  = planSum.get(id) ?? 0;
-    const usedRow  = usedBy.get(id);
-    const count    = usedRow?.count ?? 0;
+    const granted = planSum.get(id) ?? 0;
+    const usedRow = usedBy.get(id);
+    const count   = usedRow?.count ?? 0;
+    const forever = unlimited.has(id);
 
-    result.set(id, { granted, used: count, remaining: Math.max(0, granted - count), lastIntroAt: usedRow?.last ?? null });
+    result.set(id, { granted, used: count, remaining: forever ? Infinity : Math.max(0, granted - count), unlimited: forever, lastIntroAt: usedRow?.last ?? null });
   }
 
   return result;
 }
 
 export async function computeQuota(db: Db, memberId: number): Promise<Quota> {
-  const { granted, used, remaining } = (await computeQuotas(db, [memberId])).get(memberId)!;
+  const { granted, used, remaining, unlimited } = (await computeQuotas(db, [memberId])).get(memberId)!;
 
-  return { granted, used, remaining };
+  return { granted, used, remaining, unlimited };
 }
 
 export const getQuota = (memberId: number): Promise<Quota> => computeQuota(prisma, memberId);
 
+/** 이 회원이 평생소개권을 받은 적이 있는가(결제 완료 주문). 한 계정에 한 번만 지급한다. */
+export async function findLifetimeHolders(db: Pick<typeof prisma, "paymentOrder">, memberIds: number[]): Promise<Set<number>> {
+  const rows = await db.paymentOrder.findMany({ where: { memberId: { in: memberIds }, ...PLAN_ORDER, plan: { unlimited: true } }, select: { memberId: true }, distinct: ["memberId"] });
+
+  return new Set(rows.map((r) => Number(r.memberId)));
+}
+
 /**
- * 이용권 한 장(결제 완료된 이용권 주문). 이용권마다 소개 수와 선호 조건 추가 개수가 따로 움직인다.
- * 소개는 먼저 받은 이용권부터 차례로 쓴다(저장하지 않고 소개받은 건수를 오래된 이용권부터 채워 계산한다).
+ * 이용권 한 장(결제 완료된 이용권 주문). 소개는 먼저 받은 이용권부터 차례로 쓴다(저장하지 않고 소개받은 건수를 오래된 이용권부터 채워 계산한다).
+ * 평생소개권은 앞의 이용권이 다 쓰인 뒤 남은 소개를 모두 맡는다(남은 수 Infinity).
+ * 중요 조건 개수는 이용권과 관계없다(member_accounts.pref_pick_limit).
  */
 export interface PlanTicket {
   orderId:   number;
   name:      string;
-  total:     number;  // 이 이용권의 소개 수
-  remaining: number;  // 이 이용권에 남은 소개 수
-  pickCount: number;  // 이 이용권과 함께 받은 선호 조건 추가 개수
+  total:     number;  // 이 이용권의 소개 수(평생소개권은 0)
+  used:      number;  // 이 이용권으로 받은 소개 수
+  remaining: number;  // 이 이용권에 남은 소개 수(평생소개권은 Infinity)
+  unlimited: boolean;
   reason:    string | null; // 운영진이 지급한 이용권의 명목. NULL = 회원이 직접 산 이용권
   active:    boolean; // 지금 쓰는 이용권(남은 소개가 있는 가장 오래된 것)
 }
@@ -74,23 +91,35 @@ export interface PlanTicket {
 export async function listPlanTickets(memberId: number): Promise<PlanTicket[]> {
   const [orders, used] = await Promise.all([
     prisma.paymentOrder.findMany({
-      where:   { memberId, kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED },
+      where:   { memberId, ...PLAN_ORDER },
       orderBy: [{ confirmedAt: "asc" }, { id: "asc" }],
-      select:  { id: true, profileCount: true, pickCount: true, plan: { select: { name: true } }, grant: { select: { reason: true } } },
+      select:  { id: true, profileCount: true, plan: { select: { name: true, unlimited: true } }, grant: { select: { reason: true } } },
     }),
     prisma.matchIntroduction.count({ where: { memberId, source: INTRO_SOURCE.ADMIN, returnedAt: null } }), // 반환된 소개는 소개 수를 쓰지 않는다
   ]);
 
+  // 소개 수가 정해진 이용권부터 받은 순으로 채우고, 남은 소개는 평생소개권이 맡는다.
   let left = used;
-  const tickets = orders.map((o) => {
+  const limited = orders.filter((o) => !o.plan?.unlimited).map((o) => {
     const consumed = Math.min(left, o.profileCount);
 
     left -= consumed;
 
-    return { orderId: Number(o.id), name: o.plan?.name ?? "", total: o.profileCount, remaining: o.profileCount - consumed, pickCount: o.pickCount, reason: o.grant?.reason ?? null, active: false };
+    return { o, consumed };
+  });
+  const lifetime = orders.find((o) => o.plan?.unlimited);
+
+  const tickets: PlanTicket[] = orders.map((o) => {
+    const reason = o.grant?.reason ?? null;
+    if (o.plan?.unlimited) {
+      return { orderId: Number(o.id), name: o.plan.name, total: 0, used: o === lifetime ? left : 0, remaining: Infinity, unlimited: true, reason, active: false };
+    }
+    const consumed = limited.find((l) => l.o === o)!.consumed;
+
+    return { orderId: Number(o.id), name: o.plan?.name ?? "", total: o.profileCount, used: consumed, remaining: o.profileCount - consumed, unlimited: false, reason, active: false };
   });
 
-  const current = tickets.find((t) => t.remaining > 0) ?? tickets[tickets.length - 1];
+  const current = tickets.find((t) => !t.unlimited && t.remaining > 0) ?? tickets.find((t) => t.unlimited) ?? tickets[tickets.length - 1];
   if (current) {
     current.active = true;
   }
@@ -98,19 +127,9 @@ export async function listPlanTickets(memberId: number): Promise<PlanTicket[]> {
   return tickets;
 }
 
-/** 지금 쓰는 이용권에 남은 소개 수. 이용권이 없으면 0. 운영진은 한 번에 이 수까지만 소개한다(다음 이용권은 선호 조건 개수가 다를 수 있어 따로 소개한다). */
-export async function getActiveTicketRemaining(memberId: number): Promise<number> {
-  return (await listPlanTickets(memberId)).find((t) => t.active)?.remaining ?? 0;
-}
-
-export interface CurrentPlan {
-  name:      string;
-  pickCount: number; // 지금 쓰는 이용권의 선호 조건 추가 개수
-}
-
-/** 지금 이용권: 지금 쓰는 이용권(listPlanTickets 의 active). 없으면 null. 선호 조건을 고를 수 있는 개수도 이 이용권으로 정한다. */
-export async function getCurrentPlan(memberId: number): Promise<CurrentPlan | null> {
+/** 지금 이용권: 지금 쓰는 이용권(listPlanTickets 의 active)의 이름. 없으면 null(이용권을 받은 적 없음). */
+export async function getCurrentPlan(memberId: number): Promise<{ name: string } | null> {
   const current = (await listPlanTickets(memberId)).find((t) => t.active);
 
-  return current ? { name: current.name, pickCount: current.pickCount } : null;
+  return current ? { name: current.name } : null;
 }

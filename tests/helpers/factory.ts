@@ -75,7 +75,7 @@ export async function signUp(overrides: Partial<SignupInput> = {}): Promise<numb
 /** 승인까지 마친 회원(소개받을 수 있는 상태는 아니다: 이용권 지급 전). */
 export async function approvedMember(gender: Gender = GENDER.MALE): Promise<number> {
   const id = await signUp({ gender });
-  await approveMember(id, 4);
+  await approveMember(id);
 
   return id;
 }
@@ -83,7 +83,7 @@ export async function approvedMember(gender: Gender = GENDER.MALE): Promise<numb
 /** 승인 + Basic 이용권(소개 8명) 지급까지 마친 회원. 운영진이 소개할 수 있다. */
 export async function readyMember(gender: Gender = GENDER.MALE): Promise<number> {
   const id = await approvedMember(gender);
-  await grantToMembers([id], { kind: ORDER_KIND.PLAN, planId: await planId(), pickCount: 0 }, "테스트 지급", await adminId());
+  await grantToMembers([id], { kind: ORDER_KIND.PLAN, planId: await planId() }, "테스트 지급", await adminId());
   await replacePrefPicks(id, []); // 회원이 중요 조건을 0개로 저장한 상태(저장해야 소개할 수 있다)
 
   return id;

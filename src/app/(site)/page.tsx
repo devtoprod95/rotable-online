@@ -140,10 +140,24 @@ export default function Home() {
             <p className={`${LEAD} sm:text-lg`}>
               오프라인에서 로테이션 소개팅과 와인파티를 운영하는 로테이블이 프로필을 직접 확인하고 어울리는 분을 소개해요. 서로 만나고 싶은 마음이 들면 다음 단계로 이어져요.
             </p>
-            <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-brand-200 bg-white px-4 py-3 text-sm text-zinc-600">
-              <strong className="font-extrabold break-keep text-brand-700">{OPEN_EVENT.offer}</strong>
-              <span className="break-keep">{OPEN_EVENT.period} · 대상 회원은 가입 승인 시 지급</span>
-            </p>
+            {/* 오픈 기간 이벤트: 상품마다 칸을 나눠 이름과 가격을 크게 보여 준다. 모바일(375px)도 두 칸 나란히, 이름은 두 줄까지 접힌다. */}
+            <div className="mt-6 rounded-3xl border-2 border-brand-300 bg-brand-50 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-brand-500 px-3 py-1 text-sm font-extrabold text-white">🎁 {OPEN_EVENT.title}</span>
+                <span className="text-sm font-bold break-keep text-brand-700">{OPEN_EVENT.period} · {OPEN_EVENT.items.length}가지 중 하나를 골라요</span>
+              </div>
+              <ol className="mt-3 grid grid-cols-2 gap-2 sm:gap-3">
+                {OPEN_EVENT.items.map((item, index) => (
+                  <li key={item.name} className="flex flex-col justify-between gap-2 rounded-2xl bg-white p-3 ring-1 ring-brand-200 sm:p-4">
+                    <span className="flex items-start gap-2">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-extrabold text-brand-700" aria-hidden="true">{index + 1}</span>
+                      <span className="text-sm font-bold leading-snug break-keep text-zinc-900 sm:text-base">{item.name}</span>
+                    </span>
+                    <span className="text-xl font-extrabold text-brand-700 sm:text-2xl">{item.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
             {/* 오픈 초기 안내: 소개가 늦어질 수 있다(문구 원본 OPENING_NOTICE). 공개 페이지라 닫을 수 없다. */}
             <div className="mt-4"><OpeningNotice /></div>
             <div className="mt-6 grid grid-cols-2 gap-2 sm:flex">
@@ -243,18 +257,26 @@ export default function Home() {
             <p className={LEAD}>프로필을 등록하고 가입 심사를 받는 데는 결제가 필요 없어요.</p>
             <div className={`${BLOCK_GAP} grid gap-4`}>
               <div className={`${CARD} border-brand-200`}>
-                <p className="text-sm font-bold text-brand-700">오픈 기념 이벤트 · {OPEN_EVENT.period}</p>
-                <h3 className="mt-2 text-xl font-extrabold break-keep text-zinc-900">{OPEN_EVENT.offer}</h3>
-                <p className="mt-2 text-base leading-relaxed break-keep text-zinc-600">
-                  오픈 기간에는 {OPEN_EVENT.label}으로 첫 Basic 이용권과 매칭권 1회를 이용할 수 있어요. 소개를 8회 받을 수 있고, 지역이나 흡연 여부 등 원하는 선호 조건 중 {PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 고를 수 있어요. 포함된 매칭권은 처음으로 서로 매칭 희망이 되었을 때 바로 쓰여요.
-                </p>
+                <p className="text-sm font-bold text-brand-700">{OPEN_EVENT.title} · {OPEN_EVENT.period}</p>
+                <p className="mt-1 text-base font-semibold break-keep text-zinc-800">아래 {OPEN_EVENT.items.length}가지 중 하나를 골라요.</p>
+                <ol className="mt-3 flex flex-col gap-3">
+                  {OPEN_EVENT.items.map((item, index) => (
+                    <li key={item.name}>
+                      <h3 className="flex flex-wrap items-baseline gap-x-2 text-xl font-extrabold break-keep text-zinc-900">
+                        <span>{index + 1}. {item.name}</span>
+                        <span className="text-brand-700">{item.label}</span>
+                      </h3>
+                      <p className="mt-1 text-base leading-relaxed break-keep text-zinc-600">{item.body}</p>
+                    </li>
+                  ))}
+                </ol>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <article className={CARD}>
                   <p className="text-sm font-bold break-keep text-brand-700">소개받고 싶을 때</p>
                   <h3 className="mt-2 text-2xl font-extrabold text-zinc-900">이용권</h3>
                   <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">
-                    이용권에 따라 소개받을 인원과 고를 수 있는 중요 조건 수가 달라져요. 가입이 승인되면 주문 화면에서 이용권 종류와 가격을 확인할 수 있어요.
+                    이용권에 따라 소개받을 인원이 달라져요. 중요 조건은 기본 {PREF_PICK_LIMIT.DEFAULT}개이고, 더 고르고 싶으면 따로 추가할 수 있어요. 가입이 승인되면 주문 화면에서 이용권 종류와 가격을 확인할 수 있어요.
                   </p>
                 </article>
                 <article className={CARD}>
@@ -295,7 +317,7 @@ export default function Home() {
         <section aria-labelledby="signup-title" className="border-t border-brand-100 bg-section-soft">
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
             <div className="card-soft rounded-3xl border border-brand-100 bg-white px-5 py-8 text-center sm:px-8 sm:py-10">
-              <h2 id="signup-title" className={H2}>프로필부터 시작해 볼까요?</h2>
+              <h2 id="signup-title" className={H2}>프로필부터 등록해 볼까요?</h2>
               <p className={`${LEAD} mx-auto`}>나를 소개하고, 만나고 싶은 분의 조건을 알려 주세요.</p>
               <Link href="/signup" className={`${primaryButtonClass} mt-6 inline-flex justify-center sm:w-auto sm:px-8`}>회원가입</Link>
             </div>

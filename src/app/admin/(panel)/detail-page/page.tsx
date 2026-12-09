@@ -27,7 +27,7 @@ async function DetailPageBody({ searchParams }: { searchParams: Promise<Record<s
   const params   = await searchParams;
   const platform = pick(params.platform, DETAIL_PLATFORM_KEYS, DEFAULT_DETAIL_PLATFORM) as DetailPlatform;
   const saveId   = Number(params.saveId);
-  const plans    = await listPlans();
+  const plans    = (await listPlans()).filter((p) => !p.unlimited); // 평생소개권은 이벤트 안내(OPEN_EVENT)로 따로 그린다
 
   return (
     <DetailPageBuilder

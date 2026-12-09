@@ -1,5 +1,4 @@
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
-import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { GRANT_LIMITS, ORDER_KIND } from "@/features/payment/domain/payment";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
@@ -8,9 +7,9 @@ import { notifyGrantResult } from "@/features/payment/server/grant-notify";
 import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /**
- * 운영진이 이용권(선호 조건 개수 포함)이나 매칭권(보유 수)을 직접 지급한다. 회원 상세(1명)와 회원 목록(여러 명)이 같이 쓴다.
+ * 운영진이 이용권이나 매칭권(보유 수)을 직접 지급한다. 평생소개권은 한 계정에 한 번만 준다(이미 받은 회원은 건너뛴다). 회원 상세(1명)와 회원 목록(여러 명)이 같이 쓴다.
  * body: { memberIds: number[], kind: "plan" | "match", reason: string,
- *         planId?: number, pickCount?: number, quantity?: number }
+ *         planId?: number, quantity?: number }
  * 승인 완료·심사 대기가 아닌 회원은 건너뛴다.
  */
 export async function POST(request: Request) {
@@ -34,18 +33,13 @@ export async function POST(request: Request) {
   let input: GrantInput;
 
   if (body?.kind === ORDER_KIND.PLAN) {
-    const planId    = Number(body.planId);
-    const pickCount = Number(body.pickCount ?? 0);
+    const planId = Number(body.planId);
 
     if (!Number.isInteger(planId) || planId < 1) {
       return apiFail("이용권을 골라 주세요.");
     }
 
-    if (!Number.isInteger(pickCount) || pickCount < 0 || pickCount > PREF_PICK_LIMIT.MAX) {
-      return apiFail(`선호 조건 추가 개수는 0~${PREF_PICK_LIMIT.MAX}개로 정해 주세요.`);
-    }
-
-    input = { kind: ORDER_KIND.PLAN, planId, pickCount };
+    input = { kind: ORDER_KIND.PLAN, planId };
   } else if (body?.kind === ORDER_KIND.MATCH) {
     const quantity = Number(body.quantity);
 
@@ -64,10 +58,15 @@ export async function POST(request: Request) {
   }
 
   if (result.granted === 0) {
-    return apiFail("승인 완료·심사 대기 회원에게만 지급할 수 있어요.", 409);
+    return apiFail(result.already > 0 ? "평생소개권을 이미 받은 회원이에요. 평생소개권은 한 계정에 한 번만 지급할 수 있어요." : "승인 완료·심사 대기 회원에게만 지급할 수 있어요.", 409);
   }
 
   await notifyGrantResult(result);
 
-  return apiSuccess({ granted: result.granted, skipped: result.skipped }, `${result.granted}명에게 지급했어요.${result.skipped > 0 ? ` 지급할 수 없는 상태의 ${result.skipped}명은 건너뛰었어요.` : ""}`);
+  const notes = [
+    result.skipped > 0 ? ` 지급할 수 없는 상태의 ${result.skipped}명은 건너뛰었어요.` : "",
+    result.already > 0 ? ` 평생소개권을 이미 받은 ${result.already}명은 건너뛰었어요.` : "",
+  ].join("");
+
+  return apiSuccess({ granted: result.granted, skipped: result.skipped, already: result.already }, `${result.granted}명에게 지급했어요.${notes}`);
 }

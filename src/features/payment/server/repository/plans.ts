@@ -7,16 +7,19 @@ import { prisma } from "@/shared/server/prisma";
 export interface PlanRow {
   id:           number;
   name:         string;
-  profileCount: number;
-  price:        number;
+  profileCount: number;  // 소개 수. 평생소개권은 0
+  price:        number;  // 평생소개권은 0(가격의 원본은 OPEN_EVENT.price)
+  unlimited:    boolean; // 평생소개권(소개 횟수 제한 없음). 회원 구매 화면·결제 설정에는 보이지 않고 운영진이 지급만 한다
 }
+
+const toPlanRow = (r: { id: bigint; name: string; profileCount: number; price: number; unlimited: boolean }): PlanRow => ({ id: Number(r.id), name: r.name, profileCount: r.profileCount, price: r.price, unlimited: r.unlimited });
 
 export interface PaymentSettings {
   matchTicketPrice: number;
   bankName:         string;
   bankAccount:      string;
   bankHolder:       string;
-  prefPickPrice:    number;  // 선호 조건 1개 추가 가격(원)
+  prefPickPrice:    number;  // 중요 조건 1개 추가 가격(원). 결제받으면 운영진이 회원의 개수를 바꾼다
   fripUrl:          string;  // 프립 구매 링크. 빈 문자열이면 프립 구매 버튼을 보여 주지 않는다(프립의 가격·옵션은 프립 사이트가 원본)
 }
 
@@ -31,13 +34,13 @@ export async function listPlans(): Promise<PlanRow[]> {
 
   const rows = await prisma.ticketPlan.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
 
-  return rows.map((r) => ({ id: Number(r.id), name: r.name, profileCount: r.profileCount, price: r.price }));
+  return rows.map(toPlanRow);
 }
 
 export async function findPlan(id: number): Promise<PlanRow | null> {
   const row = await prisma.ticketPlan.findUnique({ where: { id } });
 
-  return row ? { id: Number(row.id), name: row.name, profileCount: row.profileCount, price: row.price } : null;
+  return row ? toPlanRow(row) : null;
 }
 
 /** 결제 설정(한 행). 행이 없으면 DB 기본값으로 만든다. listPlans 와 같은 태그로 캐시한다. */

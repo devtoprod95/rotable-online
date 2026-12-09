@@ -244,7 +244,7 @@ export async function ReceivedSection({ memberId }: { memberId: number }) {
       {introductions.length === 0 ? (
         <Empty>
           <p>아직 새로 도착한 소개가 없어요. 소개가 도착하면 알려 드릴게요.</p>
-          {hold !== null ? null : quota.granted === 0 ? (
+          {hold !== null ? null : quota.granted === 0 && !quota.unlimited ? (
             <Link href="/tickets" className="mt-2 inline-block font-semibold text-brand-600">이용권 보러 가기 →</Link>
           ) : quota.remaining === 0 ? (
             <Link href="/tickets" className="mt-2 inline-block font-semibold text-brand-600">소개를 모두 받았어요. 이용권 다시 결제하기 →</Link>

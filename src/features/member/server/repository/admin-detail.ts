@@ -53,11 +53,11 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
   };
 }
 
-/** 심사대기 회원을 승인(active)하고 선호 조건 최대 수를 정한다. 거절·재요청 기록은 지운다. 대상이 아니면 false. */
-export async function approveMember(id: number, prefPickLimit: number): Promise<boolean> {
+/** 심사대기 회원을 승인(active)한다. 거절·재요청 기록은 지운다. 대상이 아니면 false. 중요 조건 개수는 회원 행의 기본값(1)이고 회원 상세에서 바꾼다. */
+export async function approveMember(id: number): Promise<boolean> {
   const { count } = await prisma.memberAccount.updateMany({
     where: { id, status: "pending" },
-    data:  { status: "active", prefPickLimit, approvedAt: new Date(), rejectReason: "", rejectedAt: null, reapplyMessage: "", reappliedAt: null },
+    data:  { status: "active", approvedAt: new Date(), rejectReason: "", rejectedAt: null, reapplyMessage: "", reappliedAt: null },
   });
 
   return count > 0;
@@ -75,13 +75,13 @@ export async function rejectMember(id: number, reason: string): Promise<boolean>
 
 /**
  * 목록 일괄 상태 변경 한 명분. 현재 상태가 BULK_STATUS_FROM 에 맞지 않으면 false 로 건너뛴다.
- * - active: 심사 대기는 승인(approveMember), 승인 거절·정지는 복구(거절·정지 기록을 지우고, 선호 조건 기본 개수가 아직 0 이면 limit 로 정한다).
+ * - active: 심사 대기는 승인(approveMember), 승인 거절·정지는 복구(거절·정지 기록을 지운다).
  * - rejected: 심사 대기만(rejectMember). suspended: 승인 완료만(사유·시각 기록). pending: 승인 거절만 심사 대기로 되돌린다.
  * 돌려주는 값: "approved"(심사 대기를 승인함) | "changed"(그 밖의 변경) | false(건너뜀).
  */
-export async function changeMemberStatus(id: number, target: MemberStatus, { limit, reason }: { limit: number; reason: string }): Promise<"approved" | "changed" | false> {
+export async function changeMemberStatus(id: number, target: MemberStatus, { reason }: { reason: string }): Promise<"approved" | "changed" | false> {
   if (target === "active") {
-    if (await approveMember(id, limit)) {
+    if (await approveMember(id)) {
       return "approved";
     }
 
@@ -93,7 +93,6 @@ export async function changeMemberStatus(id: number, target: MemberStatus, { lim
       return false;
     }
 
-    await prisma.memberAccount.updateMany({ where: { id, prefPickLimit: 0 }, data: { prefPickLimit: limit } });
     await prisma.memberAccount.updateMany({ where: { id, approvedAt: null }, data: { approvedAt: new Date() } });
     // 정지 중에 지급한 보유 매칭권은 승인 완료일 때만 쓰이므로(applyHeldTickets) 복구한 뒤 바로 써서, 미구매로 다시 정지되지 않게 한다.
     await applyHeldTickets(id);

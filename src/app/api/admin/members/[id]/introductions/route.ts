@@ -7,7 +7,7 @@ import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
 import { createIntroductions, getMatchTicketHold, listIntroCandidates } from "@/features/introduction/server/repository";
 import { findMemberForAdmin } from "@/features/member/server/repository";
-import { getActiveTicketRemaining, getQuota } from "@/features/payment/server/repository";
+import { getQuota } from "@/features/payment/server/repository";
 import { canAccess } from "@/features/admin/server/admin-session";
 import { pushAfterResponse } from "@/features/push/server/push";
 import { publishToMember } from "@/features/system/server/realtime";
@@ -47,7 +47,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 
   const quota  = await getQuota(member.id);
-  const ticket = await getActiveTicketRemaining(member.id); // 한 번에 지금 쓰는 이용권의 남은 소개 수까지만 소개한다
+  const ticket = Math.min(quota.remaining, MAX_INTRODUCE); // 한 번에 소개할 수 있는 최대(평생소개권은 남은 수가 Infinity 라 JSON 으로 보내기 전에 줄인다)
   const query  = new URL(request.url).searchParams;
   const list   = await listIntroCandidates(member.id, member.gender, ticket, {
     page:        Number(query.get("page") ?? 1),
@@ -55,7 +55,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     q:           (query.get("q") ?? "").trim().slice(0, 30),
   });
 
-  return apiSuccess({ ...list, remaining: ticket, later: quota.remaining - ticket, year: new Date().getFullYear() });
+  return apiSuccess({ ...list, remaining: ticket, year: new Date().getFullYear() });
 }
 
 /** 회원에게 상대 여러 명을 소개한다. body: { targetIds }. 이용권의 남은 소개 수가 상대 수 이상이어야 한다. */
@@ -86,7 +86,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     invalid:     ["승인된 이성 회원끼리만 소개할 수 있어요.", 409],
     duplicate:   ["이미 소개한 분이 있어요. 목록을 새로 불러와 주세요.", 409],
     no_quota:    ["이용권의 남은 소개 수가 모자라요. 소개할 인원을 줄이거나 회원이 이용권을 결제해야 해요.", 409],
-    over_ticket: ["지금 쓰는 이용권의 남은 소개 수보다 많이 소개할 수 없어요. 다음 이용권은 이 이용권을 다 쓴 뒤에 소개해 주세요.", 409],
     ticket_hold: ["매칭권 미구매 회원이 있어요. 서로 매칭 희망 뒤 매칭권을 사지 않은 회원은 소개받거나 소개될 수 없어요.", 409],
   } as const;
 

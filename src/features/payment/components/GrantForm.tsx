@@ -4,57 +4,66 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
-import { GRANT_LIMITS, GRANT_REASONS, ORDER_KIND, ORDER_KIND_LABEL, type OrderKind } from "@/features/payment/domain/payment";
+import { GRANT_LIMITS, GRANT_REASONS, OPEN_EVENT, ORDER_KIND, ORDER_KIND_LABEL, planCountText, type OrderKind } from "@/features/payment/domain/payment";
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
 export interface GrantPlan {
   id:           number;
   name:         string;
   profileCount: number;
+  unlimited:    boolean; // 평생소개권(소개 횟수 제한 없음, 한 계정에 한 번)
 }
 
 const CUSTOM = "__custom__"; // 명목 select 의 "직접 입력"
+const PICK   = "pick";       // 폼의 세 번째 탭: 중요 조건 개수 바꾸기(주문 종류가 아니라 member_accounts.pref_pick_limit 를 바꾼다)
+
+type Tab = OrderKind | typeof PICK;
 
 /**
- * 이용권(선호 조건 개수 포함)·매칭권(보유 수) 지급 폼. 회원 상세(1명)와 회원 목록 일괄 지급(여러 명)이 같이 쓴다.
- * 이용권은 따로 한 장이 더 생긴다. 먼저 받은 이용권을 다 쓴 뒤에 쓰고, 선호 조건 개수도 그동안만 적용된다.
- * prefBase 는 1명에게 줄 때 그 회원의 선호 조건 기본 개수다.
- * 지급하면 회원은 주문 화면에서 명목과 함께 확인한다. 보내기 전에 확인 모달을 한 번 거친다.
+ * 이용권·매칭권(보유 수) 지급과 중요 조건 개수 바꾸기 폼. 회원 상세(1명)와 회원 목록 일괄 지급(여러 명)이 같이 쓴다.
+ * 이용권은 따로 한 장이 더 생긴다. 소개 수가 정해진 이용권은 먼저 받은 것부터 쓰고, 평생소개권은 한 계정에 한 번만 준다(서버가 건너뛴다).
+ * 중요 조건은 지급(더하기)이 아니라 N개로 바꾼다. 명목은 없고 주문 내역에도 남지 않는다. picks 는 1명일 때 지금 가진 개수다.
+ * 보내기 전에 확인 모달을 한 번 거친다.
  */
-export function GrantForm({ plans, memberIds, prefBase, onDone }: { plans: GrantPlan[]; memberIds: number[]; prefBase?: number; onDone?: () => void }) {
+export function GrantForm({ plans, memberIds, picks, onDone }: { plans: GrantPlan[]; memberIds: number[]; picks?: number; onDone?: () => void }) {
   const router                = useRouter();
   // 입력 칸 값. choice 는 명목 선택(CUSTOM 이면 custom 에 직접 입력), 숫자 칸은 문자열로 두고 보낼 때 바꾼다.
   const [input, setInput]     = useState({
-    kind:     ORDER_KIND.PLAN as OrderKind,
+    kind:     ORDER_KIND.PLAN as Tab,
     planId:   String(plans[0]?.id ?? ""),
-    picks:    "0",
     quantity: "1",
+    limit:    String(picks ?? PREF_PICK_LIMIT.DEFAULT),
     choice:   GRANT_REASONS[0] as string,
     custom:   "",
   });
-  const { kind, planId, picks, quantity, choice, custom } = input;
+  const { kind, planId, quantity, limit, choice, custom } = input;
   const set = <K extends keyof typeof input>(key: K, value: (typeof input)[K]) => setInput((v) => ({ ...v, [key]: value }));
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy]       = useState(false);
   const [notice, setNotice]   = useState<{ message: string; ok: boolean } | null>(null);
 
+  const isPick = kind === PICK;
   const reason = (choice === CUSTOM ? custom : choice).trim();
   const plan   = plans.find((p) => String(p.id) === planId);
   const target = kind === ORDER_KIND.PLAN
-    ? `이용권 ${plan?.name ?? ""} (소개 ${plan?.profileCount ?? 0}명${Number(picks) > 0 ? `, 선호 조건 ${picks}개 추가` : ""})`
-    : `매칭권 ${quantity}장`;
-  const valid  = reason !== "" && memberIds.length > 0 && (kind === ORDER_KIND.PLAN
-    ? plan !== undefined && Number.isInteger(Number(picks)) && Number(picks) >= 0 && Number(picks) <= PREF_PICK_LIMIT.MAX
-    : Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Number(quantity) <= GRANT_LIMITS.QUANTITY_MAX);
+    ? `이용권 ${plan?.name ?? ""} (${plan ? planCountText(plan) : ""})`
+    : kind === ORDER_KIND.MATCH ? `매칭권 ${quantity}장` : `중요 조건 ${limit}개로 바꾸기`;
+  const valid  = memberIds.length > 0 && (isPick
+    ? Number.isInteger(Number(limit)) && Number(limit) >= PREF_PICK_LIMIT.MIN && Number(limit) <= PREF_PICK_LIMIT.MAX && Number(limit) !== picks
+    : reason !== "" && (kind === ORDER_KIND.PLAN
+      ? plan !== undefined
+      : Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Number(quantity) <= GRANT_LIMITS.QUANTITY_MAX));
 
   async function send() {
     setBusy(true);
 
     try {
-      const res = await adminRequest("/api/admin/grants", {
-        method:  "POST",
-        json:    { memberIds, kind, reason, ...(kind === ORDER_KIND.PLAN ? { planId: Number(planId), pickCount: Number(picks) } : { quantity: Number(quantity) }) },
-      });
+      const res = isPick
+        ? await adminRequest("/api/admin/members/pref-pick-limit", { method: "POST", json: { memberIds, limit: Number(limit) } })
+        : await adminRequest("/api/admin/grants", {
+          method:  "POST",
+          json:    { memberIds, kind, reason, ...(kind === ORDER_KIND.PLAN ? { planId: Number(planId) } : { quantity: Number(quantity) }) },
+        });
 
       setConfirm(false);
       setNotice({ message: res.message, ok: res.ok });
@@ -76,67 +85,80 @@ export function GrantForm({ plans, memberIds, prefBase, onDone }: { plans: Grant
     }
   }
 
+  const tabs: { key: Tab; label: string }[] = [
+    { key: ORDER_KIND.PLAN,  label: ORDER_KIND_LABEL[ORDER_KIND.PLAN] },
+    { key: ORDER_KIND.MATCH, label: ORDER_KIND_LABEL[ORDER_KIND.MATCH] },
+    { key: PICK,             label: "중요 조건" },
+  ];
+  const done   = isPick ? "바꿨어요" : "지급했어요";
+  const failed = isPick ? "바꿀 수 없어요" : "지급할 수 없어요";
+  const action = isPick ? "바꾸기" : "지급하기";
+
   return (
     <div className="d-flex flex-column gap-3">
-      <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? "지급했어요" : "지급할 수 없어요"} message={notice?.message} onClose={closeNotice} />
+      <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? done : failed} message={notice?.message} onClose={closeNotice} />
       <AdminConfirm
         open={confirm}
-        title={`${memberIds.length}명에게 지급할까요?`}
-        message={<>{target}<br />명목: {reason}</>}
-        confirmText={busy ? "지급 중…" : "지급하기"}
+        title={isPick ? `${memberIds.length}명의 중요 조건을 ${limit}개로 바꿀까요?` : `${memberIds.length}명에게 지급할까요?`}
+        message={isPick ? "더하는 것이 아니라 이 개수로 바꿔요. 이미 고른 조건이 더 많은 회원은 고른 조건이 지워지고, 다시 골라 저장해야 소개돼요." : <>{target}<br />명목: {reason}</>}
+        confirmText={busy ? "처리 중…" : action}
         busy={busy}
         onConfirm={send}
         onClose={() => setConfirm(false)}
       />
 
       <div className="btn-group w-100" role="group" aria-label="지급 종류">
-        {([ORDER_KIND.PLAN, ORDER_KIND.MATCH] as const).map((k) => (
-          <button key={k} type="button" className={`btn ${kind === k ? "btn-primary" : "btn-outline-primary"}`} aria-pressed={kind === k} onClick={() => set("kind", k)}>
-            {ORDER_KIND_LABEL[k]}
+        {tabs.map((t) => (
+          <button key={t.key} type="button" className={`btn ${kind === t.key ? "btn-primary" : "btn-outline-primary"}`} aria-pressed={kind === t.key} onClick={() => set("kind", t.key)}>
+            {t.label}
           </button>
         ))}
       </div>
 
       {kind === ORDER_KIND.PLAN ? (
-        <div className="row g-2">
-          <div className="col-12 col-md-7">
-            <label className="form-label mb-1" htmlFor="grant-plan">이용권</label>
-            <select id="grant-plan" className="form-select" value={planId} onChange={(e) => set("planId", e.target.value)}>
-              {plans.map((p) => <option key={p.id} value={p.id}>{p.name} · 소개 {p.profileCount}명</option>)}
-            </select>
-          </div>
-          <div className="col-12 col-md-5">
-            <label className="form-label mb-1" htmlFor="grant-picks">선호 조건 추가 개수</label>
-            <input id="grant-picks" type="number" inputMode="numeric" min={0} max={PREF_PICK_LIMIT.MAX} className="form-control" value={picks} onChange={(e) => set("picks", e.target.value)} />
-          </div>
-          <div className="col-12">
-            <div className="form-hint">
-              {prefBase !== undefined ? `이 회원의 기본 선호 조건은 ${prefBase}개예요. 추가 개수는 기본에 더해서 주고, ` : "기본 선호 조건 개수는 회원마다 승인 때 정한 값이에요. 추가 개수는 그 기본에 더해서 주고, "}
-              지급한 이용권은 따로 한 장이 더 생겨요. 먼저 받은 이용권의 소개를 다 쓴 뒤에 쓰고, 선호 조건 개수도 그 이용권을 쓰는 동안만 적용돼요.
-            </div>
+        <div>
+          <label className="form-label mb-1" htmlFor="grant-plan">이용권</label>
+          <select id="grant-plan" className="form-select" value={planId} onChange={(e) => set("planId", e.target.value)}>
+            {plans.map((p) => <option key={p.id} value={p.id}>{p.name} · {planCountText(p)}</option>)}
+          </select>
+          <div className="form-hint mt-1">
+            {plan?.unlimited
+              ? `소개 횟수 제한 없이 소개할 수 있어요. 한 계정에 한 번만 지급되고, 이미 받은 회원은 건너뛰어요. 오픈 이벤트로 주면 명목을 "${OPEN_EVENT.reason}"으로 골라 주세요.`
+              : "지급한 이용권은 따로 한 장이 더 생겨요. 먼저 받은 이용권의 소개를 다 쓴 뒤에 쓰고, 평생소개권이 있으면 이 이용권을 먼저 써요."}
           </div>
         </div>
-      ) : (
+      ) : kind === ORDER_KIND.MATCH ? (
         <div>
           <label className="form-label mb-1" htmlFor="grant-qty">매칭권 장수 (보유 수)</label>
           <input id="grant-qty" type="number" inputMode="numeric" min={1} max={GRANT_LIMITS.QUANTITY_MAX} className="form-control" value={quantity} onChange={(e) => set("quantity", e.target.value)} />
           <div className="form-hint mt-1">서로 매칭 희망이 되면 보유한 매칭권을 한 장씩 써서 바로 연결돼요.</div>
         </div>
+      ) : (
+        <div>
+          <label className="form-label mb-1" htmlFor="grant-limit">가질 중요 조건 개수 {picks !== undefined ? <span className="text-secondary fw-normal">(지금 {picks}개)</span> : null}</label>
+          <input id="grant-limit" type="number" inputMode="numeric" min={PREF_PICK_LIMIT.MIN} max={PREF_PICK_LIMIT.MAX} className="form-control" value={limit} onChange={(e) => set("limit", e.target.value)} />
+          <div className="form-hint mt-1">
+            더하는 것이 아니라 이 개수({PREF_PICK_LIMIT.MIN}~{PREF_PICK_LIMIT.MAX}개)로 바꿔요. 기본은 {PREF_PICK_LIMIT.DEFAULT}개이고, 이용권과 관계없이 계속 써요.
+            따로 결제받은 만큼 늘려 주세요. 이미 고른 조건보다 줄이면 고른 조건이 지워져요.
+          </div>
+        </div>
       )}
 
-      <div>
-        <label className="form-label mb-1" htmlFor="grant-reason">지급 명목 (회원이 주문 화면에서 봐요)</label>
-        <select id="grant-reason" className="form-select" value={choice} onChange={(e) => set("choice", e.target.value)}>
-          {GRANT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
-          <option value={CUSTOM}>직접 입력</option>
-        </select>
-        {choice === CUSTOM ? (
-          <input className="form-control mt-2" maxLength={GRANT_LIMITS.REASON_MAX} placeholder="지급 명목" value={custom} onChange={(e) => set("custom", e.target.value)} aria-label="지급 명목 직접 입력" />
-        ) : null}
-      </div>
+      {isPick ? null : (
+        <div>
+          <label className="form-label mb-1" htmlFor="grant-reason">지급 명목 (회원이 주문 화면에서 봐요)</label>
+          <select id="grant-reason" className="form-select" value={choice} onChange={(e) => set("choice", e.target.value)}>
+            {GRANT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            <option value={CUSTOM}>직접 입력</option>
+          </select>
+          {choice === CUSTOM ? (
+            <input className="form-control mt-2" maxLength={GRANT_LIMITS.REASON_MAX} placeholder="지급 명목" value={custom} onChange={(e) => set("custom", e.target.value)} aria-label="지급 명목 직접 입력" />
+          ) : null}
+        </div>
+      )}
 
       <button type="button" className="btn btn-primary" disabled={!valid} onClick={() => setConfirm(true)}>
-        <i className="ti ti-gift me-1" aria-hidden="true" />{memberIds.length > 1 ? `${memberIds.length}명에게 ` : ""}지급하기
+        <i className={`ti ti-${isPick ? "adjustments-alt" : "gift"} me-1`} aria-hidden="true" />{memberIds.length > 1 ? `${memberIds.length}명 ` : ""}{action}
       </button>
     </div>
   );

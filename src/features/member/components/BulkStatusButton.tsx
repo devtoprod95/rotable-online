@@ -7,14 +7,14 @@ import { AdminAlert } from "@/shared/components/admin/AdminModal";
 import { ApproveGrantFields, approveGrantPayload, approveGrantValid, EMPTY_APPROVE_GRANT, type ApproveGrant } from "@/features/payment/components/ApproveGrantFields";
 import type { GrantPlan } from "@/features/payment/components/GrantForm";
 import { useSelectedIds } from "@/features/payment/components/GrantSelection";
-import { BULK_STATUS_FROM, MEMBER_STATUS, MEMBER_STATUS_LABEL, PREF_PICK_LIMIT, STATUS_NEEDS_REASON, type MemberStatus } from "@/features/member/domain/member-options";
+import { BULK_STATUS_FROM, MEMBER_STATUS, MEMBER_STATUS_LABEL, STATUS_NEEDS_REASON, type MemberStatus } from "@/features/member/domain/member-options";
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
 const TARGETS = Object.keys(BULK_STATUS_FROM) as MemberStatus[];
 
 /**
  * 회원 목록의 [상태 변경]. 고른 회원의 상태를 한 번에 바꾼다(현재 상태가 맞지 않는 회원은 서버가 건너뛴다. 규칙은 BULK_STATUS_FROM).
- * 승인 완료로 바꾸면 심사 대기는 승인(선호 조건 기본 개수 설정)이고 이용권·매칭권을 함께 지급할 수 있다. 승인 거절·정지는 사유를 적는다(회원도 본다).
+ * 승인 완료로 바꾸면 심사 대기는 승인(중요 조건은 기본 1개)이고 이용권·매칭권을 함께 지급할 수 있다. 승인 거절·정지는 사유를 적는다(회원도 본다).
  * 고른 회원이 없으면 비활성이다.
  */
 export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {
@@ -22,7 +22,6 @@ export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {
   const selection           = useSelectedIds();
   const [open, setOpen]     = useState(false);
   const [target, setTarget] = useState<MemberStatus>(MEMBER_STATUS.ACTIVE);
-  const [limit, setLimit]   = useState(String(PREF_PICK_LIMIT.DEFAULT));
   const [reason, setReason] = useState("");
   const [grant, setGrant]   = useState<ApproveGrant>(EMPTY_APPROVE_GRANT);
   const [busy, setBusy]     = useState(false);
@@ -36,7 +35,7 @@ export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {
   const needsReason = STATUS_NEEDS_REASON.includes(target);
   const active      = target === MEMBER_STATUS.ACTIVE;
   const valid       = (!needsReason || reason.trim() !== "")
-    && (!active || (Number.isInteger(Number(limit)) && Number(limit) >= PREF_PICK_LIMIT.MIN && Number(limit) <= PREF_PICK_LIMIT.MAX && approveGrantValid(grant)));
+    && (!active || approveGrantValid(grant));
 
   async function change() {
     if (selection === null) {
@@ -51,7 +50,7 @@ export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {
         json:    {
           memberIds: selection.ids,
           status:    target,
-          ...(active ? { limit: Number(limit), grant: approveGrantPayload(grant) ?? undefined } : {}),
+          ...(active ? { grant: approveGrantPayload(grant) ?? undefined } : {}),
           ...(needsReason ? { reason: reason.trim() } : {}),
         },
       });
@@ -103,14 +102,7 @@ export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {
                     </div>
                   </div>
                   {active ? (
-                    <>
-                      <div>
-                        <label className="form-label mb-1" htmlFor="bulk-limit">선호 조건 기본 개수</label>
-                        <input id="bulk-limit" type="number" inputMode="numeric" min={PREF_PICK_LIMIT.MIN} max={PREF_PICK_LIMIT.MAX} className="form-control" value={limit} onChange={(e) => setLimit(e.target.value)} />
-                        <div className="form-hint mt-1">심사 대기 회원을 승인할 때 정해요. 이미 정해진 회원(거절·정지 복구)은 그대로예요.</div>
-                      </div>
-                      <ApproveGrantFields plans={plans} value={grant} onChange={setGrant} />
-                    </>
+                    <ApproveGrantFields plans={plans} value={grant} onChange={setGrant} />
                   ) : null}
                   {needsReason ? (
                     <div>

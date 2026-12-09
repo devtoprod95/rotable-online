@@ -15,7 +15,7 @@ export function GrantHistory({ grants }: { grants: GrantRow[] }) {
               <div className="flex-fill" style={{ minWidth: 0 }}>
                 <span className="fw-bold">
                   {ORDER_KIND_LABEL[g.kind]}
-                  {g.kind === ORDER_KIND.PLAN ? ` · ${g.planName}${g.pickCount > 0 ? ` + 선호 조건 ${g.pickCount}개` : ""}` : ` ${g.quantity}장`}
+                  {g.kind === ORDER_KIND.PLAN ? ` · ${g.planName}` : ` ${g.quantity}장`}
                 </span>
                 <span className="badge bg-azure-lt ms-2">{g.reason}</span>
               </div>

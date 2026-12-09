@@ -2,44 +2,28 @@
 
 import { useState } from "react";
 import { PurchaseGuide, type BankInfo } from "@/features/payment/components/PurchaseGuide";
-import { formatPrice } from "@/features/payment/domain/payment";
+import { formatPrice, planCountText } from "@/features/payment/domain/payment";
 
 interface Plan {
   id:           number;
   name:         string;
   profileCount: number;
-  price:        number; // 이용권 가격(계좌이체). 0 이면 아직 정하지 않아 보여 주지 않는다
+  price:        number;  // 이용권 가격(계좌이체). 0 이면 아직 정하지 않아 보여 주지 않는다. 평생소개권은 OPEN_EVENT.price 를 넘겨받는다
+  unlimited:    boolean; // 평생소개권(소개 횟수 제한 없음, 한 계정에 한 번)
 }
 
 /**
- * 이용권 구매 안내. 이용권을 고르고 선호 조건 추가 개수를 정한 뒤, 맨 아래 [계좌이체] [프립] 버튼으로 구매 과정을 안내받는다(PurchaseGuide).
- * 주문은 만들지 않고, 운영진이 오픈채팅에서 확인해 이용권을 지급한다. 기본 개수(base)는 이용권에 포함되고, 1개 추가마다 pickPrice 가 더해진다(최대 base + room 개).
+ * 이용권 구매 안내. 이용권을 고른 뒤 맨 아래 [계좌이체] [프립] 버튼으로 구매 과정을 안내받는다(PurchaseGuide).
+ * 주문은 만들지 않고, 운영진이 오픈채팅에서 확인해 이용권을 지급한다. 중요 조건 추가는 이용권과 따로 PrefPickPurchase 에서 산다.
  * 프립의 가격은 프립 사이트에 적혀 있다.
  */
-export function PlanPurchase({
-  plans,
-  base,
-  room,
-  pickPrice,
-  bank,
-  fripUrl,
-}: {
-  plans:     Plan[];
-  base:      number;   // 이용권에 포함된 선호 조건 기본 개수
-  room:      number;   // 더 추가할 수 있는 개수(최대 개수 - 기본 개수)
-  pickPrice: number;   // 선호 조건 1개 추가 가격. 0 이면 추가할 수 없다
-  bank:      BankInfo;
-  fripUrl:   string;   // 프립 구매 링크. 빈 문자열이면 프립 버튼을 보여 주지 않는다
-}) {
+export function PlanPurchase({ plans, bank, fripUrl }: { plans: Plan[]; bank: BankInfo; fripUrl: string }) {
   const sellable          = fripUrl !== "" ? plans : plans.filter((p) => p.price > 0); // 프립은 가격을 프립 사이트가 정하므로 가격이 없어도 고를 수 있다
   const [planId, setPlan] = useState<number | null>(sellable[0]?.id ?? null);
-  const [extra, setExtra] = useState(0);
   const plan              = plans.find((p) => p.id === planId);
-  const canAdd            = pickPrice > 0 && room > 0;
-  const total             = plan ? plan.price + pickPrice * extra : 0;
 
   if (sellable.length === 0) {
-    return <p className="card-soft rounded-3xl bg-white p-5 text-center text-sm text-zinc-400">가격을 준비하고 있어요</p>;
+    return <p className="card-soft rounded-3xl bg-white p-5 text-center text-sm text-zinc-500">가격을 준비하고 있어요</p>;
   }
 
   return (
@@ -58,40 +42,55 @@ export function PlanPurchase({
           >
             <span className="flex flex-col">
               <span className="text-base font-extrabold text-brand-700">{p.name}</span>
-              <span className="text-xs text-zinc-500">프로필 {p.profileCount}명 소개 · 선호 조건 {base}개 포함</span>
+              <span className="text-xs text-zinc-600">{p.unlimited ? "소개 횟수 제한 없음 · 한 계정에 한 번" : `프로필 ${p.profileCount}명 소개`}</span>
             </span>
             <span className="text-sm font-bold text-zinc-900">{p.price > 0 ? formatPrice(p.price) : "프립 가격 기준"}</span>
           </button>
         ))}
       </div>
 
-      {canAdd ? (
-        <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3">
-          <span className="flex flex-col">
-            <span className="text-sm font-semibold text-zinc-700">선호 조건 추가</span>
-            <span className="text-xs text-zinc-500">1개당 {formatPrice(pickPrice)} · 최대 {base + room}개까지</span>
-          </span>
-          <span className="flex items-center gap-3">
-            <button type="button" onClick={() => setExtra(Math.max(0, extra - 1))} disabled={extra <= 0} aria-label="하나 줄이기" className="size-8 rounded-full bg-white text-lg font-bold text-brand-600 disabled:opacity-40">−</button>
-            <span className="w-6 text-center text-lg font-extrabold text-zinc-900">{extra}</span>
-            <button type="button" onClick={() => setExtra(Math.min(room, extra + 1))} disabled={extra >= room} aria-label="하나 늘리기" className="size-8 rounded-full bg-white text-lg font-bold text-brand-600 disabled:opacity-40">+</button>
-          </span>
-        </div>
-      ) : null}
-
       {plan !== undefined ? (
         <div className="flex flex-col gap-2">
-          <p className="text-center text-sm text-zinc-600">
-            {plan.name} · 선호 조건 {base + extra}개 · 결제 방법을 골라 주세요
-          </p>
-          <PurchaseGuide
-            product={`이용권 ${plan.name} (소개 ${plan.profileCount}명, 선호 조건 ${base + extra}개)`}
-            amount={total}
-            bank={bank}
-            fripUrl={fripUrl}
-          />
+          <p className="text-center text-sm text-zinc-700">{plan.name} · 결제 방법을 골라 주세요</p>
+          <PurchaseGuide product={`이용권 ${plan.name} (${planCountText(plan)})`} amount={plan.price} bank={bank} fripUrl={fripUrl} />
         </div>
       ) : null}
+    </section>
+  );
+}
+
+/**
+ * 중요 조건 추가 구매 안내. 이용권과 따로 사고, 산 개수는 계속 쓴다(member_accounts.pref_pick_limit).
+ * 주문은 만들지 않고, 운영진이 입금을 확인해 회원 상세에서 개수를 늘린다. 계좌이체만 안내한다(프립 상품에는 이 옵션이 없다).
+ * 모바일: 설명과 −/+ 버튼이 한 줄에 들어가고, 버튼은 40px 이다.
+ */
+export function PrefPickPurchase({ held, room, price, bank }: { held: number; room: number; price: number; bank: BankInfo }) {
+  const [extra, setExtra] = useState(1);
+
+  if (price <= 0 || room <= 0) {
+    return null;
+  }
+
+  return (
+    <section className="card-soft flex flex-col gap-4 rounded-3xl bg-white p-5">
+      <div>
+        <h2 className="text-base font-bold text-zinc-900">
+          중요 조건 추가 <span className="ml-1 text-sm font-bold text-brand-600">지금 {held}개</span>
+        </h2>
+        <p className="mt-1 text-[13px] leading-relaxed text-zinc-700">꼭 맞출 조건을 더 고르고 싶을 때 따로 구매해요. 늘린 개수는 이용권이 바뀌어도 계속 쓸 수 있어요.</p>
+      </div>
+      <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3">
+        <span className="flex flex-col">
+          <span className="text-sm font-semibold text-zinc-800">추가할 개수</span>
+          <span className="text-xs text-zinc-600">1개당 {formatPrice(price)} · 최대 {held + room}개까지</span>
+        </span>
+        <span className="flex items-center gap-3">
+          <button type="button" onClick={() => setExtra(Math.max(1, extra - 1))} disabled={extra <= 1} aria-label="하나 줄이기" className="size-10 rounded-full bg-white text-lg font-bold text-brand-600 disabled:opacity-40">−</button>
+          <span className="w-6 text-center text-lg font-extrabold text-zinc-900">{extra}</span>
+          <button type="button" onClick={() => setExtra(Math.min(room, extra + 1))} disabled={extra >= room} aria-label="하나 늘리기" className="size-10 rounded-full bg-white text-lg font-bold text-brand-600 disabled:opacity-40">+</button>
+        </span>
+      </div>
+      <PurchaseGuide product={`중요 조건 ${extra}개 추가 (${held}개 → ${held + extra}개)`} amount={price * extra} bank={bank} fripUrl="" />
     </section>
   );
 }

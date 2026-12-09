@@ -3,18 +3,18 @@
 import { useState, type KeyboardEvent } from "react";
 import { AdminDialog } from "@/shared/components/admin/AdminModal";
 import { OrderStatusBadge } from "@/features/payment/components/OrderStatusBadge";
-import { ORDER_KIND, ORDER_KIND_LABEL, orderPriceLabel } from "@/features/payment/domain/payment";
+import { ORDER_KIND, ORDER_KIND_LABEL, orderPriceLabel, planCountText } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
 import type { OrderRow } from "@/features/payment/server/repository";
 import type { WithdrawalRow as Withdrawal } from "@/features/member/server/repository";
 
-/** 주문 한 건이 무엇이었는지. 이용권은 이름·소개 수·선호 조건 개수, 매칭권은 상대 이름. */
+/** 주문 한 건이 무엇이었는지. 이용권은 이름·소개 수, 매칭권은 상대 이름. */
 function orderContent(order: OrderRow): string {
   if (order.kind === ORDER_KIND.MATCH) {
     return `${ORDER_KIND_LABEL[order.kind]}${order.counterpart ? ` · ${order.counterpart}님` : ""}`;
   }
 
-  return `${ORDER_KIND_LABEL[order.kind]} · ${order.planName ?? "-"} · 소개 ${order.profileCount}명${order.pickCount > 0 ? ` · 선호 조건 +${order.pickCount}개` : ""}`;
+  return `${ORDER_KIND_LABEL[order.kind]} · ${order.planName ?? "-"} · ${planCountText({ profileCount: order.profileCount, unlimited: order.planUnlimited })}`;
 }
 
 /** 탈퇴 회원 목록의 한 행. 누르면(키보드는 Enter) 그 회원이 산 주문 목록을 모달로 보여 준다. 주문의 원본은 payment_orders 이고 여기서는 읽기만 한다. */

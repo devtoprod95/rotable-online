@@ -5,7 +5,7 @@ import { getRecommendSettings } from "@/features/introduction/server/recommend-s
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/features/member/domain/pref-items";
 import { INTRO_RESPONSE, type IntroResponse, type IntroReturn } from "@/features/payment/domain/payment";
 import { prisma } from "@/shared/server/prisma";
-import { computeQuota, getActiveTicketRemaining } from "@/features/payment/server/repository";
+import { computeQuota } from "@/features/payment/server/repository";
 import { findMatchTicketHolds } from "./deadlines";
 
 /** 관리자 소개하기: 후보 목록과 소개 만들기. */
@@ -204,7 +204,7 @@ export async function listIntroCandidates(
   };
 }
 
-export type CreateIntroResult = "ok" | "no_quota" | "over_ticket" | "invalid" | "duplicate" | "ticket_hold";
+export type CreateIntroResult = "ok" | "no_quota" | "invalid" | "duplicate" | "ticket_hold";
 
 /**
  * 운영진이 회원에게 상대 여러 명을 한 번에 소개한다. 이용권의 남은 소개 수가 상대 수 이상이어야 하고,
@@ -241,11 +241,6 @@ export async function createIntroductions(memberId: number, targetIds: number[],
 
     if ((await computeQuota(tx, memberId)).remaining < ids.length) {
       return "no_quota" as const;
-    }
-
-    // 한 번에 지금 쓰는 이용권의 남은 소개 수까지만 소개한다. 다음 이용권은 지금 이용권을 다 쓴 뒤에 소개한다.
-    if (ids.length > (await getActiveTicketRemaining(memberId))) {
-      return "over_ticket" as const;
     }
 
     await tx.matchIntroduction.createMany({ data: ids.map((targetId) => ({ memberId, targetId, adminId })) });

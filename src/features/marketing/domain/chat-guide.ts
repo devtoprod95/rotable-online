@@ -25,13 +25,13 @@ export function buildChatGuide({ platform, url, year }: { platform: DetailPlatfo
   const greeting = fixed
     ? [
       "안녕하세요 😊 로테이블입니다.",
-      `${info.name}에서 ${OPEN_EVENT.reason}에 참여해 주셔서 감사합니다!`,
-      `참가비 ${label} 한 번으로 ${OPEN_EVENT.package}까지 이용하실 수 있어요.`,
+      `${info.name}에서 ${OPEN_EVENT.title}(${OPEN_EVENT.planName})에 참여해 주셔서 감사합니다!`,
+      `참가비 ${label} 한 번으로 ${OPEN_EVENT.package}까지 이용하실 수 있어요. 매칭권은 서로 매칭 희망이 된 뒤 따로 안내해 드려요.`,
     ]
     : [
       "안녕하세요 😊 로테이블입니다.",
       `${info.name}에서 이용권을 구매해 주셔서 감사합니다!`,
-      `구매하신 이용권은 확인 후 운영진이 직접 넣어 드려요. 지금은 ${OPEN_EVENT.reason}(${OPEN_EVENT.period})도 함께 진행 중이에요.`,
+      `구매하신 이용권은 확인 후 운영진이 직접 넣어 드려요. 지금은 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 ${OPEN_EVENT.offer}도 진행 중이에요.`,
     ];
 
   const lines = [
@@ -69,10 +69,10 @@ export function buildInviteMessage({ platform, url, free = true }: { platform: D
 
   // free(무료 타입): 참가비 없이 이벤트 구성을 무료로 안내한다. 구성 문구는 OPEN_EVENT.package 를 그대로 읽는다.
   const offer = free
-    ? `이번 ${OPEN_EVENT.reason}(${OPEN_EVENT.period})로 ${OPEN_EVENT.package}까지 무료로 이용하실 수 있어요.`
+    ? `이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 ${OPEN_EVENT.planName}(${OPEN_EVENT.package})을 무료로 이용하실 수 있어요.`
     : fixed
-    ? `이번 ${OPEN_EVENT.reason}(${OPEN_EVENT.period})로 참가비 ${label} 한 번에 ${OPEN_EVENT.package}까지 이용하실 수 있어요.`
-    : `지금 ${OPEN_EVENT.reason}(${OPEN_EVENT.period})도 진행 중이에요. ${OPEN_EVENT.offer}이고, 대상 회원은 가입 승인 시 지급해 드려요.`;
+    ? `이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 참가비 ${label} 한 번에 ${OPEN_EVENT.planName}(${OPEN_EVENT.package})을 이용하실 수 있어요.`
+    : `지금 ${OPEN_EVENT.title}(${OPEN_EVENT.period})도 진행 중이에요. ${OPEN_EVENT.offer}으로 소개 횟수 제한 없이 소개받을 수 있어요.`;
 
   const lines = [
     "안녕하세요 😊 로테이블입니다.",

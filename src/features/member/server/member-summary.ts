@@ -1,6 +1,7 @@
 import "server-only";
 import { findMemberForAdmin } from "@/features/member/server/repository";
 import { getPrefPickState } from "@/features/member/server/member-prefs";
+import { formatRemaining } from "@/features/payment/domain/payment";
 import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/features/payment/server/repository";
 import { ASSET_OPTIONS, EDUCATION_OPTIONS, INCOME_OPTIONS, MEMBER_STATUS, PHOTO_KIND, PROFILE_TEXT_FIELDS, levelLabel } from "@/features/member/domain/member-options";
 import type { MemberSummary } from "@/features/member/domain/member-summary";
@@ -47,6 +48,6 @@ export async function buildMemberSummary(id: number): Promise<MemberSummary | nu
     hobbies: p.hobbies,
     texts:   PROFILE_TEXT_FIELDS.map((f) => ({ label: f.label, text: p[f.key] })).filter((t) => t.text !== ""),
     prefs:   (pick?.items ?? []).map((item) => ({ label: item.label, value: item.value, picked: pick?.picks.includes(item.key) ?? false })),
-    usage:   quota === null || balance === null ? null : { planName: plan?.name ?? null, remaining: quota.remaining, tickets: balance.remaining },
+    usage:   quota === null || balance === null ? null : { planName: plan?.name ?? null, remaining: formatRemaining(quota.remaining), tickets: balance.remaining },
   };
 }

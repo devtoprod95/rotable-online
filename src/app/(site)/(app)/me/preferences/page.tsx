@@ -47,7 +47,7 @@ async function Body() {
   // getCurrentMember()(요청이 들어온 뒤)를 기다린 다음이라 날짜를 써도 된다.
   const initial = toReapplyInitial(profile, new Date().getFullYear());
 
-  // 중요 조건 칸은 승인 완료 회원만(운영진이 기본 개수를 정한 뒤). 후보는 화면이 입력에서 바로 계산한다.
+  // 중요 조건 칸은 승인 완료 회원만. 개수는 회원이 가진 개수(member_accounts.pref_pick_limit). 후보는 화면이 입력에서 바로 계산한다.
   const pickInfo = pick !== null && pick.base > 0 ? { paid: pick.paid, limit: pick.limit, picks: pick.picks } : null;
 
   return <PreferencesForm initial={initial} pick={pickInfo} />;

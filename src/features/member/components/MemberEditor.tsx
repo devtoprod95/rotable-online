@@ -7,8 +7,8 @@ import { AdminBackButton } from "@/shared/components/admin/AdminBackButton";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
 import { ApproveGrantFields, approveGrantPayload, EMPTY_APPROVE_GRANT, type ApproveGrant } from "@/features/payment/components/ApproveGrantFields";
 import type { GrantPlan } from "@/features/payment/components/GrantForm";
-import { ActionBar, FormField, Section } from "@/shared/components/admin/ui";
-import { MEMBER_STATUS, PREF_PICK_LIMIT, type MemberStatus } from "@/features/member/domain/member-options";
+import { ActionBar, Section } from "@/shared/components/admin/ui";
+import { MEMBER_STATUS, type MemberStatus } from "@/features/member/domain/member-options";
 import type { MemberProfileForm } from "@/features/member/domain/member-profile-form";
 import { ProfileFields, PrefFields } from "@/features/member/components/MemberEditorFields";
 const REASON_MAX = 500;
@@ -17,7 +17,7 @@ type Dialog = "save" | "approve" | "reject" | "rejectFinal" | null;
 
 /**
  * 회원 상세의 편집 영역. 프로필·선호 조건은 처음부터 바로 고칠 수 있는 입력칸이고, 맨 아래 버튼 줄이 상태에 따라 달라진다.
- * - 심사 대기: [목록으로] [저장 후 승인] [승인 거절]   (승인은 선호 조건 최대 수가 필요하다)
+ * - 심사 대기: [목록으로] [저장 후 승인] [승인 거절]   (중요 조건은 기본 1개로 시작하고, 개수는 회원 상세 위쪽에서 바꾼다)
  * - 승인 거절된 회원: [목록으로]                       (저장·승인 버튼 없음, 입력칸은 잠긴다. 회원이 다시 승인을 요청하면 심사 대기로 돌아온다)
  * - 그 밖: [목록으로] [저장]                           (수정 권한이 있을 때)
  * 승인 거절을 누르면 사유를 입력하는 모달이 뜨고, 사유는 회원 홈에 그대로 보인다.
@@ -33,7 +33,6 @@ export function MemberDetailForm({
   suspendedAt,
   reapplyMessage,
   reappliedAt,
-  prefPickLimit,
   canEdit,
   canApprove,
   plans,
@@ -49,7 +48,6 @@ export function MemberDetailForm({
   suspendedAt:      string | null; // 정지한 시각(표시용 문자열)
   reapplyMessage:   string;
   reappliedAt:      string | null; // 재승인을 요청한 시각(표시용 문자열)
-  prefPickLimit:    number;
   canEdit:          boolean;
   canApprove:       boolean;
   plans:            GrantPlan[];   // 승인과 함께 지급할 이용권 목록
@@ -57,7 +55,6 @@ export function MemberDetailForm({
 }) {
   const router                  = useRouter();
   const [form, setForm]           = useState<MemberProfileForm>(initial);
-  const [limit, setLimit]         = useState(String(PREF_PICK_LIMIT.DEFAULT));
   const [reason, setReason]       = useState("");
   const [grant, setGrant]         = useState<ApproveGrant>(EMPTY_APPROVE_GRANT); // 승인과 함께 지급할 이용권·매칭권
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -65,7 +62,7 @@ export function MemberDetailForm({
   const [notice, setNotice] = useState<{ title: string; message: string; ok: boolean } | null>(null);
 
   const grantPayload = approveGrantPayload(grant);
-  const grantSummary = grantPayload === null ? "없음" : [grantPayload.planId === undefined ? "" : `이용권 ${plans.find((p) => p.id === grantPayload.planId)?.name ?? ""}${grantPayload.pickCount ? ` + 선호 조건 ${grantPayload.pickCount}개` : ""}`, grantPayload.matchQuantity === undefined ? "" : `매칭권 ${grantPayload.matchQuantity}장`].filter(Boolean).join(" · ") + ` (${grantPayload.reason})`;
+  const grantSummary = grantPayload === null ? "없음" : [grantPayload.planId === undefined ? "" : `이용권 ${plans.find((p) => p.id === grantPayload.planId)?.name ?? ""}`, grantPayload.matchQuantity === undefined ? "" : `매칭권 ${grantPayload.matchQuantity}장`].filter(Boolean).join(" · ") + ` (${grantPayload.reason})`;
   const reviewing = canApprove && status === MEMBER_STATUS.PENDING;
   const canSave   = canEdit && status !== MEMBER_STATUS.REJECTED; // 승인 거절된 회원은 고치지 않는다(회원이 다시 요청할 때까지 그대로 둔다)
 
@@ -104,9 +101,9 @@ export function MemberDetailForm({
   async function approve() {
     setBusy(true);
 
-    if ((!canEdit || (await saveProfile())) && (await call(`/api/admin/members/${memberId}/approve`, "POST", { limit: Number(limit), grant: approveGrantPayload(grant) ?? undefined }, "승인할 수 없어요"))) {
+    if ((!canEdit || (await saveProfile())) && (await call(`/api/admin/members/${memberId}/approve`, "POST", { grant: approveGrantPayload(grant) ?? undefined }, "승인할 수 없어요"))) {
       setDialog(null);
-      setNotice({ title: "승인되었습니다.", message: `이용권에 선호 조건 기본 ${limit}개가 포함돼요. 이용권이 지급되면 소개가 시작돼요.`, ok: true });
+      setNotice({ title: "승인되었습니다.", message: "이용권이 지급되고 회원이 중요 조건을 저장하면 소개할 수 있어요.", ok: true });
       router.refresh();
     } else {
       setDialog(null);
@@ -130,18 +127,6 @@ export function MemberDetailForm({
     setBusy(false);
   }
 
-  function askApprove() {
-    const value = Number(limit);
-
-    if (!Number.isInteger(value) || value < PREF_PICK_LIMIT.MIN || value > PREF_PICK_LIMIT.MAX) {
-      setNotice({ title: "선호 조건 기본 개수를 정해 주세요", message: `${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX}개 사이로 입력해 주세요.`, ok: false });
-
-      return;
-    }
-
-    setDialog("approve");
-  }
-
   return (
     <>
       <AdminAlert
@@ -162,7 +147,7 @@ export function MemberDetailForm({
       <AdminConfirm
         open={dialog === "approve"}
         title={`${name}님을 ${canEdit ? "저장 후 " : ""}승인할까요?`}
-        message={`이용권에 선호 조건 기본 ${limit}개가 포함돼요. 함께 지급: ${grantSummary}.`}
+        message={`함께 지급: ${grantSummary}.`}
         confirmText={busy ? "처리 중…" : "승인"}
         busy={busy}
         onConfirm={approve}
@@ -243,24 +228,11 @@ export function MemberDetailForm({
           </div>
         ) : null}
 
-        {reviewing ? (
-          <FormField label="선호 조건 기본 개수" hint={`승인할 때 정해요. 이용권에 포함되는 개수예요(기본 ${PREF_PICK_LIMIT.DEFAULT}개). 더 고르려면 회원이 이용권을 살 때 개당 추가 결제해요(최대 ${PREF_PICK_LIMIT.MAX}개).`}>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={PREF_PICK_LIMIT.MIN}
-              max={PREF_PICK_LIMIT.MAX}
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-              className="form-control"
-            />
-          </FormField>
-        ) : null}
         {reviewing ? <ApproveGrantFields plans={plans} value={grant} onChange={setGrant} /> : null}
         {reviewing ? null : (
           <p className="mb-0">
             {status === MEMBER_STATUS.ACTIVE
-              ? `승인 완료 · 선호 조건 기본 ${prefPickLimit}개`
+              ? "승인 완료"
               : status === MEMBER_STATUS.PENDING
                 ? "심사 대기 중이에요. 승인 권한이 있는 관리자가 처리해요."
                 : status === MEMBER_STATUS.REJECTED
@@ -274,7 +246,7 @@ export function MemberDetailForm({
         <AdminBackButton fallbackHref="/admin/members" label="목록으로" />
         {reviewing ? (
           <>
-            <button type="button" className="btn btn-primary" onClick={askApprove} disabled={busy}>
+            <button type="button" className="btn btn-primary" onClick={() => setDialog("approve")} disabled={busy}>
               {canEdit ? "저장 후 승인" : "승인"}
             </button>
             <button type="button" className="btn btn-outline-danger" onClick={() => setDialog("reject")} disabled={busy}>

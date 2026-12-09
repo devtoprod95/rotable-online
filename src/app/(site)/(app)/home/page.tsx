@@ -12,6 +12,7 @@ import { OpeningNotice } from "@/features/introduction/components/OpeningNotice"
 import { HOME_PROGRESS_STEP_COUNT, JOURNEY_STEPS, resolveJourneyStep } from "@/features/member/domain/member-journey";
 import { MATCH_TAB_PATH } from "@/features/introduction/domain/match-tabs";
 import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MATCH_TICKET_HOLD_LABEL } from "@/features/payment/domain/match-ticket";
+import { formatRemaining } from "@/features/payment/domain/payment";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
 import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/features/payment/server/repository";
 import { getMatchTicketDeadline, getMatchTicketHold } from "@/features/introduction/server/repository";
@@ -87,7 +88,7 @@ async function MemberStatus() {
   const step     = JOURNEY_STEPS[current];
 
   // 승인 완료 회원의 인사 카드에는 지금 이용권 등급과 남은 소개 수, 보유 매칭권을 함께 보여 준다.
-  const ticket = active && paid ? { plan: plan.name, remaining: (await getQuota(member.id)).remaining, matchTickets: (await getMatchTicketBalance(member.id)).remaining } : null;
+  const ticket = active && paid ? { plan: plan.name, remaining: formatRemaining((await getQuota(member.id)).remaining), matchTickets: (await getMatchTicketBalance(member.id)).remaining } : null;
 
   return (
     <>
@@ -150,7 +151,7 @@ async function MemberStatus() {
             <div className="mt-4 grid grid-cols-2 gap-2">
               <Link href="/tickets" className="flex flex-col rounded-2xl bg-brand-50/70 px-3 py-2.5">
                 <span className="text-[11px] font-semibold text-zinc-500">{ticket.plan} 이용권</span>
-                <span className="text-sm font-extrabold text-zinc-900">남은 소개 {ticket.remaining}명</span>
+                <span className="text-sm font-extrabold text-zinc-900">남은 소개 {ticket.remaining}</span>
               </Link>
               {picked.length === 0 ? (
                 <Link href={PICKS_PATH} className="flex flex-col rounded-2xl bg-brand-50/70 px-3 py-2.5">
@@ -188,7 +189,7 @@ async function MemberStatus() {
           {ticket ? (
             <div className="mt-4 flex flex-col gap-2">
               <Link href="/tickets" className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">
-                <span>{ticket.plan} 이용권 · 남은 소개 {ticket.remaining}명 · 매칭권 {ticket.matchTickets}장</span>
+                <span>{ticket.plan} 이용권 · 남은 소개 {ticket.remaining} · 매칭권 {ticket.matchTickets}장</span>
                 <span aria-hidden="true">›</span>
               </Link>
               <Link href={PICKS_PATH} className="flex items-center justify-between rounded-2xl bg-white/20 px-4 py-3 text-sm font-bold">

@@ -1,5 +1,5 @@
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
-import { BULK_STATUS_FROM, MEMBER_STATUS_LABEL, PREF_PICK_LIMIT, STATUS_NEEDS_REASON, type MemberStatus } from "@/features/member/domain/member-options";
+import { BULK_STATUS_FROM, MEMBER_STATUS_LABEL, STATUS_NEEDS_REASON, type MemberStatus } from "@/features/member/domain/member-options";
 import { GRANT_LIMITS } from "@/features/payment/domain/payment";
 import { PUSH_KIND } from "@/features/push/domain/push";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
@@ -12,9 +12,9 @@ import { readJsonBody } from "@/shared/lib/read-json-body";
 const REASON_MAX = 500;
 
 /**
- * 회원 상태 일괄 변경(회원 목록). body: { memberIds: number[], status, limit?: number, reason?: string, grant?: {...} }
+ * 회원 상태 일괄 변경(회원 목록). body: { memberIds: number[], status, reason?: string, grant?: {...} }
  * - status: 바꿀 상태(BULK_STATUS_FROM 의 키). 현재 상태가 맞지 않는 회원은 건너뛴다.
- * - active: limit(선호 조건 기본 개수) 필요. 심사 대기는 승인되고, grant 가 있으면 바뀐 회원에게 이용권·매칭권을 함께 지급한다.
+ * - active: 심사 대기는 승인되고, grant 가 있으면 바뀐 회원에게 이용권·매칭권을 함께 지급한다.
  * - rejected·suspended: reason(사유, 회원도 본다) 필요.
  */
 export async function POST(request: Request) {
@@ -26,7 +26,6 @@ export async function POST(request: Request) {
   const body   = await readJsonBody(request);
   const ids    = Array.isArray(body?.memberIds) ? [...new Set<number>(body.memberIds.map(Number))] : [];
   const target = body?.status as MemberStatus;
-  const limit  = Number(body?.limit ?? PREF_PICK_LIMIT.DEFAULT);
   const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
 
   if (ids.length === 0 || ids.length > GRANT_LIMITS.MEMBERS_MAX || ids.some((id) => !Number.isInteger(id) || id < 1)) {
@@ -35,10 +34,6 @@ export async function POST(request: Request) {
 
   if (BULK_STATUS_FROM[target] === undefined) {
     return apiFail("바꿀 상태를 다시 골라 주세요.");
-  }
-
-  if (!Number.isInteger(limit) || limit < PREF_PICK_LIMIT.MIN || limit > PREF_PICK_LIMIT.MAX) {
-    return apiFail(`선호 조건 기본 개수는 ${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX} 사이로 정해 주세요.`);
   }
 
   if (STATUS_NEEDS_REASON.includes(target) && (reason === "" || reason.length > REASON_MAX)) {
@@ -53,7 +48,7 @@ export async function POST(request: Request) {
   const changed: number[] = [];
 
   for (const id of ids) {
-    const result = await changeMemberStatus(id, target, { limit, reason });
+    const result = await changeMemberStatus(id, target, { reason });
     if (result === false) {
       continue;
     }

@@ -28,10 +28,10 @@ export async function PUT(request: Request) {
   const fripUrl = text(body?.fripUrl, PAYMENT_LIMITS.FRIP_URL_MAX);
 
   if (!isPrice(body?.matchTicketPrice) || !isPrice(body?.prefPickPrice) || fripUrl === null || (fripUrl !== "" && !/^https:\/\//.test(fripUrl)) || bankName === null || bankAccount === null || bankHolder === null) {
-    return apiFail("매칭권·선호 조건 추가 가격, 프립 링크(https 주소 또는 비움)와 입금 계좌 정보를 다시 확인해 주세요.");
+    return apiFail("매칭권·중요 조건 추가 가격, 프립 링크(https 주소 또는 비움)와 입금 계좌 정보를 다시 확인해 주세요.");
   }
 
-  const plans = await listPlans();
+  const plans = (await listPlans()).filter((p) => !p.unlimited); // 평생소개권 가격은 OPEN_EVENT.price 가 원본이라 여기서 고치지 않는다
   const given = Array.isArray(body?.plans) ? body.plans : [];
   const prices = plans.map((plan) => ({ id: plan.id, price: given.find((p: { id?: unknown }) => p?.id === plan.id)?.price }));
   if (prices.some((p) => !isPrice(p.price))) {

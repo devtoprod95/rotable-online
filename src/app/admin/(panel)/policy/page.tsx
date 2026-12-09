@@ -85,13 +85,13 @@ async function PolicyBody() {
               <Key value={`${NO_REPLY_DAYS}일`}              label="답하기·매칭권 구매 기한"         note="받은 소개·나를 선택한 분에 답하기, 서로 매칭 희망 후 매칭권. 넘기면 정지" tone="red" />
               <Key value={`${MUTUAL_VISIBLE_DAYS}일`}         label="연락처 공개 후 보이는 기간"       note="지나면 숨김" tone="azure" />
               <Key value={`${MAX_INTRODUCE}명`}               label="한 번에 소개할 수 있는 인원"       note={`${INTRO_INTERVAL_HOURS / 24}일 간격 권장`} tone="green" />
-              <Key value={`${PREF_PICK_LIMIT.DEFAULT}개`}     label="선호 조건 기본 개수"               note={`최대 ${PREF_PICK_LIMIT.MAX}개`} tone="purple" />
+              <Key value={`${PREF_PICK_LIMIT.DEFAULT}개`}     label="중요 조건 기본 개수"               note={`회원마다 바꿀 수 있어요(최대 ${PREF_PICK_LIMIT.MAX}개)`} tone="purple" />
             </div>
           </Part>
 
           <Part id="todo" no={2} title="운영진이 할 일" lead="자동으로 처리되지 않아 사람이 직접 해야 하는 일이에요.">
             <div className="d-flex flex-column gap-2">
-              <Todo icon="user-check"     title="가입 심사"          where="회원 관리 → 심사 대기 회원"           body="승인하면서 선호 조건 기본 개수를 정하고, 필요하면 이용권·매칭권을 함께 지급해요." />
+              <Todo icon="user-check"     title="가입 심사"          where="회원 관리 → 심사 대기 회원"           body="승인하면서 필요하면 이용권·매칭권을 함께 지급해요. 중요 조건을 따로 결제받으면 지급 → 중요 조건에서 N개로 바꿔요." />
               <Todo icon="brand-kakao-talk" title="구매 확인 → 지급" where="카카오톡 오픈채팅 → 회원 상세 → 지급" body={`회원이 남긴 입금자명·상품(프립은 리뷰 인증)을 확인하고, 명목 "${BANK_REASON}" 또는 "${FRIP_REASON}"으로 지급해요. 지급해야 주문 내역이 생겨요.`} />
               <Todo icon="heart-handshake" title="소개하기"          where="회원 목록 → 소개하기"                body="회원이 결제 후 선호 조건 화면에서 중요 조건을 저장해야 소개할 수 있어요(0개 저장도 가능). 저장 전에는 목록에 ‘중요 조건 저장 전’으로 보여요. 한 번에 지금 이용권의 남은 소개 수까지만 돼요." />
               <Todo icon="receipt-refund" title="매칭권 환불"        where="매칭권 환불 메뉴"                     body="회원이 환불을 요청했을 때만. 환불은 구매일로부터 30일 이내, 서비스 제공 전에만 돼요(환불 규정). 상대가 사지 않아 연결되지 못한 매칭권은 환불이 아니라 자동으로 되돌려줘요." />
@@ -103,7 +103,7 @@ async function PolicyBody() {
             <Flow
               steps={[
                 { icon: "user-plus",       title: "가입",            note: "프로필·사진 등록" },
-                { icon: "user-check",      title: "운영진 승인",     note: "선호 조건 기본 개수" },
+                { icon: "user-check",      title: "운영진 승인",     note: "중요 조건 기본 1개" },
                 { icon: "gift",            title: "이용권 지급",     note: "구매 확인 후" },
                 { icon: "list-check",      title: "선호 조건 고르기", note: "이용권 개수만큼" },
                 { icon: "heart-handshake", title: "운영진 소개",     note: `최대 ${MAX_INTRODUCE}명` },
@@ -178,8 +178,12 @@ async function PolicyBody() {
             />
             <div className="text-secondary small mt-3">지급 명목: {GRANT_REASONS.join(" · ")} · 직접 입력. 잘못 지급한 것은 아직 되돌리는 기능이 없어요.</div>
             <div className="alert alert-info mt-3 mb-0">
-              <b>{OPEN_EVENT.reason}</b> ({OPEN_EVENT.period}): 랜딩에 &ldquo;{OPEN_EVENT.offer}&rdquo;로 안내 중이에요. 자동 지급은 없어요.
-              승인할 때 &ldquo;함께 지급&rdquo;(또는 회원 상세 → 지급)에서 명목 &ldquo;{OPEN_EVENT.reason}&rdquo;으로 Basic 이용권과 매칭권 1장을 직접 넣어 주세요. 예외가 있으면 운영진이 판단해요.
+              <b>{OPEN_EVENT.title}</b> ({OPEN_EVENT.period}): 랜딩에 아래 상품 중 택1로 안내 중이에요. 자동 지급은 없어요.
+              <ul className="my-1">
+                {OPEN_EVENT.items.map((item, index) => <li key={item.name}>{index + 1}. {item.name} {item.label} → {item.grant} 지급</li>)}
+              </ul>
+              구매를 확인하면 승인할 때 &ldquo;함께 지급&rdquo;(또는 회원 상세 → 지급)에서 명목 &ldquo;{OPEN_EVENT.reason}&rdquo;으로 넣어 주세요.
+              평생소개권은 한 계정에 한 번만 지급되고(이미 받은 회원은 건너뜀), 재가입한 계정은 다시 받을 수 있어요.
             </div>
             <h4 className="mt-4 mb-2">매칭권 구매 전 회원에게 보이는 안내</h4>
             <ul className="mb-0">
@@ -189,9 +193,9 @@ async function PolicyBody() {
 
           <Part id="calc" no={7} title="숫자 계산 규칙" lead="숫자는 저장하지 않고 그때그때 계산해요. 그래서 화면마다 숫자가 같아요.">
             <div className="row g-2">
-              <Rule title="남은 소개 수"     body="받은 이용권의 소개 수 합 − 소개받은 수(반환된 소개는 빼고 셈)" />
-              <Rule title="이용권 사용 순서" body="먼저 받은 이용권부터 써요. 한 번에 지금 이용권의 남은 수까지만 소개해요." />
-              <Rule title="선호 조건 개수"   body={`기본 개수 + 지금 이용권의 추가 개수(최대 ${PREF_PICK_LIMIT.MAX}개). 이용권이 바뀌면 다시 골라야 소개돼요.`} />
+              <Rule title="남은 소개 수"     body="받은 이용권의 소개 수 합 − 소개받은 수(반환된 소개는 빼고 셈). 평생소개권이 있으면 무제한" />
+              <Rule title="이용권 사용 순서" body="소개 수가 정해진 이용권부터 먼저 받은 순으로 쓰고, 다 쓰면 평생소개권으로 이어서 소개해요." />
+              <Rule title="중요 조건 개수"   body={`회원이 가진 개수(기본 ${PREF_PICK_LIMIT.DEFAULT}개, 최대 ${PREF_PICK_LIMIT.MAX}개). 이용권과 관계없이 계속 써요. 따로 결제받으면 지급 → 중요 조건에서 N개로 바꿔요. 이미 고른 수보다 줄이면 회원이 다시 골라야 소개돼요.`} />
               <Rule title="보유 매칭권"      body="지급한 장수 − 쓴 장수. 서로 매칭 희망이 되면 오래된 순으로 자동으로 써요. 상대가 기한 안에 사지 않거나 정지·탈퇴하면 쓴 1장이 자동으로 되돌아와요(환불이 아니라 되돌림)." />
               <Rule title="연락처 공개"      body="두 분 모두 매칭권이 확인됐을 때 공개돼요." />
             </div>

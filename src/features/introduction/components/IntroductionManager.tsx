@@ -5,7 +5,7 @@ import { GrantForm, type GrantPlan } from "@/features/payment/components/GrantFo
 import { GrantHistory } from "@/features/payment/components/GrantHistory";
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
 import { Section } from "@/shared/components/admin/ui";
-import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, type IntroResponse } from "@/features/payment/domain/payment";
+import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, formatRemaining, type IntroResponse } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
 import type { AdminIntroduction } from "@/features/introduction/server/repository";
 import type { GrantRow, MatchTicketBalance, Quota } from "@/features/payment/server/repository";
@@ -32,7 +32,7 @@ export function IntroductionManager({
   grants,
   plans,
   canGrant,
-  prefBase,
+  picks,
 }: {
   memberId:      number;
   quota:         Quota;
@@ -45,7 +45,7 @@ export function IntroductionManager({
   grants:        GrantRow[];
   plans:         GrantPlan[];
   canGrant:      boolean; // 결제 관리 권한이 있을 때만 지급 폼을 보여 준다
-  prefBase:      number;  // 회원의 선호 조건 기본 개수(지급 폼 안내용)
+  picks:         number;  // 회원이 가진 중요 조건 개수(지급 폼의 "중요 조건" 탭 처음 값)
 }) {
   const [tab, setTab] = useState<"intro" | "grant">("intro");
 
@@ -59,9 +59,9 @@ export function IntroductionManager({
 
       <div className="row g-2 mb-3">
         {[
-          { label: "받을 수 있는 수", value: quota.granted,      note: "" },
+          { label: "받을 수 있는 수", value: quota.unlimited ? "무제한" : quota.granted, note: quota.unlimited ? "평생소개권" : "" },
           { label: "받은 수",         value: quota.used,         note: "" },
-          { label: "남은 수",         value: quota.remaining,    note: "", tone: quota.remaining > 0 ? "text-green" : "text-red" },
+          { label: "남은 수",         value: quota.unlimited ? formatRemaining(quota.remaining) : quota.remaining, note: "", tone: quota.remaining > 0 ? "text-green" : "text-red" },
           { label: "보유 매칭권",     value: balance.remaining,  note: `지급 ${balance.granted} · 사용 ${balance.used}` },
         ].map((item) => (
           <div key={item.label} className="col-6 col-md-3">
@@ -117,7 +117,7 @@ export function IntroductionManager({
       {tab === "grant" && canGrant ? (
         <div className="row g-4">
           <div className="col-12 col-lg-5">
-            <GrantForm plans={plans} memberIds={[memberId]} prefBase={prefBase} />
+            <GrantForm plans={plans} memberIds={[memberId]} picks={picks} />
           </div>
           <div className="col-12 col-lg-7">
             <div className="text-secondary small mb-1">지급 내역</div>

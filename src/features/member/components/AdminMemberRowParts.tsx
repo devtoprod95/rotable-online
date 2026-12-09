@@ -34,7 +34,7 @@ function UsageBadges({ member }: { member: IntroInfoMember }) {
   return (
     <div className="d-flex flex-wrap gap-1">
       <span className="badge bg-blue-lt" title="지금 쓰는 이용권"><i className="ti ti-ticket me-1" aria-hidden="true" />{member.planName ?? "이용권 없음"}</span>
-      <span className={`badge ${member.remaining > 0 ? "bg-green-lt" : "bg-secondary-lt"}`} title="남은 소개 수">소개 {member.remaining}</span>
+      <span className={`badge ${member.remaining > 0 ? "bg-green-lt" : "bg-secondary-lt"}`} title="남은 소개 수">소개 {Number.isFinite(member.remaining) ? member.remaining : "무제한"}</span>
       <span className={`badge ${member.matchTickets > 0 ? "bg-purple-lt" : "bg-secondary-lt"}`} title="보유 매칭권"><i className="ti ti-hearts me-1" aria-hidden="true" />매칭권 {member.matchTickets}</span>
     </div>
   );
