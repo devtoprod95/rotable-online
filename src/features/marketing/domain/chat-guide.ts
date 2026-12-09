@@ -7,6 +7,7 @@ import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearT
 /**
  * 판매 플랫폼(프립·문토) 채팅방에서 회원에게 보내는 안내 멘트. 플랫폼마다 인사 문구가 다르다.
  * 구성: 인사 → 안내 사이트(강조) → 가입 조건 → 소개가 늦어질 수 있다는 안내 → 추가 문의는 메시지로.
+ * 구매한 플랫폼(프립, 무료 아님): 구매한 분께 ① 미회원이면 안내 사이트에서 가입 ② 리뷰 작성 후 스크린샷 인증 ③ 확인 뒤 구매한 상품을 운영진이 넣어 주는 순서를 안내한다.
  * 무료 이벤트 플랫폼(freeEvent, 문토): 오픈 기간 이벤트 상품 중 하나를 무료로 주고, 사이트에서 가입한 뒤 원하는 상품을 말하면 운영진이 무료로 넣어 준다고 밝힌다.
  * 안내 사이트 주소에는 플랫폼 이름의 ?src= 가 자동으로 붙는다(유입 경로 추적, traffic-source.ts).
  * 숫자·조건은 서비스의 원본 상수를 읽는다(가입 조건·이벤트 구성·참가비·오픈 초기 안내).
@@ -42,8 +43,12 @@ export function buildChatGuide({ platform, url: baseUrl, year }: { platform: Det
     ]
     : [
       "안녕하세요 😊 로테이블입니다.",
-      `${info.name}에서 소개권을 구매해 주셔서 감사합니다!`,
-      "구매하신 소개권은 확인 후 운영진이 직접 넣어 드려요.",
+      `${info.name}에서 구매해 주셔서 감사합니다!`,
+      "",
+      "🧾 구매하신 상품은 아래 순서로 넣어 드려요",
+      "1️⃣ 아직 회원이 아니시면 아래 안내 사이트에서 가입해 주세요",
+      `2️⃣ ${info.name}에 리뷰를 작성하신 뒤, 스크린샷을 이 채팅방으로 보내 주세요`,
+      "3️⃣ 확인되면 구매하신 상품을 운영진이 직접 넣어 드려요",
     ];
 
   const lines = [
@@ -87,7 +92,7 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true }: { pl
     ? [`🎁 이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 아래 중 하나를 무료로 드려요.`, ...freeEventLines()].join("\n")
     : fixed
     ? `이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 참가비 ${label} 한 번에 ${OPEN_EVENT.planName}(${OPEN_EVENT.package})을 이용하실 수 있어요.`
-    : `지금 ${OPEN_EVENT.title}(${OPEN_EVENT.period})도 진행 중이에요. ${(info.options ?? []).filter((o) => o.group === "event").map((o, i) => `${i + 1}. ${o.name} ${feeText(o.price)}`).join(", ")} 중 하나를 고를 수 있어요.`;
+    : [`🎁 이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 아래 중 하나를 선택하실 수 있어요.`, ...paidEventLines(info)].join("\n");
 
   const lines = [
     "안녕하세요 😊 로테이블입니다.",
@@ -107,14 +112,30 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true }: { pl
     "━━━━━━━━━━━━━━",
     "📌 안내 사이트 (먼저 둘러보세요!)",
     `👉 ${url}`,
-    ...(isFree ? ["✅ 가입하신 뒤 원하시는 혜택(1번 또는 2번)을 말씀해 주시면 무료로 넣어 드려요!"] : []),
+    ...(isFree
+      ? ["✅ 가입하신 뒤 원하시는 혜택(1번 또는 2번)을 말씀해 주시면 무료로 넣어 드려요!"]
+      : fixed
+      ? []
+      : [`✅ ${info.name}에서 원하시는 혜택(1번 또는 2번)을 구매하신 뒤 가입해 주시면,`, "   확인 후 운영진이 직접 넣어 드려요!"]),
     "━━━━━━━━━━━━━━",
   ];
 
   return lines.join("\n");
 }
 
+const numberMark = (i: number): string => (i === 0 ? "1️⃣" : i === 1 ? "2️⃣" : `${i + 1}.`);
+
 /** 무료로 주는 오픈 기간 이벤트 상품 목록(번호 · 이름 · 한 줄 구성). 두 멘트가 같이 쓴다. */
 function freeEventLines(): string[] {
-  return OPEN_EVENT.items.map((item, i) => `${i === 0 ? "1️⃣" : i === 1 ? "2️⃣" : `${i + 1}.`} ${item.name}: ${item.short}`);
+  return OPEN_EVENT.items.map((item, i) => `${numberMark(i)} ${item.name}: ${item.short}`);
+}
+
+/**
+ * 무료가 아닌 플랫폼(프립)의 오픈 기간 이벤트 상품 목록. 무료 목록(freeEventLines)과 같은 모양에 그 플랫폼의 판매가를 괄호로 붙인다.
+ * 한 줄 구성은 서비스의 원본(OPEN_EVENT.items)을 읽고, 가격은 그 플랫폼 상품 옵션(info.options 의 event 그룹, 같은 순서)을 읽는다.
+ */
+function paidEventLines(info: (typeof DETAIL_PLATFORMS)[DetailPlatform]): string[] {
+  const options = (info.options ?? []).filter((o) => o.group === "event");
+
+  return OPEN_EVENT.items.map((item, i) => `${numberMark(i)} ${item.name}${options[i] ? ` (${feeText(options[i].price)})` : ""}: ${item.short}`);
 }

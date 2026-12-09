@@ -48,7 +48,7 @@ export function ChatGuideBuilder({ url: initialUrl, year }: { url: string; year:
     const m = next.mode ?? mode;
     const p = next.platform ?? platform;
     const u = next.url ?? url;
-    const f = next.free ?? free;
+    const f = next.free ?? (next.platform ? DETAIL_PLATFORMS[next.platform].freeEvent : free); // 플랫폼을 바꾸면 이용 조건도 그 플랫폼 기본으로(문토 무료, 프립 참가비 안내)
 
     setMode(m);
     setPlatform(p);
