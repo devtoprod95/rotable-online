@@ -65,7 +65,7 @@ async function TrafficBody({ searchParams }: { searchParams: Promise<Record<stri
     <div className="d-flex flex-column gap-3">
       <div className="btn-group w-100 w-md-auto align-self-md-start" role="group" aria-label="기간">
         {TRAFFIC_PERIODS.map((p) => (
-          <Link key={p.value} href={`/admin/traffic${periodQuery(p)}`} className={"btn" + (p.value === period.value ? " btn-primary" : "")} aria-current={p.value === period.value ? "true" : undefined} style={{ minHeight: "2.5rem" }}>
+          <Link key={p.value} href={`/admin/traffic${periodQuery(p)}`} scroll={false} className={"btn" + (p.value === period.value ? " btn-primary" : "")} aria-current={p.value === period.value ? "true" : undefined} style={{ minHeight: "2.5rem" }}>
             {p.label}
           </Link>
         ))}
