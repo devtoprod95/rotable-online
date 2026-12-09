@@ -13,7 +13,7 @@ import { getMatchTicketHold } from "@/features/introduction/server/repository";
 import { ProfilePhotoCarousel } from "@/features/member/components/PhotoGallery";
 import { AdminPage, Section, TableSkeleton } from "@/shared/components/admin/ui";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
-import { MEMBER_STATUS, PHOTO_KIND } from "@/features/member/domain/member-options";
+import { MEMBER_STATUS, PHOTO_KIND, koreanAge } from "@/features/member/domain/member-options";
 import type { MemberProfileForm } from "@/features/member/domain/member-profile-form";
 import { GrantForm } from "@/features/payment/components/GrantForm";
 import { GrantHistory } from "@/features/payment/components/GrantHistory";
@@ -121,7 +121,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
               </div>
               <div className="col-6 col-md-2">
                 <div className="text-secondary small mb-1">출생</div>
-                <div className="adm-quick-value fw-bold">{member.birthYear}년생 ({new Date().getFullYear() - member.birthYear}세)</div>
+                <div className="adm-quick-value fw-bold">{member.birthYear}년생 ({koreanAge(new Date().getFullYear(), member.birthYear)}세)</div>
               </div>
               <div className="col-6 col-md-2">
                 <div className="text-secondary small mb-1">사는 곳</div>

@@ -175,7 +175,7 @@ export const PHOTO_KIND_LABEL: Record<PhotoKind, string> = {
 };
 
 export const LIMITS = {
-  ADULT_AGE:         19,      // 가입 가능 최소 나이(연 나이 기준)
+  ADULT_AGE:         20,      // 가입 가능 최소 나이(한국식 나이 기준. 출생연도로는 올해 - 19 이하)
   MIN_BIRTH_YEAR:    1950,
   HEIGHT_MIN:        140,
   HEIGHT_MAX:        220,
@@ -184,8 +184,8 @@ export const LIMITS = {
   HOBBY_MAX_COUNT:   5,       // 취미 선택 개수(1~5)
   REGION_DETAIL_MAX: 50,
   PHONE_MAX:         11,
-  PREF_AGE_MIN:      19,      // 선호 나이 슬라이더 범위. 끝값은 '제한 없음'을 뜻한다.
-  PREF_AGE_MAX:      60,
+  PREF_AGE_MIN:      20,      // 선호 나이 슬라이더 범위(한국식 나이). 끝값은 '제한 없음'을 뜻한다.
+  PREF_AGE_MAX:      61,
   PREF_HEIGHT_MIN:   150,     // 선호 키 슬라이더 범위. 끝값은 '제한 없음'을 뜻한다.
   PREF_HEIGHT_MAX:   190,
   TEXT_MIN:          10,      // 소개 문항(PROFILE_TEXT_FIELDS) 최소 글자 수
@@ -201,19 +201,27 @@ export const LIMITS = {
 } as const;
 /**
  * 가입 조건. 단일 저장소: 가입 화면·가입 API·랜딩 FAQ·판매 플랫폼 상세페이지가 같이 쓴다.
- * 나이는 연 나이(올해 - 출생연도)로 고정해 두고, 받는 출생연도는 해마다 1년씩 밀린다(예: 2026년 남성 1983~2002년생 → 2027년 1984~2003년생).
+ * 나이는 한국식 나이(올해 - 출생연도 + 1)로 고정해 두고, 받는 출생연도는 해마다 1년씩 밀린다(예: 2026년 남성 1983~2002년생 → 2027년 1984~2003년생).
  * 미혼(결혼 경험 없음)만 받는다. 저장하는 값이 없어 가입 동의 항목(consents.ts 의 single)으로 확인받는다.
  */
 export const JOIN_AGE: Record<Gender, { min: number; max: number }> = {
-  M: { min: 24, max: 43 }, // 2026년 기준 1983~2002년생
-  F: { min: 22, max: 41 }, // 2026년 기준 1985~2004년생
+  M: { min: 25, max: 44 }, // 2026년 기준 1983~2002년생
+  F: { min: 23, max: 42 }, // 2026년 기준 1985~2004년생
 };
 
 /** 성별별 최소 키(cm). 없는 성별은 제한 없음(LIMITS.HEIGHT_MIN). */
 export const JOIN_MIN_HEIGHT: Partial<Record<Gender, number>> = { M: 171 };
 
 /** 올해 가입할 수 있는 출생연도 범위(from = 가장 이른 해, to = 가장 늦은 해). */
-export const joinBirthYears = (gender: Gender, year: number): { from: number; to: number } => ({ from: year - JOIN_AGE[gender].max, to: year - JOIN_AGE[gender].min });
+export const joinBirthYears = (gender: Gender, year: number): { from: number; to: number } => ({ from: birthYearOfKoreanAge(year, JOIN_AGE[gender].max), to: birthYearOfKoreanAge(year, JOIN_AGE[gender].min) });
+
+/**
+ * 서비스의 나이는 모두 한국식 나이(올해 - 출생연도 + 1)다. 나이와 출생연도를 바꾸는 곳은 모두 이 두 함수를 쓴다.
+ * 가입 조건(JOIN_AGE·ADULT_AGE)·판매 플랫폼 상세페이지도 같다.
+ */
+export const koreanAge = (year: number, birthYear: number): number => year - birthYear + 1;
+
+export const birthYearOfKoreanAge = (year: number, age: number): number => year - age + 1;
 
 /** 슬라이더 범위 [최소, 최대]. 양 끝은 "제한 없음"이다. */
 export type SliderRange = [number, number];

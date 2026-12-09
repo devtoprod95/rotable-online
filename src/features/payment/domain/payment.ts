@@ -1,5 +1,5 @@
 /** 결제 주문과 소개 응답의 코드값·표시 이름. 단일 저장소. (DB 컬럼 comment 와 같은 값) */
-import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
+import { PREF_PICK_LIMIT, koreanAge } from "@/features/member/domain/member-options";
 
 /** 주문 종류 (payment_orders.kind) */
 export const ORDER_KIND = {
@@ -162,7 +162,7 @@ export const grantPriceLabel = (reason: string): string => (reason === FRIP_REAS
 
 /** 출생연도를 "30대 초반"처럼 대략적인 나이대로 바꾼다. 나를 선택한 분을 매칭권 구매 전에 알려 줄 때 쓴다. */
 export function ageBand(birthYear: number, year: number): string {
-  const age  = year - birthYear;
+  const age  = koreanAge(year, birthYear);
   const tens = Math.floor(age / 10) * 10;
   const unit = age % 10;
 

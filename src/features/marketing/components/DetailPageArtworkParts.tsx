@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- 이미지로 내보낼 그림이라 next/image 대신 원본 img 를 그대로 그린다 */
 import { Fragment } from "react";
-import { GENDER, GENDER_OPTIONS, PROFILE_TEXT_FIELDS, type Gender, type ProfileTextKey } from "@/features/member/domain/member-options";
+import { GENDER, GENDER_OPTIONS, PROFILE_TEXT_FIELDS, koreanAge, type Gender, type ProfileTextKey } from "@/features/member/domain/member-options";
 
 /** 상세페이지 그림(DetailPageArtwork)의 조각: 섹션 틀, 제목, 예시 프로필. */
 
@@ -62,7 +62,7 @@ const SAMPLE_WIDE_LENGTH = 8;
 
 export function SampleProfile({ profile, year }: { profile: (typeof SAMPLE_PROFILES)[number]; year: number }) {
   const tone   = profile.gender === GENDER.MALE ? "dp-tone-m" : "dp-tone-f";
-  const age    = year - profile.birthYear;
+  const age    = koreanAge(year, profile.birthYear);
   const shorts = profile.facts.filter(([, v]) => v.length <= SAMPLE_WIDE_LENGTH);
   const wides  = profile.facts.filter(([, v]) => v.length > SAMPLE_WIDE_LENGTH);
   const cells  = [

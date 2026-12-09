@@ -1,5 +1,5 @@
 import "server-only";
-import { MEMBER_STATUS, type Gender, type MemberStatus, type PhotoKind } from "@/features/member/domain/member-options";
+import { MEMBER_STATUS, birthYearOfKoreanAge, type Gender, type MemberStatus, type PhotoKind } from "@/features/member/domain/member-options";
 import { needsIntroduction, type SuspensionCause } from "@/features/introduction/domain/introduction-rules";
 import type { Prisma } from "@/generated/prisma/client";
 import { clampPage, type Paged } from "@/shared/lib/pagination";
@@ -128,7 +128,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
 
   if (query.ageGroup !== "all") {
     const [from, to] = AGE_RANGE[query.ageGroup];
-    and.push({ profile: { is: { birthYear: { gte: now.getFullYear() - to, lte: now.getFullYear() - from } } } });
+    and.push({ profile: { is: { birthYear: { gte: birthYearOfKoreanAge(now.getFullYear(), to), lte: birthYearOfKoreanAge(now.getFullYear(), from) } } } });
   }
 
   if (query.reapplied) {

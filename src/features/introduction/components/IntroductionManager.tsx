@@ -6,6 +6,7 @@ import { GrantHistory } from "@/features/payment/components/GrantHistory";
 import { HeldTickets, type HeldTicket } from "@/features/payment/components/HeldTickets";
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
 import { Section } from "@/shared/components/admin/ui";
+import { koreanAge } from "@/features/member/domain/member-options";
 import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, formatRemaining, type IntroResponse } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
 import type { AdminIntroduction } from "@/features/introduction/server/repository";
@@ -105,7 +106,7 @@ export function IntroductionManager({
                 <div key={i.id} className="list-group-item px-0 d-flex flex-wrap align-items-center gap-1 gap-md-3">
                   <div className="d-flex align-items-center gap-2 flex-fill" style={{ minWidth: 0 }}>
                     <span className="fw-bold text-truncate">{i.name}</span>
-                    <span className="text-secondary small text-nowrap">{year - i.birthYear}세 · {i.region}</span>
+                    <span className="text-secondary small text-nowrap">{koreanAge(year, i.birthYear)}세 · {i.region}</span>
                   </div>
                   <div className="d-flex align-items-center gap-2 ms-auto">
                     <span className={`badge ${RESPONSE_LABEL[i.response].color}`}>{RESPONSE_LABEL[i.response].label}</span>

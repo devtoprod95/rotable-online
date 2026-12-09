@@ -10,6 +10,7 @@ import {
   INCOME_OPTIONS,
   LIMITS,
   PREF_SMOKER,
+  koreanAge,
   levelLabel,
   type LevelOption,
 } from "@/features/member/domain/member-options";
@@ -56,8 +57,8 @@ export function activePrefItems(p: PrefValues, year: number): ActivePrefItem[] {
   const { BIRTH_YEAR, HEIGHT } = PREF_FULL_RANGE;
   const items: (ActivePrefItem | null)[] = [];
 
-  const ageFrom = p.prefBirthYearMax >= BIRTH_YEAR.max ? null : year - p.prefBirthYearMax;
-  const ageTo   = p.prefBirthYearMin <= BIRTH_YEAR.min ? null : year - p.prefBirthYearMin;
+  const ageFrom = p.prefBirthYearMax >= BIRTH_YEAR.max ? null : koreanAge(year, p.prefBirthYearMax);
+  const ageTo   = p.prefBirthYearMin <= BIRTH_YEAR.min ? null : koreanAge(year, p.prefBirthYearMin);
   items.push(ageFrom === null && ageTo === null ? null : { key: "age", label: "나이", value: `${ageFrom ?? LIMITS.ADULT_AGE}세 ~ ${ageTo === null ? "" : `${ageTo}세`}` });
 
   items.push(p.prefRegions.length > 0 ? { key: "region", label: "지역", value: p.prefRegions.join(", ") } : null);

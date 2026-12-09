@@ -2,7 +2,7 @@
  * 회원 프로필·선호 조건의 폼 값(관리자 수정 화면과 서버 검증이 같은 모양을 쓴다). 클라이언트에서도 쓰므로 서버 전용 코드를 넣지 않는다.
  * 선호 조건의 "제한 없음"은 범위 전체 값이다: 출생연도 1900~2100, 키 100~250, 학력·자산·연봉은 선택지 전체.
  */
-import { prefSliderRanges } from "@/features/member/domain/member-options";
+import { prefSliderRanges, koreanAge } from "@/features/member/domain/member-options";
 
 export interface MemberProfileForm {
   name:             string;
@@ -67,7 +67,7 @@ export function toReapplyInitial(profile: MemberProfileForm & { publicFields?: s
   return {
     ...profile,
     publicFields: profile.publicFields ?? [],
-    prefAgeMin: profile.prefBirthYearMax >= PREF_FULL_RANGE.BIRTH_YEAR.max ? ageMin : clamp(year - profile.prefBirthYearMax),
-    prefAgeMax: profile.prefBirthYearMin <= PREF_FULL_RANGE.BIRTH_YEAR.min ? ageMax : clamp(year - profile.prefBirthYearMin),
+    prefAgeMin: profile.prefBirthYearMax >= PREF_FULL_RANGE.BIRTH_YEAR.max ? ageMin : clamp(koreanAge(year, profile.prefBirthYearMax)),
+    prefAgeMax: profile.prefBirthYearMin <= PREF_FULL_RANGE.BIRTH_YEAR.min ? ageMax : clamp(koreanAge(year, profile.prefBirthYearMin)),
   };
 }

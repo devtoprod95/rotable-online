@@ -17,7 +17,9 @@ import {
   PROFILE_TEXT_FIELDS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
+  birthYearOfKoreanAge,
   fitSliderRange,
+  koreanAge,
   levelLabel,
   prefSliderRanges,
   type LevelOption,
@@ -135,8 +137,8 @@ export function PrefFields({ form, set, disabled, year }: { form: MemberProfileF
 
   // 저장값 -> 슬라이더 값. 범위 전체(제한 없음)는 슬라이더의 양 끝이다.
   const age: AdminRange    = [
-    form.prefBirthYearMax >= BIRTH_YEAR.max ? AGE_MIN : clamp(year - form.prefBirthYearMax, AGE_MIN, AGE_MAX),
-    form.prefBirthYearMin <= BIRTH_YEAR.min ? AGE_MAX : clamp(year - form.prefBirthYearMin, AGE_MIN, AGE_MAX),
+    form.prefBirthYearMax >= BIRTH_YEAR.max ? AGE_MIN : clamp(koreanAge(year, form.prefBirthYearMax), AGE_MIN, AGE_MAX),
+    form.prefBirthYearMin <= BIRTH_YEAR.min ? AGE_MAX : clamp(koreanAge(year, form.prefBirthYearMin), AGE_MIN, AGE_MAX),
   ];
   const height: AdminRange = [clamp(form.prefHeightMin, HEIGHT_MIN, HEIGHT_MAX), clamp(form.prefHeightMax, HEIGHT_MIN, HEIGHT_MAX)];
 
@@ -155,8 +157,8 @@ export function PrefFields({ form, set, disabled, year }: { form: MemberProfileF
         value={age}
         defaultRange={fitSliderRange([25, 35], [AGE_MIN, AGE_MAX])}
         onChange={([lo, hi]) => {
-          set("prefBirthYearMin", hi >= AGE_MAX ? BIRTH_YEAR.min : year - hi);
-          set("prefBirthYearMax", lo <= AGE_MIN ? BIRTH_YEAR.max : year - lo);
+          set("prefBirthYearMin", hi >= AGE_MAX ? BIRTH_YEAR.min : birthYearOfKoreanAge(year, hi));
+          set("prefBirthYearMax", lo <= AGE_MIN ? BIRTH_YEAR.max : birthYearOfKoreanAge(year, lo));
         }}
       />
       <Chips label="선호 지역" hint="고르지 않으면 상관없음" options={REGION_OPTIONS} value={form.prefRegions} onChange={(v) => set("prefRegions", v)} />

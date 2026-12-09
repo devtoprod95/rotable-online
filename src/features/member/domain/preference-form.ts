@@ -11,6 +11,7 @@ import {
   PREF_SMOKER_OPTIONS,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
+  birthYearOfKoreanAge,
   type LevelOption,
   type PrefSmoker,
 } from "@/features/member/domain/member-options";
@@ -86,9 +87,9 @@ export function parsePreferences(form: FormData, errors: FieldErrors, year: numb
     errors.prefHeightMin = "선호 키 범위를 다시 확인해 주세요.";
   }
 
-  // 선호 나이는 출생연도 범위로 바꿔 저장한다(나이 = 올해 - 출생연도). 최대 나이 -> 출생연도 하한, 최소 나이 -> 상한.
-  const prefBirthYearMin = prefAgeMax === null ? null : year - prefAgeMax;
-  const prefBirthYearMax = prefAgeMin === null ? null : year - prefAgeMin;
+  // 선호 나이는 출생연도 범위로 바꿔 저장한다(한국식 나이, birthYearOfKoreanAge). 최대 나이 -> 출생연도 하한, 최소 나이 -> 상한.
+  const prefBirthYearMin = prefAgeMax === null ? null : birthYearOfKoreanAge(year, prefAgeMax);
+  const prefBirthYearMax = prefAgeMin === null ? null : birthYearOfKoreanAge(year, prefAgeMin);
 
   const levelRanges = [
     ["prefEducation", EDUCATION_OPTIONS, "선호 학력"],

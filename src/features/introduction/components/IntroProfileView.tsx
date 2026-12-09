@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { GENDER_TONE } from "@/features/member/components/gender-tone";
 import { IntroPhotoSwiper } from "@/features/introduction/components/IntroPhotoSwiper";
-import { ASSET_OPTIONS, EDUCATION_OPTIONS, GENDER_OPTIONS, INCOME_OPTIONS, PROFILE_TEXT_FIELDS, levelLabel } from "@/features/member/domain/member-options";
+import { ASSET_OPTIONS, EDUCATION_OPTIONS, GENDER_OPTIONS, INCOME_OPTIONS, PROFILE_TEXT_FIELDS, koreanAge, levelLabel } from "@/features/member/domain/member-options";
 import type { IntroProfile } from "@/features/introduction/server/repository";
 
 /** 이 글자 수를 넘는 값은 한 줄 전체를 쓴다. */
@@ -18,7 +18,7 @@ const WIDE_LENGTH = 8;
 /** actions 를 주면 사진 바로 아래에 둔다(긴 프로필을 끝까지 내리지 않아도 답할 수 있게). */
 export function IntroProfileView({ profile, year, actions }: { profile: IntroProfile; year: number; actions?: ReactNode }) {
   const tone  = GENDER_TONE[profile.gender];
-  const age   = year - profile.birthYear;
+  const age   = koreanAge(year, profile.birthYear);
   // 학력·연봉·자산·자차·자가는 상대가 공개한 항목만 값이 온다(null = 비공개라 항목째 뺀다. profile-visibility.ts).
   const optional: [string, string | null][] = [
     ["학력",   profile.educationLevel === null ? null : levelLabel(EDUCATION_OPTIONS, profile.educationLevel)],

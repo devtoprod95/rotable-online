@@ -6,7 +6,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperInstance } from "swiper";
 import "swiper/css";
 import "swiper/css/pagination";
-import { EDUCATION_OPTIONS, PHOTO_KIND_LABEL, PROFILE_TEXT_FIELDS } from "@/features/member/domain/member-options";
+import { EDUCATION_OPTIONS, PHOTO_KIND_LABEL, PROFILE_TEXT_FIELDS, koreanAge } from "@/features/member/domain/member-options";
 import type { IntroCandidate } from "@/features/introduction/server/repository";
 
 /**
@@ -77,7 +77,7 @@ export function IntroCandidateCard({ c, year, picked, recommended, disabled, add
       </div>
 
       <div className="card-body p-2">
-        <div className="fw-bold text-truncate">{c.name} <span className="text-secondary fw-normal">{year - c.birthYear}세</span></div>
+        <div className="fw-bold text-truncate">{c.name} <span className="text-secondary fw-normal">{koreanAge(year, c.birthYear)}세</span></div>
         <div className="text-secondary small text-truncate">{c.height}cm · {c.region} · {c.job}</div>
         <div className="small fw-bold"><i className="ti ti-star text-orange me-1" />점수 {c.score} <span className="text-secondary fw-normal" title="이 분이 다른 회원에게 소개되어 매칭 희망을 받은 횟수">· 매칭 희망 {c.okCount}</span></div>
         {c.unmet.length > 0 ? <div className="text-red small">안 맞음: {c.unmet.join(", ")}</div> : null}

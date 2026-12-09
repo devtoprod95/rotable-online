@@ -12,6 +12,7 @@ import {
   PROFILE_TEXT_LABEL,
   REGION_OPTIONS,
   RELIGION_OPTIONS,
+  birthYearOfKoreanAge,
   type LevelOption,
 } from "@/features/member/domain/member-options";
 import { PREF_FULL_RANGE, type MemberProfileForm } from "@/features/member/domain/member-profile-form";
@@ -86,7 +87,7 @@ export function validateMemberEdit(body: unknown): MemberEditResult {
   };
 
   try {
-    const maxBirthYear = new Date().getFullYear() - LIMITS.ADULT_AGE;
+    const maxBirthYear = birthYearOfKoreanAge(new Date().getFullYear(), LIMITS.ADULT_AGE);
     const [prefBirthYearMin, prefBirthYearMax] = range("prefBirthYearMin", "prefBirthYearMax", "선호 출생연도", PREF_FULL_RANGE.BIRTH_YEAR.min, PREF_FULL_RANGE.BIRTH_YEAR.max);
     const [prefHeightMin, prefHeightMax]       = range("prefHeightMin", "prefHeightMax", "선호 키", PREF_FULL_RANGE.HEIGHT.min, PREF_FULL_RANGE.HEIGHT.max);
     const [prefEducationMin, prefEducationMax] = range("prefEducationMin", "prefEducationMax", "선호 학력", EDUCATION_OPTIONS[0].level, EDUCATION_OPTIONS[EDUCATION_OPTIONS.length - 1].level);
