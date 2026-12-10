@@ -20,6 +20,14 @@ const SOURCE_COLOR: Record<string, string> = {
 
 const sourceName = (key: string): string => (key === UNTRACKED ? "기록 없음" : TRAFFIC_SOURCE_LABEL[key as TrafficSource]);
 
+/** 마우스를 올렸을 때 툴팁: 경로별 값 아래에 합계 한 줄. 차트 라이브러리 기본 모양과 비슷하게 직접 그린다. */
+function trafficTooltip(label: string, rows: { key: string; values: number[] }[], index: number): string {
+  const fmt   = (v: number) => `${v.toLocaleString("ko-KR")}명`;
+  const sum   = rows.reduce((s, r) => s + (r.values[index] ?? 0), 0);
+  const lines = rows.map((r) => `<div style="display:flex;align-items:center;gap:6px;padding:2px 10px"><span style="width:8px;height:8px;border-radius:50%;background:${SOURCE_COLOR[r.key]}"></span><span>${sourceName(r.key)}: <b>${fmt(r.values[index] ?? 0)}</b></span></div>`).join("");
+  return `<div><div class="apexcharts-tooltip-title" style="font-family:inherit">${label}</div><div style="padding:4px 0">${lines}</div><div style="border-top:1px solid #e6e8eb;padding:4px 10px"><b>합계: ${fmt(sum)}</b></div></div>`;
+}
+
 /**
  * 날짜별 추이(경로별 쌓은 막대). 위 버튼으로 방문자·가입·승인·매칭권 결제를 바꾼다.
  * 제목 한 줄, 그 아래 한 줄에 지표 버튼 4개를 전체 폭 균등(모바일·데스크톱 같음), 차트는 전체 폭 높이 260px, 범례는 차트 아래.
@@ -50,22 +58,29 @@ export function TrafficChart({ series, children }: { series: TrafficSeries; chil
         {total === 0 ? (
           <div className="text-secondary text-center py-5">이 기간에는 {TRAFFIC_METRICS.find((m) => m.value === metric)?.label} 기록이 없어요.</div>
         ) : (
+          <>
+          <div className="mb-2 small">
+            <span className="text-secondary">기간 합계 </span>
+            <strong>{total.toLocaleString("ko-KR")}명</strong>
+          </div>
           <Chart
             type="bar"
             height={260}
-            series={rows.map((r) => ({ name: sourceName(r.key), data: r.values }))}
+            series={rows.map((r) => ({ name: `${sourceName(r.key)} ${r.values.reduce((a, b) => a + b, 0).toLocaleString("ko-KR")}`, data: r.values }))}
             options={{
               chart:       { stacked: true, toolbar: { show: false }, fontFamily: "inherit", animations: { enabled: false } },
               colors:      rows.map((r) => SOURCE_COLOR[r.key]),
-              plotOptions: { bar: { columnWidth: "60%", borderRadius: 2 } },
+              // 막대 수가 적을 때만 막대 위에 그날 합계를 적는다(많으면 글자가 겹친다).
+              plotOptions: { bar: { columnWidth: "60%", borderRadius: 2, dataLabels: { total: { enabled: series.labels.length <= 14, style: { fontSize: "11px", fontWeight: 600 } } } } },
               dataLabels:  { enabled: false },
               xaxis:       { categories: series.labels, tickAmount: Math.min(series.labels.length, 10), labels: { rotate: 0, hideOverlappingLabels: true } },
               yaxis:       { min: 0, forceNiceScale: true, labels: { formatter: (v: number) => String(Math.round(v)) } },
               legend:      { position: "bottom", horizontalAlign: "center" },
               grid:        { strokeDashArray: 4 },
-              tooltip:     { shared: true, intersect: false, y: { formatter: (v: number) => `${v.toLocaleString("ko-KR")}명` } },
+              tooltip:     { shared: true, intersect: false, custom: ({ dataPointIndex }: { dataPointIndex: number }) => trafficTooltip(series.labels[dataPointIndex] ?? "", rows, dataPointIndex) },
             }}
           />
+          </>
         )}
       </div>
     </div>
