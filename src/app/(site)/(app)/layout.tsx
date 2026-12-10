@@ -9,6 +9,7 @@ import { HeaderActions } from "@/features/site/components/HeaderActions";
 import { Brand } from "@/shared/components/Brand";
 import { ImpersonationBanner } from "@/features/auth/components/ImpersonationBanner";
 import { getCurrentMember } from "@/features/auth/server/session";
+import { countUnreadMemberPush } from "@/features/push/server/push-repository";
 import { countNewMatches, getSuspensionDeadline } from "@/features/introduction/server/repository";
 import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 
@@ -60,25 +61,27 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   );
 }
 
-/** 하단 탭. 매칭 탭의 새 알림 표시는 확인하지 않은 새 소개·나를 선택한 분이 있을 때 켜진다. 실시간 알림으로 화면이 다시 읽히면 같이 바뀐다. 설치한 앱 아이콘의 숫자 배지도 같은 값으로 맞춘다. */
+/** 하단 탭. 매칭 탭의 새 알림 표시는 확인하지 않은 새 소개·나를 선택한 분이 있을 때 켜진다. 실시간 알림으로 화면이 다시 읽히면 같이 바뀐다. 설치한 앱 아이콘의 숫자 배지는 이와 따로 안 읽은 푸시 알림 수(받은 알림 목록)로 맞춘다. */
 async function AppNavWithBadge() {
   const member = await getCurrentMember();
   const count  = member === null ? 0 : await countNewMatches(member.id);
+  const unread = member === null ? 0 : await countUnreadMemberPush(member.id);
   const urgent = member?.status === MEMBER_STATUS.ACTIVE && (await getSuspensionDeadline(member.id)) !== null; // 정지 예정이라 답해야 할 일이 있음(매칭 탭에 알림 표시)
 
   return (
     <>
       <AppNav matchesNew={count} matchesUrgent={urgent} />
-      <AppBadgeSync count={count} />
+      <AppBadgeSync count={unread} />
     </>
   );
 }
 
 async function HeaderMember() {
   const member = await getCurrentMember();
+  const unread = member === null ? 0 : await countUnreadMemberPush(member.id);
 
   return member === null ? null : (
-    <HeaderActions name={member.name} gender={member.gender} facePhotoId={member.facePhotoId} />
+    <HeaderActions name={member.name} gender={member.gender} facePhotoId={member.facePhotoId} unread={unread} />
   );
 }
 

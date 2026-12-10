@@ -7,6 +7,8 @@ import { AdminSidebar } from "@/features/admin/components/AdminSidebar";
 import { ScrollFab } from "@/shared/components/admin/ScrollFab";
 import { ADMIN_MENU, visibleMenu } from "@/features/admin/domain/admin-pages";
 import { getCurrentAdmin } from "@/features/admin/server/admin-session";
+import { AppBadgeSync } from "@/features/push/components/AppBadgeSync";
+import { countUnreadAdminPush } from "@/features/push/server/admin-push-repository";
 
 /**
  * 관리자 화면의 공통 틀: 왼쪽 세로 메뉴 + 오른쪽 본문(Tabler).
@@ -41,9 +43,15 @@ async function Sidebar() {
     return <SidebarSkeleton />;
   }
 
-  const menus = visibleMenu(ADMIN_MENU, admin);
+  const menus  = visibleMenu(ADMIN_MENU, admin);
+  const unread = await countUnreadAdminPush(admin.adminId); // 설치한 관리자 앱 아이콘 숫자 배지 = 안 읽은 푸시 알림 수
 
-  return <AdminSidebar menus={menus} name={admin.name} username={admin.username} />;
+  return (
+    <>
+      <AdminSidebar menus={menus} name={admin.name} username={admin.username} />
+      <AppBadgeSync count={unread} />
+    </>
+  );
 }
 
 function SidebarSkeleton() {

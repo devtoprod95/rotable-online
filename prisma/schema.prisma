@@ -45,6 +45,7 @@ model MemberAccount {
   consents  MemberConsent[]
   prefPicks  MemberPrefPick[]
   pushSubs   MemberPushSubscription[]
+  pushNotifications MemberPushNotification[]
   withdrawal MemberWithdrawal?
   signupVisit MarketingVisit? @relation(fields: [signupVisitId], references: [id], onDelete: SetNull)
 
@@ -357,6 +358,7 @@ model AdminAccount {
   refunds      PaymentRefund[]
   grants       PaymentGrant[]
   pushSubscriptions AdminPushSubscription[]
+  pushNotifications AdminPushNotification[]
   detailPages       MarketingDetailPage[]
   matchSettings     MatchSetting[]
   marketingSettings MarketingSetting[]
@@ -451,6 +453,42 @@ model AdminPushSubscription {
 
   @@index([adminId], map: "admin_push_subscriptions_admin_idx")
   @@map("admin_push_subscriptions")
+}
+
+/// 회원에게 보낸 푸시 알림 기록. readAt null = 안 읽음(앱 뱃지 숫자의 원본). 7일이 지나면 예약 작업(purge-push-notifications)이 지운다.
+model MemberPushNotification {
+  id        BigInt    @id @default(autoincrement())
+  memberId  BigInt    @map("member_id")
+  kind      String    @db.VarChar(30)
+  title     String    @db.VarChar(100)
+  body      String    @default(dbgenerated("''")) @db.VarChar(300)
+  url       String    @default("/home") @db.VarChar(300)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+
+  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, readAt], map: "member_push_notifications_member_idx")
+  @@index([createdAt], map: "member_push_notifications_created_idx")
+  @@map("member_push_notifications")
+}
+
+/// 운영진에게 보낸 푸시 알림 기록(관리자마다 한 줄). readAt null = 안 읽음(앱 뱃지 숫자의 원본). 7일이 지나면 지운다.
+model AdminPushNotification {
+  id        BigInt    @id @default(autoincrement())
+  adminId   BigInt    @map("admin_id")
+  kind      String    @db.VarChar(30)
+  title     String    @db.VarChar(100)
+  body      String    @default(dbgenerated("''")) @db.VarChar(300)
+  url       String    @default("/admin") @db.VarChar(300)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+
+  admin AdminAccount @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, readAt], map: "admin_push_notifications_admin_idx")
+  @@index([createdAt], map: "admin_push_notifications_created_idx")
+  @@map("admin_push_notifications")
 }
 
 /// 판매 플랫폼 상세페이지 저장본(db/migrations/043_marketing_detail_pages.sql)

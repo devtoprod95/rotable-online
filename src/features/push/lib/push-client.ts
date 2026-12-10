@@ -2,7 +2,7 @@ import { PUSH_API_URL } from "@/features/push/domain/push";
 
 /**
  * 설치한 앱 아이콘의 숫자 배지(Badging API). 0 이면 지운다. 지원하지 않는 브라우저(안드로이드 크롬·브라우저 탭 등)에서는 아무것도 하지 않는다.
- * 숫자의 원본은 서버의 countNewMatches(하단 매칭 탭의 새 알림 표시와 같다).
+ * 숫자의 원본은 받은 알림 목록의 안 읽은 수(countUnreadMemberPush · countUnreadAdminPush)다.
  */
 export async function setAppBadge(count: number): Promise<void> {
   const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };

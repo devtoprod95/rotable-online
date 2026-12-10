@@ -4,6 +4,8 @@ import { PUSH_KIND } from "@/features/push/domain/push";
 import { expireNoReplyIntroductions, findMembersNearMatchDeadline, findMembersNearNoReplyDeadline, suspendUnpaidMatchMembers } from "@/features/introduction/server/repository";
 import { ADMIN_PUSH } from "@/features/push/domain/admin-push";
 import { sendPushToAdmins, sendPushToMember } from "@/features/push/server/push";
+import { PUSH_KEEP_DAYS } from "@/features/push/domain/push-inbox";
+import { purgeOldPushNotifications } from "@/features/push/server/push-repository";
 import { purgeOldRecords } from "@/features/system/server/repository";
 import { snapshotAndPurgeVisits } from "@/features/marketing/server/traffic";
 import { purgeExpiredWithdrawals } from "@/features/member/server/repository";
@@ -15,6 +17,11 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
     const visits        = await snapshotAndPurgeVisits();
 
     return `기록 ${logs}건, 실행 기록 ${runs}건, 접속 기록 ${visits.purged}건을 지웠어요(스냅샷 ${visits.rolled}건 저장).`;
+  },
+  "purge-push-notifications": async () => {
+    const { members, admins } = await purgeOldPushNotifications();
+
+    return `${PUSH_KEEP_DAYS}일이 지난 푸시 알림 기록을 지웠어요(회원 ${members}건, 관리자 ${admins}건).`;
   },
   "purge-withdrawn-members": async () => `보관 기한이 지난 탈퇴 회원 ${await purgeExpiredWithdrawals()}명의 이름·연락처를 지웠어요.`,
   "suspend-unpaid-match": async () => {

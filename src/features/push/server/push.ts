@@ -2,9 +2,9 @@ import "server-only";
 import { after } from "next/server";
 import webpush from "web-push";
 import { PUSH_MESSAGE, type PushKind, type PushMessage } from "@/features/push/domain/push";
-import { countNewMatches } from "@/features/introduction/server/repository";
-import { deleteExpiredPushSubscription, listPushSubscriptions } from "@/features/push/server/push-repository";
-import { deleteExpiredAdminPushSubscription, listActiveAdminPushSubscriptions } from "@/features/push/server/admin-push-repository";
+import { ADMIN_PUSH_READ_API, MEMBER_PUSH_READ_API } from "@/features/push/domain/push-inbox";
+import { countUnreadMemberPush, deleteExpiredPushSubscription, listPushSubscriptions, recordMemberPush } from "@/features/push/server/push-repository";
+import { countUnreadAdminPushByAdmin, deleteExpiredAdminPushSubscription, listActiveAdminPushSubscriptions, recordAdminPush } from "@/features/push/server/admin-push-repository";
 import { ADMIN_PUSH_MESSAGE, type AdminPushKind } from "@/features/push/domain/admin-push";
 
 /**
@@ -50,16 +50,25 @@ export interface PushResult {
 /** 회원의 모든 기기로 알림을 보낸다. 만료된 기기는 구독을 지운다. 결과는 관리자 테스트 알림에서 보여 준다. override: 문구·이동 주소를 바꿀 때(테스트 알림). */
 export async function sendPushToMember(memberId: number, kind: PushKind, override?: Partial<PushMessage>): Promise<PushResult> {
   const result: PushResult = { configured: ensureConfigured(), devices: 0, sent: 0, expired: 0, failed: 0 };
+  const message = { ...PUSH_MESSAGE[kind], ...override };
+
+  // 받은 알림 목록에 먼저 남긴다. 알림을 켜지 않았거나 푸시 서버가 실패해도 목록에는 보인다. 뱃지 숫자의 원본은 이 기록의 안 읽은 수다.
+  let notificationId = 0;
+  let unread         = 0;
+  try {
+    notificationId = await recordMemberPush(memberId, kind, message);
+    unread         = await countUnreadMemberPush(memberId);
+  } catch (error) {
+    console.error("[push] 알림 기록을 남기지 못했어요", error);
+  }
+
   if (!result.configured) {
     return result;
   }
 
   try {
     const subs    = await listPushSubscriptions(memberId);
-    // badge: 앱 아이콘 숫자 배지. 하단 매칭 탭의 새 알림 수와 같은 값(countNewMatches)을 보낼 때 함께 계산해 싣는다.
-    // 테스트 알림도 같은 값이다(새 알림이 0이면 배지가 없다).
-    const unread  = subs.length > 0 ? await countNewMatches(memberId) : 0;
-    const payload = JSON.stringify({ ...PUSH_MESSAGE[kind], tag: kind, badge: unread, ...override });
+    const payload = JSON.stringify({ ...message, tag: kind, badge: unread, notificationId, readApi: MEMBER_PUSH_READ_API });
     result.devices = subs.length;
 
     await Promise.all(
@@ -91,17 +100,28 @@ export async function sendPushToMember(memberId: number, kind: PushKind, overrid
  * body 를 주면 기본 문구 대신 쓴다(예: "회원 3명이 정지되었어요"). 요청 처리 중이면 adminPushAfterResponse 를 쓴다.
  */
 export async function sendPushToAdmins(kind: AdminPushKind, body?: string): Promise<number> {
+  const message = { ...ADMIN_PUSH_MESSAGE[kind], ...(body ? { body } : {}) };
+
+  // 사용 중인 모든 관리자의 받은 알림 목록에 남긴다(알림을 켜지 않은 관리자도 목록에서 본다).
+  let ids = new Map<number, number>();
+  try {
+    ids = await recordAdminPush(kind, message);
+  } catch (error) {
+    console.error("[push] 관리자 알림 기록을 남기지 못했어요", error);
+  }
+
   if (!ensureConfigured()) {
     return 0;
   }
 
   let sent = 0;
   try {
-    const subs    = await listActiveAdminPushSubscriptions();
-    const payload = JSON.stringify({ ...ADMIN_PUSH_MESSAGE[kind], ...(body ? { body } : {}), tag: `admin-${kind}` });
+    const subs   = await listActiveAdminPushSubscriptions();
+    const unread = await countUnreadAdminPushByAdmin(); // 앱 아이콘 숫자 뱃지: 기기마다 그 관리자의 안 읽은 알림 수
 
     await Promise.all(subs.map(async (sub) => {
       try {
+        const payload = JSON.stringify({ ...message, tag: `admin-${kind}`, badge: unread.get(sub.adminId) ?? 0, notificationId: ids.get(sub.adminId) ?? 0, readApi: ADMIN_PUSH_READ_API });
         await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: 86_400 });
         sent += 1;
       } catch (error) {

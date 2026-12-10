@@ -15,6 +15,13 @@ export const SYSTEM_JOBS = [
     description: "보관 기간(운영 7일, 개발 1일)이 지난 느린 쿼리·오류 기록과 작업 실행 기록을 지워요. 유입 경로 접속 기록은 7일이 지나면 스냅샷(날짜별 합계)만 남기고, 가입하지 않은 기록은 지워요.",
   },
   {
+    key:         "purge-push-notifications",
+    label:       "푸시 알림 기록 정리",
+    cron:        "10 3 * * *",
+    when:        "매일 새벽 3시 10분",
+    description: "회원·관리자에게 보낸 푸시 알림 기록을 7일이 지나면 읽음 여부와 상관없이 지워요. 지우면 앱 숫자 뱃지(안 읽은 알림 수)에서도 빠져요.",
+  },
+  {
     key:         "purge-withdrawn-members",
     label:       "탈퇴 회원 보관 기한 정리",
     cron:        "20 3 * * *",
