@@ -1,7 +1,7 @@
 /**
  * 회원이 서비스를 이용하는 순서(홈 화면의 진행 상황). 단계 정의의 단일 저장소.
  *
- * 가입 → 심사 대기(운영진 확인) → 승인 완료 → 소개권 구매(계좌이체·프립으로 구매하고 운영진이 확인해 지급. 중요 조건 추가는 따로 구매)
+ * 가입 → 심사 대기(운영진 확인) → 승인 완료 → 소개권 구매(계좌이체·프립으로 구매하고 운영진이 확인해 지급. 선호 조건 추가는 따로 구매)
  *      → 회원이 선호 조건 선택 → 소개받기 → 서로 매칭 희망 → 결제(매칭권, 두 분 모두) → 두 분 모두 결제가 확인되면 서로 연락처 공개, 매칭 완료
  *
  * 지금은 회원 상태(pending/active), 소개권 결제 상태, 선호 선택 완료 여부로 알 수 있는 단계까지만 판정한다.
@@ -30,7 +30,7 @@ export const JOURNEY_STEPS = [
   {
     label:       "선호 선택",
     title:       "원하는 분의 조건을 골라 주세요",
-    description: "결제가 확인되었어요. 가진 중요 조건 개수 안에서 가장 중요한 선호 조건을 골라 주세요.",
+    description: "결제가 확인되었어요. 가진 선호 조건 개수 안에서 가장 중요한 선호 조건을 골라 주세요.",
   },
   {
     label:       "소개",
@@ -65,7 +65,7 @@ export type JourneyStep = (typeof JOURNEY_STEPS)[number];
 /**
  * 현재 단계 번호(0부터). 판정 규칙은 여기 한 곳에만 둔다.
  * 승인된 회원은 소개권 결제가 확인되기 전까지 2단계(결제), 결제 후 선호 선택을 마치기 전까지 3단계, 마친 뒤에는 4단계(소개)다.
- * prefPicked(PrefPickState.done)는 결제 후 회원이 중요 조건을 한 번 저장했는가다(0개 저장도 저장).
+ * prefPicked(PrefPickState.done)는 결제 후 회원이 선호 조건을 한 번 저장했는가다(0개 저장도 저장).
  */
 export function resolveJourneyStep(status: MemberStatus, paid: boolean, prefPicked: boolean): number {
   if (status !== MEMBER_STATUS.ACTIVE) {

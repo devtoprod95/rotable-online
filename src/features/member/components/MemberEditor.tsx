@@ -17,7 +17,7 @@ type Dialog = "save" | "approve" | "reject" | "rejectFinal" | null;
 
 /**
  * 회원 상세의 편집 영역. 프로필·선호 조건은 처음부터 바로 고칠 수 있는 입력칸이고, 맨 아래 버튼 줄이 상태에 따라 달라진다.
- * - 심사 대기: [목록으로] [저장 후 승인] [승인 거절]   (중요 조건은 기본 1개로 시작하고, 개수는 회원 상세 위쪽에서 바꾼다)
+ * - 심사 대기: [목록으로] [저장 후 승인] [승인 거절]   (선호 조건은 기본 1개로 시작하고, 개수는 회원 상세 위쪽에서 바꾼다)
  * - 승인 거절된 회원: [목록으로]                       (저장·승인 버튼 없음, 입력칸은 잠긴다. 회원이 다시 승인을 요청하면 심사 대기로 돌아온다)
  * - 그 밖: [목록으로] [저장]                           (수정 권한이 있을 때)
  * 승인 거절을 누르면 사유를 입력하는 모달이 뜨고, 사유는 회원 홈에 그대로 보인다.
@@ -103,7 +103,7 @@ export function MemberDetailForm({
 
     if ((!canEdit || (await saveProfile())) && (await call(`/api/admin/members/${memberId}/approve`, "POST", { grant: approveGrantPayload(grant) ?? undefined }, "승인할 수 없어요"))) {
       setDialog(null);
-      setNotice({ title: "승인되었습니다.", message: "소개권이 지급되고 회원이 중요 조건을 저장하면 소개할 수 있어요.", ok: true });
+      setNotice({ title: "승인되었습니다.", message: "소개권이 지급되고 회원이 선호 조건을 저장하면 소개할 수 있어요.", ok: true });
       router.refresh();
     } else {
       setDialog(null);

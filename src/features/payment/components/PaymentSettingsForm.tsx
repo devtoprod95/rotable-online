@@ -73,7 +73,7 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
           </FormField>
         </div>
         <div className="col-12 col-md-3">
-          <FormField label="중요 조건 1개 추가" hint="원 단위. 소개권과 따로 사는 중요 조건 1개 가격이에요. 결제를 확인하면 지급 → 중요 조건에서 개수를 바꿔 주세요. 0 이면 구매 안내를 숨겨요.">
+          <FormField label="선호 조건 1개 추가" hint="원 단위. 소개권과 따로 사는 선호 조건 1개 가격이에요. 결제를 확인하면 지급 → 선호 조건에서 개수를 바꿔 주세요. 0 이면 구매 안내를 숨겨요.">
             <input type="number" min={0} max={PAYMENT_LIMITS.PRICE_MAX} className="form-control" value={pickPrice} onChange={set("pickPrice")} />
           </FormField>
         </div>

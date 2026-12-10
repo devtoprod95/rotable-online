@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 const BENEFITS = [
   {
     title: "생활 방식이 맞는 분을 만나고 싶어요",
-    body:  "나이, 거주 지역, 흡연 여부 등 놓치고 싶지 않은 조건을 중요 조건으로 골라 주세요. 그 조건을 모두 충족하는 분만, 운영진이 두 분의 프로필을 함께 살펴 소개해요.",
+    body:  "나이, 거주 지역, 흡연 여부 등 놓치고 싶지 않은 조건을 선호 조건으로 골라 주세요. 그 조건을 모두 충족하는 분만, 운영진이 두 분의 프로필을 함께 살펴 소개해요.",
   },
   {
     title: "누가 소개하는지 알고 싶어요",
@@ -41,7 +41,7 @@ const BENEFITS = [
 const STEPS = [
   { title: "프로필 작성",   body: "사진을 등록하고, 나의 성격과 매력포인트, 만나고 싶은 분을 적어 주세요." },
   { title: "가입 결과 확인", body: "운영진이 사진과 프로필을 검토해요. 심사 결과는 로그인한 뒤 확인할 수 있어요." },
-  { title: "소개 받기",    body: "승인 후 소개권을 마련하고 중요 조건을 고르면, 운영진이 어울리는 분을 소개해요." },
+  { title: "소개 받기",    body: "승인 후 소개권을 마련하고 선호 조건을 고르면, 운영진이 어울리는 분을 소개해요." },
   { title: "마음 표현하기",  body: "소개받은 분의 프로필을 보고 매칭 희망 또는 패스를 선택해요." },
   { title: "만남 정하기",   body: "서로 매칭을 희망하고 두 분의 매칭권 결제가 확인되면 연락처가 공개돼요." },
 ];
@@ -65,7 +65,7 @@ const FAQS = [
   },
   {
     question: "가입 후 언제 소개받나요?",
-    answer:   "가입 승인 후 소개권을 마련하고 중요 조건을 고르면 소개를 받을 수 있어요. 소개 시점은 조건과 소개 가능한 회원에 따라 달라져요.",
+    answer:   "가입 승인 후 소개권을 마련하고 선호 조건을 고르면 소개를 받을 수 있어요. 소개 시점은 조건과 소개 가능한 회원에 따라 달라져요.",
   },
   {
     question: "사진과 휴대폰 번호는 누구에게 보이나요?",
@@ -369,7 +369,7 @@ export default function Home() {
                   <p className="text-sm font-bold break-keep text-brand-700">소개받고 싶을 때</p>
                   <h3 className="mt-2 text-2xl font-extrabold text-zinc-900">소개권</h3>
                   <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">
-                    소개권에 따라 소개받을 인원이 달라져요. 중요 조건은 기본 {PREF_PICK_LIMIT.DEFAULT}개이고, 더 고르고 싶으면 따로 추가할 수 있어요. 가입이 승인되면 주문 화면에서 소개권 종류와 가격을 확인할 수 있어요.
+                    소개권에 따라 소개받을 인원이 달라져요. 선호 조건은 기본 {PREF_PICK_LIMIT.DEFAULT}개이고, 더 고르고 싶으면 따로 추가할 수 있어요. 가입이 승인되면 주문 화면에서 소개권 종류와 가격을 확인할 수 있어요.
                   </p>
                 </article>
                 <article className={CARD}>

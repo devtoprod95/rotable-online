@@ -1,5 +1,5 @@
 /**
- * 기능 테스트 1: 가입 → 승인·거절 → 소개권 지급(평생소개권 포함) → 중요 조건 개수.
+ * 기능 테스트 1: 가입 → 승인·거절 → 소개권 지급(평생소개권 포함) → 선호 조건 개수.
  * 실행: npm test                                      (전체)
  *       npx vitest run tests/flow-signup-approval.test.ts   (이 파일만)
  * 테스트 전용 스키마(public_online_test)에서만 돌고, 테스트마다 데이터를 비운다.
@@ -36,7 +36,7 @@ describe("가입", () => {
 });
 
 describe("승인과 거절", () => {
-  it("심사 대기 회원을 승인하면 승인 완료가 되고 중요 조건은 기본 1개를 가진다", async () => {
+  it("심사 대기 회원을 승인하면 승인 완료가 되고 선호 조건은 기본 1개를 가진다", async () => {
     const id = await signUp();
 
     expect(await approveMember(id)).toBe(true);
@@ -96,7 +96,7 @@ describe("소개권 지급", () => {
   });
 });
 
-describe("중요 조건 개수", () => {
+describe("선호 조건 개수", () => {
   it("운영진이 개수를 바꾸면 소개권과 관계없이 그 개수를 고를 수 있다", async () => {
     const id = await readyMember();
 

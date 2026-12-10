@@ -15,11 +15,11 @@ import { parseIdParam } from "@/shared/lib/route-id";
 import { readJsonBody } from "@/shared/lib/read-json-body";
 import { getPrefPickState } from "@/features/member/server/member-prefs";
 
-/** 회원이 결제 후 중요 조건을 아직 저장하지 않았으면 그 안내. 저장(0개도 가능)해야 소개한다. 아니면 null. */
+/** 회원이 결제 후 선호 조건을 아직 저장하지 않았으면 그 안내. 저장(0개도 가능)해야 소개한다. 아니면 null. */
 async function pickUnsavedMessage(memberId: number): Promise<string | null> {
   const pick = await getPrefPickState(memberId);
 
-  return pick !== null && pick.paid && !pick.saved ? "회원이 아직 중요 조건을 저장하지 않았어요. 회원이 선호 조건 화면에서 저장하면(0개도 가능) 소개할 수 있어요." : null;
+  return pick !== null && pick.paid && !pick.saved ? "회원이 아직 선호 조건을 저장하지 않았어요. 회원이 선호 조건 화면에서 저장하면(0개도 가능) 소개할 수 있어요." : null;
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {

@@ -7,7 +7,7 @@ import type { MemberProfileForm } from "@/features/member/domain/member-profile-
 import type { ParsedPreferences } from "@/features/auth/server/signup-validator";
 import type { ProfileTexts } from "@/features/member/domain/profile-text-form";
 
-/** 공개 항목·프로필·선호 조건·중요 조건 선택. */
+/** 공개 항목·프로필·선호 조건·선호 조건 선택. */
 
 /** 소개 상대에게 공개한 항목(member_profiles.public_fields). 프로필이 없으면 null. */
 export async function findPublicFields(memberId: number): Promise<VisibilityKey[] | null> {
@@ -45,7 +45,7 @@ export async function updateMemberProfile(id: number, data: MemberEditInput): Pr
 // ───────────────────────── 선호 선택·내 정보 수정 ─────────────────────────
 
 /** 선호 선택 화면에 필요한 값: 운영진이 정한 개수, 선호 조건(프로필), 이미 고른 항목 키. 회원이 없으면 null. */
-/** 회원이 가진 중요 조건 개수(member_accounts.pref_pick_limit, 기본 1). 회원이 없으면 0. */
+/** 회원이 가진 선호 조건 개수(member_accounts.pref_pick_limit, 기본 1). 회원이 없으면 0. */
 export async function findPrefPickBase(memberId: number): Promise<number> {
   const row = await prisma.memberAccount.findUnique({ where: { id: memberId }, select: { prefPickLimit: true } });
 
@@ -53,7 +53,7 @@ export async function findPrefPickBase(memberId: number): Promise<number> {
 }
 
 /**
- * 회원이 가진 중요 조건 개수를 limit 개로 바꾼다(더하는 것이 아니라 그 값으로 바꾼다). 운영진이 지급 폼에서 따로 결제받은 개수를 넣거나 고칠 때 쓴다.
+ * 회원이 가진 선호 조건 개수를 limit 개로 바꾼다(더하는 것이 아니라 그 값으로 바꾼다). 운영진이 지급 폼에서 따로 결제받은 개수를 넣거나 고칠 때 쓴다.
  * 이미 고른 조건이 새 개수보다 많으면 고른 조건을 지우고 저장 전으로 돌려, 회원이 새 개수 안에서 다시 고르게 한다(소개는 다시 저장한 뒤에 한다).
  * 돌려주는 값: "ok" | "reset"(고른 조건을 지움) | false(회원 없음).
  */
@@ -76,7 +76,7 @@ export async function updatePrefPickLimit(memberId: number, limit: number): Prom
   });
 }
 
-/** 여러 회원의 중요 조건 개수를 한 번에 limit 개로 바꾼다(회원 목록 일괄). 바꾼 수와, 고른 조건을 지운 수를 돌려준다. 승인 완료·심사 대기 회원만 바꾼다. */
+/** 여러 회원의 선호 조건 개수를 한 번에 limit 개로 바꾼다(회원 목록 일괄). 바꾼 수와, 고른 조건을 지운 수를 돌려준다. 승인 완료·심사 대기 회원만 바꾼다. */
 export async function updatePrefPickLimits(memberIds: number[], limit: number): Promise<{ changed: number; reset: number; skipped: number }> {
   const targets = (await prisma.memberAccount.findMany({ where: { id: { in: memberIds }, status: { in: ["active", "pending"] } }, select: { id: true } })).map((m) => Number(m.id));
   let reset = 0;
@@ -129,7 +129,7 @@ export async function updateProfileTexts(memberId: number, texts: ProfileTexts):
 
 /**
  * 회원이 내 정보에서 선호 조건을 고친다. "제한 없음"으로 바꾼 항목은 DB 기본값(DEFAULT)으로 되돌린다(기본값 원본은 DB 한 곳).
- * 이미 고른 중요 조건(member_pref_picks)은 항목 키만 저장하므로 선호 조건을 바꿔도 그대로 둔다.
+ * 이미 고른 선호 조건(member_pref_picks)은 항목 키만 저장하므로 선호 조건을 바꿔도 그대로 둔다.
  */
 export async function updateMemberPreferences(memberId: number, prefs: ParsedPreferences): Promise<void> {
   const data: Prisma.MemberProfileUpdateInput = {};

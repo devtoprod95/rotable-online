@@ -14,7 +14,7 @@ const GENDER_CHOICES: string[]   = [...Object.values(GENDER), GENDER_ALL];
  * 더미 회원 만들기. 로컬 개발에서는 회원 관리 권한이 있으면, 운영(NODE_ENV=production)에서는 최고관리자만 쓸 수 있다(그 외에는 없는 주소처럼 404).
  * body: { count: 1~50, status: pending|active|rejected|suspended, gender: M|F|all, planId, picks }
  * gender all = 남녀 각각 count 명.
- * planId·picks 는 승인 완료(active)일 때만 쓴다(소개권, 가진 중요 조건 개수).
+ * planId·picks 는 승인 완료(active)일 때만 쓴다(소개권, 가진 선호 조건 개수).
  */
 export async function POST(request: Request) {
   const admin = await guardAdmin(ADMIN_PAGE.MEMBERS);
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     }
 
     if (!Number.isInteger(picks) || picks < PREF_PICK_LIMIT.MIN || picks > PREF_PICK_LIMIT.MAX) {
-      return apiFail(`중요 조건 개수는 ${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX}개로 정해 주세요.`);
+      return apiFail(`선호 조건 개수는 ${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX}개로 정해 주세요.`);
     }
   }
 

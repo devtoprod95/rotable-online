@@ -39,7 +39,7 @@ const MENU_GROUPS = [
   {
     title: "선호 조건",
     items: [
-      { href: PREFERENCES_PATH, label: "선호 조건", onlyOpen: true, onlyActive: false }, // 정하기 + 중요 조건 고르기(승인 완료 회원)
+      { href: PREFERENCES_PATH, label: "선호 조건", onlyOpen: true, onlyActive: false }, // 정하기 + 선호 조건 고르기(승인 완료 회원)
     ],
   },
   {

@@ -43,8 +43,8 @@ export interface IntroCandidate {
   photos:         { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서
   score:          number;   // 회원 점수 합계(member_accounts.match_score. 운영진에게만 보인다)
   okCount:        number;   // 받은 OK 수: 이 사람이 소개받아 OK 를 받은 횟수(match_introductions 에서 센다. 따로 저장하지 않는다)
-  unmet:          string[]; // 받는 회원이 고른 중요 조건 중 이 사람이 충족하지 못한 항목 이름. 비어 있으면 모두 충족
-  reverseUnmet:   string[]; // 이 사람이 고른 중요 조건 중 받는 회원이 충족하지 못한 항목 이름. 비어 있으면 서로 조건이 맞음
+  unmet:          string[]; // 받는 회원이 고른 선호 조건 중 이 사람이 충족하지 못한 항목 이름. 비어 있으면 모두 충족
+  reverseUnmet:   string[]; // 이 사람이 고른 선호 조건 중 받는 회원이 충족하지 못한 항목 이름. 비어 있으면 서로 조건이 맞음
   recentlyActive: boolean;  // 최근 RECENT_ACTIVE_DAYS 안에 활동함
 }
 
@@ -52,8 +52,8 @@ export interface IntroCandidate {
 export const INTRO_PAGE_SIZE = 15;
 
 export interface IntroCandidateList {
-  seekerPicks: ActivePrefItem[]; // 받는 회원이 고른 중요 조건과 그 값(소개 화면에 보여 준다)
-  recommended: IntroCandidate[]; // 시스템 추천: 중요 조건을 모두 충족한 후보를 인기순으로 recommendCount(최대 MAX_INTRODUCE)명
+  seekerPicks: ActivePrefItem[]; // 받는 회원이 고른 선호 조건과 그 값(소개 화면에 보여 준다)
+  recommended: IntroCandidate[]; // 시스템 추천: 선호 조건을 모두 충족한 후보를 인기순으로 recommendCount(최대 MAX_INTRODUCE)명
   candidates:  IntroCandidate[]; // 다른 후보: 요청한 쪽(page)의 INTRO_PAGE_SIZE명. 추천된 분도 순위대로 포함한다
   total:       number;           // 다른 후보 전체 수(onlyMatched 필터 적용 후)
   page:        number;           // 1부터. 범위를 벗어난 요청은 가까운 쪽으로 맞춘다
@@ -83,8 +83,8 @@ export async function listIntroductionsForAdmin(memberId: number): Promise<Admin
 /**
  * 소개할 수 있는 후보: 승인된 이성 회원 중 서로 소개 기록이 없는 분. 소개권은 보지 않는다(소개받는 쪽은 소개권 없이도 답하고 매칭권을 살 수 있다).
  * 한 번 소개한 분, 그리고 반대로 이 회원을 이미 소개받은 분(이미 답했거나 "나를 선택한 분"으로 보이는 분)은 다시 나오지 않는다.
- * 정렬: 매칭 가능성이 높은 순(makeCandidateComparer, introduction-rules.ts). 회원의 중요 조건 충족(고정) 다음은 관리자 추천 설정(match_settings)의 기준 순서.
- * 추천은 중요 조건을 모두 충족한 분만 대상이고, 회원이 중요 조건을 아직 고르지 않았으면 추천하지 않는다.
+ * 정렬: 매칭 가능성이 높은 순(makeCandidateComparer, introduction-rules.ts). 회원의 선호 조건 충족(고정) 다음은 관리자 추천 설정(match_settings)의 기준 순서.
+ * 추천은 선호 조건을 모두 충족한 분만 대상이고, 회원이 선호 조건을 아직 고르지 않았으면 추천하지 않는다.
  * 운영진은 조건을 못 맞춘 분도 직접 고를 수 있지만 unmet 으로 이유를 보여 준다. q(이름 또는 휴대폰 번호 숫자)로 직접 찾을 수 있고, 검색할 때는 조건 충족 필터를 쓰지 않는다.
  *
  * 순위는 가벼운 조회(조건 판정에 필요한 컬럼만, 사진·긴 글 제외)로 전체를 매기고, 사진·소개글은 추천과 요청한 쪽의 분만 불러온다.

@@ -95,7 +95,7 @@ export async function createMember(
 }
 
 /**
- * 승인 완료 더미 회원이 함께 받는 데이터: 가진 중요 조건 개수(member_accounts.pref_pick_limit), 결제 완료된 소개권 주문 1건, 고른 중요 선호 조건.
+ * 승인 완료 더미 회원이 함께 받는 데이터: 가진 선호 조건 개수(member_accounts.pref_pick_limit), 결제 완료된 소개권 주문 1건, 고른 중요 선호 조건.
  */
 export interface DummyActiveData {
   prefPickLimit: number;
@@ -127,7 +127,7 @@ export async function insertDummyMember(
         passwordHash,
         status,
         prefPickLimit: active?.prefPickLimit,
-        prefPicksSavedAt: active ? now : undefined, // 더미 승인 회원은 중요 조건을 저장한 상태로 만든다
+        prefPicksSavedAt: active ? now : undefined, // 더미 승인 회원은 선호 조건을 저장한 상태로 만든다
         approvedAt:    status === "active" || status === "suspended" ? now : undefined,
         rejectReason:  status === "rejected" ? "더미 데이터: 얼굴이 잘 보이는 사진으로 다시 올려 주세요." : undefined,
         rejectedAt:    status === "rejected" ? now : undefined,

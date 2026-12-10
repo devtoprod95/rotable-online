@@ -92,7 +92,7 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
               </select>
             </div>
             <div className="col-12 col-md-4">
-              <label className="form-label">가진 중요 조건 개수</label>
+              <label className="form-label">가진 선호 조건 개수</label>
               <select className="form-select" value={picks} onChange={(e) => setPicks(e.target.value)}>
                 {countOptions(PREF_PICK_LIMIT.MIN, PREF_PICK_LIMIT.MAX)}
               </select>

@@ -14,7 +14,7 @@ import { getCurrentMember } from "@/features/auth/server/session";
 export const metadata: Metadata = { title: "주문" };
 
 /**
- * 주문(하단 탭): 소개권 구매 안내(계좌이체·프립)와 중요 조건 추가 구매 안내. 승인된 회원만 쓴다.
+ * 주문(하단 탭): 소개권 구매 안내(계좌이체·프립)와 선호 조건 추가 구매 안내. 승인된 회원만 쓴다.
  * 평생소개권은 받은 적이 없을 때만 보여 주고, 가격은 OPEN_EVENT.price 다(DB 가격 0).
  * 구매는 안내만 하고, 운영진이 확인해 지급하면 주문 내역(/tickets/history)에 생긴다.
  */
@@ -97,7 +97,7 @@ async function TicketsBody() {
         </div>
         <p className="mt-3 text-[13px] leading-relaxed text-zinc-700">
           {quota.unlimited ? `${OPEN_EVENT.planName}이 있어 소개 횟수 제한 없이 소개받아요.` : "소개 수를 모두 받으면 소개가 멈춰요. 소개권을 더 구매하면 남은 소개를 다 쓴 뒤 이어서 사용돼요."}
-          {" "}중요 조건은 {base}개를 가지고 있어요.
+          {" "}선호 조건은 {base}개를 가지고 있어요.
         </p>
       </section>
 

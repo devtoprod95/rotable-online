@@ -1,6 +1,6 @@
 /**
  * 선호 조건 항목과 "제한을 걸었는가" 판정. 단일 저장소.
- * 회원은 자신이 제한을 건 선호 조건 중에서, 가진 개수(member_accounts.pref_pick_limit, 기본 1)만큼을 중요 조건으로 고른다.
+ * 회원은 자신이 제한을 건 선호 조건 중에서, 가진 개수(member_accounts.pref_pick_limit, 기본 1)만큼을 선호 조건으로 고른다.
  * 값의 원본은 member_profiles 의 pref_* 컬럼이고, 고른 결과는 member_pref_picks 에 항목 키만 저장한다.
  */
 import {
@@ -17,9 +17,9 @@ import {
 import { PREF_FULL_RANGE } from "@/features/member/domain/member-profile-form";
 import type { PrefValues } from "@/features/member/domain/preference-form";
 
-/** 선호 조건 화면(정하기 + 중요 조건 고르기를 한 페이지에서). 예전 /picks 는 PICKS_PATH 로 넘긴다. */
+/** 선호 조건 화면(정하기 + 선호 조건 고르기를 한 페이지에서). 예전 /picks 는 PICKS_PATH 로 넘긴다. */
 export const PREFERENCES_PATH = "/me/preferences";
-export const PICKS_PATH       = `${PREFERENCES_PATH}#picks`; // 같은 화면의 "중요 조건 고르기" 칸
+export const PICKS_PATH       = `${PREFERENCES_PATH}#picks`; // 같은 화면의 "선호 조건 고르기" 칸
 
 export const PREF_ITEMS = [
   { key: "age",       label: "나이" },

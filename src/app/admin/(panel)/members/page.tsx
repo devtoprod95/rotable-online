@@ -106,7 +106,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     { name: "reapply", label: "재승인 요청",  options: REAPPLY_FILTER,  section: "활동" },
     { name: "rejoin",  label: "재가입",       options: REJOIN_FILTER,   section: "활동" },
     { name: "picked",  label: "선호 선택",    options: PICKED_FILTER,   section: "선호" },
-    { name: "pref",    label: "중요 조건",    options: PREF_KEY_FILTER, section: "선호" },
+    { name: "pref",    label: "선호 조건",    options: PREF_KEY_FILTER, section: "선호" },
   ];
   const values = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
 

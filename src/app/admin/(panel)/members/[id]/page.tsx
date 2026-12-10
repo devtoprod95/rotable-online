@@ -143,11 +143,11 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </div>
 
-        {/* 중요 조건: 가진 개수 · 저장 상태를 위에 크게, 고른 조건은 상세 보기 모달의 선호 조건처럼 한 줄에 하나씩 */}
+        {/* 선호 조건: 가진 개수 · 저장 상태를 위에 크게, 고른 조건은 상세 보기 모달의 선호 조건처럼 한 줄에 하나씩 */}
         {pick !== null && member.status !== MEMBER_STATUS.WITHDRAWN ? (
           <div className="card card-sm mb-3">
             <div className="card-header py-2">
-              <h4 className="card-title mb-0"><i className="ti ti-target-arrow me-1 text-secondary" aria-hidden="true" />중요 조건</h4>
+              <h4 className="card-title mb-0"><i className="ti ti-target-arrow me-1 text-secondary" aria-hidden="true" />선호 조건</h4>
             </div>
             <div className="card-body p-3">
               <div className="row g-3">
@@ -166,7 +166,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
                 <div className="col-12 col-md-6 text-secondary small d-flex align-items-center">
                   {member.status === MEMBER_STATUS.ACTIVE && pick.paid && !pick.saved
                     ? "회원이 저장해야 소개할 수 있어요(0개 저장도 가능)."
-                    : "개수는 아래 지급 → 중요 조건에서 바꿔요."}
+                    : "개수는 아래 지급 → 선호 조건에서 바꿔요."}
                 </div>
               </div>
               {member.status === MEMBER_STATUS.ACTIVE && pick.paid && pick.picks.length > 0 ? (

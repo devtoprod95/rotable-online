@@ -7,10 +7,10 @@ import { activePrefItems, requiredPickCount, type ActivePrefItem } from "@/featu
 import type { PickInfo } from "@/features/member/components/PreferencesForm";
 
 /**
- * 선호 조건 화면(PreferencesForm)의 "중요 조건 고르기" 상태.
+ * 선호 조건 화면(PreferencesForm)의 "선호 조건 고르기" 상태.
  * 후보는 저장하지 않은 입력에서 바로 계산한다(서버와 같은 규칙: parsePreferences → activePrefItems).
  * 그래서 키 조건을 새로 정하면 그 자리에서 후보에 나타나고, "상관없음"으로 바꾸면 후보와 선택에서 바로 빠진다.
- * 중요 조건은 선택 사항이다: 0~need(최대) 개를 고르면 된다. 서버 판정(member-prefs.ts 의 max)과 같다.
+ * 선호 조건은 선택 사항이다: 0~need(최대) 개를 고르면 된다. 서버 판정(member-prefs.ts 의 max)과 같다.
  * 라디오·선택 상자처럼 state 밖의 입력이 바뀌면 화면이 bump() 를 불러 다시 계산하게 한다.
  */
 export function useImportantPicks(formRef: RefObject<HTMLFormElement | null>, state: ReturnType<typeof usePreferenceState>, pick: PickInfo | null) {

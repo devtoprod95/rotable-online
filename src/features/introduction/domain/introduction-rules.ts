@@ -1,6 +1,6 @@
 /**
  * 소개 추천 규칙. 단일 저장소. (설명: docs/product/introduction-logic.md)
- * - 소개의 1원칙: 받는 회원이 중요 조건(member_pref_picks)으로 고른 항목을 상대가 모두 충족해야 한다.
+ * - 소개의 1원칙: 받는 회원이 선호 조건(member_pref_picks)으로 고른 항목을 상대가 모두 충족해야 한다.
  * - 후보 순서는 매칭 가능성이 높은 순(makeCandidateComparer). 기준과 순서는 관리자 추천 설정(match_settings)에서 정한다.
  * 클라이언트에서도 쓰므로 서버 전용 코드를 넣지 않는다.
  */
@@ -97,7 +97,7 @@ export const NO_REPLY_NOTICE = {
 export const INTRO_INTERVAL_HOURS = 48;
 
 /**
- * "소개 필요" 판정(회원 관리 목록의 필터·표시가 같이 쓴다): 승인 완료 회원이고, 남은 소개 수가 있고, 중요 조건을 저장했고(0개도 저장),
+ * "소개 필요" 판정(회원 관리 목록의 필터·표시가 같이 쓴다): 승인 완료 회원이고, 남은 소개 수가 있고, 선호 조건을 저장했고(0개도 저장),
  * 소개받은 적이 없거나 마지막 소개로부터 INTRO_INTERVAL_HOURS 가 지났다.
  */
 export function needsIntroduction(member: { status: string; remaining: number; lastIntroAt: Date | null; picksSaved: boolean }, now: Date): boolean {
@@ -108,7 +108,7 @@ export function needsIntroduction(member: { status: string; remaining: number; l
 }
 
 /** "소개 필요" 가 무엇인지 설명하는 문구(목록의 필터·배지에서 마우스를 올리면 보여 준다). needsIntroduction 과 같은 조건이다. */
-export const INTRO_NEEDED_HINT = `승인 완료 회원이고, 남은 소개 수가 1 이상이며, 중요 조건을 저장했고(0개 저장도 포함), 소개받은 적이 없거나 마지막 소개 후 ${INTRO_INTERVAL_HOURS / 24}일(${INTRO_INTERVAL_HOURS}시간)이 지난 회원`;
+export const INTRO_NEEDED_HINT = `승인 완료 회원이고, 남은 소개 수가 1 이상이며, 선호 조건을 저장했고(0개 저장도 포함), 소개받은 적이 없거나 마지막 소개 후 ${INTRO_INTERVAL_HOURS / 24}일(${INTRO_INTERVAL_HOURS}시간)이 지난 회원`;
 
 export type SeekerPrefs = Pick<
   MemberProfileForm,
@@ -140,7 +140,7 @@ const PREF_CHECKS: Record<PrefKey, (p: SeekerPrefs, t: TargetTraits) => boolean>
   home:      (p, t) => !p.prefHomeRequired || t.ownsHome,
 };
 
-/** 회원이 고른 중요 조건 중 상대가 충족하지 못한 항목 키. 빈 배열이면 모두 충족. 알 수 없는 키는 무시한다. */
+/** 회원이 고른 선호 조건 중 상대가 충족하지 못한 항목 키. 빈 배열이면 모두 충족. 알 수 없는 키는 무시한다. */
 export function unmetPicks(picks: readonly string[], prefs: SeekerPrefs, target: TargetTraits): PrefKey[] {
   return (Object.keys(PREF_CHECKS) as PrefKey[]).filter((key) => picks.includes(key) && !PREF_CHECKS[key](prefs, target));
 }
@@ -151,8 +151,8 @@ const ALL_PREF_KEYS = Object.keys(PREF_CHECKS) as PrefKey[];
 /** 후보 한 명의 순위 정보. 추천 목록과 다른 후보 목록이 같은 순서를 쓴다. */
 export interface CandidateRank {
   id:             number;
-  unmet:          PrefKey[]; // 받는 회원의 중요 조건 중 후보가 못 맞춘 것(비어 있어야 추천)
-  reverseUnmet:   PrefKey[]; // 후보의 중요 조건 중 받는 회원이 못 맞춘 것(서로 맞을수록 매칭 희망 가능성이 높다)
+  unmet:          PrefKey[]; // 받는 회원의 선호 조건 중 후보가 못 맞춘 것(비어 있어야 추천)
+  reverseUnmet:   PrefKey[]; // 후보의 선호 조건 중 받는 회원이 못 맞춘 것(서로 맞을수록 매칭 희망 가능성이 높다)
   reverseMisses:  number;    // 후보의 모든 선호 조건 중 받는 회원이 못 맞춘 수
   recentlyActive: boolean;   // 설정한 최근 접속 기간(match_settings.recent_active_days) 안에 활동했는가
   score:          number;
@@ -189,7 +189,7 @@ const SORT_COMPARE: Record<RecommendSortKey, (a: CandidateRank, b: CandidateRank
 
 /**
  * 후보 정렬(매칭 가능성이 높은 순). 소개는 서로 매칭 희망이 되어야 매칭권으로 이어지므로, 받는 회원의 조건만이 아니라 상대 쪽 조건도 본다.
- * 받는 회원의 중요 조건 충족(고정, RECOMMEND_GATE)을 먼저 보고, 그다음 관리자가 정한 기준(sortKeys)을 순서대로 본다. 끝까지 같으면 최근 가입순.
+ * 받는 회원의 선호 조건 충족(고정, RECOMMEND_GATE)을 먼저 보고, 그다음 관리자가 정한 기준(sortKeys)을 순서대로 본다. 끝까지 같으면 최근 가입순.
  */
 export function makeCandidateComparer(sortKeys: readonly RecommendSortKey[]): (a: CandidateRank, b: CandidateRank) => number {
   return (a, b) => {

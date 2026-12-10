@@ -53,7 +53,7 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
   };
 }
 
-/** 심사대기 회원을 승인(active)한다. 거절·재요청 기록은 지운다. 대상이 아니면 false. 중요 조건 개수는 회원 행의 기본값(1)이고 회원 상세에서 바꾼다. */
+/** 심사대기 회원을 승인(active)한다. 거절·재요청 기록은 지운다. 대상이 아니면 false. 선호 조건 개수는 회원 행의 기본값(1)이고 회원 상세에서 바꾼다. */
 export async function approveMember(id: number): Promise<boolean> {
   const { count } = await prisma.memberAccount.updateMany({
     where: { id, status: "pending" },

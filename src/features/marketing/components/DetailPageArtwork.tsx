@@ -26,8 +26,8 @@ export interface DetailPageData {
 
 /**
  * 프립·문토에 올릴 상세페이지 그림(폭 DETAIL_WIDTH). 관리자 상세페이지 화면이 미리보기로 그리고, 그대로 이미지로 내보낸다.
- * 숫자·문구는 서비스의 원본 상수와 DB 값을 그대로 읽는다(기한·중요 조건 개수·한 번에 소개하는 인원·소개권·오픈 기간 이벤트(평생소개권)·매칭권 정책·알림 문구).
- * 흐름: 첫 화면 → 운영진 소개 → 문제 제기(앱은 가볍고 결혼정보회사는 부담) → 비교표 → 걱정과 답 → 오프라인 신뢰 → 온라인으로 옮긴 기준 → 중요 조건
+ * 숫자·문구는 서비스의 원본 상수와 DB 값을 그대로 읽는다(기한·선호 조건 개수·한 번에 소개하는 인원·소개권·오픈 기간 이벤트(평생소개권)·매칭권 정책·알림 문구).
+ * 흐름: 첫 화면 → 운영진 소개 → 문제 제기(앱은 가볍고 결혼정보회사는 부담) → 비교표 → 걱정과 답 → 오프라인 신뢰 → 온라인으로 옮긴 기준 → 선호 조건
  *       → 운영·개발을 직접 하는 강점 → 가입 심사 단계 → 매너 관리 → 프로필 미리보기 → 가입 조건 → 이용 순서 → 가격표 → 개인정보 → 질문(말풍선) → 유의사항 → 마무리.
  */
 export function DetailPageArtwork({ data }: { data: DetailPageData }) {
@@ -320,17 +320,17 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         </div>
       </Section>
 
-      {/* 중요 조건 */}
+      {/* 선호 조건 */}
       <Section className="dp-soft">
         <Heading
           eyebrow="Must-have"
           title={<>포기할 수 없는 조건,<br />꼭 맞춰서 소개해요</>}
-          lead={`원하는 분의 조건을 적고, 그중 꼭 지켜야 할 조건을 중요 조건으로 골라요. ${fixed ? `${OPEN_EVENT.planName}으로 ${PREF_PICK_LIMIT.DEFAULT}개를 고를 수 있어요.` : `기본 ${PREF_PICK_LIMIT.DEFAULT}개를 계속 쓰고, 따로 추가해 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.`}`}
+          lead={`원하는 분의 조건을 적고, 그중 꼭 지켜야 할 조건을 선호 조건으로 골라요. ${fixed ? `${OPEN_EVENT.planName}으로 ${PREF_PICK_LIMIT.DEFAULT}개를 고를 수 있어요.` : `기본 ${PREF_PICK_LIMIT.DEFAULT}개를 계속 쓰고, 따로 추가해 최대 ${PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.`}`}
         />
         <div className="dp-chips">
           {data.prefItems.map((label) => <span key={label} className="dp-chip">{label}</span>)}
         </div>
-        <p className="dp-pick-ok"><i className="ti ti-circle-check" aria-hidden="true" /> 고른 중요 조건을 모두 충족하는 분만 소개해요</p>
+        <p className="dp-pick-ok"><i className="ti ti-circle-check" aria-hidden="true" /> 고른 선호 조건을 모두 충족하는 분만 소개해요</p>
         <p className="dp-caption">지인에게 말하기 망설여지는 조건도 괜찮아요. 솔직하게 적을수록 더 잘 맞는 분을 소개해요.</p>
       </Section>
 
@@ -386,7 +386,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
             </div>
             {[
               { pill: "소개", title: "소개 횟수 제한 없음", body: `운영진이 계속 직접 소개해요. 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요`, tag: "포함" },
-              { pill: "중요 조건", title: `중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택`, body: "꼭 지켜야 할 조건에 맞는 분을 먼저 찾아요", tag: "포함" },
+              { pill: "선호 조건", title: `선호 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택`, body: "꼭 지켜야 할 조건에 맞는 분을 먼저 찾아요", tag: "포함" },
               { pill: "Match", title: "매칭권", body: "서로 매칭 희망이 되면 각자 따로 구매해요. 두 분 모두 확인되면 연락처가 공개돼요", tag: "별도" },
             ].map((item) => (
               <div key={item.title} className="dp-card dp-price">

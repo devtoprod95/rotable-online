@@ -5,7 +5,7 @@ import { OPEN_EVENT } from "@/features/payment/domain/payment";
  * 가격은 플랫폼마다 달라서 상세페이지에 숫자를 적지 않고 "플랫폼 판매가"로만 안내한다(가격의 원본은 각 플랫폼 상품 옵션).
  * 새 플랫폼은 여기 한 줄만 추가하면 관리자 상세페이지 화면의 선택지와 문구가 같이 바뀐다.
  * fixedPrice = 그 플랫폼에 올리는 고정 참가비(원). 문토는 OPEN_EVENT.price(평생소개권 가격) 하나만 판다.
- * null 이면 옵션(options)으로 여러 상품을 파는 플랫폼이다(프립: 오픈 이벤트 2종·소개권 3종·매칭권·중요 조건 추가).
+ * null 이면 옵션(options)으로 여러 상품을 파는 플랫폼이다(프립: 오픈 이벤트 2종·소개권 3종·매칭권·선호 조건 추가).
  * 정액이면 판매가·구매·환불 문구 대신 "오픈 기간 이벤트(평생소개권) + 참가비" 안내를 그린다(DetailPageArtwork). 무료로 올리지 않으므로 "무료" 표현은 쓰지 않는다.
  * 플랫폼은 외부 경로 안내를 금지하므로 사이트 주소·오픈채팅은 그림에 넣지 않는다. 구매하면 운영진이 직접 연락해 가입 링크와 안내를 전한다.
  */
@@ -27,13 +27,13 @@ export interface DetailOption {
 
 /** 프립 상품 옵션(2026-12-09 기준). 옵션 이름 앞의 [리뷰약속]은 후기 작성을 약속하면 받는 특가라 가격표에 "리뷰 약속 특가"로 밝힌다. */
 const FRIP_OPTIONS: readonly DetailOption[] = [
-  { group: "event", name: OPEN_EVENT.planName,          plan: null,       body: "소개 횟수 제한 없음 · 중요 조건 1개",       list: null,    price: OPEN_EVENT.price, once: true },
-  { group: "event", name: "Basic 소개권 + 매칭권 1회", plan: "Basic",    body: "중요 조건 1개 · 매칭권 1회 포함",           list: 30_000,  price: 10_000 },
-  { group: "plan",  name: "Basic 소개권",               plan: "Basic",    body: "중요 조건 1개",                             list: 25_000,  price: 10_000 },
-  { group: "plan",  name: "Standard 소개권",            plan: "Standard", body: "중요 조건 1개",                             list: 50_000,  price: 16_000 },
-  { group: "plan",  name: "Premium 소개권",             plan: "Premium",  body: "중요 조건 1개",                             list: 100_000, price: 30_000 },
+  { group: "event", name: OPEN_EVENT.planName,          plan: null,       body: "소개 횟수 제한 없음 · 선호 조건 1개",       list: null,    price: OPEN_EVENT.price, once: true },
+  { group: "event", name: "Basic 소개권 + 매칭권 1회", plan: "Basic",    body: "선호 조건 1개 · 매칭권 1회 포함",           list: 30_000,  price: 10_000 },
+  { group: "plan",  name: "Basic 소개권",               plan: "Basic",    body: "선호 조건 1개",                             list: 25_000,  price: 10_000 },
+  { group: "plan",  name: "Standard 소개권",            plan: "Standard", body: "선호 조건 1개",                             list: 50_000,  price: 16_000 },
+  { group: "plan",  name: "Premium 소개권",             plan: "Premium",  body: "선호 조건 1개",                             list: 100_000, price: 30_000 },
   { group: "extra", name: "매칭권",                     plan: null,       body: "서로 매칭 희망이 되면 연락처 공개에 써요", list: 35_000,  price: 10_000 },
-  { group: "extra", name: "중요 조건 1개 추가",         plan: null,       body: "한 번 늘리면 소개권과 관계없이 계속 써요", list: 10_000,  price: 2_500 },
+  { group: "extra", name: "선호 조건 1개 추가",         plan: null,       body: "한 번 늘리면 소개권과 관계없이 계속 써요", list: 10_000,  price: 2_500 },
 ];
 
 /** 가격 표기. 1만원 단위로 떨어지면 "1만원", 아니면 "5,000원". */

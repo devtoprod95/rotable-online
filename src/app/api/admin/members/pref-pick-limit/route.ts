@@ -7,7 +7,7 @@ import { updatePrefPickLimits } from "@/features/member/server/repository";
 import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /**
- * 회원이 가진 중요 조건 개수를 limit 개로 바꾼다(더하지 않고 그 값으로 바꾼다). 지급 폼의 "중요 조건"(회원 상세 1명·회원 목록 여러 명)이 쓴다.
+ * 회원이 가진 선호 조건 개수를 limit 개로 바꾼다(더하지 않고 그 값으로 바꾼다). 지급 폼의 "선호 조건"(회원 상세 1명·회원 목록 여러 명)이 쓴다.
  * body: { memberIds: number[], limit: number(PREF_PICK_LIMIT.MIN~MAX) }. 결제 관리 권한이 필요하다. 승인 완료·심사 대기가 아닌 회원은 건너뛴다.
  * 이미 고른 조건이 새 개수보다 많은 회원은 고른 조건을 지우고, 회원이 다시 골라 저장해야 소개된다.
  */
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   }
 
   if (!Number.isInteger(limit) || limit < PREF_PICK_LIMIT.MIN || limit > PREF_PICK_LIMIT.MAX) {
-    return apiFail(`중요 조건 개수는 ${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX}개로 정해 주세요.`);
+    return apiFail(`선호 조건 개수는 ${PREF_PICK_LIMIT.MIN}~${PREF_PICK_LIMIT.MAX}개로 정해 주세요.`);
   }
 
   const result = await updatePrefPickLimits(ids, limit);
@@ -39,5 +39,5 @@ export async function POST(request: Request) {
     result.skipped > 0 ? ` 바꿀 수 없는 상태의 ${result.skipped}명은 건너뛰었어요.` : "",
   ].join("");
 
-  return apiSuccess(result, `${result.changed}명의 중요 조건을 ${limit}개로 바꿨어요.${notes}`);
+  return apiSuccess(result, `${result.changed}명의 선호 조건을 ${limit}개로 바꿨어요.${notes}`);
 }

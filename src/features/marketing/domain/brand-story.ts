@@ -20,11 +20,11 @@ export const CREW = [
 
 /**
  * 로테이블만의 강점: 소개팅 운영을 해 온 운영진이 고르고, 서비스도 로테이블이 직접 개발했다.
- * 근거: 중요 조건 충족 확인(introduction-rules.ts), 기한 자동 확인·정지와 매칭권 자동 반환(system/server/scheduler.ts),
+ * 근거: 선호 조건 충족 확인(introduction-rules.ts), 기한 자동 확인·정지와 매칭권 자동 반환(system/server/scheduler.ts),
  * 신분증·직업 증명은 운영진만 보기, 공개 항목 직접 선택(profile-visibility.ts).
  */
 export const OWN_STRENGTHS = [
-  { icon: "users-group",    title: "소개팅 운영 전문 운영진이 직접 골라요", body: "오프라인 로테이션 소개팅과 와인파티에서 참가자를 직접 맞이해 온 운영진이 사진·소개 글·조건을 하나하나 읽고 어울리는 분을 골라요. 중요 조건은 시스템이 한 번 더 확인해 빠짐없이 맞춰요." },
+  { icon: "users-group",    title: "소개팅 운영 전문 운영진이 직접 골라요", body: "오프라인 로테이션 소개팅과 와인파티에서 참가자를 직접 맞이해 온 운영진이 사진·소개 글·조건을 하나하나 읽고 어울리는 분을 골라요. 선호 조건은 시스템이 한 번 더 확인해 빠짐없이 맞춰요." },
   { icon: "code",           title: "직접 개발해서 빠르게 고쳐요",           body: "로테이블이 서비스를 직접 만들고 운영해요. 불편한 점이나 필요한 기능이 생기면 기다릴 필요 없이 바로 고치고 더해요." },
   { icon: "lock-check",     title: "개인정보는 암호화해서 지켜요",          body: "개인정보는 모두 암호화되고, 특히 민감정보는 이중 암호화해 저장해요. 신분증과 직업 증명은 운영진만 보고, 학력·연봉 같은 항목은 내가 공개할지 직접 정해요." },
   { icon: "settings-check", title: "빈틈없이 자동으로 챙겨요",              body: "답하기·매칭권 기한은 시스템이 자동으로 확인하고, 상대 때문에 연결되지 못하면 매칭권을 자동으로 돌려드려요. 새 소개와 매칭 소식은 알림으로 바로 알려 드려요." },
@@ -39,7 +39,7 @@ export function compareRows(startFee: string, fixed: boolean) {
     { label: "비용",      agency: "수백만 원대 가입비", app: "무료 + 유료 결제",      ours: `${startFee}부터` },
     { label: "소개 방식", agency: "커플매니저 상담",    app: "직접 넘겨 보며 고르기", ours: "오프라인 운영진이 직접" },
     { label: "가입 심사", agency: "서류 심사",          app: "간단한 본인 인증",      ours: fixed ? "사진·소개 글 직접 심사" : "신분증·직업 증명 확인" },
-    { label: "조건 반영", agency: "상담으로 전달",      app: "검색 필터",             ours: "중요 조건은 반드시 충족" },
+    { label: "조건 반영", agency: "상담으로 전달",      app: "검색 필터",             ours: "선호 조건은 반드시 충족" },
     { label: "연락처",    agency: "매니저를 거쳐",      app: "대화하다 직접",         ours: "서로 원할 때만 공개" },
     { label: "기다림",    agency: "일정 조율",          app: "답장을 기약 없이",      ours: `${NO_REPLY_DAYS}일 안에 답하는 규칙` },
   ];

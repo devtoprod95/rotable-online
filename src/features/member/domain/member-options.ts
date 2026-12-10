@@ -142,7 +142,7 @@ export function withdrawalKeepUntil(withdrawnAt: Date): Date {
 
 /**
  * 목록 일괄 상태 변경: 바꿀 상태 → 그 상태로 바꿀 수 있는 현재 상태. 여기에 없는 회원은 건너뛴다.
- * 승인 완료로 바꾸면 심사 대기는 승인(중요 조건은 기본 1개)이고, 승인 거절·정지는 복구다. 탈퇴는 회원 본인만 할 수 있어 바꾸지 않는다.
+ * 승인 완료로 바꾸면 심사 대기는 승인(선호 조건은 기본 1개)이고, 승인 거절·정지는 복구다. 탈퇴는 회원 본인만 할 수 있어 바꾸지 않는다.
  */
 export const BULK_STATUS_FROM: Partial<Record<MemberStatus, MemberStatus[]>> = {
   [MEMBER_STATUS.ACTIVE]:    [MEMBER_STATUS.PENDING, MEMBER_STATUS.REJECTED, MEMBER_STATUS.SUSPENDED],
@@ -299,7 +299,7 @@ export const PROFILE_TEXT_LABEL = Object.fromEntries(PROFILE_TEXT_FIELDS.map((f)
 
 
 /**
- * 회원이 가진 중요 조건 개수(member_accounts.pref_pick_limit)의 범위. 소개권과 관계없이 영구적으로 쓴다.
+ * 회원이 가진 선호 조건 개수(member_accounts.pref_pick_limit)의 범위. 소개권과 관계없이 영구적으로 쓴다.
  * 더 갖고 싶으면 따로 결제(1개당 payment_settings.pref_pick_price 원)하고, 운영진이 회원 상세에서 개수를 바꾼다. 조건 항목은 11가지(나이~자가).
  * MIN·MAX 는 DB CHECK(1~6)와 같은 값이다.
  */

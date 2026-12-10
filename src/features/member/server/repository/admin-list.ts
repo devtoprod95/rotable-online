@@ -66,7 +66,7 @@ export interface MemberListQuery {
   rejoined:   boolean;          // 탈퇴 뒤 같은 번호로 재가입한 회원만
   intro:      "all" | "needed"; // needed = 소개 필요(needsIntroduction: 승인 완료 · 남은 소개 수 있음 · 마지막 소개 후 간격이 지남)
   quota:      "all" | "has" | "none"; // 남은 소개 수가 있는 회원 / 없는 회원
-  picked:     "all" | "yes" | "no"; // 중요 조건을 저장한 회원(0개 포함) / 결제했는데 아직 저장하지 않은 회원(판정은 getPrefPickState, 회원 화면과 같다)
+  picked:     "all" | "yes" | "no"; // 선호 조건을 저장한 회원(0개 포함) / 결제했는데 아직 저장하지 않은 회원(판정은 getPrefPickState, 회원 화면과 같다)
   prefKey:    string | null;        // 이 항목(PREF_ITEMS 의 key)을 중요 선호 조건으로 고른 회원만
   ticketHold: boolean;              // 매칭권 미구매로 묶인 회원만(src/features/payment/domain/match-ticket.ts)
   atRisk:     boolean;              // 정지 예정(매칭권 미구매 또는 무응답 기한 진행 중)인 회원만(findAtRiskMemberIds)
@@ -83,8 +83,8 @@ export interface AdminMemberListItem extends AdminMemberSummary {
   score:       number;
   remaining:   number;                 // 남은 소개 수
   lastIntroAt: Date | null;            // 마지막으로 소개받은 시각. NULL = 소개받은 적 없음
-  needsIntro:  boolean;                // 매칭권 미구매로 묶였거나 중요 조건 저장 전이면 false(소개할 수 없다)
-  picksUnsaved: boolean;               // 남은 소개가 있는데 회원이 중요 조건을 아직 저장하지 않음(저장해야 소개 필요가 된다)
+  needsIntro:  boolean;                // 매칭권 미구매로 묶였거나 선호 조건 저장 전이면 false(소개할 수 없다)
+  picksUnsaved: boolean;               // 남은 소개가 있는데 회원이 선호 조건을 아직 저장하지 않음(저장해야 소개 필요가 된다)
   ticketHold:  MatchTicketHold | null; // 매칭권 미구매. 묶이지 않았으면 null
   suspension:  { at: Date; cause: SuspensionCause } | null; // 정지 예정(원인·시각). 없으면 null(getSuspensionDeadlines)
   matchTickets: number;                // 보유 매칭권
@@ -168,7 +168,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
     and.push(query.login === "inactive" ? { OR: [{ lastLoginAt: null }, { lastLoginAt: { lt: since } }] } : { lastLoginAt: { gte: since } });
   }
 
-  // 중요 조건 필터: 저장된 행을 그대로 세지 않고, 회원 화면과 같은 판정(getPrefPickState)으로 거른다.
+  // 선호 조건 필터: 저장된 행을 그대로 세지 않고, 회원 화면과 같은 판정(getPrefPickState)으로 거른다.
   // "상관없음"으로 바꾼 조건은 고른 것으로 보지 않는다. 저장했는가(0개 저장 포함)로 나눈다.
   if (query.picked !== "all" || query.prefKey !== null) {
     const { getPrefPickState } = await import("@/features/member/server/member-prefs"); // member-prefs 가 이 파일을 불러서, 순환을 피하려고 쓸 때 불러온다
@@ -182,7 +182,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
         return false;
       }
       if (query.picked === "no" && (state.saved || !state.paid)) {
-        return false; // 저장 전 = 소개권 결제가 확인됐는데 중요 조건을 아직 저장하지 않음(소개할 수 없다)
+        return false; // 저장 전 = 소개권 결제가 확인됐는데 선호 조건을 아직 저장하지 않음(소개할 수 없다)
       }
 
       return query.prefKey === null || state.picks.includes(query.prefKey);

@@ -14,7 +14,7 @@ interface Plan {
 
 /**
  * 소개권 구매 안내. 소개권을 고른 뒤 맨 아래 [계좌이체] [프립] 버튼으로 구매 과정을 안내받는다(PurchaseGuide).
- * 주문은 만들지 않고, 운영진이 오픈채팅에서 확인해 소개권을 지급한다. 중요 조건 추가는 소개권과 따로 PrefPickPurchase 에서 산다.
+ * 주문은 만들지 않고, 운영진이 오픈채팅에서 확인해 소개권을 지급한다. 선호 조건 추가는 소개권과 따로 PrefPickPurchase 에서 산다.
  * 프립의 가격은 프립 사이트에 적혀 있다.
  */
 export function PlanPurchase({ plans, bank, fripUrl }: { plans: Plan[]; bank: BankInfo; fripUrl: string }) {
@@ -60,7 +60,7 @@ export function PlanPurchase({ plans, bank, fripUrl }: { plans: Plan[]; bank: Ba
 }
 
 /**
- * 중요 조건 추가 구매 안내. 소개권과 따로 사고, 산 개수는 계속 쓴다(member_accounts.pref_pick_limit).
+ * 선호 조건 추가 구매 안내. 소개권과 따로 사고, 산 개수는 계속 쓴다(member_accounts.pref_pick_limit).
  * 주문은 만들지 않고, 운영진이 입금을 확인해 회원 상세에서 개수를 늘린다. 계좌이체만 안내한다(프립 상품에는 이 옵션이 없다).
  * 모바일: 설명과 −/+ 버튼이 한 줄에 들어가고, 버튼은 40px 이다.
  */
@@ -75,7 +75,7 @@ export function PrefPickPurchase({ held, room, price, bank }: { held: number; ro
     <section className="card-soft flex flex-col gap-4 rounded-3xl bg-white p-5">
       <div>
         <h2 className="text-base font-bold text-zinc-900">
-          중요 조건 추가 <span className="ml-1 text-sm font-bold text-brand-600">지금 {held}개</span>
+          선호 조건 추가 <span className="ml-1 text-sm font-bold text-brand-600">지금 {held}개</span>
         </h2>
         <p className="mt-1 text-[13px] leading-relaxed text-zinc-700">꼭 맞출 조건을 더 고르고 싶을 때 따로 구매해요. 늘린 개수는 소개권이 바뀌어도 계속 쓸 수 있어요.</p>
       </div>
@@ -90,7 +90,7 @@ export function PrefPickPurchase({ held, room, price, bank }: { held: number; ro
           <button type="button" onClick={() => setExtra(Math.min(room, extra + 1))} disabled={extra >= room} aria-label="하나 늘리기" className="size-10 rounded-full bg-white text-lg font-bold text-brand-600 disabled:opacity-40">+</button>
         </span>
       </div>
-      <PurchaseGuide product={`중요 조건 ${extra}개 추가 (${held}개 → ${held + extra}개)`} amount={price * extra} bank={bank} fripUrl="" />
+      <PurchaseGuide product={`선호 조건 ${extra}개 추가 (${held}개 → ${held + extra}개)`} amount={price * extra} bank={bank} fripUrl="" />
     </section>
   );
 }

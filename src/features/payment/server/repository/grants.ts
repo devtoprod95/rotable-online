@@ -11,7 +11,7 @@ import { type PlanRow, findPlan } from "./plans";
 
 // ───────────── 운영진 지급(소개권, 매칭권 보유 수) ─────────────
 
-/** 지급 내용. 소개권은 한 장, 매칭권은 장수(보유 수)로 준다. 중요 조건 개수는 지급과 따로 회원 상세에서 바꾼다. */
+/** 지급 내용. 소개권은 한 장, 매칭권은 장수(보유 수)로 준다. 선호 조건 개수는 지급과 따로 회원 상세에서 바꾼다. */
 export type GrantInput =
   | { kind: typeof ORDER_KIND.PLAN;  planId: number }
   | { kind: typeof ORDER_KIND.MATCH; quantity: number };

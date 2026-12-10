@@ -18,7 +18,7 @@ type Tab = "chosen" | "others";
 
 /**
  * 소개 후보 화면(회원 목록의 "소개하기" 모달, 회원 상세의 소개 관리에서 같이 쓴다).
- * - 위: 받는 회원이 고른 중요 조건, 남은 소개 수. 그 아래 탭 [소개할 분 | 다른 후보].
+ * - 위: 받는 회원이 고른 선호 조건, 남은 소개 수. 그 아래 탭 [소개할 분 | 다른 후보].
  * - 시스템이 추천한 분(최대 5명)이 "소개할 분"에 미리 들어가 있고, 운영진이 카드의 빼기·추가로 정한다. 남은 소개 수와 5명 중 작은 수까지만 고를 수 있다.
  * - "다른 후보"는 쪽(15명)별로 서버에서 불러온다. 카드(IntroCandidateCard)에서 사진을 넘겨 보고 프로필을 펼친다.
  * - 아래: "선택한 N명 소개하기"(전체 너비). 소개한 분은 다음 목록에서 빠진다.
@@ -169,11 +169,11 @@ export function IntroductionCandidatePicker({ memberId, seekerPicks, recommended
         {searched !== "" ? <button type="button" className="btn btn-outline-secondary text-nowrap" disabled={loading} onClick={() => { setQuery(""); void load(1, onlyMatched, ""); }}>초기화</button> : null}
       </form>
       {searched !== "" ? (
-        <div className="text-secondary small mb-3">‘{searched}’ 검색 결과예요. 검색할 때는 중요 조건 충족과 관계없이 모두 보여 줘요(카드에 못 맞춘 조건이 표시돼요).</div>
+        <div className="text-secondary small mb-3">‘{searched}’ 검색 결과예요. 검색할 때는 선호 조건 충족과 관계없이 모두 보여 줘요(카드에 못 맞춘 조건이 표시돼요).</div>
       ) : (
         <label className="form-check form-switch mb-3">
           <input type="checkbox" className="form-check-input" checked={onlyMatched} disabled={loading} onChange={(e) => load(1, e.target.checked)} />
-          <span className="form-check-label">중요 조건을 모두 충족한 분만 보기</span>
+          <span className="form-check-label">선호 조건을 모두 충족한 분만 보기</span>
         </label>
       )}
       {loadError ? <div className="text-red small mb-2">{loadError}</div> : null}

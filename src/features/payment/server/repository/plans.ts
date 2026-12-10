@@ -19,7 +19,7 @@ export interface PaymentSettings {
   bankName:         string;
   bankAccount:      string;
   bankHolder:       string;
-  prefPickPrice:    number;  // 중요 조건 1개 추가 가격(원). 결제받으면 운영진이 회원의 개수를 바꾼다
+  prefPickPrice:    number;  // 선호 조건 1개 추가 가격(원). 결제받으면 운영진이 회원의 개수를 바꾼다
   fripUrl:          string;  // 프립 구매 링크. 빈 문자열이면 프립 구매 버튼을 보여 주지 않는다(프립의 가격·옵션은 프립 사이트가 원본)
 }
 

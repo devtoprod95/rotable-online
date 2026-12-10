@@ -64,7 +64,7 @@ describe("needsIntroduction (소개 필요)", () => {
     expect(needsIntroduction({ ...base, remaining: 0 }, now)).toBe(false);
   });
 
-  it("중요 조건을 저장하기 전에는 필요하지 않다(0개 저장도 저장)", () => {
+  it("선호 조건을 저장하기 전에는 필요하지 않다(0개 저장도 저장)", () => {
     expect(needsIntroduction({ ...base, picksSaved: false }, now)).toBe(false);
   });
 

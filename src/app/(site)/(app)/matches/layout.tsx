@@ -61,7 +61,7 @@ async function MatchesShell({ children }: { children: ReactNode }) {
   }
 
   if (pick !== null && !pick.saved) {
-    return <Notice title="중요 조건을 먼저 저장해 주세요" body="선호 조건 화면에서 중요 조건을 저장하면 소개가 시작돼요. 꼭 지키고 싶은 조건이 없으면 고르지 않고 저장해도 돼요." href={PICKS_PATH} action="중요 조건 저장하기" />;
+    return <Notice title="선호 조건을 먼저 저장해 주세요" body="선호 조건 화면에서 선호 조건을 저장하면 소개가 시작돼요. 꼭 지키고 싶은 조건이 없으면 고르지 않고 저장해도 돼요." href={PICKS_PATH} action="선호 조건 저장하기" />;
   }
 
   return (

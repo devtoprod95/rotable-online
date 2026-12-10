@@ -15,7 +15,7 @@ import {
 
 /**
  * 추천 설정. 정렬 기준을 위·아래로 옮겨 우선순위를 정하고, 켜고 끈다. 최고관리자만 고칠 수 있고(canEdit), 다른 관리자는 보기만 한다.
- * 맨 위의 "받는 회원의 중요 조건 충족"은 고정이라 옮기거나 끌 수 없다. 저장 전에도 위 문장이 바뀐 순서로 미리 보인다.
+ * 맨 위의 "받는 회원의 선호 조건 충족"은 고정이라 옮기거나 끌 수 없다. 저장 전에도 위 문장이 바뀐 순서로 미리 보인다.
  */
 export function RecommendSettingsForm({ settings, canEdit }: { settings: RecommendSettings; canEdit: boolean }) {
   const router                = useRouter();

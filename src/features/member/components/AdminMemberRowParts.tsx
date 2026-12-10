@@ -13,8 +13,8 @@ import { formatDateTime } from "@/shared/lib/format-date";
 /** 관리자 회원 목록의 행 조각(활동 시각·이용 배지·소개 정보·작업 버튼). PC 표와 모바일 카드가 같이 쓴다. */
 
 /** 대행 로그인은 회원 화면에 들어갈 수 있는 회원(정지·탈퇴 제외)만 된다. */
-/** "중요 조건 저장 전" 배지 설명. 판정 원본은 member_accounts.pref_picks_saved_at(회원 화면·소개 API 와 같다). */
-const PICKS_UNSAVED_HINT = "소개권은 있지만 회원이 선호 조건 화면에서 중요 조건을 아직 저장하지 않았어요(0개 저장도 저장이에요). 저장해야 소개 필요가 되고 소개할 수 있어요.";
+/** "선호 조건 저장 전" 배지 설명. 판정 원본은 member_accounts.pref_picks_saved_at(회원 화면·소개 API 와 같다). */
+const PICKS_UNSAVED_HINT = "소개권은 있지만 회원이 선호 조건 화면에서 선호 조건을 아직 저장하지 않았어요(0개 저장도 저장이에요). 저장해야 소개 필요가 되고 소개할 수 있어요.";
 
 const canImpersonate = (status: MemberStatus): boolean => status !== MEMBER_STATUS.SUSPENDED && status !== MEMBER_STATUS.WITHDRAWN;
 
@@ -67,7 +67,7 @@ export function MemberMobileInfo({ member, now }: { member: IntroInfoMember; now
       {member.needsIntro || member.picksUnsaved || showHold(member) ? (
         <div className="d-flex flex-wrap gap-1">
           {member.needsIntro ? <span className="badge bg-orange-lt">소개 필요</span> : null}
-          {member.picksUnsaved ? <span className="badge bg-yellow-lt"><i className="ti ti-list-check me-1" aria-hidden="true" />중요 조건 저장 전</span> : null}
+          {member.picksUnsaved ? <span className="badge bg-yellow-lt"><i className="ti ti-list-check me-1" aria-hidden="true" />선호 조건 저장 전</span> : null}
           {showHold(member) ? <MatchTicketHoldBadge hold={member.ticketHold} /> : null}
         </div>
       ) : null}
@@ -114,7 +114,7 @@ export function MemberIntroInfo({ member, now }: { member: IntroInfoMember; now:
       {member.needsIntro || member.picksUnsaved || member.ticketHold || member.suspension ? (
         <div className="d-flex flex-wrap gap-1">
           {member.needsIntro ? <HintTip text={INTRO_NEEDED_HINT}><span className="badge bg-orange-lt">소개 필요</span></HintTip> : null}
-          {member.picksUnsaved ? <HintTip text={PICKS_UNSAVED_HINT}><span className="badge bg-yellow-lt"><i className="ti ti-list-check me-1" aria-hidden="true" />중요 조건 저장 전</span></HintTip> : null}
+          {member.picksUnsaved ? <HintTip text={PICKS_UNSAVED_HINT}><span className="badge bg-yellow-lt"><i className="ti ti-list-check me-1" aria-hidden="true" />선호 조건 저장 전</span></HintTip> : null}
           {showHold(member) ? <MatchTicketHoldBadge hold={member.ticketHold} /> : null}
           <SuspensionBadge suspension={member.suspension} now={now} />
         </div>

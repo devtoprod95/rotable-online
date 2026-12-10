@@ -35,7 +35,7 @@ import { findPlan, type PlanRow } from "@/features/payment/server/repository";
  * 비밀번호는 모두 DUMMY_PASSWORD. 번호는 0109 로 시작해 고정 테스트 계정(01025466499)과 겹치지 않는다.
  * 사진은 DUMMY_PHOTO_DIR 의 male/female 폴더에서 얼굴 2장·스타일 2장을 고른다. 비어 있으면 임시 그림을 붙인다.
  * 승인 완료 더미는 기능을 바로 써 볼 수 있게 고른 소개권의 주문(결제 완료)과 선호 선택까지 만든다. 소개 수는 그 소개권의 소개 수다.
- * 중요 조건 수는 회원이 가진 개수(member_accounts.pref_pick_limit)로 받는다.
+ * 선호 조건 수는 회원이 가진 개수(member_accounts.pref_pick_limit)로 받는다.
  */
 export const DUMMY_COUNT_MAX = 50;
 
@@ -45,7 +45,7 @@ export type DummyStatusChoice = MemberStatus;
 /** 승인 완료 더미의 소개권·선호 조건 수. */
 export interface DummyActiveOptions {
   planId: number;
-  picks:  number; // 가진 중요 조건 개수(member_accounts.pref_pick_limit)
+  picks:  number; // 가진 선호 조건 개수(member_accounts.pref_pick_limit)
 }
 
 /** 성별 선택: 한 가지 성별로 통일한다. */

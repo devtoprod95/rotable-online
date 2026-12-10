@@ -42,7 +42,7 @@ export function approveGrantValid(g: ApproveGrant): boolean {
     && (g.matchQty === "0" || (Number.isInteger(Number(g.matchQty)) && Number(g.matchQty) >= 1 && Number(g.matchQty) <= GRANT_LIMITS.QUANTITY_MAX));
 }
 
-/** 승인 화면(한 명·일괄)에 끼우는 "승인과 함께 지급" 입력. 소개권과 매칭권 장수를 고른다. 중요 조건은 기본 1개이고 회원 상세에서 바꾼다. 아무것도 고르지 않으면 지급하지 않는다. */
+/** 승인 화면(한 명·일괄)에 끼우는 "승인과 함께 지급" 입력. 소개권과 매칭권 장수를 고른다. 선호 조건은 기본 1개이고 회원 상세에서 바꾼다. 아무것도 고르지 않으면 지급하지 않는다. */
 export function ApproveGrantFields({ plans, value, onChange }: { plans: GrantPlan[]; value: ApproveGrant; onChange: (value: ApproveGrant) => void }) {
   const set = (patch: Partial<ApproveGrant>) => onChange({ ...value, ...patch });
 

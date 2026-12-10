@@ -92,7 +92,7 @@ const LIFETIME_NAME  = "평생소개권"; // ticket_plans 의 평생소개권 �
 
 /**
  * 오픈 기간 이벤트. 기간은 정하지 않고 "오픈 기간 한정"으로만 알린다. 이벤트 상품은 items 순서대로 번호를 붙여 보여 주고, 회원은 그중 하나를 고른다.
- * 1. 평생소개권: 소개 횟수 제한 없음 + 중요 조건 기본 개수. 매칭권은 포함하지 않는다(서로 매칭 희망이 된 뒤 따로 구매). 한 계정에 한 번만 받는다(grants.ts).
+ * 1. 평생소개권: 소개 횟수 제한 없음 + 선호 조건 기본 개수. 매칭권은 포함하지 않는다(서로 매칭 희망이 된 뒤 따로 구매). 한 계정에 한 번만 받는다(grants.ts).
  * 2. Basic 소개권 + 매칭권 1회: 운영진이 Basic 소개권과 매칭권 1장을 함께 지급한다. 소개 수 8은 ticket_plans 의 Basic 과 같은 값이다(랜딩은 빌드 때 그려 DB 를 읽지 않는다).
  * 운영진이 구매를 확인하고 이 명목으로 직접 지급한다. 랜딩·상세페이지·멘트·문의·운영 정책 안내가 이 문구를 같이 쓴다.
  */
@@ -103,28 +103,28 @@ export const OPEN_EVENT = {
   planName: LIFETIME_NAME,
   price:    LIFETIME_PRICE,     // 참가비(원)
   label:    LIFETIME_LABEL,     // 참가비 표기("5,000원")
-  package:  `소개 횟수 제한 없음 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택`, // 평생소개권 구성(가격 표현 없음). 상세페이지는 " + "로 나눠 칩으로 그린다
+  package:  `소개 횟수 제한 없음 + 선호 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택`, // 평생소개권 구성(가격 표현 없음). 상세페이지는 " + "로 나눠 칩으로 그린다
   offer:    `${LIFETIME_NAME} ${LIFETIME_LABEL}`,
   items: [
     {
       name:  LIFETIME_NAME,
       label: LIFETIME_LABEL,
-      body:  `소개 횟수 제한 없이 계속 소개받아요. 원하는 선호 조건 중 ${PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 골라요. 한 계정에 한 번만 구매할 수 있고, 매칭권은 포함되지 않아요.`,
-      short: `소개 횟수 제한 없이 계속 소개 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개`, // 멘트·글 상세페이지의 한 줄 구성
+      body:  `소개 횟수 제한 없이 계속 소개받아요. 원하는 선호 조건 중 ${PREF_PICK_LIMIT.DEFAULT}개를 선호 조건으로 골라요. 한 계정에 한 번만 구매할 수 있고, 매칭권은 포함되지 않아요.`,
+      short: `소개 횟수 제한 없이 계속 소개 + 선호 조건 ${PREF_PICK_LIMIT.DEFAULT}개`, // 멘트·글 상세페이지의 한 줄 구성
       grant: `소개권 "${LIFETIME_NAME}"`,
     },
     {
       name:  "Basic 소개권 + 매칭권 1회",
       label: "1만원",
-      body:  `소개를 8회 받고, 원하는 선호 조건 중 ${PREF_PICK_LIMIT.DEFAULT}개를 중요 조건으로 골라요. 매칭권 1회가 포함돼, 처음으로 서로 매칭 희망이 되었을 때 바로 쓰여요.`,
-      short: `소개 8명 + 중요 조건 ${PREF_PICK_LIMIT.DEFAULT}개 + 연락처 공개용 매칭권 1회`,
+      body:  `소개를 8회 받고, 원하는 선호 조건 중 ${PREF_PICK_LIMIT.DEFAULT}개를 선호 조건으로 골라요. 매칭권 1회가 포함돼, 처음으로 서로 매칭 희망이 되었을 때 바로 쓰여요.`,
+      short: `소개 8명 + 선호 조건 ${PREF_PICK_LIMIT.DEFAULT}개 + 연락처 공개용 매칭권 1회`,
       grant: "소개권 \"Basic\"과 매칭권 1장",
     },
   ],
 } as const;
 
 /**
- * 운영진 직접 지급(payment_grants). 소개권은 한 장, 매칭권은 보유 수로 준다. 중요 조건 개수는 지급과 따로 회원 상세에서 바꾼다.
+ * 운영진 직접 지급(payment_grants). 소개권은 한 장, 매칭권은 보유 수로 준다. 선호 조건 개수는 지급과 따로 회원 상세에서 바꾼다.
  * 명목은 아래 정해진 항목이나 직접 입력한 문구다(회원이 주문 화면에서 본다).
  */
 export const GRANT_REASONS = [BANK_REASON, FRIP_REASON, OPEN_EVENT.reason, "이벤트 보상", "오류·불편 보상", "환불 대체", "신규 가입 혜택"] as const;

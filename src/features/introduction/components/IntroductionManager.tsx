@@ -48,7 +48,7 @@ export function IntroductionManager({
   grants:        GrantRow[];
   plans:         GrantPlan[];
   canGrant:      boolean; // 결제 관리 권한이 있을 때만 지급 폼을 보여 준다
-  picks:         number;  // 회원이 가진 중요 조건 개수(지급 폼의 "중요 조건" 탭 처음 값)
+  picks:         number;  // 회원이 가진 선호 조건 개수(지급 폼의 "선호 조건" 탭 처음 값)
   tickets:       HeldTicket[]; // 가진 소개권(쓰는 순서대로 보여 주고, 결제 관리 권한이면 반환할 수 있다)
 }) {
   const [tab, setTab] = useState<"intro" | "grant">("intro");

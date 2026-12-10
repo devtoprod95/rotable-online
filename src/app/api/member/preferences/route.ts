@@ -7,8 +7,8 @@ import { checkPickKeys, previewPrefPickState } from "@/features/member/server/me
 import { validatePreferenceEdit } from "@/features/auth/server/signup-validator";
 
 /**
- * 선호 조건 화면의 저장(한 번에): 선호 조건 + 중요 조건(picks).
- * 중요 조건은 소개권 결제가 확인된 승인 완료 회원만, 새 선호 조건으로 바뀐 후보 안에서 정해진 개수만큼 골라야 한다. 그 밖의 회원은 picks 를 무시한다.
+ * 선호 조건 화면의 저장(한 번에): 선호 조건 + 선호 조건(picks).
+ * 선호 조건은 소개권 결제가 확인된 승인 완료 회원만, 새 선호 조건으로 바뀐 후보 안에서 정해진 개수만큼 골라야 한다. 그 밖의 회원은 picks 를 무시한다.
  * 둘 다 먼저 확인하고 나서 저장하므로, 하나라도 틀리면 아무것도 바뀌지 않는다.
  */
 export async function PUT(request: Request) {
