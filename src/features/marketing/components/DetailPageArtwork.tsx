@@ -61,6 +61,17 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
     <div className="dp-root">
       {/* 첫 화면 */}
       <Section className="dp-hero">
+        {/* 클릭 유도 띠. 프립은 이미지마다 링크를 달 수 있어 어느 이미지를 눌러도 안내 페이지로 이동한다. 주소는 그림에 적지 않는다(플랫폼이 외부 주소 노출을 막는다). */}
+        {fixed ? null : (
+          <div className="dp-cta" role="note">
+            <i className="ti ti-pointer-heart" aria-hidden="true" />
+            <div>
+              <b>구매 전에 먼저 구경해 보세요</b>
+              <span>상세페이지 아무 곳이나 누르면 로테이블 온라인 안내 페이지로 이동해요</span>
+            </div>
+            <i className="ti ti-chevron-right" aria-hidden="true" />
+          </div>
+        )}
         <div className="dp-brand">
           <img src="/rotable-logo.png" alt="" width={74} height={74} />
           <span>Rotable Online</span>

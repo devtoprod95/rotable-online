@@ -566,8 +566,13 @@ a, .page-link          { -webkit-user-drag: none; }
 
 /* 첫 화면 */
 .dp-hero                   { padding-top: 40px; text-align: center; background: linear-gradient(180deg, var(--adm-dp-soft) 0%, #fff 70%); }
-.dp-brand                  { display: inline-flex; align-items: center; gap: 17px; font-family: "Lilita One", sans-serif; font-size: 37px; color: var(--adm-primary); }
-.dp-free-badge              { display: inline-block; margin-top: 28px; padding: 12px 30px; border-radius: 1686px; background: var(--adm-primary); color: #fff; font-size: 26px; font-weight: 800; box-shadow: 0 10px 28px rgba(255, 45, 138, 0.35); }
+.dp-cta                    { display: flex; align-items: center; gap: 24px; margin: 0 0 36px; padding: 28px 36px; border-radius: 1686px; background: var(--adm-primary); color: #fff; text-align: left; box-shadow: 0 10px 28px rgba(255, 45, 138, 0.35); }
+.dp-cta div                { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.dp-root .dp-cta b         { color: #fff; font-size: 34px; font-weight: 800; } /* .dp-root b 의 핑크가 배경에 묻히지 않게 */
+.dp-root .dp-cta span      { color: #fff; font-size: 24px; }
+.dp-cta .ti                { flex: none; font-size: 48px; }
+.dp-brand                  { display: flex; justify-content: center; align-items: center; gap: 17px; font-family: "Lilita One", sans-serif; font-size: 37px; color: var(--adm-primary); }
+.dp-free-badge              { display: block; width: fit-content; margin: 28px auto 0; padding: 12px 30px; border-radius: 1686px; background: var(--adm-primary); color: #fff; font-size: 26px; font-weight: 800; box-shadow: 0 10px 28px rgba(255, 45, 138, 0.35); }
 .dp-hero-eyebrow           { margin: 28px 0 12px; font-size: 27px; font-weight: 700; color: var(--adm-primary-strong); }
 .dp-hero-title             { margin: 0; font-size: 60px; line-height: 1.28; font-weight: 800; color: var(--adm-ink); }
 .dp-hero-title em          { font-style: normal; color: var(--adm-primary); }
