@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { ScreenSwiper } from "@/features/marketing/components/ScreenSwiper";
 import { SAMPLE_CONFIRM, SAMPLE_CONTACT, SAMPLE_HOME, SAMPLE_PICKS, SAMPLE_PUSHES, SAMPLE_RECEIVED } from "@/features/marketing/domain/service-screens";
 
 /**
@@ -175,16 +176,16 @@ const FLOW: { label: string; screen: ReactNode }[] = [
 
 export function ServiceScreens() {
   return (
-    <ol className="grid items-start gap-10 sm:grid-cols-2 lg:grid-cols-3">
+    <ScreenSwiper>
       {FLOW.map((f, i) => (
-        <li key={f.label}>
+        <div key={f.label}>
           {f.screen}
           <p className="mt-3 flex items-center justify-center gap-2 text-center text-sm font-bold text-zinc-800">
             <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-extrabold text-brand-700">{i + 1}</span>
             {f.label}
           </p>
-        </li>
+        </div>
       ))}
-    </ol>
+    </ScreenSwiper>
   );
 }

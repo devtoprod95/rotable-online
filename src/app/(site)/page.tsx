@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { Brand } from "@/shared/components/Brand";
 import { KakaoSupportButton } from "@/features/site/components/KakaoSupportButton";
 import { PhotoSwiper, type SwipePhoto } from "@/features/member/components/PhotoSwiper";
+import { ScrollJumpButtons } from "@/features/site/components/ScrollJumpButtons";
 import { PublicHeader } from "@/features/site/components/PublicHeader";
 import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_TICKET_RETURN_NOTICE, MATCH_WISH_WARNING } from "@/features/payment/domain/match-ticket";
@@ -135,7 +136,7 @@ const MANNER   = mannerRules(false);
 /* 배경: 첫 화면(.bg-app)과 같은 느낌의 bg-section-soft 와 흰 배경을 번갈아 쓴다
    (오프라인 흰색 → 운영진 분홍 → 비교 흰색 → 소개 방식 분홍 → 안심 장치 흰색 → 이용 절차 분홍 → 비용 흰색 → FAQ 분홍 → 가입 흰색).
    간격 기준(모든 섹션 공통): 섹션 위아래 SECTION_SPACE, 제목 → 설명 LEAD(mt-3), 제목·설명 → 내용 BLOCK_GAP, 카드 사이 gap-4, 카드 안 CARD. */
-const SECTION_SCROLL = "scroll-mt-[calc(8rem+env(safe-area-inset-top))] md:scroll-mt-[calc(6.5rem+env(safe-area-inset-top))]";
+const SECTION_SCROLL = "scroll-mt-[calc(8rem+env(safe-area-inset-top))] xl:scroll-mt-[calc(6.5rem+env(safe-area-inset-top))]";
 const CONTENT_WIDTH  = "mx-auto w-full max-w-6xl px-4 sm:px-8";
 const SECTION_SPACE  = "py-10 sm:py-12";
 const BLOCK_GAP      = "mt-6";
@@ -600,6 +601,8 @@ export default function Home() {
           </div>
         </section>
       </main>
+
+      <ScrollJumpButtons />
 
       {/* 모바일 하단 고정 버튼(로그인·회원가입). 화면을 내려도 계속 보인다. 넓은 화면은 상단 헤더에 있어 숨긴다. 아래 footer 는 이 버튼에 가리지 않게 여백을 둔다. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-100 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">

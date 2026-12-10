@@ -9,10 +9,10 @@ export function PublicHeader({ sections, showSignup = false }: {
 }) {
   return (
     <header className="sticky top-0 z-20 border-b border-brand-100 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-      <div className={`mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-x-2 px-4 sm:gap-x-3 sm:px-8${sections ? " md:grid-cols-[auto_1fr_auto]" : ""}`}>
+      <div className={`mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-x-2 px-4 sm:gap-x-3 sm:px-8${sections ? " xl:grid-cols-[auto_1fr_auto]" : ""}`}>
         <Brand size={40} compact />
         {sections ? <LandingSectionNav sections={sections} /> : null}
-        <div className={`col-start-2 row-start-1 flex min-h-[var(--public-header-row-h)] items-center gap-1.5 sm:gap-2${sections ? " md:col-start-3" : ""}`}>
+        <div className={`col-start-2 row-start-1 flex min-h-[var(--public-header-row-h)] items-center gap-1.5 sm:gap-2${sections ? " xl:col-start-3" : ""}`}>
           <KakaoSupportButton compact outline />
           <Link
             href={showSignup ? "/signup" : "/login"}

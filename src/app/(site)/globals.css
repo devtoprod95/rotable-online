@@ -154,16 +154,18 @@ summary {
   }
 }
 
-/* 사진 스와이프(PhotoSwiper) 아래 점: 사진을 가리지 않게 사진·캡션 아래에 두고 브랜드 색으로. */
+/* 사진 스와이프(PhotoSwiper)·서비스 화면 넘기기(ScreenSwiper, 점을 슬라이드 밖 .screen-swiper-dots 에 둔다) 아래 점: 내용을 가리지 않게 아래에 두고 브랜드 색으로. */
 .photo-swiper .swiper-pagination {
   position: static;
   margin-top: 0.75rem;
 }
-.photo-swiper .swiper-pagination-bullet {
+.photo-swiper .swiper-pagination-bullet,
+.screen-swiper-dots .swiper-pagination-bullet {
   background: var(--color-brand-300);
   opacity: 1;
 }
-.photo-swiper .swiper-pagination-bullet-active {
+.photo-swiper .swiper-pagination-bullet-active,
+.screen-swiper-dots .swiper-pagination-bullet-active {
   background: var(--color-brand-500);
   width: 1.25rem;
   border-radius: 9999px;
@@ -178,4 +180,14 @@ input[type="number"]::-webkit-inner-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+/* 서비스 화면 넘기기 점: 누르기 쉽게 조금 크게(사진 점과 같은 색). */
+.screen-swiper-dots .swiper-pagination-bullet {
+  width: 0.625rem;
+  height: 0.625rem;
+  margin: 0 !important;
+}
+.screen-swiper-dots .swiper-pagination-bullet-active {
+  width: 1.5rem;
 }
