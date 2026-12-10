@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { MemberPushList } from "@/features/push/components/MemberPushList";
 import { MEMBER_PUSH_LIST_LIMIT } from "@/features/push/domain/push-inbox";
 import { listMemberPush } from "@/features/push/server/push-repository";
-import { getCurrentMember } from "@/features/auth/server/session";
+import { getCurrentMember, isImpersonating } from "@/features/auth/server/session";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
 
 export const metadata: Metadata = { title: "받은 알림" };
@@ -27,8 +27,9 @@ export default function MemberAlertsPage() {
 }
 
 async function Body() {
-  const member = await getCurrentMember();
-  const items  = member === null ? [] : await listMemberPush(member.id, MEMBER_PUSH_LIST_LIMIT);
+  const member   = await getCurrentMember();
+  const items    = member === null ? [] : await listMemberPush(member.id, MEMBER_PUSH_LIST_LIMIT);
+  const readOnly = await isImpersonating(); // 관리자 대행 로그인은 회원의 읽음 기록을 바꾸지 못한다
 
-  return <MemberPushList items={items.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))} />;
+  return <MemberPushList items={items.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))} readOnly={readOnly} />;
 }

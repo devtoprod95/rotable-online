@@ -13,7 +13,7 @@ import { request } from "@/shared/lib/request";
  * 숫자 뱃지는 안 읽은 알림 수이고, 서버가 읽음 처리 뒤 남은 수(unread)를 돌려준다.
  * 모바일(375px): 맨 위에 안 읽은 수와 [모두 읽음](40px 이상), 아래로 알림 카드가 전체 폭으로 쌓인다.
  */
-export function MemberPushList({ items }: { items: PushNotificationView[] }) {
+export function MemberPushList({ items, readOnly }: { items: PushNotificationView[]; readOnly: boolean }) {
   const router              = useRouter();
   const [busy, setBusy]     = useState(false);
   const [error, setError]   = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function MemberPushList({ items }: { items: PushNotificationView[] }) {
 
     setBusy(true);
     try {
-      if (!item.read && !(await read({ id: item.id }))) {
+      if (!readOnly && !item.read && !(await read({ id: item.id }))) {
         return;
       }
 
@@ -71,12 +71,13 @@ export function MemberPushList({ items }: { items: PushNotificationView[] }) {
         <button
           type="button"
           onClick={readAll}
-          disabled={busy || unread === 0}
+          disabled={busy || readOnly || unread === 0}
           className="min-h-10 rounded-full border border-brand-200 bg-white px-4 text-sm font-bold text-brand-700 disabled:opacity-40"
         >
           모두 읽음
         </button>
       </div>
+      {readOnly ? <p className="rounded-2xl bg-amber-50 px-3 py-2 text-xs font-semibold leading-relaxed text-amber-900">관리자 대행 로그인 중에는 읽음 처리를 할 수 없어요. 알림을 눌러도 읽음으로 바뀌지 않아요.</p> : null}
 
       {items.length === 0 ? (
         <section className="card-soft rounded-3xl bg-white p-6 text-center text-sm leading-relaxed text-zinc-500">
