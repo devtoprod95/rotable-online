@@ -42,7 +42,7 @@ const X_O_ROWS: { situation: string; auto: string; admin: string | null }[] = [
 export default function PolicyPage() {
   // 로그인 확인(쿠키)은 요청 때만 할 수 있으므로 Suspense 안에서 한다(Cache Components: 밖에서 하면 빌드가 막힌다).
   return (
-    <AdminPage title="운영 정책 안내" breadcrumb={[{ label: "안내" }, { label: "운영 정책 안내" }]}>
+    <AdminPage title="운영 정책 안내" breadcrumb={[{ label: "운영" }, { label: "운영 정책 안내" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <PolicyBody />
       </Suspense>

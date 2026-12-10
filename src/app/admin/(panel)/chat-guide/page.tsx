@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "안내·초대 멘트" };
 /** 프립·문토 채팅방 안내 멘트(안내 사이트·가입 조건)와 초대 멘트를 플랫폼별로 한 페이지에서 만든다. 최고관리자만. */
 export default function ChatGuidePage() {
   return (
-    <AdminPage title="안내·초대 멘트" breadcrumb={[{ label: "기타" }, { label: "안내·초대 멘트" }]}>
+    <AdminPage title="안내·초대 멘트" breadcrumb={[{ label: "운영" }, { label: "홍보" }, { label: "안내·초대 멘트" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <ChatGuideBody />
       </Suspense>

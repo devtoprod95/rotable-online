@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "추천 설정" };
 /** 소개 추천 로직 보기·설정. 소개 권한이 있으면 보고, 최고관리자만 고친다. 설명 원본은 docs/product/introduction-logic.md */
 export default function AdminRecommendPage() {
   return (
-    <AdminPage title="추천 설정" breadcrumb={[{ label: "회원 · 소개" }, { label: "추천 설정" }]}>
+    <AdminPage title="추천 설정" breadcrumb={[{ label: "운영" }, { label: "추천 설정" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <RecommendBody />
       </Suspense>

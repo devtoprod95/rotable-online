@@ -5,7 +5,7 @@ import { revalidateTag } from "next/cache";
 import { MARKETING_SETTINGS_TAG, updateOfflineEventUrl } from "@/features/marketing/server/repository";
 import { readJsonBody } from "@/shared/lib/read-json-body";
 
-/** 오프라인 홍보 링크 저장(최고관리자, 관리자 기타 > 홍보 설정). body: { offlineEventUrl: https 주소 또는 빈 문자열(홍보 카드 숨김) } */
+/** 오프라인 홍보 링크 저장(최고관리자, 관리자 운영 > 홍보 > 오프라인 주소 설정). body: { offlineEventUrl: https 주소 또는 빈 문자열(홍보 카드 숨김) } */
 export async function PUT(request: Request) {
   const admin = await guardAdmin("super");
   if (admin instanceof Response) {

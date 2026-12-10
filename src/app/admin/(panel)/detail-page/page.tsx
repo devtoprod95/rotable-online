@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "상세페이지 만들기" };
 /** 프립·문토 등 판매 플랫폼에 올릴 상세페이지를 고치고 저장·불러오고 이미지로 내려받는다. 최고관리자만. */
 export default function DetailPageAdminPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   return (
-    <AdminPage title="상세페이지 만들기" breadcrumb={[{ label: "기타" }, { label: "상세페이지 만들기" }]}>
+    <AdminPage title="상세페이지 만들기" breadcrumb={[{ label: "운영" }, { label: "홍보" }, { label: "상세페이지 만들기" }]}>
       <Suspense fallback={<TableSkeleton />}>
         <DetailPageBody searchParams={searchParams} />
       </Suspense>
