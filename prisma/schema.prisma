@@ -363,6 +363,7 @@ model AdminAccount {
   detailPages       MarketingDetailPage[]
   matchSettings     MatchSetting[]
   marketingSettings MarketingSetting[]
+  platformPrices    MarketingPlatformPrice[]
 
   @@map("admin_accounts")
 }
@@ -505,6 +506,21 @@ model MarketingSetting {
   admin AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
 
   @@map("marketing_settings")
+}
+
+/// 판매 플랫폼 상품 옵션 가격(db/migrations/058_marketing_platform_prices.sql). 이름·설명은 코드 FRIP_OPTION_DEFS, 가격만 여기.
+model MarketingPlatformPrice {
+  platform  String   @db.VarChar(20)
+  optionKey String   @map("option_key") @db.VarChar(30)
+  listPrice Int      @default(dbgenerated("0")) @map("list_price")
+  price     Int      @default(dbgenerated("0"))
+  adminId   BigInt?  @map("admin_id")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  admin AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@id([platform, optionKey])
+  @@map("marketing_platform_prices")
 }
 
 model MarketingDetailPage {

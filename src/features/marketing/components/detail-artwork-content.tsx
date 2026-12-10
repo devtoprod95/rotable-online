@@ -19,7 +19,7 @@ export function detailArtworkContent(data: DetailPageData) {
   const fixed     = platform.fixedPrice !== null; // 정액 참가비 플랫폼: 판매가·구매·환불 문구 대신 오픈 기간 이벤트(평생소개권)와 참가비 안내를 그린다
   const fee       = platform.fixedPrice ?? 0;
   const feeLabel  = feeText(fee);
-  const options   = platform.options ?? [];
+  const options   = data.options; // 가격은 DB(marketing_platform_prices)에서 읽어 넘긴다
   const events    = options.filter((o) => o.group === "event"); // 오픈 기간 이벤트(택1)
   const startFee  = feeText(fixed ? fee : Math.min(...options.map((o) => o.price))); // 비교표의 "얼마부터"
 

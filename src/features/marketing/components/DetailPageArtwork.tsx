@@ -22,6 +22,7 @@ export interface DetailPageData {
   platform:  DetailPlatform;
   plans:     DetailPlan[]; // 원본 ticket_plans (가격은 플랫폼 판매가라 쓰지 않는다)
   prefItems: string[];     // 원본 PREF_ITEMS
+  options:   DetailOption[]; // 플랫폼 상품 옵션(가격은 DB marketing_platform_prices). 옵션이 없는 플랫폼은 빈 배열
 }
 
 /**

@@ -5,36 +5,65 @@ import { OPEN_EVENT } from "@/features/payment/domain/payment";
  * 가격은 플랫폼마다 달라서 상세페이지에 숫자를 적지 않고 "플랫폼 판매가"로만 안내한다(가격의 원본은 각 플랫폼 상품 옵션).
  * 새 플랫폼은 여기 한 줄만 추가하면 관리자 상세페이지 화면의 선택지와 문구가 같이 바뀐다.
  * fixedPrice = 그 플랫폼에 올리는 고정 참가비(원). 문토는 OPEN_EVENT.price(평생소개권 가격) 하나만 판다.
- * null 이면 옵션(options)으로 여러 상품을 파는 플랫폼이다(프립: 오픈 이벤트 2종·소개권 3종·매칭권·선호 조건 추가).
+ * null 이면 옵션(optionDefs)으로 여러 상품을 파는 플랫폼이다(프립: 오픈 이벤트 2종·소개권 3종·매칭권·선호 조건 추가). 옵션 가격은 DB(marketing_platform_prices)가 원본이다.
  * 정액이면 판매가·구매·환불 문구 대신 "오픈 기간 이벤트(평생소개권) + 참가비" 안내를 그린다(DetailPageArtwork). 무료로 올리지 않으므로 "무료" 표현은 쓰지 않는다.
  * 플랫폼은 외부 경로 안내를 금지하므로 사이트 주소·오픈채팅은 그림에 넣지 않는다. 구매하면 운영진이 직접 연락해 가입 링크와 안내를 전한다.
  */
 /**
- * 판매 플랫폼 상품 옵션 한 줄(상세페이지의 가격표). 가격의 원본은 그 플랫폼 상품 옵션이고, 여기는 상세페이지에 그리려고 옮겨 둔 값이다.
- * 플랫폼에서 옵션이나 가격을 바꾸면 여기도 같이 고친다(서비스 안의 소개권 가격 ticket_plans.price 와는 별개).
- * group: event = 오픈 기간 이벤트(택1), plan = 소개권, extra = 따로 사는 것. plan 은 ticket_plans 의 소개권 이름(소개 수는 DB 에서 읽는다).
- * list = 정가(없으면 null, 줄 그어 보여 준다). once = 한 계정에 한 번만 살 수 있음.
+ * 판매 플랫폼 상품 옵션 한 줄(상세페이지의 가격표). 이름·설명·구성(Def)은 코드가 원본이고, 가격은 DB(marketing_platform_prices)가 원본이다.
+ * 가격은 관리자 상세페이지 화면의 "판매 가격"에서 고치고, 서버가 읽어 DetailOption 으로 합쳐 화면·멘트에 넘긴다(resolveOptions). 서비스 안의 소개권 가격 ticket_plans.price 와는 별개.
+ * key = 가격 행의 option_key. group: event = 오픈 기간 이벤트(택1), plan = 소개권, extra = 따로 사는 것. plan 은 ticket_plans 의 소개권 이름(소개 수는 DB 에서 읽는다).
+ * once = 한 계정에 한 번만 살 수 있음. fixedPrice = DB 가 아니라 서비스 상수가 가격의 원본인 옵션(평생소개권 = OPEN_EVENT.price), 화면에서 고치지 않는다.
  */
-export interface DetailOption {
-  group: "event" | "plan" | "extra";
-  name:  string;
-  plan:  string | null;
-  body:  string;
-  list:  number | null;
-  price: number;
-  once?: boolean;
+export interface DetailOptionDef {
+  key:         string;
+  group:       "event" | "plan" | "extra";
+  name:        string;
+  plan:        string | null;
+  body:        string;
+  once?:       boolean;
+  fixedPrice?: number;
 }
 
-/** 프립 상품 옵션(2026-12-09 기준). 옵션 이름 앞의 [리뷰약속]은 후기 작성을 약속하면 받는 특가라 가격표에 "리뷰 약속 특가"로 밝힌다. */
-const FRIP_OPTIONS: readonly DetailOption[] = [
-  { group: "event", name: OPEN_EVENT.planName,          plan: null,       body: "소개 횟수 제한 없음 · 선호 조건 1개",       list: null,    price: OPEN_EVENT.price, once: true },
-  { group: "event", name: "Basic 소개권 + 매칭권 1회", plan: "Basic",    body: "선호 조건 1개 · 매칭권 1회 포함",           list: 30_000,  price: 10_000 },
-  { group: "plan",  name: "Basic 소개권",               plan: "Basic",    body: "선호 조건 1개",                             list: 25_000,  price: 10_000 },
-  { group: "plan",  name: "Standard 소개권",            plan: "Standard", body: "선호 조건 1개",                             list: 50_000,  price: 16_000 },
-  { group: "plan",  name: "Premium 소개권",             plan: "Premium",  body: "선호 조건 1개",                             list: 100_000, price: 30_000 },
-  { group: "extra", name: "매칭권",                     plan: null,       body: "서로 매칭 희망이 되면 연락처 공개에 써요", list: 35_000,  price: 10_000 },
-  { group: "extra", name: "선호 조건 1개 추가",         plan: null,       body: "한 번 늘리면 소개권과 관계없이 계속 써요", list: 10_000,  price: 2_500 },
+/** list = 정가(없으면 null, 줄 그어 보여 준다). */
+export interface DetailOption extends DetailOptionDef {
+  list:  number | null;
+  price: number;
+}
+
+/** 프립 상품 옵션 구성(2026-12-09 기준). 옵션 이름 앞의 [리뷰약속]은 후기 작성을 약속하면 받는 특가라 가격표에 "리뷰 약속 특가"로 밝힌다. */
+const FRIP_OPTION_DEFS: readonly DetailOptionDef[] = [
+  { key: "event-lifetime", group: "event", name: OPEN_EVENT.planName,          plan: null,       body: "소개 횟수 제한 없음 · 선호 조건 1개",       once: true, fixedPrice: OPEN_EVENT.price },
+  { key: "event-basic",    group: "event", name: "Basic 소개권 + 매칭권 1회", plan: "Basic",    body: "선호 조건 1개 · 매칭권 1회 포함" },
+  { key: "plan-basic",     group: "plan",  name: "Basic 소개권",               plan: "Basic",    body: "선호 조건 1개" },
+  { key: "plan-standard",  group: "plan",  name: "Standard 소개권",            plan: "Standard", body: "선호 조건 1개" },
+  { key: "plan-premium",   group: "plan",  name: "Premium 소개권",             plan: "Premium",  body: "선호 조건 1개" },
+  { key: "match",          group: "extra", name: "매칭권",                     plan: null,       body: "서로 매칭 희망이 되면 연락처 공개에 써요" },
+  { key: "pick",           group: "extra", name: "선호 조건 1개 추가",         plan: null,       body: "한 번 늘리면 소개권과 관계없이 계속 써요" },
 ];
+
+/** 가격 행(DB) 하나. list 0 = 정가 없음. */
+export interface DetailPriceRow {
+  key:   string;
+  list:  number;
+  price: number;
+}
+
+/** 옵션 구성(Def)과 DB 가격을 합친다. 가격 행이 없는 옵션은 0원으로 보인다(마이그레이션이 처음 값을 넣는다). */
+export function resolveOptions(defs: readonly DetailOptionDef[] | null, rows: readonly DetailPriceRow[]): DetailOption[] {
+  return (defs ?? []).map((def) => {
+    const row = rows.find((r) => r.key === def.key);
+
+    return { ...def, list: def.fixedPrice !== undefined || !row || row.list === 0 ? null : row.list, price: def.fixedPrice ?? row?.price ?? 0 };
+  });
+}
+
+/** 화면에서 가격을 고칠 수 있는 옵션(서비스 상수가 가격의 원본인 옵션은 뺀다). */
+export const editableDefs = (defs: readonly DetailOptionDef[] | null): DetailOptionDef[] => (defs ?? []).filter((d) => d.fixedPrice === undefined);
+
+/** 가격 상한(원). 잘못된 입력 방지. */
+export const DETAIL_PRICE_MAX = 10_000_000;
+
 
 /** 가격 표기. 1만원 단위로 떨어지면 "1만원", 아니면 "5,000원". */
 export const feeText = (won: number): string => (won % 10_000 === 0 ? `${won / 10_000}만원` : `${won.toLocaleString("ko-KR")}원`);
@@ -52,10 +81,10 @@ export const discountRate = (o: DetailOption): number | null => (o.list === null
  * inviteNote: 초대 멘트의 안내 주소 바로 아래에 덧붙이는 한 줄(네이버: 오프라인 일정도 함께 볼 수 있다는 안내). null 이면 넣지 않는다.
  * freeEvent: 이 플랫폼에서 신청한 분께 오픈 기간 이벤트 상품(OPEN_EVENT.items) 중 하나를 무료로 준다(문토). 가입 후 원하는 상품을 말하면 운영진이 지급한다.
  */
-export const DETAIL_PLATFORMS: Record<"frip" | "munto" | "naver", { name: string; claimIn: string | null; inviteNote: string | null; format: "image" | "text"; freeEvent: boolean; sliceHeight: number | null; fixedPrice: number | null; options: readonly DetailOption[] | null }> = {
-  frip:  { name: "프립", claimIn: null, inviteNote: null, format: "image", freeEvent: false, sliceHeight: null, fixedPrice: null, options: FRIP_OPTIONS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
-  naver: { name: "네이버", claimIn: "카카오톡 오픈채팅방", inviteNote: "안내 주소로 들어오시면 오프라인 로테이블 일정도 함께 있어요. 같이 구경해 보세요 👀", format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // 네이버도 문토처럼 무료로 초대한다(글로 붙여 넣고, 안내 멘트는 chat-guide.ts)
-  munto: { name: "문토", claimIn: null, inviteNote: null, format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
+export const DETAIL_PLATFORMS: Record<"frip" | "munto" | "naver", { name: string; claimIn: string | null; inviteNote: string | null; format: "image" | "text"; freeEvent: boolean; sliceHeight: number | null; fixedPrice: number | null; optionDefs: readonly DetailOptionDef[] | null }> = {
+  frip:  { name: "프립", claimIn: null, inviteNote: null, format: "image", freeEvent: false, sliceHeight: null, fixedPrice: null, optionDefs: FRIP_OPTION_DEFS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+  naver: { name: "네이버", claimIn: "카카오톡 오픈채팅방", inviteNote: "안내 주소로 들어오시면 오프라인 로테이블 일정도 함께 있어요. 같이 구경해 보세요 👀", format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, optionDefs: null }, // 네이버도 문토처럼 무료로 초대한다(글로 붙여 넣고, 안내 멘트는 chat-guide.ts)
+  munto: { name: "문토", claimIn: null, inviteNote: null, format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, optionDefs: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
 };
 
 export type DetailPlatform = keyof typeof DETAIL_PLATFORMS;

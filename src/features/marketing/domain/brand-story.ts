@@ -32,7 +32,7 @@ export const OWN_STRENGTHS = [
 
 /**
  * 비교표: 다른 만남 방식과 로테이블. 업체 이름·정확한 금액은 쓰지 않고 일반적인 방식만 적는다(로테이블 칸은 실제 규칙).
- * startFee = 가장 싼 상품의 가격 표기(예: "2,500원").
+ * startFee = 가장 싼 상품의 가격 표기(예: "1만원").
  */
 export function compareRows(startFee: string, fixed: boolean) {
   return [

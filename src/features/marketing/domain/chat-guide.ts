@@ -1,4 +1,4 @@
-import { DETAIL_PLATFORMS, feeText, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { DETAIL_PLATFORMS, feeText, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 import { FIRST_COME } from "@/features/marketing/domain/open-event-limit";
 import { trackedUrl } from "@/features/marketing/domain/traffic-source";
 import { OPEN_EVENT } from "@/features/payment/domain/payment";
@@ -15,7 +15,7 @@ import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearT
  * 숫자·조건은 서비스의 원본 상수를 읽는다(가입 조건·이벤트 구성·참가비·오픈 초기 안내).
  * 문구는 관리자 화면(채팅방 안내 멘트)에서 고친 뒤 복사해 쓴다. 저장하지 않는다.
  */
-export function buildChatGuide({ platform, url: baseUrl, year, limit = null }: { platform: DetailPlatform; url: string; year: number; limit?: number | null }): string {
+export function buildChatGuide({ platform, url: baseUrl, year, limit = null, options = [] }: { platform: DetailPlatform; url: string; year: number; limit?: number | null; options?: readonly DetailOption[] }): string {
   const url   = trackedUrl(baseUrl, platform); // 주소 끝에 ?src=플랫폼 을 붙여 유입 경로를 센다
   const info  = DETAIL_PLATFORMS[platform];
   const fixed = info.fixedPrice !== null;
@@ -83,7 +83,7 @@ export function buildChatGuide({ platform, url: baseUrl, year, limit = null }: {
  * 톤: 운영자가 직접 보내는 담백한 권유체 + 핵심 정보 + 가벼운 마무리. 공감 질문으로 시작하고, 이용자가 얻는 것(사진·외적 조건 확인, 세부 선호 조건 선택, 한 번에 결정)을 장점으로 든다. 정지·암호화·매칭권 반환 같은 운영 규칙은 홍보 멘트에 넣지 않는다. 오픈 초기 소개 지연 안내(OPENING_NOTICE)는 넣지 않는다(채팅방 안내 멘트에는 있다).
  * limit(선착순 인원, 환경변수 OPEN_EVENT_LIMIT)가 있으면 혜택 바로 아래에 한정 문구를, 안내 사이트 앞에 마감 전 가입을 권하는 문구를 넣는다. 없으면 넣지 않는다.
  */
-export function buildInviteMessage({ platform, url: baseUrl, free = true, limit = null }: { platform: DetailPlatform; url: string; free?: boolean; limit?: number | null }): string {
+export function buildInviteMessage({ platform, url: baseUrl, free = true, limit = null, options = [] }: { platform: DetailPlatform; url: string; free?: boolean; limit?: number | null; options?: readonly DetailOption[] }): string {
   const url   = trackedUrl(baseUrl, platform); // 주소 끝에 ?src=플랫폼 을 붙여 유입 경로를 센다
   const info  = DETAIL_PLATFORMS[platform];
   const fixed = info.fixedPrice !== null;
@@ -96,7 +96,7 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true, limit 
     ? [`🎁 이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 아래 중 하나를 무료로 드려요.`, ...freeEventLines()].join("\n")
     : fixed
     ? `이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 참가비 ${label} 한 번에 ${OPEN_EVENT.planName}(${OPEN_EVENT.package})을 이용하실 수 있어요.`
-    : [`🎁 이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 아래 중 하나를 선택하실 수 있어요.`, ...paidEventLines(info)].join("\n");
+    : [`🎁 이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 아래 중 하나를 선택하실 수 있어요.`, ...paidEventLines(options)].join("\n");
 
   const lines = [
     "안녕하세요 😊 로테이블입니다.",
@@ -145,10 +145,10 @@ function freeEventLines(): string[] {
 
 /**
  * 무료가 아닌 플랫폼(프립)의 오픈 기간 이벤트 상품 목록. 무료 목록(freeEventLines)과 같은 모양에 그 플랫폼의 판매가를 괄호로 붙인다.
- * 한 줄 구성은 서비스의 원본(OPEN_EVENT.items)을 읽고, 가격은 그 플랫폼 상품 옵션(info.options 의 event 그룹, 같은 순서)을 읽는다.
+ * 한 줄 구성은 서비스의 원본(OPEN_EVENT.items)을 읽고, 가격은 그 플랫폼 상품 옵션(options 의 event 그룹, 같은 순서. 가격 원본은 DB marketing_platform_prices)을 읽는다.
  */
-function paidEventLines(info: (typeof DETAIL_PLATFORMS)[DetailPlatform]): string[] {
-  const options = (info.options ?? []).filter((o) => o.group === "event");
+function paidEventLines(all: readonly DetailOption[]): string[] {
+  const options = all.filter((o) => o.group === "event");
 
   return OPEN_EVENT.items.map((item, i) => `${numberMark(i)} ${item.name}${options[i] ? ` (${feeText(options[i].price)})` : ""}: ${item.short}`);
 }

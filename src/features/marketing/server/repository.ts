@@ -1,5 +1,5 @@
 import "server-only";
-import { DETAIL_LIMITS, isDetailPlatform, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { DETAIL_LIMITS, DETAIL_PLATFORMS, DETAIL_PRICE_MAX, editableDefs, isDetailPlatform, resolveOptions, type DetailOption, type DetailPlatform, type DetailPriceRow } from "@/features/marketing/domain/detail-page";
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/shared/server/prisma";
 
@@ -100,4 +100,55 @@ export async function getOfflineEventUrl(): Promise<string> {
 
 export async function updateOfflineEventUrl(url: string, adminId: number): Promise<void> {
   await prisma.marketingSetting.upsert({ where: { id: 1 }, update: { offlineEventUrl: url, adminId }, create: { id: 1, offlineEventUrl: url, adminId } });
+}
+
+/** 플랫폼 상품 옵션(구성은 코드, 가격은 marketing_platform_prices). 옵션이 없는 플랫폼(문토·네이버)은 빈 배열. */
+export async function getPlatformOptions(platform: DetailPlatform): Promise<DetailOption[]> {
+  const defs = DETAIL_PLATFORMS[platform].optionDefs;
+  if (defs === null) {
+    return [];
+  }
+  const rows = await prisma.marketingPlatformPrice.findMany({ where: { platform }, select: { optionKey: true, listPrice: true, price: true } });
+
+  return resolveOptions(defs, rows.map((r) => ({ key: r.optionKey, list: r.listPrice, price: r.price })));
+}
+
+export type PlatformPricesInput = { platform: DetailPlatform; prices: DetailPriceRow[] };
+
+/** 입력 확인. 그 플랫폼에서 고칠 수 있는 옵션의 가격이 빠짐없이 있어야 한다. 통과하면 다듬은 값, 아니면 안내 문구. */
+export function parsePlatformPrices(body: Record<string, unknown>): PlatformPricesInput | string {
+  if (!isDetailPlatform(body.platform)) {
+    return "플랫폼을 다시 골라 주세요.";
+  }
+  const keys = editableDefs(DETAIL_PLATFORMS[body.platform].optionDefs).map((d) => d.key);
+  const rows = Array.isArray(body.prices) ? body.prices : [];
+  const prices: DetailPriceRow[] = [];
+
+  for (const key of keys) {
+    const row   = rows.find((r): r is Record<string, unknown> => typeof r === "object" && r !== null && (r as Record<string, unknown>).key === key);
+    const list  = row?.list;
+    const price = row?.price;
+    const valid = (n: unknown, min: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= min && n <= DETAIL_PRICE_MAX;
+
+    if (!valid(list, 0) || !valid(price, 1)) {
+      return `가격은 판매가 1원 이상, 정가 0원(없음) 이상의 숫자로 적어 주세요(최대 ${DETAIL_PRICE_MAX.toLocaleString("ko-KR")}원).`;
+    }
+    if (list !== 0 && list < price) {
+      return "정가는 판매가보다 낮을 수 없어요. 정가가 없으면 0으로 두세요.";
+    }
+    prices.push({ key, list, price });
+  }
+
+  return { platform: body.platform, prices };
+}
+
+/** 가격 저장. 행이 없으면 만든다. */
+export async function savePlatformPrices({ platform, prices }: PlatformPricesInput, adminId: number): Promise<void> {
+  await prisma.$transaction(
+    prices.map((p) => prisma.marketingPlatformPrice.upsert({
+      where:  { platform_optionKey: { platform, optionKey: p.key } },
+      update: { listPrice: p.list, price: p.price, adminId },
+      create: { platform, optionKey: p.key, listPrice: p.list, price: p.price, adminId },
+    })),
+  );
 }

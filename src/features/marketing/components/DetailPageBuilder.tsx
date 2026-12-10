@@ -8,6 +8,7 @@ import {
   DETAIL_LIMITS,
   DETAIL_MAX_PARTS,
   DETAIL_PLATFORM_KEYS,
+  type DetailOption,
   DETAIL_PLATFORMS,
   DETAIL_EXPORT_WIDTH,
   DETAIL_SCALE,
@@ -19,6 +20,7 @@ import {
 } from "@/features/marketing/domain/detail-page";
 import { formatDateTime } from "@/shared/lib/format-date";
 import { safeScale, toPngUnderLimit, capturePart, splitTall, download, nextPaint } from "@/features/marketing/lib/detail-capture";
+import { DetailPriceEditor } from "@/features/marketing/components/DetailPriceEditor";
 import { DetailTextBuilder } from "@/features/marketing/components/DetailTextBuilder";
 import { MenuButton } from "@/features/marketing/components/DetailMenuButton";
 import { SAVE_SORTS, usePreviewFit, useSaveList, type SaveSort } from "@/features/marketing/components/use-detail-builder";
@@ -30,7 +32,7 @@ import { SAVE_SORTS, usePreviewFit, useSaveList, type SaveSort } from "@/feature
  * - 저장: 이름을 붙여 marketing_detail_pages 에 저장하고, 저장 목록에서 다시 불러온다. 주소에 ?saveId 가 남아 새로고침해도 이어서 편집한다.
  * - 다운로드: 섹션(data-dp-section) 경계에서 장을 나눠(프립은 장당 세로 sliceHeight 이하, 문토는 최대 DETAIL_MAX_PARTS 장) 전부 또는 원하는 장만 내려받는다.
  */
-export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefItems, year }: { initialPlatform: DetailPlatform; initialSaveId: number | null; plans: DetailPlan[]; prefItems: string[]; year: number }) {
+export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefItems, fripOptions, year }: { initialPlatform: DetailPlatform; initialSaveId: number | null; plans: DetailPlan[]; prefItems: string[]; fripOptions: DetailOption[]; year: number }) {
   const templateRef                       = useRef<HTMLDivElement>(null);
   const { frameRef, previewRef, fit, previewHeight } = usePreviewFit();
   const fromPreview                       = useRef(false); // 미리보기에서 고친 변경이면 미리보기를 다시 그리지 않는다(커서 유지)
@@ -46,6 +48,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
   const [error, setError]                 = useState<string | null>(null);
   const [nameDialog, setNameDialog]       = useState<{ asNew: boolean; value: string } | null>(null);
   const [discard, setDiscard]             = useState<(() => void) | null>(null);     // 저장하지 않은 내용을 버리고 할 일
+  const [options, setOptions]         = useState(fripOptions);                  // 프립 옵션 가격(DB 값). 가격을 저장하면 새 값으로 바뀐다
   const [pick, setPick]                   = useState<{ labels: string[]; value: number } | null>(null);
 
   // 저장 목록. 지금 편집 중인 저장본을 지우면 새 저장본으로 본다.
@@ -252,6 +255,19 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
 
   const working     = busy !== "";
   const textOnly    = DETAIL_PLATFORMS[platform].format === "text"; // 문토: 이미지 대신 글 복사(DetailTextBuilder)
+  const hasOptions  = DETAIL_PLATFORMS[platform].optionDefs !== null;     // 프립: 옵션별 판매 가격을 화면에서 고친다
+
+  /** 가격을 저장했으면 기본 틀을 새 가격으로 다시 불러온다. 고친 내용·저장본이 있으면 그대로 두고 안내만 한다(저장본에는 예전 가격이 그려져 있다). */
+  function onPricesSaved(next: DetailOption[]) {
+    setOptions(next);
+    if (!dirty && save === null) {
+      cleanReload.current = true;
+      setTemplateTick((n) => n + 1);
+      setNotice("가격을 저장하고 기본 틀에 반영했어요.");
+    } else {
+      setNotice("가격을 저장했어요. 지금 편집 중인 내용에는 예전 가격이 남아 있어요. 불러오기 ▾ → 기본 틀로 새로 를 누르면 새 가격이 들어가요.");
+    }
+  }
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -328,6 +344,8 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
         </div>
       </div>
 
+      {hasOptions ? <DetailPriceEditor key={platform} platform={platform} platformName={DETAIL_PLATFORMS[platform].name} options={options} disabled={working} onSaved={onPricesSaved} onError={setError} /> : null}
+
       {textOnly ? <DetailTextBuilder key={platform} platform={platform} year={year} /> : null}
 
       {/* 그림 편집 카드. 글 플랫폼에서는 숨기기만 한다(그림 편집 상태를 잃지 않게) */}
@@ -379,7 +397,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
 
       {/* 기본 틀의 원본. 보이지 않게 그려 두고 HTML 만 가져간다 */}
       <div ref={templateRef} hidden>
-        <DetailPageArtwork data={{ platform, plans, prefItems }} />
+        <DetailPageArtwork data={{ platform, plans, prefItems, options: hasOptions ? options : [] }} />
       </div>
 
       {nameDialog ? (

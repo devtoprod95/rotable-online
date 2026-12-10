@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { buildChatGuide, buildInviteMessage } from "@/features/marketing/domain/chat-guide";
 import { TRAFFIC_PARAM, trackedUrl } from "@/features/marketing/domain/traffic-source";
-import { DETAIL_PLATFORMS, DETAIL_PLATFORM_KEYS, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { DETAIL_PLATFORMS, DETAIL_PLATFORM_KEYS, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 
 type Mode = "guide" | "invite";
 
@@ -34,14 +34,14 @@ async function copyText(value: string): Promise<boolean> {
  * - 초대 멘트: 아직 가입하지 않은 분께 먼저 보내는 권유 메시지(안내 사이트 주소를 넣는다). 이용 조건(무료 기본 / 참가비 안내)을 고른다. 성별 구분은 없다.
  * 문구는 화면에서 자유롭게 고친 뒤 복사한다(저장하지 않는다). 옵션·주소를 바꾸면 기본 문구로 다시 채워진다. 문구의 원본은 buildChatGuide·buildInviteMessage.
  */
-export function ChatGuideBuilder({ url: initialUrl, year, limit }: { url: string; year: number; limit: number | null }) {
+export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions }: { url: string; year: number; limit: number | null; fripOptions: DetailOption[] }) {
   const [mode, setMode]         = useState<Mode>("guide");
   const [platform, setPlatform] = useState<DetailPlatform>(DEFAULT_PLATFORM);
     const [free, setFree]         = useState(true);
   const [url, setUrl]           = useState(initialUrl);
   const [copied, setCopied]     = useState<"text" | "url" | null>(null);
 
-  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "guide" ? buildChatGuide({ platform: p, url: u, year, limit }) : buildInviteMessage({ platform: p, url: u, free: f, limit }));
+  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "guide" ? buildChatGuide({ platform: p, url: u, year, limit, options: p === "frip" ? fripOptions : [] }) : buildInviteMessage({ platform: p, url: u, free: f, limit, options: p === "frip" ? fripOptions : [] }));
   const [text, setText]         = useState(() => make("guide", DEFAULT_PLATFORM, initialUrl, true));
 
   function update(next: Partial<{ mode: Mode; platform: DetailPlatform; url: string; free: boolean }>) {
