@@ -79,7 +79,7 @@ export const JOB_TRIGGER_LABEL: Record<string, string> = {
 export const SYSTEM_LOG_KIND = { SLOW_QUERY: "slow_query", ERROR: "error" } as const;
 export type SystemLogKind = (typeof SYSTEM_LOG_KIND)[keyof typeof SYSTEM_LOG_KIND];
 
-export const SLOW_QUERY_MS       = 500; // 이 시간 이상 걸린 쿼리를 기록한다
+export const SLOW_QUERY_MS       = process.env.NODE_ENV === "production" ? 500 : 1500; // 이 시간 이상 걸린 쿼리를 기록한다. 개발은 원격 DB 왕복과 화면 컴파일로 시간이 부풀어 가벼운 쿼리도 500ms 를 넘기므로 기준을 높인다(운영은 그대로)
 export const LOG_KEEP_DAYS       = process.env.NODE_ENV === "production" ? 7 : 1; // 운영 7일, 개발 1일
 export const JOB_STALE_MINUTES   = 10;  // 이 시간이 지나도 끝나지 않은 "실행 중" 기록은 멈춘 것으로 보고 다시 실행을 허용한다
 export const SERVER_REFRESH_SECS = 15;

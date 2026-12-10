@@ -19,7 +19,7 @@ import { ADMIN_MENU, menuLeaves } from "@/features/admin/domain/admin-pages";
 import { formatDateTime } from "@/shared/lib/format-date";
 import { buildQuery, parsePage } from "@/shared/lib/pagination";
 import { listOnlineAdmins } from "@/features/admin/server/presence";
-import { countLogsSince, lastRunOf, listLogs, listRunsPage, migrationSummary, tableStats } from "@/features/system/server/repository";
+import { countLogsSince, lastRunsOf, listLogs, listRunsPage, migrationSummary, tableStats } from "@/features/system/server/repository";
 import { getQueueStatus, queueMode } from "@/features/system/server/queue";
 import { nextRunOf } from "@/features/system/server/scheduler";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
@@ -100,7 +100,7 @@ async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<
     safe(listLogs(SYSTEM_LOG_KIND.ERROR, 15)),
     safe(countLogsSince(SYSTEM_LOG_KIND.ERROR, since24h)),
     safe(countLogsSince(SYSTEM_LOG_KIND.SLOW_QUERY, since24h)),
-    Promise.all(SYSTEM_JOBS.map((job) => safe(lastRunOf(job.key)))),
+    safe(lastRunsOf(SYSTEM_JOBS.map((job) => job.key))),
     listOnlineAdmins(),
   ]);
 
@@ -200,7 +200,7 @@ async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<
         <ResponsiveRecords
           columns={["작업", "주기", "다음 실행", "마지막 실행"]}
           rows={SYSTEM_JOBS.map((job, index) => {
-            const last = lastRuns[index];
+            const last = lastRuns?.[index] ?? null;
             const next = nextRunOf(job.cron);
 
             return {

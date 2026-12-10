@@ -1,5 +1,6 @@
 import "server-only";
 import { JOB_RUN_STATUS, JOB_STALE_MINUTES, LOG_KEEP_DAYS, type SystemLogKind } from "@/features/system/domain/system";
+import { Prisma } from "@/generated/prisma/client";
 import { getSchema, prisma } from "@/shared/server/prisma";
 
 /**
@@ -76,10 +77,23 @@ export async function listRunsPage(page: number, size: number): Promise<{ items:
   return { items: rows.map(toRunRow), total, page: safe, size };
 }
 
-export async function lastRunOf(jobKey: string): Promise<JobRunRow | null> {
-  const row = await prisma.systemJobRun.findFirst({ where: { jobKey }, orderBy: [{ startedAt: "desc" }, { id: "desc" }] });
+/** 작업마다 가장 최근 실행 기록(없으면 null). 작업 수만큼 따로 묻지 않고 id 를 한 번에 고른 뒤 한 번에 읽는다(쿼리 2번). 돌려주는 순서는 jobKeys 와 같다. */
+export async function lastRunsOf(jobKeys: string[]): Promise<(JobRunRow | null)[]> {
+  if (jobKeys.length === 0) {
+    return [];
+  }
 
-  return row ? toRunRow(row) : null;
+  const schema = Prisma.raw(`"${getSchema()}"`);
+  const ids    = await prisma.$queryRaw<{ id: bigint }[]>`
+    SELECT DISTINCT ON (job_key) id
+      FROM ${schema}.system_job_runs
+     WHERE job_key = ANY(${jobKeys})
+     ORDER BY job_key, started_at DESC, id DESC
+  `;
+  const rows   = await prisma.systemJobRun.findMany({ where: { id: { in: ids.map((r) => r.id) } } });
+  const byKey  = new Map(rows.map((r) => [r.jobKey, toRunRow(r)]));
+
+  return jobKeys.map((key) => byKey.get(key) ?? null);
 }
 
 /**
