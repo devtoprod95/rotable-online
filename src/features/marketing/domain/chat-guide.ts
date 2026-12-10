@@ -1,4 +1,5 @@
 import { DETAIL_PLATFORMS, feeText, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { FIRST_COME } from "@/features/marketing/domain/open-event-limit";
 import { trackedUrl } from "@/features/marketing/domain/traffic-source";
 import { OPEN_EVENT } from "@/features/payment/domain/payment";
 import { OPENING_NOTICE } from "@/features/introduction/domain/opening-notice";
@@ -13,7 +14,7 @@ import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearT
  * 숫자·조건은 서비스의 원본 상수를 읽는다(가입 조건·이벤트 구성·참가비·오픈 초기 안내).
  * 문구는 관리자 화면(채팅방 안내 멘트)에서 고친 뒤 복사해 쓴다. 저장하지 않는다.
  */
-export function buildChatGuide({ platform, url: baseUrl, year }: { platform: DetailPlatform; url: string; year: number }): string {
+export function buildChatGuide({ platform, url: baseUrl, year, limit = null }: { platform: DetailPlatform; url: string; year: number; limit?: number | null }): string {
   const url   = trackedUrl(baseUrl, platform); // 주소 끝에 ?src=플랫폼 을 붙여 유입 경로를 센다
   const info  = DETAIL_PLATFORMS[platform];
   const fixed = info.fixedPrice !== null;
@@ -53,6 +54,7 @@ export function buildChatGuide({ platform, url: baseUrl, year }: { platform: Det
 
   const lines = [
     ...greeting,
+    ...(limit === null ? [] : ["", FIRST_COME.line(limit)]),
     "",
     "━━━━━━━━━━━━━━",
     "📌 안내 사이트 (꼭 확인해 주세요!)",
@@ -78,8 +80,9 @@ export function buildChatGuide({ platform, url: baseUrl, year }: { platform: Det
  * 초대 멘트: 아직 가입하지 않은 분께 먼저 보내는 권유 메시지(채팅방 안내 멘트와 다르다). 플랫폼마다 문구가 다르고, 성별 구분 없이 같은 문구를 쓴다.
  * 안내 사이트 주소(채팅방 안내 멘트와 같은 주소)를 넣어 먼저 둘러볼 수 있게 한다. 자세한 안내는 운영자가 따로 보낸다.
  * 톤: 운영자가 직접 보내는 담백한 권유체 + 핵심 정보 + 가벼운 마무리.
+ * limit(선착순 인원, 환경변수 OPEN_EVENT_LIMIT)가 있으면 혜택 바로 아래에 한정 문구를, 안내 사이트 앞에 마감 전 가입을 권하는 문구를 넣는다. 없으면 넣지 않는다.
  */
-export function buildInviteMessage({ platform, url: baseUrl, free = true }: { platform: DetailPlatform; url: string; free?: boolean }): string {
+export function buildInviteMessage({ platform, url: baseUrl, free = true, limit = null }: { platform: DetailPlatform; url: string; free?: boolean; limit?: number | null }): string {
   const url   = trackedUrl(baseUrl, platform); // 주소 끝에 ?src=플랫폼 을 붙여 유입 경로를 센다
   const info  = DETAIL_PLATFORMS[platform];
   const fixed = info.fixedPrice !== null;
@@ -100,6 +103,7 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true }: { pl
     "",
     `진지하게 만날 분을 찾고 계신다면 조심스럽게 소개드리고 싶어 연락드려요 💌`,
     offer,
+    ...(limit === null ? [] : [FIRST_COME.line(limit)]),
     "",
     "✔ 운영진이 가입 심사부터 소개까지 직접 해요",
     "✔ 꼭 지키고 싶은 조건(선호 조건)을 모두 충족하는 분만 소개해요",
@@ -110,6 +114,7 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true }: { pl
     OPENING_NOTICE.body,
     "",
     "━━━━━━━━━━━━━━",
+    ...(limit === null ? [] : [`⏰ ${FIRST_COME.action(limit)}`, ""]),
     "📌 안내 사이트 (먼저 둘러보세요!)",
     `👉 ${url}`,
     ...(isFree

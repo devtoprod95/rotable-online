@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { OpeningNotice } from "@/features/introduction/components/OpeningNotice";
 import { OfflinePromoCard } from "@/features/site/components/OfflinePromoCard";
 import type { Metadata } from "next";
@@ -16,6 +17,8 @@ import { SITE_DESCRIPTION } from "@/features/site/domain/site";
 import { COMPARE_NOTE, CREW, OWN_STRENGTHS, compareRows, mannerRules, standardSteps } from "@/features/marketing/domain/brand-story";
 import { feeText } from "@/features/marketing/domain/detail-page";
 import { getCurrentMember } from "@/features/auth/server/session";
+import { FIRST_COME } from "@/features/marketing/domain/open-event-limit";
+import { getOpenEventLimit } from "@/features/marketing/server/open-event";
 import { TrackVisit } from "@/features/marketing/components/TrackVisit";
 
 export const metadata: Metadata = {
@@ -132,6 +135,29 @@ const H2             = "text-3xl font-extrabold tracking-tight text-balance brea
 const LEAD           = "mt-3 max-w-2xl text-base leading-relaxed text-pretty break-keep text-zinc-600";
 const CARD           = "rounded-3xl border border-brand-100 bg-white p-5 sm:p-6";
 
+/**
+ * 오픈 기간 이벤트의 선착순 문구(OPEN_EVENT_LIMIT 환경변수). 인원이 없으면 아무것도 그리지 않는다. 요청 때마다 읽는다(환경변수를 바꾸면 바로 반영).
+ * banner = 이벤트 상자 안의 "선착순 N명" 강조(분홍 알약 + 마감되면 종료 안내), action = 회원가입 버튼 바로 위의 행동 유도 문구.
+ * 모바일(375px): 알약과 문구가 줄바꿈되며 전체 폭을 쓴다.
+ */
+async function FirstCome({ part }: { part: "banner" | "action" }) {
+  await connection();
+
+  const limit = getOpenEventLimit();
+  if (limit === null) {
+    return null;
+  }
+
+  return part === "banner" ? (
+    <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-white px-3 py-2 ring-1 ring-brand-200">
+      <span className="rounded-full bg-gradient-to-r from-brand-500 to-brand-600 px-3 py-1 text-sm font-extrabold text-white">🔥 {FIRST_COME.badge(limit)}</span>
+      <span className="text-sm font-bold break-keep text-brand-700">한정이에요. 마감되면 이벤트가 바로 종료돼요.</span>
+    </p>
+  ) : (
+    <p className="mt-5 text-sm font-semibold leading-relaxed break-keep text-brand-700">⏰ {FIRST_COME.action(limit)}</p>
+  );
+}
+
 export default function Home() {
   return (
     <>
@@ -158,6 +184,9 @@ export default function Home() {
                 <span className="rounded-full bg-brand-500 px-3 py-1 text-sm font-extrabold text-white">🎁 {OPEN_EVENT.title}</span>
                 <span className="text-sm font-bold break-keep text-brand-700">{OPEN_EVENT.period} · {OPEN_EVENT.items.length}가지 중 하나를 골라요</span>
               </div>
+              <Suspense>
+                <FirstCome part="banner" />
+              </Suspense>
               <ol className="mt-3 grid grid-cols-2 gap-2 sm:gap-3">
                 {OPEN_EVENT.items.map((item, index) => (
                   <li key={item.name} className="flex flex-col justify-between gap-2 rounded-2xl bg-white p-3 ring-1 ring-brand-200 sm:p-4">
@@ -172,7 +201,10 @@ export default function Home() {
             </div>
             {/* 오픈 초기 안내: 소개가 늦어질 수 있다(문구 원본 OPENING_NOTICE). 공개 페이지라 닫을 수 없다. */}
             <div className="mt-4"><OpeningNotice /></div>
-            <div className="mt-6 grid grid-cols-2 gap-2 sm:flex">
+            <Suspense>
+              <FirstCome part="action" />
+            </Suspense>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
               <Link href="/signup" className={`${primaryButtonClass} text-center sm:w-auto sm:px-7`}>회원가입</Link>
               <a href="#offline" className={`${secondaryButtonClass} sm:w-auto sm:px-7`}>오프라인 현장 보기</a>
             </div>
