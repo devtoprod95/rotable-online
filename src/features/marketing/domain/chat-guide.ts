@@ -2,6 +2,7 @@ import { DETAIL_PLATFORMS, feeText, type DetailPlatform } from "@/features/marke
 import { FIRST_COME } from "@/features/marketing/domain/open-event-limit";
 import { trackedUrl } from "@/features/marketing/domain/traffic-source";
 import { OPEN_EVENT } from "@/features/payment/domain/payment";
+import { PREF_ITEMS } from "@/features/member/domain/pref-items";
 import { OPENING_NOTICE } from "@/features/introduction/domain/opening-notice";
 import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearText } from "@/features/member/domain/member-options";
 
@@ -79,7 +80,7 @@ export function buildChatGuide({ platform, url: baseUrl, year, limit = null }: {
 /**
  * 초대 멘트: 아직 가입하지 않은 분께 먼저 보내는 권유 메시지(채팅방 안내 멘트와 다르다). 플랫폼마다 문구가 다르고, 성별 구분 없이 같은 문구를 쓴다.
  * 안내 사이트 주소(채팅방 안내 멘트와 같은 주소)를 넣어 먼저 둘러볼 수 있게 한다. 자세한 안내는 운영자가 따로 보낸다.
- * 톤: 운영자가 직접 보내는 담백한 권유체 + 핵심 정보 + 가벼운 마무리.
+ * 톤: 운영자가 직접 보내는 담백한 권유체 + 핵심 정보 + 가벼운 마무리. 공감 질문으로 시작하고, 이용자가 얻는 것(사진·외적 조건 확인, 세부 선호 조건 선택, 한 번에 결정)을 장점으로 든다. 정지·암호화·매칭권 반환 같은 운영 규칙은 홍보 멘트에 넣지 않는다. 오픈 초기 소개 지연 안내(OPENING_NOTICE)는 넣지 않는다(채팅방 안내 멘트에는 있다).
  * limit(선착순 인원, 환경변수 OPEN_EVENT_LIMIT)가 있으면 혜택 바로 아래에 한정 문구를, 안내 사이트 앞에 마감 전 가입을 권하는 문구를 넣는다. 없으면 넣지 않는다.
  */
 export function buildInviteMessage({ platform, url: baseUrl, free = true, limit = null }: { platform: DetailPlatform; url: string; free?: boolean; limit?: number | null }): string {
@@ -101,22 +102,26 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true, limit 
     "안녕하세요 😊 로테이블입니다.",
     "오프라인에서 1:1 로테이션 소개팅과 와인파티를 운영해 온 로테이블이 이번에 온라인 소개팅을 열었어요.",
     "",
-    `진지하게 만날 분을 찾고 계신다면 조심스럽게 소개드리고 싶어 연락드려요 💌`,
+    "혹시 이런 경험 있으셨나요? 💭",
+    "· 만나기 전에 사진과 조건부터 편하게 확인하고 싶으셨다면",
+    "· 나이·키·직업처럼 따지게 되는 조건을 일일이 걸러 내기 번거로우셨다면",
+    "· 지인 소개도, 로테이션 소개팅에 나가는 것도 이제는 부담스럽고 소개해 줄 사람도 마땅히 없으시다면",
+    "",
+    `그래서 운영진이 직접 소개하는 방식으로 만들었어요. 진지하게 만날 분을 찾고 계신다면 조심스럽게 소개드리고 싶어 연락드려요 💌`,
     offer,
     ...(limit === null ? [] : [FIRST_COME.line(limit)]),
     "",
-    "✔ 운영진이 가입 심사부터 소개까지 직접 해요",
-    "✔ 꼭 지키고 싶은 조건(선호 조건)을 모두 충족하는 분만 소개해요",
-    "✔ 서로 매칭을 희망할 때만 연락처가 공개돼요",
-    "✔ 사진과 프로필을 한 분씩 확인하고, 조건에 맞는 분을 직접 골라 소개해요",
-    "",
-    `⏳ ${OPENING_NOTICE.title}`,
-    OPENING_NOTICE.body,
+    "✔ 얼굴 사진과 스타일 사진을 먼저 보고, 첫인상과 분위기를 확인해요",
+    `✔ ${PREF_ITEMS.map((item) => item.label).join("·")}까지 ${PREF_ITEMS.length}가지 세부 조건 중 꼭 지키고 싶은 것만 골라 두면, 그 조건에 모두 맞는 분만 소개해요`,
+    "✔ 소개받은 분의 사진과 프로필을 보고, 버튼 하나로 '매칭 희망' 또는 '패스'를 정해요",
+    "✔ 서로 마음이 맞을 때만 연락처가 공개돼서 부담 없이 시작할 수 있어요",
+    "✔ 가입 심사부터 소개까지 운영진이 직접 해요",
     "",
     "━━━━━━━━━━━━━━",
     ...(limit === null ? [] : [`⏰ ${FIRST_COME.action(limit)}`, ""]),
     "📌 안내 사이트 (먼저 둘러보세요!)",
     `👉 ${url}`,
+    ...(info.inviteNote === null ? [] : [info.inviteNote]),
     ...(isFree
       ? [`✅ 가입하신 뒤 ${claimWhere(info)}원하시는 혜택(1번 또는 2번)을 말씀해 주시면 무료로 넣어 드려요!`]
       : fixed

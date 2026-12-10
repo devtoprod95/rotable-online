@@ -49,12 +49,13 @@ export const discountRate = (o: DetailOption): number | null => (o.list === null
 /**
  * format: image = 상세페이지 그림을 이미지로 내려받아 올린다(프립). text = 이미지를 못 올려 글로 붙여 넣는다(문토, 복사하기만, buildDetailText).
  * claimIn: 무료 혜택을 받으려면 가입 뒤 어디에 말하면 되는지(네이버: 오픈채팅방). null 이면 그 플랫폼 채팅방이라 장소를 따로 밝히지 않는다.
+ * inviteNote: 초대 멘트의 안내 주소 바로 아래에 덧붙이는 한 줄(네이버: 오프라인 일정도 함께 볼 수 있다는 안내). null 이면 넣지 않는다.
  * freeEvent: 이 플랫폼에서 신청한 분께 오픈 기간 이벤트 상품(OPEN_EVENT.items) 중 하나를 무료로 준다(문토). 가입 후 원하는 상품을 말하면 운영진이 지급한다.
  */
-export const DETAIL_PLATFORMS: Record<"frip" | "munto" | "naver", { name: string; claimIn: string | null; format: "image" | "text"; freeEvent: boolean; sliceHeight: number | null; fixedPrice: number | null; options: readonly DetailOption[] | null }> = {
-  frip:  { name: "프립", claimIn: null, format: "image", freeEvent: false, sliceHeight: null, fixedPrice: null, options: FRIP_OPTIONS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
-  naver: { name: "네이버", claimIn: "카카오톡 오픈채팅방", format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // 네이버도 문토처럼 무료로 초대한다(글로 붙여 넣고, 안내 멘트는 chat-guide.ts)
-  munto: { name: "문토", claimIn: null, format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
+export const DETAIL_PLATFORMS: Record<"frip" | "munto" | "naver", { name: string; claimIn: string | null; inviteNote: string | null; format: "image" | "text"; freeEvent: boolean; sliceHeight: number | null; fixedPrice: number | null; options: readonly DetailOption[] | null }> = {
+  frip:  { name: "프립", claimIn: null, inviteNote: null, format: "image", freeEvent: false, sliceHeight: null, fixedPrice: null, options: FRIP_OPTIONS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+  naver: { name: "네이버", claimIn: "카카오톡 오픈채팅방", inviteNote: "안내 주소로 들어오시면 오프라인 로테이블 일정도 함께 있어요. 같이 구경해 보세요 👀", format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // 네이버도 문토처럼 무료로 초대한다(글로 붙여 넣고, 안내 멘트는 chat-guide.ts)
+  munto: { name: "문토", claimIn: null, inviteNote: null, format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
 };
 
 export type DetailPlatform = keyof typeof DETAIL_PLATFORMS;
