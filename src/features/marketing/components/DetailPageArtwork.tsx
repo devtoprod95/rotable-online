@@ -5,9 +5,9 @@ import { MAX_INTRODUCE } from "@/features/introduction/domain/introduction-rules
 import { GENDER, PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { PUSH_MESSAGE } from "@/features/push/domain/push";
 import { discountRate, feeText, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
-import { COMPARE_NOTE } from "@/features/marketing/domain/brand-story";
+import { COMPARE_NOTE, DOCS_PRIVATE_NOTE, KEEP_CHOSEN, PREF_STORY, commonNotices } from "@/features/marketing/domain/brand-story";
 import { detailArtworkContent } from "@/features/marketing/components/detail-artwork-content";
-import { OFFLINE, SAMPLE_PROFILES, Section, Heading, SampleProfile } from "@/features/marketing/components/DetailPageArtworkParts";
+import { OFFLINE, SAMPLE_PROFILES, Section, Heading, SampleProfile, SamplePushPhone, SamplePickPhone, SampleHomePhone, SampleReceivedPhone, SampleConfirmPhone, SampleContactPhone } from "@/features/marketing/components/DetailPageArtworkParts";
 
 export interface DetailPlan {
   name:         string;
@@ -48,6 +48,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
     compare,
     crew,
     ownStrengths,
+    easyPoints,
     standards,
     manner,
     year,
@@ -201,7 +202,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
           {worries.map((w) => (
             <div key={w.q} className="dp-worry">
               <p className="dp-worry-q">{w.q}</p>
-              <p className="dp-worry-a">{w.a}</p>
+              <p className="dp-worry-a">{w.a[0]}<b>{w.a[1]}</b>{w.a[2]}</p>
             </div>
           ))}
         </div>
@@ -279,7 +280,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
                 </div>
               ))}
             </div>
-            <p className="dp-caption">신분증과 직업 증명은 운영진만 확인하고, 다른 회원에게는 보이지 않아요.</p>
+            <p className="dp-caption">{DOCS_PRIVATE_NOTE}</p>
           </>
         )}
       </Section>
@@ -342,8 +343,8 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         <div className="dp-chips">
           {data.prefItems.map((label) => <span key={label} className="dp-chip">{label}</span>)}
         </div>
-        <p className="dp-pick-ok"><i className="ti ti-circle-check" aria-hidden="true" /> 고른 선호 조건을 모두 충족하는 분만 소개해요</p>
-        <p className="dp-caption">지인에게 말하기 망설여지는 조건도 괜찮아요. 솔직하게 적을수록 더 잘 맞는 분을 소개해요.</p>
+        <p className="dp-pick-ok"><i className="ti ti-circle-check" aria-hidden="true" /> {PREF_STORY.ok}</p>
+        <p className="dp-caption">{PREF_STORY.caption}</p>
       </Section>
 
       {/* 가입 심사 단계 */}
@@ -360,7 +361,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
             </li>
           ))}
         </ol>
-        {fixed ? null : <p className="dp-caption">신분증과 직업 증명은 운영진만 확인하고, 다른 회원에게는 보이지 않아요.</p>}
+        {fixed ? null : <p className="dp-caption">{DOCS_PRIVATE_NOTE}</p>}
       </Section>
 
       {/* 매너 관리 */}
@@ -384,6 +385,43 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
           {SAMPLE_PROFILES.map((p) => <SampleProfile key={p.name} profile={p} year={year} />)}
         </div>
         <p className="dp-caption">예시 프로필이에요. 실제 회원이 아니며, 얼굴은 모자이크했어요.</p>
+      </Section>
+
+      {/* 쉽고 깔끔한 이용: 화면·과정이 단순하다는 장점(원본 EASY_POINTS, 랜딩과 같다). 바로 아래 서비스 화면 예시로 보여 준다 */}
+      <Section>
+        <Heading eyebrow="Simple & Clean" title={<>복잡한 건 운영진이,<br /><em className="dp-em">회원님은 마음만</em> 정하세요</>} lead="프로필을 넘겨 보고, 대화를 이어 가고, 약속을 조율하는 번거로움을 덜었어요. 화면은 깔끔하게, 과정은 단순하게 만들었어요." />
+        <div className="dp-cards">
+          {easyPoints.map((item) => (
+            <div key={item.title} className="dp-card dp-strength">
+              <div>
+                <p className="dp-card-title">{item.title}</p>
+                <p className="dp-card-body">{item.body}</p>
+              </div>
+              <i className={`ti ti-${item.icon} dp-strength-icon`} aria-hidden="true" />
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* 서비스 화면 예시: 알림 → 선호 조건 → 홈 → 받은 소개 → 매칭 희망 확인 → 연락처 공개. 실제 화면과 같은 구성에 지어낸 값(가짜 번호)만 쓴다(service-screens.ts) */}
+      <Section className="dp-soft">
+        <Heading eyebrow="Service screens" title={<>이렇게 <em className="dp-em">직접 골라서</em>,<br />서로 원할 때만 이어져요</>} lead="꼭 지킬 조건을 직접 고르고, 두 분 모두 마음이 맞을 때만 연락처가 공개돼요. 실제 서비스 화면 그대로 보여 드려요." />
+        <div className="dp-phones dp-phones-flow">
+          {[
+            { step: "1", label: "꼭 지킬 조건을 직접 골라요",      phone: <SamplePickPhone /> },
+            { step: "2", label: "운영진이 소개하면 알림이 와요",    phone: <SamplePushPhone /> },
+            { step: "3", label: "홈에서 한눈에 확인해요",           phone: <SampleHomePhone /> },
+            { step: "4", label: "프로필을 보고 마음을 정해요",      phone: <SampleReceivedPhone /> },
+            { step: "5", label: "매칭 희망은 한 번 더 확인해요",    phone: <SampleConfirmPhone /> },
+            { step: "6", label: "서로 원할 때만 연락처가 공개돼요", phone: <SampleContactPhone /> },
+          ].map((f) => (
+            <figure key={f.step} className="dp-figure">
+              {f.phone}
+              <figcaption><i>{f.step}</i>{f.label}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <p className="dp-caption">예시 화면이에요. 실제 회원 정보가 아니며, 번호도 가짜예요.</p>
       </Section>
 
       {/* 이용 안내 */}
@@ -418,9 +456,9 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
         {fixed ? null : (
         <div className="dp-keep">
           <i className="ti ti-heart-handshake dp-keep-icon" aria-hidden="true" />
-          <span className="dp-keep-tag">소개권이 끝나도</span>
-          <p className="dp-keep-title">나를 선택한 분은<br />계속 알려 드려요</p>
-          <p className="dp-keep-body">소개를 모두 받은 뒤에도 다른 회원이 나를 매칭 희망하면 바로 알려 드려요.<br />마음이 맞으면 <b>소개권 없이 매칭권만으로</b> 만남을 이어 갈 수 있어요.</p>
+          <span className="dp-keep-tag">{KEEP_CHOSEN.tag}</span>
+          <p className="dp-keep-title">{KEEP_CHOSEN.title}</p>
+          <p className="dp-keep-body">{KEEP_CHOSEN.body[0]}<b>{KEEP_CHOSEN.body[1]}</b>{KEEP_CHOSEN.body[2]}</p>
         </div>
         )}
         {fixed ? (
@@ -465,9 +503,7 @@ export function DetailPageArtwork({ data }: { data: DetailPageData }) {
       <Section className="dp-soft">
         <Heading eyebrow="Notice" title="유의사항" />
         <ul className="dp-notice">
-          <li>미혼(결혼 경험 없음)인 분만 가입할 수 있어요. 사실과 다른 것이 확인되면 이용이 정지되고 탈퇴 처리될 수 있어요.</li>
-          <li>가입 조건(나이·키·거주 지역)은 해마다 기준 연도에 맞춰 바뀌어요. {fixed ? "참여" : "구매"} 전에 꼭 확인해 주세요.</li>
-          <li>운영진 심사 후 승인된 분만 이용할 수 있어요.</li>
+          {commonNotices(fixed).map((text) => <li key={text}>{text}</li>)}
           <li>{openingNotice}</li>
           <li>{fixed ? "참여 신청 후" : "구매 후"} 운영진이 연락드려 가입 방법을 안내해요. 심사 결과에 따라 이용이 어려울 수 있어요.</li>
           {policyNotices.map((text) => <li key={text}>{text}</li>)}

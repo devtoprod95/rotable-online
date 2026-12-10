@@ -41,7 +41,7 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions }: 
   const [url, setUrl]           = useState(initialUrl);
   const [copied, setCopied]     = useState<"text" | "url" | null>(null);
 
-  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "guide" ? buildChatGuide({ platform: p, url: u, year, limit, options: p === "frip" ? fripOptions : [] }) : buildInviteMessage({ platform: p, url: u, free: f, limit, options: p === "frip" ? fripOptions : [] }));
+  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "guide" ? buildChatGuide({ platform: p, url: u, year, limit }) : buildInviteMessage({ platform: p, url: u, free: f, limit, options: p === "frip" ? fripOptions : [] }));
   const [text, setText]         = useState(() => make("guide", DEFAULT_PLATFORM, initialUrl, true));
 
   function update(next: Partial<{ mode: Mode; platform: DetailPlatform; url: string; free: boolean }>) {

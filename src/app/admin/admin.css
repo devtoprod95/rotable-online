@@ -566,10 +566,10 @@ a, .page-link          { -webkit-user-drag: none; }
 
 /* 첫 화면 */
 .dp-hero                   { padding-top: 40px; text-align: center; background: linear-gradient(180deg, var(--adm-dp-soft) 0%, #fff 70%); }
-.dp-cta                    { display: flex; align-items: center; gap: 24px; margin: 0 0 36px; padding: 28px 36px; border-radius: 1686px; background: var(--adm-primary); color: #fff; text-align: left; box-shadow: 0 10px 28px rgba(255, 45, 138, 0.35); }
+.dp-cta                    { display: flex; align-items: center; gap: 24px; margin: 0 0 36px; padding: 28px 36px; border-radius: 1686px; background: var(--adm-primary-strong); color: #fff; text-align: left; box-shadow: 0 10px 28px rgba(224, 20, 122, 0.4); }
 .dp-cta div                { flex: 1; display: flex; flex-direction: column; gap: 6px; }
-.dp-root .dp-cta b         { color: #fff; font-size: 34px; font-weight: 800; } /* .dp-root b 의 핑크가 배경에 묻히지 않게 */
-.dp-root .dp-cta span      { color: #fff; font-size: 24px; }
+.dp-root .dp-cta b         { color: #fff; font-size: 36px; font-weight: 800; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25); } /* .dp-root b 의 핑크가 배경에 묻히지 않게 */
+.dp-root .dp-cta span      { color: #fff; font-size: 27px; font-weight: 700; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25); }
 .dp-cta .ti                { flex: none; font-size: 48px; }
 .dp-brand                  { display: flex; justify-content: center; align-items: center; gap: 17px; font-family: "Lilita One", sans-serif; font-size: 37px; color: var(--adm-primary); }
 .dp-free-badge              { display: block; width: fit-content; margin: 28px auto 0; padding: 12px 30px; border-radius: 1686px; background: var(--adm-primary); color: #fff; font-size: 26px; font-weight: 800; box-shadow: 0 10px 28px rgba(255, 45, 138, 0.35); }
@@ -811,6 +811,34 @@ a, .page-link          { -webkit-user-drag: none; }
 .dp-profile-tags span      { padding: 5px 15px; border-radius: 1686px; background: var(--dp-tone-bg); font-size: 17px; font-weight: 600; color: var(--dp-tone-strong); }
 .dp-profile-text           { margin: 0; padding: 17px 20px; border-radius: 23.5px; background: #fafafa; font-size: 18.5px; line-height: 1.6; color: #3f3f46; }
 .dp-profile-ideal          { background: var(--dp-tone-bg); }
+.dp-screen                 { display: flex; flex-direction: column; gap: 16px; padding-bottom: 34px; }
+.dp-screen-title           { margin: 0; font-size: 28px; font-weight: 800; color: #18181b; }
+.dp-screen-desc            { margin: 0; font-size: 19px; line-height: 1.6; color: #71717a; }
+.dp-screen-count           { margin: 0; padding: 14px 18px; border-radius: 20px; background: var(--adm-primary-soft); font-size: 19px; font-weight: 700; color: var(--adm-primary-strong); }
+.dp-screen-picks           { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.dp-screen-picks li        { display: flex; align-items: center; gap: 14px; padding: 15px 18px; border-radius: 20px; border: 2px solid #e4e4e7; background: #fff; }
+.dp-screen-picks li.on     { border-color: var(--adm-primary); background: var(--adm-primary-soft); }
+.dp-screen-check           { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 1686px; border: 2px solid #d4d4d8; color: transparent; font-size: 17px; font-weight: 800; }
+.dp-screen-picks li.on .dp-screen-check { border-color: var(--adm-primary); background: var(--adm-primary); color: #fff; }
+.dp-screen-picks li > span:last-child { display: flex; flex-direction: column; }
+.dp-screen-picks b         { font-size: 21px; color: #18181b; }
+.dp-screen-picks em        { font-size: 18px; font-style: normal; color: #71717a; }
+.dp-screen-btn             { margin: 6px 0 0; padding: 16px 0; border-radius: 20px; background: var(--adm-primary); text-align: center; font-size: 22px; font-weight: 800; color: #fff; }
+.dp-screen-push            { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 24px; background: #f4f4f5; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12); }
+.dp-screen-push img        { flex: none; border-radius: 12px; }
+.dp-screen-push div        { display: flex; flex-direction: column; gap: 3px; }
+.dp-screen-push b          { font-size: 19px; color: #18181b; }
+.dp-screen-push span       { font-size: 16px; line-height: 1.5; color: #52525b; }
+.dp-screen-person          { display: flex; align-items: center; gap: 16px; }
+.dp-screen-person img      { flex: none; width: 84px; height: 84px; border-radius: 1686px; object-fit: cover; object-position: center 25%; }
+.dp-screen-person div      { display: flex; flex-direction: column; gap: 3px; }
+.dp-screen-person b        { font-size: 24px; color: #18181b; }
+.dp-screen-person span     { font-size: 17px; color: #71717a; }
+.dp-screen-contact         { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 16px; border-radius: 22px; border: 2px solid var(--adm-primary); background: var(--adm-primary-soft); text-align: center; }
+.dp-screen-contact p       { margin: 0; font-size: 18px; font-weight: 700; color: var(--adm-primary-strong); }
+.dp-root .dp-screen-contact b { font-size: 36px; font-weight: 800; color: #18181b; }
+.dp-screen-contact span    { font-size: 16px; font-weight: 700; color: var(--adm-primary); }
+.dp-screen-contact em      { font-size: 15px; font-style: normal; color: #71717a; }
 .dp-profile-actions        { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 17px; }
 .dp-profile-actions span   { padding: 15px 0; border-radius: 20px; border: 1px solid #e4e4e7; background: #fff; text-align: center; font-size: 20px; font-weight: 700; color: #52525b; }
 .dp-profile-actions .dp-profile-ok { border-color: var(--adm-primary); background: var(--adm-primary); color: #fff; }
@@ -836,3 +864,40 @@ a, .page-link          { -webkit-user-drag: none; }
 .adm-code-copy:hover     { background: rgba(255, 255, 255, 0.22); color: #fff; }
 .adm-code-laravel        { margin-top: 0.5rem; font-size: var(--adm-fs-base); overflow-x: auto; white-space: nowrap; }
 @media (min-width: 992px) { .adm-code { font-size: var(--adm-fs-lg); } } /* PC 는 한 단계 크게(16px) */
+
+/* 서비스 화면 예시(상세페이지): 폰 6개 흐름. 이름표(figcaption)와 두 칸 어긋남 */
+.dp-phones-flow             { row-gap: 54px; }
+.dp-figure                  { margin: 0; }
+.dp-phones-flow .dp-screen  { min-height: 880px; } /* 폰 6개의 높이를 같게(가장 긴 선호 조건 화면 기준) */
+.dp-phones-flow .dp-phone   { margin-top: 0; }
+.dp-figure figcaption       { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 22px; font-size: 24px; font-weight: 800; color: var(--adm-ink); text-align: center; }
+.dp-figure figcaption i     { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 1686px; background: var(--adm-primary); color: #fff; font-size: 22px; font-style: normal; }
+.dp-screen-mutual           { padding: 22px 20px; border-radius: 26px; background: linear-gradient(135deg, #ff5fa8, var(--adm-primary)); color: #fff; }
+.dp-screen-mutual p         { margin: 0 0 14px; font-size: 24px; font-weight: 800; }
+.dp-root .dp-screen-mutual b { padding: 1px 12px; border-radius: 1686px; background: #fff; color: var(--adm-primary-strong); font-size: 20px; }
+.dp-screen-mutual div       { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 18px; background: #fff; color: #18181b; }
+.dp-screen-mutual span      { font-size: 20px; font-weight: 800; }
+.dp-screen-mutual em        { padding: 4px 12px; border-radius: 1686px; background: var(--adm-primary-soft); font-size: 15px; font-style: normal; font-weight: 700; color: var(--adm-primary-strong); text-align: right; }
+.dp-screen-tiles            { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.dp-screen-tiles div        { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 18px 6px; border-radius: 24px; background: #fff; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1); text-align: center; }
+.dp-screen-tiles i          { position: absolute; top: -8px; right: -4px; padding: 1px 10px; border-radius: 1686px; background: var(--adm-primary); color: #fff; font-size: 15px; font-style: normal; font-weight: 800; }
+.dp-screen-tiles span       { font-size: 26px; }
+.dp-root .dp-screen-tiles b { font-size: 38px; font-weight: 800; color: var(--adm-primary-strong); }
+.dp-root .dp-screen-tiles b.zero { color: #d4d4d8; }
+.dp-screen-tiles em         { font-size: 16px; font-style: normal; font-weight: 700; line-height: 1.3; color: #3f3f46; }
+.dp-screen-tabs             { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 20px; background: #fff; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1); }
+.dp-screen-tabs div         { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 74px; padding: 6px 2px; border-radius: 16px; font-size: 15px; font-weight: 700; line-height: 1.25; color: #71717a; text-align: center; }
+.dp-screen-tabs div.on      { background: var(--adm-primary); color: #fff; }
+.dp-screen-tabs em          { font-style: normal; opacity: 0.8; }
+.dp-screen-photo            { position: relative; flex: 1; min-height: 380px; border-radius: 27px; overflow: hidden; }
+.dp-screen-photo img        { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.dp-screen-photo div        { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; padding: 64px 20px 22px; background: linear-gradient(to top, rgba(0, 0, 0, 0.65), transparent); color: #fff; }
+.dp-root .dp-screen-photo b { font-size: 28px; font-weight: 800; color: #fff; }
+.dp-screen-photo span       { font-size: 18px; font-weight: 600; }
+.dp-screen-dim              { flex: 1; display: grid; place-items: center; margin: -64px -17px -34px; border-radius: 44px; background: rgba(0, 0, 0, 0.5); }
+.dp-screen-modal            { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 86%; padding: 30px 22px 22px; border-radius: 28px; background: #fff; text-align: center; }
+.dp-screen-modal > span     { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 1686px; background: var(--adm-primary-soft); font-size: 34px; }
+.dp-root .dp-screen-modal > b { font-size: 24px; font-weight: 800; color: #18181b; }
+.dp-screen-modal p          { margin: 0; font-size: 18px; line-height: 1.6; color: #52525b; }
+.dp-screen-modal .dp-profile-actions { width: 100%; margin-top: 8px; }
+.dp-screen-modal .dp-profile-actions span { padding: 13px 0; font-size: 19px; }

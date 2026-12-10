@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- 이미지로 내보낼 그림이라 next/image 대신 원본 img 를 그대로 그린다 */
 import { Fragment } from "react";
+import { SAMPLE_CONFIRM, SAMPLE_CONTACT, SAMPLE_HOME, SAMPLE_PICKS, SAMPLE_PUSHES, SAMPLE_RECEIVED } from "@/features/marketing/domain/service-screens";
 import { GENDER, GENDER_OPTIONS, PROFILE_TEXT_FIELDS, koreanAge, type Gender, type ProfileTextKey } from "@/features/member/domain/member-options";
 
 /** 상세페이지 그림(DetailPageArtwork)의 조각: 섹션 틀, 제목, 예시 프로필. */
@@ -101,5 +102,133 @@ export function SampleProfile({ profile, year }: { profile: (typeof SAMPLE_PROFI
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * 실제 서비스 화면 예시(폰 틀). 데이터·문구는 service-screens.ts 한 곳에서 읽고(메인 화면 ServiceScreens 와 같다), 구성은 실제 화면과 같다.
+ * 상세페이지 그림은 관리자 CSS(dp-*)로 그려서 Tailwind 를 쓰지 않는다.
+ */
+function Phone({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="dp-phone dp-tone-f">
+      <div className="dp-phone-notch" />
+      <div className="dp-profile-body dp-screen">{children}</div>
+    </div>
+  );
+}
+
+function Push({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="dp-screen-push">
+      <img src="/rotable-logo.png" alt="" width={44} height={44} />
+      <div><b>{title}</b><span>{body}</span></div>
+    </div>
+  );
+}
+
+export function SamplePushPhone() {
+  return (
+    <Phone>
+      <p className="dp-screen-title">알림</p>
+      {SAMPLE_PUSHES.map((m) => <Push key={m.title} title={m.title} body={m.body} />)}
+    </Phone>
+  );
+}
+
+export function SamplePickPhone() {
+  const chosen = SAMPLE_PICKS.filter((p) => p.on).length;
+
+  return (
+    <Phone>
+      <p className="dp-screen-title">2. 선호 조건 고르기</p>
+      <p className="dp-screen-desc">정한 조건 중에서 꼭 지켜야 할 조건을 골라 저장해요. 운영진은 이 조건에 맞는 분만 소개해요.</p>
+      <p className="dp-screen-count">최대 {SAMPLE_PICKS.length}개 중 {chosen}개 골랐어요 · 0개로 저장해도 돼요</p>
+      <ul className="dp-screen-picks">
+        {SAMPLE_PICKS.map((p) => (
+          <li key={p.label} className={p.on ? "on" : ""}>
+            <span className="dp-screen-check">✓</span>
+            <span><b>{p.label}</b><em>{p.value}</em></span>
+          </li>
+        ))}
+      </ul>
+      <p className="dp-screen-btn">저장</p>
+    </Phone>
+  );
+}
+
+export function SampleHomePhone() {
+  return (
+    <Phone>
+      <div className="dp-screen-mutual">
+        <p>💞 {SAMPLE_HOME.mutualLabel} <b>{SAMPLE_HOME.mutual.length}</b></p>
+        {SAMPLE_HOME.mutual.map((m) => <div key={m.name}><span>{m.name}</span><em>{m.status}</em></div>)}
+      </div>
+      <div className="dp-screen-tiles">
+        {SAMPLE_HOME.tiles.map((t) => (
+          <div key={t.title}>
+            {t.isNew ? <i>N</i> : null}
+            <span>{t.icon}</span>
+            <b className={t.count > 0 ? "" : "zero"}>{t.count}</b>
+            <em>{t.title}</em>
+          </div>
+        ))}
+      </div>
+    </Phone>
+  );
+}
+
+export function SampleReceivedPhone() {
+  const r = SAMPLE_RECEIVED;
+
+  return (
+    <Phone>
+      <div className="dp-screen-tabs">
+        {r.tabs.map((t, i) => <div key={t.label} className={i === r.active ? "on" : ""}><span>{t.label}</span><em>{t.count}명</em></div>)}
+      </div>
+      <div className="dp-screen-photo dp-tone-m">
+        <img src={r.photo} alt="" />
+        <div><b>{r.name}</b><span>{r.info}</span><span>{r.place}</span></div>
+      </div>
+      <div className="dp-profile-actions"><span>{r.pass}</span><span className="dp-profile-ok">{r.ok}</span></div>
+    </Phone>
+  );
+}
+
+export function SampleConfirmPhone() {
+  const c = SAMPLE_CONFIRM;
+
+  return (
+    <Phone>
+      <div className="dp-screen-dim">
+        <div className="dp-screen-modal">
+          <span>💗</span>
+          <b>{c.title}</b>
+          <p>{c.message}</p>
+          <div className="dp-profile-actions"><span>{c.cancel}</span><span className="dp-profile-ok">{c.confirm}</span></div>
+        </div>
+      </div>
+    </Phone>
+  );
+}
+
+export function SampleContactPhone() {
+  const c = SAMPLE_CONTACT;
+
+  return (
+    <Phone>
+      <Push title={c.push.title} body={c.push.body} />
+      <p className="dp-screen-title">{c.title}</p>
+      <div className="dp-screen-person">
+        <img src={c.photo} alt="" />
+        <div><b>{c.name}</b><span>{c.info}</span></div>
+      </div>
+      <div className="dp-screen-contact">
+        <p>{c.notice}</p>
+        <b>{c.phone}</b>
+        <span>{c.copy}</span>
+        <em>{c.terms}</em>
+      </div>
+    </Phone>
   );
 }

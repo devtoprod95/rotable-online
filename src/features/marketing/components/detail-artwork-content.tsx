@@ -1,11 +1,11 @@
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_TICKET_RETURN_NOTICE, MATCH_WISH_WARNING } from "@/features/payment/domain/match-ticket";
 import { OPEN_EVENT, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
 import { MAX_INTRODUCE, NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
-import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, LIMITS, WITHDRAWAL_KEEP_YEARS, PREF_PICK_LIMIT, PROFILE_TEXT_FIELDS, REGION_OPTIONS, joinBirthYearText } from "@/features/member/domain/member-options";
+import { PREF_PICK_LIMIT, joinBirthYearText } from "@/features/member/domain/member-options";
 import { PUSH_KIND, type PushKind } from "@/features/push/domain/push";
 import { OPENING_NOTICE } from "@/features/introduction/domain/opening-notice";
 import { DETAIL_PLATFORMS, feeText } from "@/features/marketing/domain/detail-page";
-import { CREW, OWN_STRENGTHS, compareRows, mannerRules, standardSteps } from "@/features/marketing/domain/brand-story";
+import { BRIDGE, CREW, EASY_POINTS, JOIN_DOCS, OWN_STRENGTHS, WORRIES, compareRows, joinPeople, mannerRules, privacyItems, standardSteps } from "@/features/marketing/domain/brand-story";
 
 import type { DetailPageData } from "@/features/marketing/components/DetailPageArtwork";
 
@@ -44,12 +44,7 @@ export function detailArtworkContent(data: DetailPageData) {
     </div>
   );
 
-  const worries = [
-    { q: "온라인 소개팅, 믿을 수 있을까?",           a: <>오프라인 소개팅을 운영하는 <b>운영진이 사진과 소개 글을 한 분씩 직접 심사</b>해요. 승인된 회원끼리만 소개돼요.</> },
-    { q: "내 조건과 다른 분이 소개되진 않을까?",     a: <>회원님이 고른 <b>선호 조건을 모두 충족하는 분만</b> 소개해요. 하나라도 맞지 않는 분은 소개 후보에서 빠져요.</> },
-    { q: "내 연락처가 먼저 알려지진 않을까?",       a: <><b>두 분 모두 매칭을 희망하고 매칭권이 확인된 뒤에만</b> 휴대폰 번호를 공개해요.</> },
-    { q: "답 없는 상대를 계속 기다리게 되진 않을까?", a: <>매칭 희망을 받으면 <b>{NO_REPLY_DAYS}일 안에 답하는 규칙</b>이 있어요. 기다림 없이 다음 만남으로 이어져요.</> },
-  ];
+  const worries = WORRIES; // 원본 brand-story.ts(랜딩과 같다)
 
   const facts = [
     { icon: "shield-check",    title: "가입 심사 후 이용", body: "운영진이 승인한 분만 소개돼요" },
@@ -57,12 +52,7 @@ export function detailArtworkContent(data: DetailPageData) {
     { icon: "heart-handshake", title: "미혼만 가입",      body: "나이·키·지역 조건이 있어요" },
   ];
 
-  const bridge = [
-    { offline: "현장에서 참가자를 한 분씩 맞이해요",      online: "가입한 분의 사진과 소개 글을 운영진이 한 분씩 심사해요" },
-    { offline: "진행자가 대화가 잘 이어지도록 챙겨요",    online: "운영진이 두 분의 프로필과 조건을 보고 직접 골라 소개해요" },
-    { offline: "서로 선택해야만 매칭이 성사돼요",          online: "두 분 모두 매칭을 희망해야만 다음 단계로 이어져요" },
-    { offline: "매너를 지키지 않으면 다시 참여할 수 없어요", online: "응답 기한과 이용 정지 규칙으로 성실한 회원만 남아요" },
-  ];
+  const bridge = BRIDGE;
 
   /**
    * 이용 순서(플랫폼 구매 → 연락처 공개) 한 곳. 실제 서비스 흐름과 같은 순서이고, 단계마다 그때 받는 실제 알림 문구(PUSH_MESSAGE)를 붙인다.
@@ -90,33 +80,9 @@ export function detailArtworkContent(data: DetailPageData) {
 
   // 가입 조건. 원본은 JOIN_AGE·JOIN_MIN_HEIGHT·REGION_OPTIONS·LIMITS(가입 화면·가입 API 가 같은 값으로 확인한다). 출생연도는 그림을 만드는 해 기준.
   const year       = new Date().getFullYear();
-  const joinPeople = [GENDER.MALE, GENDER.FEMALE].map((gender) => ({
-    gender,
-    label: GENDER_OPTIONS.find((o) => o.value === gender)?.label ?? "",
-    rules: [
-      "미혼(결혼 경험 없음)",
-      joinBirthYearText(gender, year),
-      ...(JOIN_MIN_HEIGHT[gender] ? [`키 ${JOIN_MIN_HEIGHT[gender]}cm 이상`] : []),
-      `${REGION_OPTIONS.join(", ")} 거주`,
-    ],
-  }));
-  const joinDocs = [
-    { icon: "camera",    title: `얼굴 사진 ${LIMITS.FACE_PHOTO_COUNT}장 + 스타일 사진 ${LIMITS.STYLE_PHOTO_MIN}~${LIMITS.STYLE_PHOTO_MAX}장`, body: "본인 얼굴이 잘 보이는 사진과 평소 모습을 보여 주는 사진" },
-    { icon: "id",        title: "신분증 1장",                                                                                body: "본인 확인용. 사진·이름·생년월일만 보이는 사진" },
-    { icon: "briefcase", title: "직업 증명 1장",                                                                             body: "명함, 재직 증명서, 사원증 등" },
-    { icon: "writing",   title: "나를 소개하는 글 세 가지",                                                                  body: `${PROFILE_TEXT_FIELDS.map((f) => f.short).join(" · ")} 각각 ${LIMITS.TEXT_MIN}자 이상` },
-  ];
-
-  /**
-   * 개인정보 보호 안내. 서비스에 실제로 구현된 것만, 회원 입장에서 와닿는 말로 적는다(없는 조치는 쓰지 않는다).
-   * 근거: HTTPS·비밀번호 scrypt 해시·HttpOnly/Secure 세션 쿠키·로그인 실패 잠금(auth/server), 항목별 동의 기록(member_consents),
-   *       탈퇴 시 삭제와 분리 보관(WITHDRAWAL_KEEP_YEARS, docs/product/suspend-withdraw.md).
-   */
-  const privacy = [
-    { icon: "lock-check", title: "암호화 통신과 안전한 로그인",                     body: "접속 내용은 암호화돼서 중간에 새어 나가지 않아요. 비밀번호는 운영진도 알 수 없게 저장하고, 누군가 내 계정에 들어오려고 비밀번호를 계속 틀리면 잠시 로그인을 막아요." },
-    { icon: "file-check", title: "항목별 동의와 동의 기록",                         body: "개인정보 수집, 민감정보, 상대에게 내 프로필을 보여 주는 것까지 항목마다 따로 읽고 동의하게 해요. 어떤 안내문에 언제 동의했는지도 기록해 둬요." },
-    { icon: "trash",      title: `탈퇴하면 삭제, 분쟁 확인용만 ${WITHDRAWAL_KEEP_YEARS}년`, body: `마음이 바뀌어 탈퇴하면 프로필과 사진은 삭제돼요. ${fixed ? "분쟁이 생겼을 때" : "결제나 환불 분쟁이 생겼을 때"} 확인할 이름과 휴대폰 번호만 법에 따라 따로 떼어 ${WITHDRAWAL_KEEP_YEARS}년 보관하고, 기간이 지나면 자동으로 지워요.` },
-  ];
+  const joinPeopleList = joinPeople((gender) => joinBirthYearText(gender, year));
+  const joinDocs   = JOIN_DOCS;
+  const privacy    = privacyItems(fixed);
 
   const faqs = [
     { q: fixed ? `${platform.name}에서 참여 신청했어요. 다음엔 뭘 하나요?` : `${platform.name}에서 구매했어요. 다음엔 뭘 하나요?`, a: `${fixed ? "참여를 확인한" : "구매를 확인한"} 운영진이 직접 연락드려 가입 방법과 이용 안내를 전해 드려요. 안내에 따라 프로필을 등록하면 심사 후 소개가 시작돼요.` },
@@ -159,10 +125,11 @@ export function detailArtworkContent(data: DetailPageData) {
     compare,
     crew:         CREW,
     ownStrengths: OWN_STRENGTHS,
+    easyPoints:   EASY_POINTS,
     standards,
     manner,
     year,
-    joinPeople,
+    joinPeople: joinPeopleList,
     joinDocs,
     privacy,
     faqs,

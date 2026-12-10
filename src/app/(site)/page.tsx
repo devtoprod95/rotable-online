@@ -10,16 +10,18 @@ import { KakaoSupportButton } from "@/features/site/components/KakaoSupportButto
 import { PhotoSwiper, type SwipePhoto } from "@/features/member/components/PhotoSwiper";
 import { PublicHeader } from "@/features/site/components/PublicHeader";
 import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
-import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_RETURN_NOTICE } from "@/features/payment/domain/match-ticket";
+import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_TICKET_RETURN_NOTICE, MATCH_WISH_WARNING } from "@/features/payment/domain/match-ticket";
 import { OPEN_EVENT, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
-import { NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
+import { MAX_INTRODUCE, NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
 import { GENDER, JOIN_MIN_HEIGHT, PREF_PICK_LIMIT, joinAgeText } from "@/features/member/domain/member-options";
 import { SITE_DESCRIPTION } from "@/features/site/domain/site";
-import { COMPARE_NOTE, CREW, OWN_STRENGTHS, compareRows, mannerRules, standardSteps } from "@/features/marketing/domain/brand-story";
+import { BRIDGE, COMPARE_NOTE, CREW, DOCS_PRIVATE_NOTE, EASY_POINTS, JOIN_DOCS, KEEP_CHOSEN, OWN_STRENGTHS, PREF_STORY, WORRIES, commonNotices, compareRows, joinPeople, mannerRules, privacyItems, standardSteps } from "@/features/marketing/domain/brand-story";
+import { PREF_ITEMS } from "@/features/member/domain/pref-items";
 import { feeText } from "@/features/marketing/domain/detail-page";
 import { getCurrentMember } from "@/features/auth/server/session";
 import { FIRST_COME } from "@/features/marketing/domain/open-event-limit";
 import { getOpenEventLimit } from "@/features/marketing/server/open-event";
+import { ServiceScreens } from "@/features/marketing/components/ServiceScreens";
 import { TrackVisit } from "@/features/marketing/components/TrackVisit";
 
 export const metadata: Metadata = {
@@ -45,9 +47,9 @@ const BENEFITS = [
 const STEPS = [
   { title: "프로필 작성",   body: "사진을 등록하고, 나의 성격과 매력포인트, 만나고 싶은 분을 적어 주세요." },
   { title: "가입 결과 확인", body: "운영진이 사진과 프로필을 검토해요. 심사 결과는 로그인한 뒤 확인할 수 있어요." },
-  { title: "소개 받기",    body: "승인 후 소개권을 마련하고 선호 조건을 고르면, 운영진이 어울리는 분을 소개해요." },
-  { title: "마음 표현하기",  body: "소개받은 분의 프로필을 보고 매칭 희망 또는 패스를 선택해요." },
-  { title: "만남 정하기",   body: "서로 매칭을 희망하고 두 분의 매칭권 결제가 확인되면 연락처가 공개돼요." },
+  { title: "소개 받기",    body: `승인 후 소개권을 마련하고 선호 조건을 고르면, 운영진이 어울리는 분을 한 번에 최대 ${MAX_INTRODUCE}명씩 나눠 소개해요. 새 소개는 알림으로 알려 드려요.` },
+  { title: "마음 표현하기",  body: `소개받은 분의 프로필을 보고 ${NO_REPLY_DAYS}일 안에 매칭 희망 또는 패스를 버튼 하나로 골라요. 나를 먼저 선택한 분에게 답할 때는 소개 수를 쓰지 않아요.` },
+  { title: "만남 정하기",   body: `서로 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권을 구매해요. 두 분의 결제가 확인되면 연락처가 공개돼요.` },
 ];
 
 const FAQS = [
@@ -93,7 +95,9 @@ const SECTIONS = [
   { id: "offline",      label: "오프라인" },
   { id: "crew",         label: "운영진" },
   { id: "why-rotable",  label: "소개 방식" },
+  { id: "screens",      label: "서비스 화면" },
   { id: "safety",       label: "안심 장치" },
+  { id: "join",         label: "가입 조건" },
   { id: "how-it-works", label: "이용 절차" },
   { id: "passes",       label: "비용 안내" },
   { id: "faq",          label: "가입 FAQ" },
@@ -123,6 +127,9 @@ const OFFLINE_EVENTS = [
 /** 운영진·강점·비교·심사·매너 문구의 원본은 brand-story.ts(판매 플랫폼 상세페이지와 같다). 사이트 가입은 신분증·직업 증명까지 받으므로 fixed=false. */
 const COMPARE  = compareRows(feeText(OPEN_EVENT.price), false); // 가장 싼 상품: 오픈 이벤트 평생소개권
 const STANDARD = standardSteps(false);
+const JOIN     = joinPeople(joinAgeText); // 랜딩은 해마다 바뀌는 출생연도 대신 나이로 적는다
+const PRIVACY  = privacyItems(false);
+const NOTICES  = [...commonNotices(false), MATCH_WISH_WARNING, ...MATCH_TICKET_POLICY];
 const MANNER   = mannerRules(false);
 
 /* 배경: 첫 화면(.bg-app)과 같은 느낌의 bg-section-soft 와 흰 배경을 번갈아 쓴다
@@ -259,6 +266,23 @@ export default function Home() {
           </div>
         </section>
 
+        {/* 오프라인 → 온라인: 현장에서 지켜 온 기준. 모바일은 오프라인 위·온라인 아래로 쌓고, 데스크톱은 한 줄에 화살표로 잇는다 */}
+        <section aria-labelledby="bridge-title" className="border-t border-brand-100 bg-white">
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <h2 id="bridge-title" className={H2}>오프라인에서 지켜 온 기준, 온라인에서도 그대로예요</h2>
+            <p className={LEAD}>화면 너머의 만남이라 더 신중하게. 현장에서 쌓아 온 운영 방식을 온라인 소개에 그대로 옮겼어요.</p>
+            <ul className={`${BLOCK_GAP} flex flex-col gap-3`}>
+              {BRIDGE.map((row) => (
+                <li key={row.offline} className="grid gap-2 rounded-3xl border border-brand-100 bg-white p-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-4 sm:p-5">
+                  <p className="text-base break-keep text-zinc-500"><span className="mr-2 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-bold text-zinc-600">오프라인</span>{row.offline}</p>
+                  <span className="hidden text-brand-400 sm:block" aria-hidden="true">→</span>
+                  <p className="text-base font-bold break-keep text-zinc-900"><span className="mr-2 rounded-full bg-brand-500 px-2 py-0.5 text-xs font-bold text-white">온라인</span>{row.online}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
         {/* 운영진: 소개팅을 운영해 온 사람들이 서비스까지 직접 만들었다는 강점 */}
         <section id="crew" aria-labelledby="crew-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-section-soft`}>
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
@@ -304,17 +328,34 @@ export default function Home() {
           </div>
         </section>
 
+        {/* 걱정과 답. 모바일은 한 줄에 하나, 데스크톱은 두 칸 */}
+        <section aria-labelledby="worries-title" className="border-t border-brand-100 bg-section-soft">
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <h2 id="worries-title" className={H2}>이런 걱정, 로테이블이 덜어 드려요</h2>
+            <dl className={`${BLOCK_GAP} grid gap-4 sm:grid-cols-2`}>
+              {WORRIES.map((w) => (
+                <div key={w.q} className={CARD}>
+                  <dt className="text-lg font-extrabold break-keep text-zinc-900">💭 {w.q}</dt>
+                  <dd className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">{w.a[0]}<b className="text-brand-700">{w.a[1]}</b>{w.a[2]}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
         <section id="why-rotable" aria-labelledby="benefits-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-section-soft`}>
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE} grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12`}>
             <div>
               <h2 id="benefits-title" className={H2}>로테이블은 이렇게 소개해요</h2>
+              {/* 선호 조건: 고를 수 있는 항목 전체(원본 PREF_ITEMS)와 개수 */}
               <div className={`mt-6 ${CARD}`}>
-                <p className="text-sm font-bold text-brand-700">중요하게 보는 조건 예시</p>
-                <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold text-zinc-700">
-                  <span className="rounded-full bg-brand-50 px-3 py-2">가까운 지역</span>
-                  <span className="rounded-full bg-brand-50 px-3 py-2">선호하는 나이대</span>
-                  <span className="rounded-full bg-brand-50 px-3 py-2">비흡연</span>
-                </div>
+                <p className="text-sm font-bold text-brand-700">포기할 수 없는 조건, 꼭 맞춰서 소개해요</p>
+                <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">{PREF_ITEMS.length}가지 조건 중 꼭 지킬 것을 골라요. 기본 {PREF_PICK_LIMIT.DEFAULT}개를 계속 쓰고, 따로 추가해 최대 {PREF_PICK_LIMIT.MAX}개까지 늘릴 수 있어요.</p>
+                <ul className="mt-3 flex flex-wrap gap-2 text-sm font-semibold text-brand-700">
+                  {PREF_ITEMS.map((item) => <li key={item.key} className="rounded-full bg-brand-50 px-3 py-2 ring-1 ring-brand-200">{item.label}</li>)}
+                </ul>
+                <p className="mt-4 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-bold break-keep text-brand-700">✓ {PREF_STORY.ok}</p>
+                <p className="mt-2 text-sm break-keep text-zinc-500">{PREF_STORY.caption}</p>
               </div>
             </div>
             <dl className="divide-y divide-brand-100">
@@ -325,6 +366,36 @@ export default function Home() {
                 </div>
               ))}
             </dl>
+          </div>
+        </section>
+
+        {/* 쉽고 깔끔한 이용(원본 EASY_POINTS, 상세페이지와 같다). 바로 아래 서비스 화면으로 보여 준다. 모바일은 한 줄에 하나, sm 두 칸, lg 네 칸 */}
+        <section aria-labelledby="easy-title" className="border-t border-brand-100 bg-section-soft">
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <p className="text-sm font-bold text-brand-700">깔끔한 화면, 단순한 과정</p>
+            <h2 id="easy-title" className={`mt-2 ${H2}`}>복잡한 건 운영진이, 회원님은 마음만 정하세요</h2>
+            <p className={LEAD}>프로필을 넘겨 보고, 대화를 이어 가고, 약속을 조율하는 번거로움을 덜었어요. 화면은 깔끔하게, 과정은 단순하게 만들었어요.</p>
+            <div className={`${BLOCK_GAP} grid gap-4 sm:grid-cols-2 lg:grid-cols-4`}>
+              {EASY_POINTS.map((item, index) => (
+                <article key={item.title} className={CARD}>
+                  <p className="text-sm font-extrabold text-brand-500">{String(index + 1).padStart(2, "0")}</p>
+                  <h3 className="mt-1 text-lg font-extrabold break-keep text-zinc-900">{item.title}</h3>
+                  <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">{item.body}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 서비스 화면 예시: 실제 화면과 같은 구성에 지어낸 값만 쓴다 */}
+        <section id="screens" aria-labelledby="screens-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <h2 id="screens-title" className={H2}>이렇게 소개받아요</h2>
+            <p className="mt-3 max-w-xl text-base leading-relaxed text-pretty break-keep text-zinc-600">꼭 지킬 조건을 직접 고르고, 두 분 모두 마음이 맞을 때만 연락처가 공개돼요.</p>
+            <div className={BLOCK_GAP}>
+              <ServiceScreens />
+            </div>
+            <p className="mt-6 text-center text-sm text-zinc-500">예시 화면이에요. 실제 회원 정보가 아니며, 번호도 가짜예요.</p>
           </div>
         </section>
 
@@ -374,6 +445,34 @@ export default function Home() {
                 </ul>
               </article>
             </div>
+          </div>
+        </section>
+
+        {/* 가입 조건(남녀)과 준비물. 모바일은 남녀 카드를 위아래로, sm 이상 두 칸 */}
+        <section id="join" aria-labelledby="join-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <h2 id="join-title" className={H2}>이런 분이라면 함께할 수 있어요</h2>
+            <p className={LEAD}>가입 전에 조건을 꼭 확인해 주세요. 조건에 맞지 않으면 가입이 승인되지 않아요.</p>
+            <div className={`${BLOCK_GAP} grid gap-4 sm:grid-cols-2`}>
+              {JOIN.map((p) => (
+                <article key={p.gender} className={`${CARD} ${p.gender === GENDER.MALE ? "border-sky-200 bg-sky-50" : "border-rose-200 bg-rose-50"}`}>
+                  <h3 className={`text-2xl font-extrabold ${p.gender === GENDER.MALE ? "text-sky-700" : "text-rose-700"}`}>{p.gender === GENDER.MALE ? "🙋‍♂️" : "🙋‍♀️"} {p.label}</h3>
+                  <ul className="mt-3 flex flex-col gap-2">
+                    {p.rules.map((rule) => <li key={rule} className="flex items-start gap-2 text-base font-semibold break-keep text-zinc-800"><span className="text-brand-500" aria-hidden="true">✓</span>{rule}</li>)}
+                  </ul>
+                </article>
+              ))}
+            </div>
+            <h3 className="mt-8 text-xl font-extrabold break-keep text-zinc-900">가입할 때 준비해 주세요</h3>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              {JOIN_DOCS.map((doc) => (
+                <li key={doc.title} className={CARD}>
+                  <p className="font-extrabold break-keep text-zinc-900">{doc.title}</p>
+                  <p className="mt-1 text-sm leading-relaxed break-keep text-zinc-600">{doc.body}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-sm break-keep text-zinc-500">{DOCS_PRIVATE_NOTE}</p>
           </div>
         </section>
 
@@ -432,6 +531,28 @@ export default function Home() {
                   </p>
                 </article>
               </div>
+              {/* 소개권이 끝나도 나를 선택한 분은 계속 온다: 구매를 망설이는 분께 가장 큰 장점이라 크게 강조한다 */}
+              <div className="btn-jelly rounded-3xl p-5 text-white sm:p-7">
+                <span className="rounded-full bg-white px-3 py-1 text-sm font-extrabold text-brand-600">💞 {KEEP_CHOSEN.tag}</span>
+                <h3 className="mt-3 text-2xl font-extrabold break-keep sm:text-3xl">{KEEP_CHOSEN.title}</h3>
+                <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-white/95">{KEEP_CHOSEN.body[0]}<b>{KEEP_CHOSEN.body[1]}</b>{KEEP_CHOSEN.body[2]}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 개인정보 보호(원본 privacyItems, 상세페이지와 같다) */}
+        <section aria-labelledby="privacy-title" className="border-t border-brand-100 bg-white">
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <h2 id="privacy-title" className={H2}>내 정보는 이렇게 지켜요</h2>
+            <p className={LEAD}>소개팅이라 내 정보가 더 조심스러운 거 알아요. 이것만은 꼭 지킬게요.</p>
+            <div className={`${BLOCK_GAP} grid gap-4 lg:grid-cols-3`}>
+              {PRIVACY.map((item) => (
+                <article key={item.title} className={CARD}>
+                  <h3 className="text-lg font-extrabold break-keep text-zinc-900">🔒 {item.title}</h3>
+                  <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">{item.body}</p>
+                </article>
+              ))}
             </div>
           </div>
         </section>
@@ -456,6 +577,16 @@ export default function Home() {
                 <KakaoSupportButton outline className="sm:w-auto sm:shrink-0" />
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* 유의사항: 가입 조건·심사·매칭권 규칙(원본 commonNotices·MATCH_TICKET_POLICY) */}
+        <section aria-labelledby="notice-title" className="border-t border-brand-100 bg-white">
+          <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
+            <h2 id="notice-title" className={H2}>유의사항</h2>
+            <ul className={`${BLOCK_GAP} flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-pretty break-keep text-zinc-600 sm:text-base`}>
+              {NOTICES.map((text) => <li key={text}>{text}</li>)}
+            </ul>
           </div>
         </section>
 

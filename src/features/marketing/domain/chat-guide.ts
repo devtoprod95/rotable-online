@@ -15,7 +15,7 @@ import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearT
  * 숫자·조건은 서비스의 원본 상수를 읽는다(가입 조건·이벤트 구성·참가비·오픈 초기 안내).
  * 문구는 관리자 화면(채팅방 안내 멘트)에서 고친 뒤 복사해 쓴다. 저장하지 않는다.
  */
-export function buildChatGuide({ platform, url: baseUrl, year, limit = null, options = [] }: { platform: DetailPlatform; url: string; year: number; limit?: number | null; options?: readonly DetailOption[] }): string {
+export function buildChatGuide({ platform, url: baseUrl, year, limit = null }: { platform: DetailPlatform; url: string; year: number; limit?: number | null }): string {
   const url   = trackedUrl(baseUrl, platform); // 주소 끝에 ?src=플랫폼 을 붙여 유입 경로를 센다
   const info  = DETAIL_PLATFORMS[platform];
   const fixed = info.fixedPrice !== null;
