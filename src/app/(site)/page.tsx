@@ -12,6 +12,7 @@ import { PublicHeader } from "@/features/site/components/PublicHeader";
 import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_RETURN_NOTICE } from "@/features/payment/domain/match-ticket";
 import { OPEN_EVENT, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
+import { NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
 import { GENDER, JOIN_MIN_HEIGHT, PREF_PICK_LIMIT, joinAgeText } from "@/features/member/domain/member-options";
 import { SITE_DESCRIPTION } from "@/features/site/domain/site";
 import { COMPARE_NOTE, CREW, OWN_STRENGTHS, compareRows, mannerRules, standardSteps } from "@/features/marketing/domain/brand-story";
@@ -178,6 +179,12 @@ export default function Home() {
             <p className={`${LEAD} sm:text-lg`}>
               오프라인에서 로테이션 소개팅과 와인파티를 운영하는 로테이블이 프로필을 직접 확인하고 어울리는 분을 소개해요. 서로 만나고 싶은 마음이 들면 다음 단계로 이어져요.
             </p>
+            {/* 응답 기한 규칙: 이용자에게는 "답장을 기다리다 지치지 않는다"는 장점이다. 첫 화면에서 한 줄로 알린다. */}
+            <p className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-zinc-900 px-4 py-3 text-sm font-bold text-white">
+              <span aria-hidden="true">⏱</span>
+              <span>{NO_REPLY_DAYS}일 안에 답하지 않으면 자동 정지</span>
+              <span className="text-brand-200">상대를 기다리게 하는 분은 남지 않아요</span>
+            </p>
             {/* 오픈 기간 이벤트: 상품마다 칸을 나눠 이름과 가격을 크게 보여 준다. 모바일(375px)도 두 칸 나란히, 이름은 두 줄까지 접힌다. */}
             <div className="mt-6 rounded-3xl border-2 border-brand-300 bg-brand-50 p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-2">
@@ -326,7 +333,20 @@ export default function Home() {
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
             <h2 id="safety-title" className={H2}>믿을 수 있는 분만, 약속을 지키는 분만</h2>
             <p className={LEAD}>가입한 분을 운영진이 한 분씩 확인하고, 응답 기한과 이용 정지 규칙으로 성실한 회원만 남게 관리해요.</p>
-            <div className={`${BLOCK_GAP} grid gap-4 lg:grid-cols-2`}>
+            {/* 응답 기한 강조: 숫자를 크게. 모바일(375px)은 숫자 위, 설명 아래로 쌓이고 데스크톱은 숫자 왼쪽, 설명 오른쪽이다. */}
+            <div className={`${BLOCK_GAP} flex flex-col gap-4 rounded-3xl bg-gradient-to-br from-brand-500 to-brand-600 p-5 text-white shadow-[0_12px_32px_-12px_rgba(255,45,138,0.55)] sm:flex-row sm:items-center sm:gap-8 sm:p-7`}>
+              <div className="shrink-0 text-center sm:text-left">
+                <span className="block text-7xl font-extrabold leading-none sm:text-8xl">{NO_REPLY_DAYS}<span className="ml-1 text-3xl sm:text-4xl">일</span></span>
+                <span className="mt-2 block text-sm font-bold text-brand-100">안에 답하지 않으면 정지</span>
+              </div>
+              <div>
+                <h3 className="text-xl font-extrabold break-keep sm:text-2xl">상대를 기다리게 하는 분은 바로 정지해요</h3>
+                <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-brand-50">
+                  소개를 받거나 매칭 희망을 받으면 {NO_REPLY_DAYS}일 안에 &lsquo;매칭 희망&rsquo; 또는 &lsquo;패스&rsquo;로 답해야 해요. 기한이 지나면 시스템이 자동으로 이용을 정지해요. 가벼운 마음으로 소개를 받아 두고 상대를 기다리게 하는 분은 이곳에 남을 수 없어요. 그래서 내가 보낸 마음은 기약 없이 묻히지 않아요.
+                </p>
+              </div>
+            </div>
+            <div className={`mt-4 grid gap-4 lg:grid-cols-2`}>
               <article className={CARD}>
                 <h3 className="text-xl font-extrabold break-keep text-zinc-900">가입 전 {STANDARD.length}단계 확인</h3>
                 <ol className="mt-4 flex flex-col gap-4">
