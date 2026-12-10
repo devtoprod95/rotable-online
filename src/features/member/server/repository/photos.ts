@@ -33,6 +33,20 @@ export async function listPhotoIds(memberId: number): Promise<{ id: number; kind
   return rows.map((r) => ({ id: Number(r.id), kind: r.kind as PhotoKind }));
 }
 
+/** 여러 회원의 얼굴·스타일 사진 id 를 한 번에(관리자 이력 모달의 썸네일). 얼굴 → 스타일 순서. 사진이 없는 회원은 빈 배열. */
+export async function listProfilePhotoIds(memberIds: number[]): Promise<Record<number, { id: number; kind: PhotoKind }[]>> {
+  const ids  = [...new Set(memberIds)];
+  const rows = ids.length === 0 ? [] : await prisma.memberPhoto.findMany({
+    where:   { memberId: { in: ids.map(BigInt) }, kind: { in: ["face", "style"] } },
+    orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
+    select:  { id: true, kind: true, memberId: true },
+  });
+  const map: Record<number, { id: number; kind: PhotoKind }[]> = Object.fromEntries(ids.map((id) => [id, []]));
+  rows.forEach((r) => map[Number(r.memberId)].push({ id: Number(r.id), kind: r.kind as PhotoKind }));
+
+  return map;
+}
+
 /** 관리자가 사진을 볼 때 쓴다. 소유자를 따지지 않는다. 호출 전에 관리자 확인이 필요하다. */
 export async function findPhotoById(photoId: number): Promise<{ fileKey: string; mime: string } | null> {
   return prisma.memberPhoto.findUnique({ where: { id: photoId }, select: { fileKey: true, mime: true } });

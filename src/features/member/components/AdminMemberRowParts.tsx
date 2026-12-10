@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MemberHistoryButton } from "@/features/introduction/components/MemberHistoryButton";
 import { MemberQuickView } from "@/features/member/components/MemberQuickView";
 import { ImpersonateButton } from "@/features/auth/components/ImpersonateButton";
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
@@ -143,9 +144,7 @@ export function MemberActions({ member, canIntroduce, canGrant }: { member: { id
       {intro ? <div className={wideClass(!manage)}><MemberIntroductionButton memberId={member.id} memberName={member.name} /></div> : null}
       {manage ? <div className={wideClass(true)}><ImpersonateButton memberId={member.id} /></div> : null}
       {manage && canIntroduce ? (
-        <Link href={`/admin/members/${member.id}/history`} className="btn btn-outline-secondary btn-sm text-nowrap adm-btn-wide">
-          <i className="ti ti-history me-1" aria-hidden="true" />소개·매칭 이력
-        </Link>
+        <div className="adm-btn-wide"><MemberHistoryButton memberId={member.id} className="btn btn-outline-secondary btn-sm text-nowrap w-100" /></div>
       ) : null}
       {revoke ? <div className="adm-btn-wide"><TicketRevokeButton memberId={member.id} memberName={member.name} /></div> : null}
     </div>

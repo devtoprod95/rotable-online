@@ -20,7 +20,7 @@ function Frame({
   title:    string;
   message?: ReactNode;
   tone:     "danger" | "primary" | "success";
-  wide?:    boolean;
+  wide?:    boolean | "xl"; // xl = 표가 들어가는 큰 창(폭 1200px 미만은 전체 화면. 그 안의 화면 폭 규칙이 창 폭과 맞게)
   onClose:  () => void;
   children: ReactNode;
 }) {
@@ -44,7 +44,7 @@ function Frame({
   return createPortal(
     <>
       <div ref={dialog} className="modal modal-blur fade show d-block" tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
-        <div className={`modal-dialog modal-dialog-centered ${wide ? "modal-lg modal-dialog-scrollable" : "modal-sm"}`} role="document" onClick={(e) => e.stopPropagation()}>
+        <div className={`modal-dialog modal-dialog-centered ${wide === "xl" ? "modal-xl modal-dialog-scrollable modal-fullscreen-xl-down" : wide ? "modal-lg modal-dialog-scrollable" : "modal-sm"}`} role="document" onClick={(e) => e.stopPropagation()}>
           <div className="modal-content">
             <div className={`modal-status bg-${tone}`} />
             <div className="modal-body text-center py-4">
@@ -65,9 +65,9 @@ function Frame({
   );
 }
 
-export function AdminDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function AdminDialog({ title, children, onClose, xl = false }: { title: string; children: ReactNode; onClose: () => void; xl?: boolean }) {
   return (
-    <Frame title={title} message={children} tone="primary" wide onClose={onClose}>
+    <Frame title={title} message={children} tone="primary" wide={xl ? "xl" : true} onClose={onClose}>
       <div className="col">
         <button type="button" className="btn w-100" onClick={onClose}>닫기</button>
       </div>

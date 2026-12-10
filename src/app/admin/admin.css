@@ -260,12 +260,13 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 .adm-photo-strip .adm-photo          { display: block; width: 9rem; height: 12rem; }
 @media (max-width: 575.98px) { .adm-photo-strip .adm-photo { width: 40vw; height: auto; aspect-ratio: 3 / 4; } }
 
-/* 회원 상세 머리글의 작업 버튼(테스트 알림·대행 로그인). 모바일은 한 줄을 똑같이 나눠 가진다. */
-.adm-head-actions                    { display: flex; gap: 0.5rem; margin-inline-start: auto; }
+/* 회원 상세 머리글의 작업 버튼(소개·매칭 이력·테스트 알림·알림 보내기·대행 로그인). 모든 버튼을 같은 폭(가장 긴 버튼 기준)·같은 높이로. 모바일은 두 칸씩. */
+.adm-head-actions                    { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; margin-inline-start: auto; }
+.adm-head-actions > *                { display: flex; min-width: 0; } /* 감싼 span 도 칸 높이를 채워, 안의 버튼이 같은 높이가 되게 */
+.adm-head-actions .btn               { flex: 1 1 auto; width: 100%; height: 2.5rem; padding-block: 0; justify-content: center; align-items: center; white-space: nowrap; line-height: 1; }
+.adm-head-actions .btn .badge        { line-height: 1; padding-block: 0.2rem; } /* 테스트 알림의 기기 수 배지가 버튼을 키우지 않게 */
 @media (max-width: 767.98px) {
-  .adm-head-actions                  { width: 100%; margin-inline-start: 0; }
-  .adm-head-actions > *              { flex: 1 1 0; min-width: 0; }
-  .adm-head-actions .btn             { width: 100%; justify-content: center; }
+  .adm-head-actions                  { width: 100%; margin-inline-start: 0; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .adm-photo-btn:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: 2px; border-radius: var(--adm-radius); }
 
@@ -901,3 +902,18 @@ a, .page-link          { -webkit-user-drag: none; }
 .dp-screen-modal p          { margin: 0; font-size: 18px; line-height: 1.6; color: #52525b; }
 .dp-screen-modal .dp-profile-actions { width: 100%; margin-top: 8px; }
 .dp-screen-modal .dp-profile-actions span { padding: 13px 0; font-size: 19px; }
+
+/* 회원별 소개·매칭 이력 모달의 좁은 표: 두 답을 한 칸에 "이름표 + 배지" 로 위아래 */
+.adm-ih-answer        { display: flex; flex-direction: column; gap: 0.125rem; }
+.adm-ih-answer > span { color: var(--adm-muted); font-size: var(--adm-fs-sm); font-weight: 600; } /* "보낸 사람 → 받은 사람" 이름표, 아래에 답 */
+/* 탭 오른쪽 도구 줄(표 읽는 법 · 정렬). 모바일은 탭 아래 한 줄 전체: 표 읽는 법은 글자 폭, 정렬은 나머지 */
+.adm-history-tools              { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.adm-history-tools .form-select { width: auto; }
+@media (max-width: 767.98px) {
+  .adm-history-tools              { width: 100%; margin-left: 0; }
+  .adm-history-tools .form-select { flex: 1 1 auto; }
+}
+/* 회원별 이력 모달의 모바일 카드: 두 사람 상자 높이를 같게, 내용은 가운데 */
+.adm-ih-pair-even                 { align-items: stretch; }
+.adm-ih-pair-even .adm-ih-person  { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; text-align: center; }
+.adm-ih-to                        { margin-top: 0.25rem; color: var(--adm-muted); font-size: var(--adm-fs-sm); font-weight: 600; word-break: keep-all; }

@@ -25,6 +25,7 @@ import { findMemberForAdmin } from "@/features/member/server/repository";
 import { getPrefPickState } from "@/features/member/server/member-prefs";
 import { getMatchTicketBalance, getQuota, listGrantsForMember, listPlanTickets, listPlans } from "@/features/payment/server/repository";
 import { getMemberScore } from "@/features/introduction/server/score-repository";
+import { MemberHistoryButton } from "@/features/introduction/components/MemberHistoryButton";
 import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "회원 상세" };
@@ -133,13 +134,24 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
                 <div className="adm-quick-value"><AdminPhoneCopy phone={member.phone} large /></div>
               </div>
             </div>
-            {member.status === MEMBER_STATUS.SUSPENDED || member.status === MEMBER_STATUS.WITHDRAWN ? null : (
-              <div className="d-flex pt-3 mt-3 border-top"><div className="adm-head-actions">
-                <PushTestButton memberId={member.id} devices={push} />
-                {admin.isSuper ? <MemberPushButton recipient={{ id: member.id, name: member.name, phone4: member.phone.slice(-4), devices: push }} /> : null}
-                <ImpersonateButton memberId={member.id} />
-              </div></div>
-            )}
+            {/* 이력은 정지·탈퇴 회원도 본다(소개 권한이 있을 때). 알림·대리 로그인은 이용 중인 회원만 */}
+            {(() => {
+              const using   = member.status !== MEMBER_STATUS.SUSPENDED && member.status !== MEMBER_STATUS.WITHDRAWN;
+              const history = canAccess(admin, ADMIN_PAGE.INTRODUCE);
+
+              return using || history ? (
+                <div className="d-flex pt-3 mt-3 border-top"><div className="adm-head-actions">
+                  {history ? <MemberHistoryButton memberId={member.id} className="btn btn-outline-secondary btn-sm text-nowrap" /> : null}
+                  {using ? (
+                    <>
+                      <PushTestButton memberId={member.id} devices={push} />
+                      {admin.isSuper ? <MemberPushButton recipient={{ id: member.id, name: member.name, phone4: member.phone.slice(-4), devices: push }} /> : null}
+                      <ImpersonateButton memberId={member.id} />
+                    </>
+                  ) : null}
+                </div></div>
+              ) : null;
+            })()}
           </div>
         </div>
 

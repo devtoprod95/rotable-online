@@ -13,12 +13,13 @@ const TERMS = [
   ["매칭 희망에 답함", "나를 선택한 분에서 답해 생긴 기록. 소개 수 안 씀"],
 ] as const;
 
-export function IntroHistoryLegend() {
+/** className: 버튼 모양. 기본은 목록 제목 옆 작은 글자 버튼. */
+export function IntroHistoryLegend({ className = "btn btn-sm btn-ghost-primary ms-2 px-2 py-0 align-baseline" }: { className?: string }) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <button type="button" className="btn btn-sm btn-ghost-primary ms-2 px-2 py-0 align-baseline" onClick={() => setOpen(true)}>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
         <i className="ti ti-help-circle me-1" aria-hidden="true" />표 읽는 법
       </button>
       {open ? (
