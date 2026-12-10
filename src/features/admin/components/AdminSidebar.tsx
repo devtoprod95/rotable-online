@@ -14,7 +14,7 @@ import type { AdminMenuItem } from "@/features/admin/domain/admin-pages";
 const FOLD_KEY = "admin.sidebar";
 
 /** 왼쪽 세로 메뉴(Tabler navbar-vertical). 데스크톱은 접을 수 있고, 작은 화면에서는 위쪽 버튼으로 펼친다. */
-export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]; name: string; username: string }) {
+export function AdminSidebar({ menus, name, username, unread }: { menus: AdminMenuItem[]; name: string; username: string; unread: number }) {
   const pathname              = usePathname();
   const [open, setOpen]       = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -146,6 +146,10 @@ export function AdminSidebar({ menus, name, username }: { menus: AdminMenuItem[]
                 <div className="adm-me-name">{name}</div>
                 <div className="adm-me-sub">{username}</div>
               </span>
+              <Link href="/admin/notifications" className="btn btn-icon btn-ghost-secondary adm-me-bell" title={unread > 0 ? `알림 목록 (안 읽은 알림 ${unread}개)` : "알림 목록"} aria-label={unread > 0 ? `알림 목록 (안 읽은 알림 ${unread}개)` : "알림 목록"} onClick={() => setOpen(false)}>
+                <i className="ti ti-bell fs-2" />
+                {unread > 0 ? <span className="adm-me-bell-dot" aria-hidden="true" /> : null}
+              </Link>
             </div>
             <div className="adm-sidebar-actions">
               <AdminPushToggle />

@@ -48,7 +48,7 @@ async function Sidebar() {
 
   return (
     <>
-      <AdminSidebar menus={menus} name={admin.name} username={admin.username} />
+      <AdminSidebar menus={menus} name={admin.name} username={admin.username} unread={unread} />
       <AppBadgeSync count={unread} />
     </>
   );

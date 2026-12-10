@@ -80,7 +80,6 @@ export const ADMIN_MENU: AdminMenuItem[] = [
   { section: "기타", label: "유입 경로",      icon: "chart-bar",     href: "/admin/traffic",     superOnly: true }, // 안내 링크(?src=)별 접속·가입·결제 수
   { section: "기타", label: "홍보 설정",         icon: "speakerphone",  href: "/admin/marketing",   superOnly: true }, // 회원 화면의 오프라인 홍보 링크
   { section: "기타", label: "운영 정책 안내",    icon: "book-2",        href: "/admin/policy" },      // 모든 관리자
-  { section: "기타", label: "알림 목록",         icon: "bell",          href: "/admin/notifications" }, // 모든 관리자(받은 푸시 알림·읽음·뱃지 지우기)
   { section: "기타", label: "관리자 앱 설치",    icon: "device-mobile", href: "/admin/app-setup" },   // 모든 관리자(PWA 설치·알림 켜기)
 ];
 

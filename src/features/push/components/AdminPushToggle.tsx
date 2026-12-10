@@ -102,13 +102,14 @@ export function AdminPushToggle() {
       <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? "알림을 켰어요" : "알림을 켤 수 없어요"} message={notice?.message} onClose={() => setNotice(null)} />
       <button
         type="button"
-        className={`btn btn-sm ${state === "on" ? "btn-outline-success" : "btn-outline-primary"}`}
-        title={state === "on" ? "이 기기의 관리자 알림 끄기" : state === "denied" ? "브라우저 설정에서 알림을 허용해 주세요" : "이 기기로 관리자 알림 받기"}
+        className={`btn btn-sm ${state === "on" ? "btn-success" : state === "denied" ? "btn-outline-danger" : "btn-outline-secondary"}`}
+        title={state === "on" ? "알림이 켜져 있어요. 누르면 이 기기의 관리자 알림을 꺼요" : state === "denied" ? "브라우저 설정에서 알림을 허용해 주세요" : "알림이 꺼져 있어요. 누르면 이 기기로 관리자 알림을 받아요"}
+        aria-pressed={state === "on"}
         disabled={busy || state === "denied"}
         onClick={state === "on" ? turnOff : turnOn}
       >
-        <i className={`ti ${state === "on" ? "ti-bell-ringing" : "ti-bell-off"}`} aria-hidden="true" />
-        <span className="adm-btn-label ms-1">{state === "on" ? "알림 켜짐" : state === "denied" ? "알림 차단됨" : "알림 켜기"}</span>
+        <i className={`ti ${state === "on" ? "ti-bell-ringing" : state === "denied" ? "ti-bell-x" : "ti-bell-off"}`} aria-hidden="true" />
+        <span className="adm-btn-label ms-1">{state === "on" ? "알림 켜짐" : state === "denied" ? "알림 차단됨" : "알림 꺼짐 · 켜기"}</span>
       </button>
     </>
   );
