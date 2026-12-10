@@ -90,7 +90,7 @@ export function PhotoViewer({ label, photos, index, setIndex }: {
                 {photos.map((photo, i) => (
                   <SwiperSlide key={photo.id}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/api/photos/${photo.id}`} alt={`${photo.kind ? PHOTO_KIND_LABEL[photo.kind] : label} ${i + 1}`} className="adm-viewer-img" draggable={false} />
+                    <img src={`/api/photos/${photo.id}?w=960`} alt={`${photo.kind ? PHOTO_KIND_LABEL[photo.kind] : label} ${i + 1}`} className="adm-viewer-img" draggable={false} />
                   </SwiperSlide>
                 ))}
               </Swiper>
@@ -111,7 +111,7 @@ export function PhotoViewer({ label, photos, index, setIndex }: {
                 {photos.map((photo, i) => (
                   <button key={photo.id} type="button" className={`adm-viewer-thumb${i === index ? " active" : ""}`} aria-label={`${i + 1}번째 사진`} aria-current={i === index} onClick={() => swiper?.slideTo(i)}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/api/photos/${photo.id}`} alt="" loading="lazy" draggable={false} />
+                    <img src={`/api/photos/${photo.id}?w=96`} alt="" loading="lazy" draggable={false} />
                   </button>
                 ))}
               </div>
@@ -146,7 +146,7 @@ export function PhotoGallery({ label, photos, small = false }: { label: string; 
           {photos.map((photo, i) => (
             <button key={photo.id} type="button" className="adm-photo-btn" onClick={() => setIndex(i)} aria-label={`${label} ${i + 1} 크게 보기`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/photos/${photo.id}`} alt={`${label} ${i + 1}`} className="adm-photo adm-photo-sm" />
+              <img src={`/api/photos/${photo.id}?w=240`} alt={`${label} ${i + 1}`} className="adm-photo adm-photo-sm" />
             </button>
           ))}
         </div>
@@ -157,7 +157,7 @@ export function PhotoGallery({ label, photos, small = false }: { label: string; 
               <SwiperSlide key={photo.id}>
                 <button type="button" className="adm-photo-btn" onClick={() => setIndex(i)} aria-label={`${label} ${i + 1} 크게 보기`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/photos/${photo.id}`} alt={`${label} ${i + 1}`} className="adm-photo" draggable={false} />
+                  <img src={`/api/photos/${photo.id}?w=480`} alt={`${label} ${i + 1}`} className="adm-photo" draggable={false} />
                 </button>
               </SwiperSlide>
             ))}
@@ -195,7 +195,7 @@ export function ProfilePhotoCarousel({ label, photos }: { label: string; photos:
           <SwiperSlide key={photo.id}>
             <button type="button" className="adm-profile-photo" onClick={() => setIndex(i)} aria-label={`${label} ${i + 1} 크게 보기`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/photos/${photo.id}`} alt={`${label} ${i + 1}`} draggable={false} />
+              <img src={`/api/photos/${photo.id}?w=960`} alt={`${label} ${i + 1}`} draggable={false} />
               {photo.kind ? <span className={`adm-viewer-kind ${photo.kind === "face" ? "is-face" : "is-style"}`}>{PHOTO_KIND_LABEL[photo.kind]}</span> : null}
               <span className="adm-viewer-count">{i + 1} / {photos.length}</span>
             </button>

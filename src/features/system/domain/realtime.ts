@@ -8,6 +8,7 @@ export const MEMBER_EVENT = {
   MATCH:        "match",        // 매칭 결과가 바뀜(상대 응답, 매칭 성사)
   ORDER:        "order",        // 주문·결제 상태가 바뀜
   STATUS:       "status",       // 회원 상태가 바뀜(승인·거절 등)
+  NOTICE:       "notice",       // 받은 알림이 새로 생김(소개·결제·운영진 알림 등 모두). 화면은 헤더 빨간 점을 다시 읽고, 알림 카드를 위에서 내려 보여 준다
 } as const;
 
 export type MemberEventType = (typeof MEMBER_EVENT)[keyof typeof MEMBER_EVENT];

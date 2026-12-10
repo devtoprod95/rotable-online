@@ -20,6 +20,7 @@ export const PUSH_KIND = {
   NO_REPLY_BACK:   "no_reply_back",   // 상대가 답하지 않아 소개 수를 돌려받음(보낸 쪽)
   SUSPENDED:       "suspended",       // 이용 정지(예약 작업·운영진)
   TEST:            "test",            // 관리자가 회원 상세에서 보내는 테스트 알림
+  ADMIN_MESSAGE:   "admin_message",   // 최고관리자가 직접 쓴 메시지(제목·내용·이동 화면은 보낼 때 정한다). 30일 뒤 지운다
 } as const;
 
 export type PushKind = (typeof PUSH_KIND)[keyof typeof PUSH_KIND];
@@ -41,6 +42,7 @@ export const PUSH_MESSAGE: Record<PushKind, PushMessage> = {
   [PUSH_KIND.APPROVED]:        { title: "🎉 가입이 승인되었어요",              body: "소개권을 결제하면 운영진이 소개를 시작해요.",                   url: "/home" },
   [PUSH_KIND.REJECTED]:        { title: "가입 심사 결과가 나왔어요",           body: "홈에서 심사 결과와 안내를 확인해 주세요.",                      url: "/home" },
   [PUSH_KIND.SUSPENDED]:       { title: "이용이 정지되었어요",                 body: "로그인하면 정지 사유를 확인하고 문의할 수 있어요.",               url: "/login" },
+  [PUSH_KIND.ADMIN_MESSAGE]:   { title: "📢 운영진 안내",                    body: "",                                                              url: "/home" },
   [PUSH_KIND.TEST]:            { title: "🔔 테스트 알림이에요",               body: "운영진이 알림이 잘 도착하는지 확인하고 있어요.",                url: "/home" },
   [PUSH_KIND.NO_REPLY_SOON]:   { title: "⏰ 내일까지 답해 주세요",             body: "받은 소개나 나를 선택한 분에게 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.", url: MATCH_TAB_PATH.RECEIVED },
   [PUSH_KIND.NO_REPLY_BACK]:   { title: "소개 수를 돌려드렸어요",              body: "매칭 희망을 보낸 분이 답하지 않아 소개 1회를 돌려드렸어요.",            url: "/tickets" },

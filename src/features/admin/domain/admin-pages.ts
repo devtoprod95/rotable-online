@@ -54,6 +54,7 @@ export const ADMIN_MENU: AdminMenuItem[] = [
   { section: "결제",        label: "결제 관리",   icon: "credit-card",     href: "/admin/payments",      page: ADMIN_PAGE.PAYMENTS },
   { section: "결제",        label: "환불 · 반환", icon: "receipt-refund",  href: "/admin/refunds",       page: ADMIN_PAGE.PAYMENTS },
   { section: "운영", label: "추천 설정",         icon: "arrows-sort", href: "/admin/recommend",   page: ADMIN_PAGE.INTRODUCE }, // 보기는 소개 권한, 고치기는 최고관리자
+  { section: "운영", label: "푸시 보내기", icon: "send", href: "/admin/push-messages", superOnly: true }, // 회원에게 직접 쓴 알림 보내기 · 읽음 확인
   {
     section:   "운영",
     label:     "홍보",

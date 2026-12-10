@@ -76,10 +76,10 @@ export function IntroPhotoSwiper({ name, photos, children }: { name: string; pho
               <>
                 {/* 뒤: 같은 사진을 칸에 꽉 채워 흐리게(가로 사진·긴 세로 사진의 남는 곳을 채운다). 같은 주소라 한 번만 받는다 */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/photos/${id}`} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" draggable={false} decoding="async" />
+                <img src={`/api/photos/${id}?w=96`} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" draggable={false} decoding="async" />
                 {/* 앞: 사진 전체를 비율대로 */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/photos/${id}`} alt={`${name}님 사진 ${i + 1}`} className="absolute inset-0 h-full w-full object-contain" draggable={false} decoding="async" />
+                <img src={`/api/photos/${id}?w=960`} alt={`${name}님 사진 ${i + 1}`} className="absolute inset-0 h-full w-full object-contain" draggable={false} decoding="async" />
               </>
             ) : null}
           </SwiperSlide>

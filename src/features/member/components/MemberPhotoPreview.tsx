@@ -13,6 +13,7 @@ import { PhotoViewer, type GalleryPhoto } from "@/features/member/components/Pho
 export function MemberPhotoPreview({ name, photos, variant = "avatar" }: { name: string; photos: GalleryPhoto[]; variant?: "avatar" | "thumb" | "cover" }) {
   const [index, setIndex] = useState<number | null>(null);
 
+  const width      = variant === "cover" ? 480 : variant === "thumb" ? 240 : 96; // 서버가 이 너비로 줄여 준다(photo-thumb.ts)
   const imageClass = variant === "cover" ? "adm-photo-cover" : "adm-photo adm-photo-sm";
 
   if (photos.length === 0) {
@@ -27,11 +28,11 @@ export function MemberPhotoPreview({ name, photos, variant = "avatar" }: { name:
         {variant !== "avatar" ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/photos/${photos[0].id}`} alt={`${name}님 얼굴 사진`} className={imageClass} loading="lazy" decoding="async" />
+            <img src={`/api/photos/${photos[0].id}?w=${width}`} alt={`${name}님 얼굴 사진`} className={imageClass} loading="lazy" decoding="async" />
             {photos.length > 1 ? <span className="adm-photo-count"><i className="ti ti-photo" />{photos.length}</span> : null}
           </>
         ) : (
-          <span className="avatar" style={{ backgroundImage: `url(/api/photos/${photos[0].id})` }} />
+          <span className="avatar" style={{ backgroundImage: `url(/api/photos/${photos[0].id}?w=${width})` }} />
         )}
       </button>
       <PhotoViewer label={`${name}님 사진`} photos={photos} index={index} setIndex={setIndex} />

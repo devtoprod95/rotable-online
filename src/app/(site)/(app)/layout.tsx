@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
+import { PushToast } from "@/features/push/components/PushToast";
 import { AppBadgeSync } from "@/features/push/components/AppBadgeSync";
 import { AppNav } from "@/features/site/components/AppNav";
 import { NavigationLoading } from "@/shared/components/NavigationLoading";
@@ -46,6 +47,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <AppNavWithBadge />
         </Suspense>
         <LiveRefresh />
+        <PushToast />
         {/* usePathname() 은 동적 경로에서 요청 시점에만 정해지므로 Suspense 로 감싼다. */}
         <Suspense fallback={null}>
           <NavigationLoading variant="member" />

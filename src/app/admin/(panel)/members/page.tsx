@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
 import { BulkStatusButton } from "@/features/member/components/BulkStatusButton";
+import { BulkPushButton } from "@/features/push/components/BulkPushButton";
 import { GrantButton, GrantSelectionProvider, MemberCheck, SelectAllCheck } from "@/features/payment/components/GrantSelection";
 import { DummyMembersCard } from "@/features/member/components/DummyMembersCard";
 import { MemberPhotoPreview } from "@/features/member/components/MemberPhotoPreview";
@@ -121,6 +122,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
           <h3 className="card-title">회원 목록 <span className="text-secondary fw-normal">{result.total}명</span></h3>
           <div className="adm-list-actions">
             {canApprove ? <BulkStatusButton plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount, unlimited: p.unlimited }))} /> : null}
+            {admin.isSuper ? <BulkPushButton /> : null}
             {canGrant ? <GrantButton /> : null}
             <div className="adm-list-sort"><SortSelect action="/admin/members" value={sort} options={SORT_FILTER} /></div>
           </div>

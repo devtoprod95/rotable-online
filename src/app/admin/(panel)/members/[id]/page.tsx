@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { formatDateTime } from "@/shared/lib/format-date";
 import { ImpersonateButton } from "@/features/auth/components/ImpersonateButton";
 import { PushTestButton } from "@/features/push/components/PushTestButton";
+import { MemberPushButton } from "@/features/push/components/MemberPushButton";
 import { countPushSubscriptions } from "@/features/push/server/push-repository";
 import { MemberDetailForm } from "@/features/member/components/MemberEditor";
 import { MemberStatusBadge } from "@/features/member/components/MemberStatusBadge";
@@ -135,6 +136,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
             {member.status === MEMBER_STATUS.SUSPENDED || member.status === MEMBER_STATUS.WITHDRAWN ? null : (
               <div className="d-flex pt-3 mt-3 border-top"><div className="adm-head-actions">
                 <PushTestButton memberId={member.id} devices={push} />
+                {admin.isSuper ? <MemberPushButton recipient={{ id: member.id, name: member.name, phone4: member.phone.slice(-4), devices: push }} /> : null}
                 <ImpersonateButton memberId={member.id} />
               </div></div>
             )}

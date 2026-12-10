@@ -69,7 +69,7 @@ export function PhotoLightbox({ name, photos, index, onClose }: { name: string; 
               // 칸 높이를 고정해(Swiper 기본 height:100% 를 !로 덮어씀) 사진마다 세로 길이가 달라도 늘 같은 칸의 정가운데에 둔다
               <SwiperSlide key={photo.id} className="!flex !h-[min(62dvh,36rem)] items-center justify-center px-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/photos/${photo.id}`} alt={`${name}님 ${photo.kind ? PHOTO_KIND_LABEL[photo.kind] : "사진"} ${i + 1}`} className="max-h-full max-w-full rounded-2xl object-contain" draggable={false} decoding="async" />
+                <img src={`/api/photos/${photo.id}?w=960`} alt={`${name}님 ${photo.kind ? PHOTO_KIND_LABEL[photo.kind] : "사진"} ${i + 1}`} className="max-h-full max-w-full rounded-2xl object-contain" draggable={false} decoding="async" />
               </SwiperSlide>
             ))}
           </Swiper>
@@ -93,7 +93,7 @@ export function PhotoLightbox({ name, photos, index, onClose }: { name: string; 
                 className={`relative h-16 w-12 shrink-0 overflow-hidden rounded-lg border-2 first:ml-auto last:mr-auto ${i === current ? "border-white opacity-100" : "border-transparent opacity-50"}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/photos/${photo.id}`} alt="" loading="lazy" className="size-full object-cover" draggable={false} />
+                <img src={`/api/photos/${photo.id}?w=96`} alt="" loading="lazy" className="size-full object-cover" draggable={false} />
                 {photo.kind === PHOTO_KIND.FACE ? <span className="absolute inset-x-0 bottom-0 bg-brand-500 text-[9px] font-bold leading-4">얼굴</span> : null}
               </button>
             ))}
@@ -113,7 +113,7 @@ export function ZoomablePhoto({ name, photo, className }: { name: string; photo:
     <>
       <button type="button" className={`${className} cursor-zoom-in`} aria-label={`${name}님 사진 크게 보기`} onClick={() => setOpen(true)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/api/photos/${photo.id}`} alt="" className="size-full object-cover" />
+        <img src={`/api/photos/${photo.id}?w=240`} alt="" className="size-full object-cover" />
       </button>
       {open ? <PhotoLightbox name={name} photos={[photo]} index={0} onClose={() => setOpen(false)} /> : null}
     </>

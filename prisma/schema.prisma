@@ -359,6 +359,7 @@ model AdminAccount {
   grants       PaymentGrant[]
   pushSubscriptions AdminPushSubscription[]
   pushNotifications AdminPushNotification[]
+  sentMemberPushes  MemberPushNotification[]
   detailPages       MarketingDetailPage[]
   matchSettings     MatchSetting[]
   marketingSettings MarketingSetting[]
@@ -455,7 +456,7 @@ model AdminPushSubscription {
   @@map("admin_push_subscriptions")
 }
 
-/// 회원에게 보낸 푸시 알림 기록. readAt null = 안 읽음(앱 뱃지 숫자의 원본). 7일이 지나면 예약 작업(purge-push-notifications)이 지운다.
+/// 회원에게 보낸 푸시 알림 기록. readAt null = 안 읽음(앱 뱃지 숫자의 원본). 시스템 알림은 7일, 운영진 알림(admin_message)은 30일이 지나면 예약 작업(purge-push-notifications)이 지운다.
 model MemberPushNotification {
   id        BigInt    @id @default(autoincrement())
   memberId  BigInt    @map("member_id")
@@ -465,8 +466,10 @@ model MemberPushNotification {
   url       String    @default("/home") @db.VarChar(300)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  senderAdminId BigInt? @map("sender_admin_id") // 직접 보낸 관리자. NULL=시스템 자동 발송(또는 관리자 계정 삭제)
 
-  member MemberAccount @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  member      MemberAccount  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  senderAdmin AdminAccount?  @relation(fields: [senderAdminId], references: [id], onDelete: SetNull)
 
   @@index([memberId, readAt], map: "member_push_notifications_member_idx")
   @@index([createdAt], map: "member_push_notifications_created_idx")

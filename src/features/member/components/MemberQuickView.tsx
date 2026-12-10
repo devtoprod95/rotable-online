@@ -16,9 +16,10 @@ const WIDE_LENGTH = 8;
 /**
  * 회원 목록의 "상세 보기": 목록을 떠나지 않고 모달에서 회원의 사진·프로필·소개글·선호 조건·이용 현황을 읽기 전용으로 본다.
  * 열 때 한 번 불러온다(GET /api/admin/members/:id/summary). 고치기·지급은 회원 상세(수정)에서 한다.
+ * name 을 주면 [상세 보기] 버튼 대신 그 이름을 누르는 글자 버튼으로 보여 준다(이름을 눌러 모달로 보는 목록).
  * 모달(AdminDialog)은 document.body 에 그려진다. React 이벤트는 이 컴포넌트를 거쳐 올라가므로 행(ClickableRow) 이동은 여기서 막는다.
  */
-export function MemberQuickView({ memberId }: { memberId: number }) {
+export function MemberQuickView({ memberId, name }: { memberId: number; name?: string }) {
   const [open, setOpen]       = useState(false);
   const [data, setData]       = useState<MemberSummary | null>(null);
   const [error, setError]     = useState<string | null>(null);
@@ -49,9 +50,15 @@ export function MemberQuickView({ memberId }: { memberId: number }) {
 
   return (
     <span onClick={stop} onKeyDown={stop}>
-      <button type="button" className="btn btn-outline-primary btn-sm text-nowrap" onClick={show}>
-        <i className="ti ti-id me-1" aria-hidden="true" />상세 보기
-      </button>
+      {name === undefined ? (
+        <button type="button" className="btn btn-outline-primary btn-sm text-nowrap" onClick={show}>
+          <i className="ti ti-id me-1" aria-hidden="true" />상세 보기
+        </button>
+      ) : (
+        <button type="button" className="adm-name-link adm-name-btn text-break" title="누르면 회원 정보를 모달로 봐요" onClick={show}>
+          {name}
+        </button>
+      )}
       {open ? (
         <AdminDialog title="회원 정보" onClose={() => setOpen(false)}>
           <div className="text-start text-reset">

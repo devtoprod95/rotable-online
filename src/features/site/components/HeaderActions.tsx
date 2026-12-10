@@ -40,7 +40,7 @@ export function HeaderActions({
         <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/80 text-[13px] font-extrabold">
           {facePhotoId !== null ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/photos/${facePhotoId}`} alt="" className="size-full object-cover" />
+            <img src={`/api/photos/${facePhotoId}?w=96`} alt="" className="size-full object-cover" />
           ) : (
             name.slice(0, 1)
           )}

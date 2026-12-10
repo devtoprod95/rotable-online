@@ -499,6 +499,7 @@ a, .page-link          { -webkit-user-drag: none; }
 /* 사람 이름 링크: 분홍(링크색) 대신 본문 진한 색 + 굵게. 누를 수 있다는 건 마우스를 올리면 밑줄로 알린다 */
 .adm-name-link        { color: var(--adm-ink); font-weight: 700; text-decoration: none; }
 .adm-name-link:hover  { color: var(--adm-ink); text-decoration: underline; }
+.adm-name-btn         { display: inline; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; } /* 이름을 눌러 모달을 여는 글자 버튼(링크 이름과 같은 모양) */
 
 /* 소개 이력 모바일 카드: 두 사람 나란히 */
 .adm-ih-pair          { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 0.5rem; margin-top: 0.5rem; }

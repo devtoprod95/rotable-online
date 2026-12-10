@@ -55,7 +55,7 @@ export function IntroCandidateCard({ c, year, picked, recommended, disabled, add
                 <SwiperSlide key={photo.id}>
                   {i <= reached + 1 ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/api/photos/${photo.id}`} alt={`${c.name}님 ${PHOTO_KIND_LABEL[photo.kind]} ${i + 1}`} className="adm-cand-photo" draggable={false} decoding="async" />
+                    <img src={`/api/photos/${photo.id}?w=480`} alt={`${c.name}님 ${PHOTO_KIND_LABEL[photo.kind]} ${i + 1}`} className="adm-cand-photo" draggable={false} decoding="async" />
                   ) : null}
                 </SwiperSlide>
               ))}

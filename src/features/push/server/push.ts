@@ -5,6 +5,8 @@ import { PUSH_MESSAGE, type PushKind, type PushMessage } from "@/features/push/d
 import { ADMIN_PUSH_READ_API, MEMBER_PUSH_READ_API } from "@/features/push/domain/push-inbox";
 import { countUnreadMemberPush, deleteExpiredPushSubscription, listPushSubscriptions, recordMemberPush } from "@/features/push/server/push-repository";
 import { countUnreadAdminPushByAdmin, deleteExpiredAdminPushSubscription, listActiveAdminPushSubscriptions, recordAdminPush } from "@/features/push/server/admin-push-repository";
+import { MEMBER_EVENT } from "@/features/system/domain/realtime";
+import { publishToMember } from "@/features/system/server/realtime";
 import { ADMIN_PUSH_MESSAGE, type AdminPushKind } from "@/features/push/domain/admin-push";
 
 /**
@@ -48,7 +50,7 @@ export interface PushResult {
 }
 
 /** 회원의 모든 기기로 알림을 보낸다. 만료된 기기는 구독을 지운다. 결과는 관리자 테스트 알림에서 보여 준다. override: 문구·이동 주소를 바꿀 때(테스트 알림). */
-export async function sendPushToMember(memberId: number, kind: PushKind, override?: Partial<PushMessage>): Promise<PushResult> {
+export async function sendPushToMember(memberId: number, kind: PushKind, override?: Partial<PushMessage>, senderAdminId?: number): Promise<PushResult> {
   const result: PushResult = { configured: ensureConfigured(), devices: 0, sent: 0, expired: 0, failed: 0 };
   const message = { ...PUSH_MESSAGE[kind], ...override };
 
@@ -56,8 +58,9 @@ export async function sendPushToMember(memberId: number, kind: PushKind, overrid
   let notificationId = 0;
   let unread         = 0;
   try {
-    notificationId = await recordMemberPush(memberId, kind, message);
+    notificationId = await recordMemberPush(memberId, kind, message, senderAdminId);
     unread         = await countUnreadMemberPush(memberId);
+    await publishToMember(memberId, MEMBER_EVENT.NOTICE); // 지금 앱을 보고 있으면 푸시와 상관없이 알림 카드가 내려온다(PushToast)
   } catch (error) {
     console.error("[push] 알림 기록을 남기지 못했어요", error);
   }
