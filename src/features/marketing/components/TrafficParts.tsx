@@ -158,7 +158,7 @@ export function TrafficSummary({ rows, period }: { rows: Map<string, TrafficCoun
           );
         })}
       </div>
-      {period.days === null || period.days > VISIT_KEEP_DAYS ? (
+      {period.older ? (
         <div className="card-body py-2 text-secondary small">{VISIT_KEEP_DAYS}일이 지난 방문자는 날짜별로 합쳐 세요. 다른 날 다시 온 같은 분은 중복돼요.</div>
       ) : null}
       <div className="card-footer d-grid d-md-flex justify-content-md-end">

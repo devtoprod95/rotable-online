@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ResponsiveRecords } from "@/features/system/components/ServerDashboardParts";
 import { SourceCard } from "@/features/marketing/components/TrafficParts";
+import { TrafficChart } from "@/features/marketing/components/TrafficChart";
 import { AdminPage, Section, TableSkeleton } from "@/shared/components/admin/ui";
 import {
   DISPLAY_SOURCES,
@@ -14,13 +15,14 @@ import {
   UNTRACKED_LABEL,
   VISIT_KEEP_DAYS,
   parseTrafficPeriod,
+  periodSince,
   periodQuery,
   rateText,
   type TrafficSource,
 } from "@/features/marketing/domain/traffic-source";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
 import { getGuideSiteUrl } from "@/features/site/domain/site";
-import { NO_TRAFFIC, getTrafficBySource } from "@/features/marketing/server/traffic";
+import { NO_TRAFFIC, getTrafficBySource, getTrafficSeries } from "@/features/marketing/server/traffic";
 
 export const metadata: Metadata = { title: "유입 경로" };
 
@@ -30,7 +32,7 @@ const OTHER_ROWS: (TrafficSource | typeof UNTRACKED)[] = [TRAFFIC_SOURCE.OTHER, 
 const count = (n: number): string => n.toLocaleString("ko-KR");
 
 /**
- * 유입 경로. 위: 기간 선택(전체가 기본)과 전체 합계. 가운데: 문토·프립·오프라인·직접 접속마다 카드 한 장(방문자 → 가입 → 승인 → 매칭권 결제 단계, 링크 복사). 아래: 그 밖의 접속. 최고관리자만.
+ * 유입 경로. 위: 기간 선택(오늘이 기본)과 전체 합계. 그 아래: 날짜별 추이 차트. 가운데: 문토·프립·오프라인·직접 접속마다 카드 한 장(방문자 → 가입 → 승인 → 매칭권 결제 단계, 링크 복사). 아래: 그 밖의 접속. 최고관리자만.
  * 접속은 기간 안의 접속, 가입·승인·결제는 기간 안에 가입한 회원 기준이다. 수치는 저장하지 않고 조회할 때 센다.
  * 모바일(375px): 합계는 2×2, 경로 카드는 한 줄에 한 장, 링크는 주소 위·복사 버튼 아래 전체 폭, 그 밖의 접속은 카드 목록.
  */
@@ -50,7 +52,8 @@ async function TrafficBody({ searchParams }: { searchParams: Promise<Record<stri
 
   const params  = await searchParams;
   const period  = parseTrafficPeriod(params.days);
-  const rows    = await getTrafficBySource(period.days);
+  const since   = periodSince(period);
+  const [rows, series] = await Promise.all([getTrafficBySource(since), getTrafficSeries(since, null)]);
   const siteUrl = getGuideSiteUrl();
   const total   = [...rows.values()].reduce((sum, r) => ({
     visits:   sum.visits + r.visits,
@@ -77,6 +80,8 @@ async function TrafficBody({ searchParams }: { searchParams: Promise<Record<stri
         <Total label="승인"         value={total.approved} icon="user-check"     tone="green" />
         <Total label="매칭권 결제"  value={total.paid}     icon="credit-card"    tone="primary" />
       </div>
+
+      <TrafficChart series={series} />
 
       <div className="row row-cards g-2 g-md-3">
         {DISPLAY_SOURCES.map((source) => (
