@@ -1,7 +1,7 @@
 import { OPEN_EVENT } from "@/features/payment/domain/payment";
 
 /**
- * 외부 판매 플랫폼(프립·문토)에 올리는 상세페이지 이미지 설정. 단일 저장소.
+ * 외부 판매·초대 플랫폼(프립·문토·네이버)에 올리는 상세페이지 이미지 설정. 단일 저장소.
  * 가격은 플랫폼마다 달라서 상세페이지에 숫자를 적지 않고 "플랫폼 판매가"로만 안내한다(가격의 원본은 각 플랫폼 상품 옵션).
  * 새 플랫폼은 여기 한 줄만 추가하면 관리자 상세페이지 화면의 선택지와 문구가 같이 바뀐다.
  * fixedPrice = 그 플랫폼에 올리는 고정 참가비(원). 문토는 OPEN_EVENT.price(평생소개권 가격) 하나만 판다.
@@ -48,11 +48,13 @@ export const discountRate = (o: DetailOption): number | null => (o.list === null
  */
 /**
  * format: image = 상세페이지 그림을 이미지로 내려받아 올린다(프립). text = 이미지를 못 올려 글로 붙여 넣는다(문토, 복사하기만, buildDetailText).
+ * claimIn: 무료 혜택을 받으려면 가입 뒤 어디에 말하면 되는지(네이버: 오픈채팅방). null 이면 그 플랫폼 채팅방이라 장소를 따로 밝히지 않는다.
  * freeEvent: 이 플랫폼에서 신청한 분께 오픈 기간 이벤트 상품(OPEN_EVENT.items) 중 하나를 무료로 준다(문토). 가입 후 원하는 상품을 말하면 운영진이 지급한다.
  */
-export const DETAIL_PLATFORMS: Record<"frip" | "munto", { name: string; format: "image" | "text"; freeEvent: boolean; sliceHeight: number | null; fixedPrice: number | null; options: readonly DetailOption[] | null }> = {
-  frip:  { name: "프립", format: "image", freeEvent: false, sliceHeight: null, fixedPrice: null, options: FRIP_OPTIONS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
-  munto: { name: "문토", format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
+export const DETAIL_PLATFORMS: Record<"frip" | "munto" | "naver", { name: string; claimIn: string | null; format: "image" | "text"; freeEvent: boolean; sliceHeight: number | null; fixedPrice: number | null; options: readonly DetailOption[] | null }> = {
+  frip:  { name: "프립", claimIn: null, format: "image", freeEvent: false, sliceHeight: null, fixedPrice: null, options: FRIP_OPTIONS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+  naver: { name: "네이버", claimIn: "카카오톡 오픈채팅방", format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // 네이버도 문토처럼 무료로 초대한다(글로 붙여 넣고, 안내 멘트는 chat-guide.ts)
+  munto: { name: "문토", claimIn: null, format: "text",  freeEvent: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, options: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
 };
 
 export type DetailPlatform = keyof typeof DETAIL_PLATFORMS;

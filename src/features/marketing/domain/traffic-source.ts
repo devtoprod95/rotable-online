@@ -9,6 +9,7 @@ export const TRAFFIC_PARAM = "src";
 export const TRAFFIC_SOURCE = {
   MUNTO:   "munto",
   FRIP:    "frip",
+  NAVER:   "naver",
   OFFLINE: "offline",
   OTHER:   "other",
   DIRECT:  "direct",
@@ -19,13 +20,14 @@ export type TrafficSource = (typeof TRAFFIC_SOURCE)[keyof typeof TRAFFIC_SOURCE]
 export const TRAFFIC_SOURCE_LABEL: Record<TrafficSource, string> = {
   munto:   "문토",
   frip:    "프립",
+  naver:   "네이버",
   offline: "오프라인 로테이블",
   other:   "기타 링크",
   direct:  "직접 접속(링크 없음)",
 };
 
 /** 링크로 안내하는 경로(관리자 화면의 링크 목록). */
-export const LINKED_SOURCES: TrafficSource[] = [TRAFFIC_SOURCE.MUNTO, TRAFFIC_SOURCE.FRIP, TRAFFIC_SOURCE.OFFLINE];
+export const LINKED_SOURCES: TrafficSource[] = [TRAFFIC_SOURCE.MUNTO, TRAFFIC_SOURCE.FRIP, TRAFFIC_SOURCE.NAVER, TRAFFIC_SOURCE.OFFLINE];
 
 /** 경로별 카드·요약에 늘 보여 주는 경로: 안내 링크 경로 + 직접 접속(링크 없이 주소로 들어온 접속). */
 export const DISPLAY_SOURCES: TrafficSource[] = [...LINKED_SOURCES, TRAFFIC_SOURCE.DIRECT];
@@ -127,6 +129,7 @@ export const rateText = (part: number, whole: number): string => (whole === 0 ? 
 export const TRAFFIC_SOURCE_ICON: Record<TrafficSource, string> = {
   munto:   "users-group",
   frip:    "ticket",
+  naver:   "letter-n",
   offline: "map-pin",
   other:   "link",
   direct:  "world",

@@ -62,7 +62,7 @@ export const ADMIN_MENU: AdminMenuItem[] = [
     superOnly: true,
     children:  [
       { label: "상세페이지 만들기", icon: "photo-down", href: "/admin/detail-page", superOnly: true }, // 프립·문토 상세페이지 이미지
-      { label: "안내·초대 멘트",    icon: "message-2",  href: "/admin/chat-guide",  superOnly: true }, // 프립·문토 채팅방 안내 멘트와 초대 멘트
+      { label: "안내·초대 멘트",    icon: "message-2",  href: "/admin/chat-guide",  superOnly: true }, // 프립·문토·네이버 채팅방 안내 멘트와 초대 멘트
       { label: "오프라인 주소 설정", icon: "map-pin",    href: "/admin/marketing",   superOnly: true }, // 회원 화면의 오프라인 홍보 링크
     ],
   },

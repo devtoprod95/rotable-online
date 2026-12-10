@@ -5,10 +5,10 @@ import { OPENING_NOTICE } from "@/features/introduction/domain/opening-notice";
 import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearText } from "@/features/member/domain/member-options";
 
 /**
- * 판매 플랫폼(프립·문토) 채팅방에서 회원에게 보내는 안내 멘트. 플랫폼마다 인사 문구가 다르다.
+ * 판매·초대 플랫폼(프립·문토·네이버) 채팅방에서 회원에게 보내는 안내 멘트. 플랫폼마다 인사 문구가 다르다.
  * 구성: 인사 → 안내 사이트(강조) → 가입 조건 → 소개가 늦어질 수 있다는 안내 → 추가 문의는 메시지로.
  * 구매한 플랫폼(프립, 무료 아님): 구매한 분께 ① 미회원이면 안내 사이트에서 가입 ② 리뷰 작성 후 스크린샷 인증 ③ 확인 뒤 구매한 상품을 운영진이 넣어 주는 순서를 안내한다.
- * 무료 이벤트 플랫폼(freeEvent, 문토): 오픈 기간 이벤트 상품 중 하나를 무료로 주고, 사이트에서 가입한 뒤 원하는 상품을 말하면 운영진이 무료로 넣어 준다고 밝힌다.
+ * 무료 이벤트 플랫폼(freeEvent, 문토·네이버): 오픈 기간 이벤트 상품 중 하나를 무료로 주고, 사이트에서 가입한 뒤 원하는 상품을 말하면 운영진이 무료로 넣어 준다고 밝힌다.
  * 안내 사이트 주소에는 플랫폼 이름의 ?src= 가 자동으로 붙는다(유입 경로 추적, traffic-source.ts).
  * 숫자·조건은 서비스의 원본 상수를 읽는다(가입 조건·이벤트 구성·참가비·오픈 초기 안내).
  * 문구는 관리자 화면(채팅방 안내 멘트)에서 고친 뒤 복사해 쓴다. 저장하지 않는다.
@@ -57,7 +57,7 @@ export function buildChatGuide({ platform, url: baseUrl, year }: { platform: Det
     "━━━━━━━━━━━━━━",
     "📌 안내 사이트 (꼭 확인해 주세요!)",
     `👉 ${url}`,
-    ...(info.freeEvent ? ["✅ 사이트에서 가입하신 뒤, 원하시는 혜택(1번 또는 2번)을 말씀해 주세요.", "   확인 후 운영진이 무료로 넣어 드려요!"] : []),
+    ...(info.freeEvent ? [`✅ 사이트에서 가입하신 뒤, ${claimWhere(info)}원하시는 혜택(1번 또는 2번)을 말씀해 주세요.`, "   확인 후 운영진이 무료로 넣어 드려요!"] : []),
     "━━━━━━━━━━━━━━",
     "",
     "📋 가입 조건",
@@ -113,7 +113,7 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true }: { pl
     "📌 안내 사이트 (먼저 둘러보세요!)",
     `👉 ${url}`,
     ...(isFree
-      ? ["✅ 가입하신 뒤 원하시는 혜택(1번 또는 2번)을 말씀해 주시면 무료로 넣어 드려요!"]
+      ? [`✅ 가입하신 뒤 ${claimWhere(info)}원하시는 혜택(1번 또는 2번)을 말씀해 주시면 무료로 넣어 드려요!`]
       : fixed
       ? []
       : [`✅ ${info.name}에서 원하시는 혜택(1번 또는 2번)을 구매하신 뒤 가입해 주시면,`, "   확인 후 운영진이 직접 넣어 드려요!"]),
@@ -122,6 +122,9 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true }: { pl
 
   return lines.join("\n");
 }
+
+/** 혜택을 말할 곳 문구("오픈채팅방에 "). 장소를 밝히지 않는 플랫폼은 빈 문자열. */
+const claimWhere = (info: (typeof DETAIL_PLATFORMS)[DetailPlatform]): string => (info.claimIn === null ? "" : `${info.claimIn}에 `);
 
 const numberMark = (i: number): string => (i === 0 ? "1️⃣" : i === 1 ? "2️⃣" : `${i + 1}.`);
 

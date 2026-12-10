@@ -11,7 +11,8 @@ const Chart = dynamic(() => import("react-apexcharts"), { ssr: false, loading: (
 const SOURCE_COLOR: Record<string, string> = {
   munto:     "#206bc4",
   frip:      "#f76707",
-  offline:   "#2fb344",
+  offline:   "#d63384",
+  naver:     "#03c75a",
   other:     "#ae3ec9",
   direct:    "#667382",
   [UNTRACKED]: "#adb5bd",
