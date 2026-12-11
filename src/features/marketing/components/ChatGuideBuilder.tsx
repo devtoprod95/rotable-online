@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { buildChatGuide, buildInviteMessage } from "@/features/marketing/domain/chat-guide";
+import { buildChatGuide, buildClaimMessage, buildInviteMessage } from "@/features/marketing/domain/chat-guide";
 import { TRAFFIC_PARAM, trackedUrl } from "@/features/marketing/domain/traffic-source";
 import { DETAIL_PLATFORMS, DETAIL_PLATFORM_KEYS, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 
-type Mode = "guide" | "invite";
+type Mode = "guide" | "invite" | "claim";
 
 /** 멘트 화면을 열 때 선택돼 있는 플랫폼. 상세페이지 화면의 기본(DEFAULT_DETAIL_PLATFORM)과는 따로 정한다. */
 const DEFAULT_PLATFORM: DetailPlatform = "munto";
@@ -15,6 +15,7 @@ const PLATFORM_ORDER: DetailPlatform[] = [DEFAULT_PLATFORM, ...DETAIL_PLATFORM_K
 const MODES: { value: Mode; label: string; icon: string }[] = [
   { value: "guide",  label: "채팅방 안내 멘트", icon: "message-2" },
   { value: "invite", label: "초대 멘트",        icon: "mail-heart" },
+  { value: "claim",  label: "접수 멘트",        icon: "clipboard-check" },
 ];
 
 /** 클립보드로 복사한다. 권한이 없으면 false. */
@@ -41,7 +42,7 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions }: 
   const [url, setUrl]           = useState(initialUrl);
   const [copied, setCopied]     = useState<"text" | "url" | null>(null);
 
-  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "guide" ? buildChatGuide({ platform: p, url: u, year, limit }) : buildInviteMessage({ platform: p, url: u, free: f, limit, options: p === "frip" ? fripOptions : [] }));
+  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "claim" ? buildClaimMessage() : m === "guide" ? buildChatGuide({ platform: p, url: u, year, limit }) : buildInviteMessage({ platform: p, url: u, free: f, limit, options: p === "frip" ? fripOptions : [] }));
   const [text, setText]         = useState(() => make("guide", DEFAULT_PLATFORM, initialUrl, true));
 
   function update(next: Partial<{ mode: Mode; platform: DetailPlatform; url: string; free: boolean }>) {
@@ -75,6 +76,7 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions }: 
           ))}
         </div>
 
+        {mode === "claim" ? null : (
         <div className="row g-3">
           <div className="col-12 col-md">
             <label className="form-label mb-1">플랫폼</label>
@@ -98,7 +100,9 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions }: 
             </>
           ) : null}
         </div>
+        )}
 
+        {mode === "claim" ? null : (
         <div>
           <label className="form-label mb-1" htmlFor="chat-guide-url">안내 사이트 주소</label>
           <div className="input-group">
@@ -110,9 +114,10 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions }: 
           <div className="form-hint text-secondary small mt-1">주소를 고치면 아래 멘트에도 바로 들어가요. 멘트를 직접 고친 뒤 주소를 바꾸면 기본 문구로 다시 채워져요.</div>
           <div className="form-hint small mt-1">멘트와 복사되는 주소에는 유입 경로 확인용 <code>?{TRAFFIC_PARAM}={platform}</code> 가 자동으로 붙어요.</div>
         </div>
+        )}
 
         <div className="d-flex flex-wrap align-items-center gap-2">
-          <span className="badge bg-pink-lt">{DETAIL_PLATFORMS[platform].name} · {MODES.find((m) => m.value === mode)?.label}</span>
+          <span className="badge bg-pink-lt">{mode === "claim" ? "" : `${DETAIL_PLATFORMS[platform].name} · `}{MODES.find((m) => m.value === mode)?.label}</span>
           <span className="text-secondary small">자유롭게 고친 뒤 복사하세요. 저장되지 않아요.</span>
           <div className="ms-auto d-flex gap-2">
             <button type="button" className="btn btn-outline-secondary" onClick={() => setText(make(mode, platform, url, free))}>

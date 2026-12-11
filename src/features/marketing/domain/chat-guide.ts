@@ -133,6 +133,36 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true, limit 
   return lines.join("\n");
 }
 
+/**
+ * 접수 멘트: 가입을 마친 분께 오픈채팅방에 남길 내용을 한 번에 알리는 메시지. 채팅방에서 하나씩 물어보지 않고 처음부터 접수 항목을 안내한다.
+ * 회원가입 완료 모달(SignupDoneModal)이 보여 주는 항목(가입한 플랫폼·성함·이벤트 상품)과 같다. 플랫폼에 따라 달라지지 않아 플랫폼을 받지 않는다.
+ * 상품 목록은 서비스의 원본(OPEN_EVENT.items)을 읽는다. 상품이 들어간 뒤에는 선호 조건을 선택해야 소개가 시작된다.
+ */
+export function buildClaimMessage(): string {
+  const platforms = Object.values(DETAIL_PLATFORMS).map((p) => p.name).join("·");
+
+  return [
+    "안녕하세요 😊 로테이블입니다.",
+    "가입해 주셔서 감사합니다!",
+    "",
+    "📝 아래 3가지를 이 채팅방에 남겨 주세요",
+    `① 가입한 플랫폼 (${platforms})`,
+    "② 성함",
+    "③ 이벤트 상품 (아래 번호로 알려 주세요)",
+    "",
+    `🎁 ${OPEN_EVENT.title} 상품`,
+    ...freeEventLines(),
+    "",
+    "확인되면 운영진이 상품을 넣어 드려요.",
+    "",
+    "✅ 이후 진행 순서",
+    "1️⃣ 운영진이 가입을 승인하면 사이트에서 선호 조건을 골라 주세요. 선호 조건을 고르시면 소개가 시작돼요.",
+    "2️⃣ 소개가 도착하면 알림으로 알려 드려요. 알림을 받으시려면 사이트를 [홈 화면에 추가]해 주세요. (앱을 따로 다운로드하는 게 아니에요. 아이폰은 홈 화면에 추가해야 알림을 받을 수 있어요)",
+    "",
+    "더 궁금한 점은 메시지 남겨 주세요 😊",
+  ].join("\n");
+}
+
 /** 혜택을 말할 곳 문구("오픈채팅방에 "). 장소를 밝히지 않는 플랫폼은 빈 문자열. */
 const claimWhere = (info: (typeof DETAIL_PLATFORMS)[DetailPlatform]): string => (info.claimIn === null ? "" : `${info.claimIn}에 `);
 
