@@ -4,8 +4,27 @@ export const SITE_TAGLINE      = "운영진이 직접 소개하는 온라인 소
 /** 검색 결과 제목. 한국어 검색어(로테이블·온라인 소개팅·로테이션 소개팅)를 앞에 둔다. 브랜드 영문 이름(SITE_NAME)은 앱 이름·공유 카드에 쓴다. */
 export const SITE_SEO_TITLE    = "로테이블 온라인 소개팅 | 로테이션 소개팅 운영진이 직접 소개";
 export const SITE_DESCRIPTION  = "오프라인 로테이션 소개팅과 와인파티를 운영하는 로테이블의 온라인 소개팅. 운영진이 프로필을 직접 심사하고 선호 조건에 맞는 분만 소개해요. 서로 매칭을 희망할 때만 연락처가 공개되는 진지한 만남.";
-export const SITE_KEYWORDS     = ["소개팅", "온라인 소개팅", "로테이션 소개팅", "로테이블", "Rotable", "소개팅 앱", "소개팅 사이트", "직장인 소개팅", "진지한 만남", "와인파티", "결혼정보", "1:1 소개팅"];
+/**
+ * 검색 키워드(meta keywords). 구글은 이 목록을 보지 않고 네이버는 일부만 참고한다. 순위는 화면 본문·제목·외부 링크가 더 크게 정한다.
+ * 실제로 제공하는 것만 적는다(없는 지역·서비스를 넣으면 검색엔진이 스팸으로 볼 수 있다). 가입 가능 지역은 서울·경기·인천.
+ */
+export const SITE_KEYWORDS     = [
+  "로테이블", "Rotable", "로테이블 온라인", "로테이블 소개팅", "로테이블 온라인 소개팅",
+  "소개팅", "온라인 소개팅", "로테이션 소개팅", "1:1 로테이션 소개팅", "와인파티", "소개팅 파티",
+  "소개팅 앱", "소개팅 어플", "소개팅 사이트", "소개팅 주선", "소개팅 서비스", "매칭 서비스",
+  "직장인 소개팅", "20대 소개팅", "30대 소개팅", "서울 소개팅", "경기 소개팅", "인천 소개팅",
+  "진지한 만남", "진지한 연애", "검증된 소개팅", "결혼정보회사 대안", "연애",
+];
 export const SITE_NAME_KO      = "로테이블";
+
+/**
+ * 검색 등록 확인 코드(네이버 서치어드바이저·구글 Search Console). 페이지 HTML 에 그대로 보이는 공개 값이라 코드에 둔다.
+ * 다른 사이트(예: 테스트 서버)로 확인할 때만 환경변수 NAVER_SITE_VERIFICATION·GOOGLE_SITE_VERIFICATION 으로 바꾼다.
+ */
+export const SITE_VERIFICATION = {
+  naver:  process.env.NAVER_SITE_VERIFICATION ?? "37a7806eed108733115a972c25d03146f37de490",
+  google: process.env.GOOGLE_SITE_VERIFICATION ?? "kKYrqLwGKFl3YFRWZQjUXc0oOJtqofjcBRRI7zNI7wQ",
+} as const;
 export const KAKAO_SUPPORT_URL = "https://open.kakao.com/o/sgOVAPZi";
 // 오프라인 로테이블 신청 주소는 관리자가 고치는 DB 값이다(marketing_settings.offline_event_url, OfflinePromoCard 가 읽는다).
 

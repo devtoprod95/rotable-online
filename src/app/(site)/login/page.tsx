@@ -3,7 +3,11 @@ import { AuthShell } from "@/features/auth/components/AuthShell";
 import { LoginForm } from "@/features/auth/components/LoginForm";
 import { OfflinePromoCard } from "@/features/site/components/OfflinePromoCard";
 
-export const metadata: Metadata = { title: "로그인" };
+export const metadata: Metadata = {
+  title:       "로그인",
+  description: "로테이블 온라인 소개팅 로그인. 받은 소개와 매칭 상태를 확인하세요.",
+  alternates:  { canonical: "/login" },
+};
 
 export default function LoginPage() {
   return (

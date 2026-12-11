@@ -6,7 +6,7 @@ import { LegalDocument } from "@/features/site/components/LegalDocument";
 import { privacySections } from "@/features/site/domain/legal";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
 
-export const metadata: Metadata = { title: "개인정보처리방침" };
+export const metadata: Metadata = { title: "개인정보처리방침", description: "로테이블 온라인 소개팅 개인정보처리방침.", alternates: { canonical: "/privacy" } };
 
 /** 공개 개인정보처리방침. 수집 항목·목적·제3자 제공은 가입 동의 항목(CONSENT_ITEMS)이 원본이다. */
 export default function PrivacyPage() {

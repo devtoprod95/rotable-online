@@ -179,6 +179,17 @@ function jsonLd(): string {
       url,
       logo:         `${url}/icon-512.png`,
       description:  SITE_DESCRIPTION,
+      sameAs:       ["https://rotable.kr"], // 같은 운영진의 오프라인 로테이블(로테이션 소개팅) 사이트
+    },
+    {
+      "@context":  "https://schema.org",
+      "@type":     "Service",
+      name:        `${SITE_NAME_KO} 온라인 소개팅`,
+      serviceType: ["온라인 소개팅", "소개팅 주선", "로테이션 소개팅"],
+      provider:    { "@type": "Organization", name: SITE_NAME_KO, url },
+      areaServed:  ["서울", "경기", "인천"].map((name) => ({ "@type": "AdministrativeArea", name })),
+      description: SITE_DESCRIPTION,
+      url,
     },
     { "@context": "https://schema.org", "@type": "WebSite", name: `${SITE_NAME_KO} 온라인 소개팅`, alternateName: SITE_NAME, url, inLanguage: "ko-KR" },
     {

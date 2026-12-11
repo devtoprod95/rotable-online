@@ -3,7 +3,7 @@ import { AuthShell } from "@/features/auth/components/AuthShell";
 import { LegalDocument } from "@/features/site/components/LegalDocument";
 import { TERMS_SECTIONS } from "@/features/site/domain/legal";
 
-export const metadata: Metadata = { title: "이용약관" };
+export const metadata: Metadata = { title: "이용약관", description: "로테이블 온라인 소개팅 서비스 이용약관.", alternates: { canonical: "/terms" } };
 
 /** 공개 이용약관. 내용의 원본은 가입 동의 항목(CONSENT_ITEMS)이다. */
 export default function TermsPage() {

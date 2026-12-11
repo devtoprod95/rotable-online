@@ -2,7 +2,7 @@ import { splashImages } from "@/features/pwa/domain/splash";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/features/pwa/components/ServiceWorkerRegister";
-import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_SEO_TITLE, getSiteUrl } from "@/features/site/domain/site";
+import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_NAME_KO, SITE_SEO_TITLE, SITE_VERIFICATION, getSiteUrl } from "@/features/site/domain/site";
 
 export const metadata: Metadata = {
   metadataBase:    getSiteUrl(),
@@ -13,9 +13,14 @@ export const metadata: Metadata = {
   manifest:        "/manifest.webmanifest", // PWA 설치 정보(src/app/manifest.webmanifest/route.ts). 회원 화면에만 건다
   appleWebApp:     { capable: true, title: SITE_NAME, statusBarStyle: "default", startupImage: splashImages("member") /* iOS 시작 화면(src/features/pwa/domain/splash.ts) */ },
   // Next 16 은 mobile-web-app-capable 만 내보낸다. iOS 는 예전 이름이 있어야 시작 화면(startupImage)을 보여 줘서 직접 넣는다.
-  other:           { "apple-mobile-web-app-capable": "yes", ...(process.env.NAVER_SITE_VERIFICATION ? { "naver-site-verification": process.env.NAVER_SITE_VERIFICATION } : {}) },
-  // 검색 등록 확인(구글 Search Console·네이버 서치어드바이저). 값은 각 사이트가 주는 코드로, 환경변수에만 둔다.
-  verification:    process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
+  other:           { "apple-mobile-web-app-capable": "yes", "naver-site-verification": SITE_VERIFICATION.naver },
+  // 검색 등록 확인(구글 Search Console·네이버 서치어드바이저). 값은 SITE_VERIFICATION 한 곳.
+  verification:    { google: SITE_VERIFICATION.google },
+  authors:         [{ name: SITE_NAME_KO, url: "https://rotable.kr" }],
+  creator:         SITE_NAME_KO,
+  publisher:       SITE_NAME_KO,
+  category:        "dating",
+  robots:          { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
   formatDetection: { telephone: false },
   icons:           {
     // 파비콘은 public/favicon.ico 를 여기서만 건다(app/favicon.ico 파일 규칙을 쓰면 관리자 화면에도 걸린다).
@@ -25,7 +30,7 @@ export const metadata: Metadata = {
   openGraph:       {
     type:        "website",
     locale:      "ko_KR",
-    siteName:    SITE_NAME,
+    siteName:    `${SITE_NAME_KO} 온라인 소개팅`,
     title:       SITE_SEO_TITLE,
     description: SITE_DESCRIPTION,
     images:      [{ url: "/og-image.png", width: 1200, height: 630, alt: `${SITE_NAME} 로고` }],
