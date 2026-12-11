@@ -83,8 +83,42 @@ export const REFUND_POLICY = [
 export const REFUND_POLICY_TEXT = REFUND_POLICY.join(" ");
 
 /** 구매 방법별 지급 명목. 회원이 계좌이체·프립으로 구매해 운영진이 확인한 뒤 지급할 때 쓴다. 주문 화면에는 "무료 ·" 없이 이 이름만 보여 준다. */
-export const BANK_REASON = "계좌이체 구매";
-export const FRIP_REASON = "프립 구매";
+/**
+ * 결제수단 (payment_grants.method): 어디서 받았는가. 받은 돈은 모두 운영진 지급으로 들어오므로 지급 한 건마다 하나를 고른다. 단일 저장소.
+ * 무료는 결제수단이 아니라 금액 0 이다(받은 금액 payment_grants.amount). 그래야 "문토에서 무료"·"프립에서 무료"처럼 세분화된다.
+ */
+export const PAY_METHOD = {
+  BANK:  "bank",  // 계좌이체
+  FRIP:  "frip",  // 프립
+  MUNTO: "munto", // 문토
+} as const;
+
+export type PayMethod = (typeof PAY_METHOD)[keyof typeof PAY_METHOD];
+
+export const PAY_METHOD_LABEL: Record<PayMethod, string> = {
+  [PAY_METHOD.BANK]:  "계좌이체",
+  [PAY_METHOD.FRIP]:  "프립",
+  [PAY_METHOD.MUNTO]: "문토",
+};
+
+export const PAY_METHODS: PayMethod[] = [PAY_METHOD.BANK, PAY_METHOD.FRIP, PAY_METHOD.MUNTO];
+
+export const isPayMethod = (value: unknown): value is PayMethod => PAY_METHODS.some((m) => m === value);
+
+/** 지급 종류 (payment_grants.kind). 이용권·매칭권은 주문 종류(ORDER_KIND)와 같고, pick 은 선호 조건 추가(수량 = 개수)다. */
+export const GRANT_KIND = {
+  PLAN:  "plan",
+  MATCH: "match",
+  PICK:  "pick",
+} as const;
+
+export type GrantKind = (typeof GRANT_KIND)[keyof typeof GRANT_KIND];
+
+export const GRANT_KIND_LABEL: Record<GrantKind, string> = {
+  [GRANT_KIND.PLAN]:  "소개권",
+  [GRANT_KIND.MATCH]: "매칭권",
+  [GRANT_KIND.PICK]:  "선호 조건",
+};
 
 const LIFETIME_PRICE = 5_000; // 평생소개권 가격(원). 프립·문토 참가비이자 계좌이체 금액. DB ticket_plans.price 는 0 이고 여기 한 곳이 원본이다
 const LIFETIME_LABEL = `${LIFETIME_PRICE.toLocaleString("ko-KR")}원`;
@@ -124,14 +158,15 @@ export const OPEN_EVENT = {
 } as const;
 
 /**
- * 운영진 직접 지급(payment_grants). 소개권은 한 장, 매칭권은 보유 수로 준다. 선호 조건 개수는 지급과 따로 회원 상세에서 바꾼다.
- * 명목은 아래 정해진 항목이나 직접 입력한 문구다(회원이 주문 화면에서 본다).
+ * 운영진 직접 지급(payment_grants). 소개권은 한 장, 매칭권은 보유 수, 선호 조건은 추가 개수로 준다. 받은 금액과 결제수단(PAY_METHOD)도 함께 남긴다.
+ * 명목은 아래 정해진 항목이나 직접 입력한 문구다(회원이 주문 화면에서 본다). 결제수단은 명목에 적지 않고 method 로 남긴다.
  */
-export const GRANT_REASONS = [BANK_REASON, FRIP_REASON, OPEN_EVENT.reason, "이벤트 보상", "오류·불편 보상", "환불 대체", "신규 가입 혜택"] as const;
+export const GRANT_REASONS = ["구매 확인", OPEN_EVENT.reason, "이벤트 보상", "오류·불편 보상", "환불 대체", "신규 가입 혜택"] as const;
 
 export const GRANT_LIMITS = {
   REASON_MAX:   100, // payment_grants.reason VARCHAR(100)
   QUANTITY_MAX: 50,  // 매칭권 한 번에 줄 수 있는 장수
+  AMOUNT_MAX:   10_000_000, // payment_grants.amount CHECK 와 같은 값(1명당 받은 금액)
   MEMBERS_MAX:  200, // 일괄 지급 한 번에 고를 수 있는 회원 수
 } as const;
 
@@ -153,12 +188,15 @@ export const formatRemaining = (remaining: number): string => (Number.isFinite(r
 /** 금액 표시. 예) 29,000원. 0 은 아직 정하지 않은 가격이다. */
 export const formatPrice = (price: number): string => (price > 0 ? `${price.toLocaleString("ko-KR")}원` : "가격 준비 중");
 
-/** 주문 금액 표시. 운영진이 지급한 주문(grantReason 이 있음)은 0원이라 "무료 · 명목"으로 보여 준다. */
-export const orderPriceLabel = (order: { amount: number; grantReason: string | null }): string =>
-  order.grantReason === null ? formatPrice(order.amount) : grantPriceLabel(order.grantReason);
+/** 지급의 금액 칸 표시. 돈을 받은 지급은 "29,000원 · 계좌이체", 받지 않은 지급(0원)은 "무료 · 명목". */
+export const grantPriceLabel = (grant: { amount: number; method: string; reason: string }): string =>
+  grant.amount > 0
+    ? `${grant.amount.toLocaleString("ko-KR")}원 · ${PAY_METHOD_LABEL[grant.method as PayMethod] ?? grant.method}`
+    : `무료 · ${grant.reason}`;
 
-/** 지급의 금액 칸 표시. 구매 확인 지급(계좌이체·프립)은 이름만, 그 밖의 지급은 "무료 · 명목". */
-export const grantPriceLabel = (reason: string): string => (reason === FRIP_REASON || reason === BANK_REASON ? reason : `무료 · ${reason}`);
+/** 주문 금액 표시. 운영진이 지급한 주문(grant 가 있음)은 주문 금액이 0이라 지급의 금액·결제수단을 보여 준다. */
+export const orderPriceLabel = (order: { amount: number; grant: { amount: number; method: string; reason: string } | null }): string =>
+  order.grant === null ? formatPrice(order.amount) : grantPriceLabel(order.grant);
 
 /** 출생연도를 "30대 초반"처럼 대략적인 나이대로 바꾼다. 나를 선택한 분을 매칭권 구매 전에 알려 줄 때 쓴다. */
 export function ageBand(birthYear: number, year: number): string {

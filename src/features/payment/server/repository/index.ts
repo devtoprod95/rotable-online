@@ -9,4 +9,6 @@ export * from "./quota";
 export * from "./orders";
 export * from "./refunds";
 export * from "./grants";
+export * from "./pref-picks";
+export * from "./sales";
 export * from "./match-tickets";

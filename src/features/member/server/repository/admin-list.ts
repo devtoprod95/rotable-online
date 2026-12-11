@@ -6,7 +6,7 @@ import { clampPage, type Paged } from "@/shared/lib/pagination";
 import { prisma } from "@/shared/server/prisma";
 import type { MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { findAtRiskMemberIds, findMatchTicketHolds, getSuspensionDeadlines } from "@/features/introduction/server/repository";
-import { computeQuotas, findMemberIdsWithMatchTickets, getCurrentPlan, getMatchTicketBalances, type MemberQuota } from "@/features/payment/server/repository";
+import { computeQuotas, findMemberIdsWithMatchTickets, findPrefPickLimits, getCurrentPlan, getMatchTicketBalances, type MemberQuota } from "@/features/payment/server/repository";
 import { searchTermWhere, splitSearchTerms } from "@/features/member/server/member-search";
 
 /** 관리자 회원 목록(검색·필터·정렬)과 대시보드 집계. */
@@ -233,12 +233,13 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
   }
 
   const rowIds = rows.map((r) => Number(r.id));
-  const [rejoinedPhones, holds, suspensions, balances, plans] = await Promise.all([
+  const [rejoinedPhones, holds, suspensions, balances, plans, pickLimits] = await Promise.all([
     findRejoinedPhones(rows.map((r) => r.phone)),
     findMatchTicketHolds(rowIds),
     getSuspensionDeadlines(rowIds),
     getMatchTicketBalances(rowIds),
     Promise.all(rowIds.map(async (id) => [id, (await getCurrentPlan(id))?.name ?? null] as const)).then((pairs) => new Map(pairs)),
+    findPrefPickLimits(rowIds),
   ]);
   const items = rows.flatMap((row) =>
     row.profile
@@ -250,7 +251,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           birthYear:     row.profile.birthYear,
           region:        row.profile.region,
           status:        row.status as MemberStatus,
-          prefPickLimit: row.prefPickLimit,
+          prefPickLimit: pickLimits.get(Number(row.id)) ?? 1,
           createdAt:     row.createdAt,
           lastLoginAt:   row.lastLoginAt,
           lastActiveAt:  row.lastActiveAt,

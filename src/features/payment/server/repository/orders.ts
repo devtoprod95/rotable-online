@@ -21,7 +21,7 @@ export interface OrderRow {
   counterpart:    string | null; // 매칭권 주문의 상대 이름(운영진이 결제·환불을 확인할 때 필요)
   counterpartId:  number | null; // 매칭권 주문의 상대 회원
   introductionId: number | null;
-  grantReason:    string | null; // 운영진이 지급한 주문의 명목. NULL = 회원이 직접 산 주문
+  grant:          { amount: number; method: string; reason: string } | null; // 운영진이 지급한 주문의 지급(금액·결제수단·명목. 매출의 원본은 payment_grants). NULL = 지급 없이 만든 주문
   createdAt:      Date;
   confirmedAt:    Date | null;
 }
@@ -29,7 +29,7 @@ export interface OrderRow {
 export const ORDER_INCLUDE = {
   member:       { select: { phone: true, profile: { select: { name: true } } } },
   plan:         { select: { name: true, unlimited: true } },
-  grant:        { select: { reason: true } },
+  grant:        { select: { reason: true, amount: true, method: true } },
   introduction: { select: { memberId: true, member: { select: { profile: { select: { name: true } } } } } },
 } satisfies Prisma.PaymentOrderInclude;
 
@@ -50,7 +50,7 @@ export function toOrderRow(row: OrderWithRelations): OrderRow {
     counterpart:    row.introduction ? (row.introduction.member.profile?.name ?? WITHDRAWN_NAME) : null,
     counterpartId:  row.introduction ? Number(row.introduction.memberId) : null,
     introductionId: row.introductionId === null ? null : Number(row.introductionId),
-    grantReason:    row.grant?.reason ?? null,
+    grant:          row.grant === null ? null : { amount: row.grant.amount, method: row.grant.method, reason: row.grant.reason },
     createdAt:      row.createdAt,
     confirmedAt:    row.confirmedAt,
   };
@@ -74,13 +74,13 @@ export async function listOrdersForMembers(memberIds: number[]): Promise<Map<num
   return map;
 }
 
-/** 주문 목록 정렬 (기본 newest). amount 는 금액이 큰 순. */
+/** 주문 목록 정렬 (기본 newest). amount 는 받은 금액이 큰 순. */
 export type OrderSort = "newest" | "oldest" | "amount";
 
 const ORDER_ORDER: Record<OrderSort, Prisma.PaymentOrderOrderByWithRelationInput[]> = {
   newest: [{ id: "desc" }],
   oldest: [{ id: "asc" }],
-  amount: [{ amount: "desc" }, { id: "desc" }],
+  amount: [{ grant: { amount: "desc" } }, { amount: "desc" }, { id: "desc" }], // 운영진 지급 주문은 주문 금액이 0이라 받은 금액(지급)으로 먼저 정렬한다
 };
 
 /** 주문 검색 기준. 회원 이름·휴대폰 번호(숫자만, 부분 일치)·매칭권 상대 이름·주문 번호(#12 또는 12). 탈퇴 회원은 프로필이 없어 이름으로는 찾을 수 없다. */

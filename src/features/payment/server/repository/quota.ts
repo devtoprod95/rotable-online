@@ -74,7 +74,7 @@ export async function findLifetimeHolders(db: Pick<typeof prisma, "paymentOrder"
 /**
  * 소개권 한 장(결제 완료된 소개권 주문). 소개는 먼저 받은 소개권부터 차례로 쓴다(저장하지 않고 소개받은 건수를 오래된 소개권부터 채워 계산한다).
  * 평생소개권은 앞의 소개권이 다 쓰인 뒤 남은 소개를 모두 맡는다(남은 수 Infinity).
- * 선호 조건 개수는 소개권과 관계없다(member_accounts.pref_pick_limit).
+ * 선호 조건 개수는 소개권과 관계없다(지급 payment_grants kind=pick 에서 계산).
  */
 export interface PlanTicket {
   orderId:   number;

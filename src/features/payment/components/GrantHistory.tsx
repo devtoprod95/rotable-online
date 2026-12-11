@@ -1,4 +1,5 @@
-import { ORDER_KIND, ORDER_KIND_LABEL } from "@/features/payment/domain/payment";
+import { GRANT_KIND, GRANT_KIND_LABEL, PAY_METHOD_LABEL, grantPriceLabel, type PayMethod } from "@/features/payment/domain/payment";
+import { GrantPayEdit } from "@/features/payment/components/GrantPayEdit";
 import { formatDateTime } from "@/shared/lib/format-date";
 import type { GrantRow } from "@/features/payment/server/repository";
 
@@ -14,12 +15,14 @@ export function GrantHistory({ grants }: { grants: GrantRow[] }) {
             <div key={g.id} className="list-group-item px-0 d-flex flex-wrap align-items-center gap-1 gap-md-3">
               <div className="flex-fill" style={{ minWidth: 0 }}>
                 <span className="fw-bold">
-                  {ORDER_KIND_LABEL[g.kind]}
-                  {g.kind === ORDER_KIND.PLAN ? ` · ${g.planName}` : ` ${g.quantity}장`}
+                  {GRANT_KIND_LABEL[g.kind]}
+                  {g.kind === GRANT_KIND.PLAN ? ` · ${g.planName}` : g.kind === GRANT_KIND.MATCH ? ` +${g.quantity}장` : ` +${g.quantity}개`}
                 </span>
                 <span className="badge bg-azure-lt ms-2">{g.reason}</span>
+                <span className={`badge ms-1 ${g.amount > 0 ? "bg-green-lt" : "bg-secondary-lt"}`}>{g.amount > 0 ? grantPriceLabel(g) : PAY_METHOD_LABEL[g.method as PayMethod] ?? g.method}</span>
               </div>
               <div className="text-secondary small ms-auto text-nowrap">{g.adminName ?? "시스템"} · {formatDateTime(g.createdAt)}</div>
+              <GrantPayEdit id={g.id} amount={g.amount} method={g.method as PayMethod} summary={`${GRANT_KIND_LABEL[g.kind]} · ${g.reason} · ${formatDateTime(g.createdAt)}`} />
             </div>
           ))}
         </div>

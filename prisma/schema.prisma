@@ -24,7 +24,6 @@ model MemberAccount {
   lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(6)
   lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
   lastActiveAt     DateTime  @default(now()) @map("last_active_at") @db.Timestamptz(6) // 최근 활동 시각(1분 간격 갱신)
-  prefPickLimit    Int       @default(dbgenerated("1")) @map("pref_pick_limit") @db.SmallInt // 가진 선호 조건 개수(기본 1). 운영진이 회원 상세에서 바꾼다
   prefPicksSavedAt DateTime? @map("pref_picks_saved_at") @db.Timestamptz(6) // 선호 조건을 저장한 시각. NULL=아직 저장 안 함(0개 저장도 저장)
   signupVisitId    BigInt?   @map("signup_visit_id") // 가입 직전 홈 접속 기록(유입 경로의 원본은 marketing_visits.source). NULL=접속 기록 없이 가입
   matchScore       Int       @default(dbgenerated("0")) @map("match_score") // 점수 합계(복사본). 원본은 match_score_entries, 트리거가 같이 더한다
@@ -308,8 +307,10 @@ model PaymentGrant {
   id        BigInt   @id @default(autoincrement())
   memberId  BigInt   @map("member_id")
   kind      String   @db.VarChar(5)
-  quantity  Int      @default(dbgenerated("1")) @db.SmallInt
+  quantity  Int      @default(dbgenerated("1")) @db.SmallInt // 매칭권 장수·선호 조건 추가 개수(이용권은 1)
   reason    String   @db.VarChar(100)
+  amount    Int      @default(dbgenerated("0"))             // 받은 금액(원). 매출의 원본
+  method    String   @default(dbgenerated("'bank'")) @db.VarChar(5) // bank=계좌이체, frip=프립, munto=문토, free=무료
   adminId   BigInt?  @map("admin_id")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 

@@ -5,11 +5,11 @@ import { Suspense } from "react";
 import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
 import { TrafficSummary } from "@/features/marketing/components/TrafficParts";
 import { TrafficChart } from "@/features/marketing/components/TrafficChart";
-import { TrafficRangePicker, type RangePreset } from "@/features/marketing/components/TrafficRangePicker";
+import { TrafficRangePicker } from "@/features/marketing/components/TrafficRangePicker";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
 import { countMemberTodos, countMembersByStatus } from "@/features/member/server/repository";
-import { parseChartRange, parseTrafficPeriod, periodSince } from "@/features/marketing/domain/traffic-source";
+import { chartPresets, parseChartRange, parseTrafficPeriod, periodSince } from "@/features/marketing/domain/traffic-source";
 import { getTrafficBySource, getTrafficSeries } from "@/features/marketing/server/traffic";
 import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
 
@@ -77,7 +77,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
 
       {series !== null && (
         <TrafficChart series={series}>
-          <TrafficRangePicker from={range.from} to={range.to} max={presets.today} days={params.days} presets={presets.list} />
+          <TrafficRangePicker from={range.from} to={range.to} max={presets.today} presets={presets.list} query={{ days: params.days }} />
         </TrafficChart>
       )}
 
@@ -89,27 +89,6 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
 }
 
 /** 차트 빠른 선택(한국 시간 날짜). today = 오늘 날짜(종료일 상한). */
-function chartPresets(): { today: string; list: RangePreset[] } {
-  const kst   = new Date(Date.now() + 9 * 3_600_000);
-  const iso   = (d: Date): string => d.toISOString().slice(0, 10);
-  const today = iso(kst);
-  const ago   = (n: number): string => iso(new Date(kst.getTime() - n * 86_400_000));
-  const first = `${today.slice(0, 8)}01`;
-  const prev  = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), 0)); // 지난달 마지막 날
-
-  return {
-    today,
-    list: [
-      { label: "오늘",      from: today,                                                    to: today },
-      { label: "어제",      from: ago(1),                                                   to: ago(1) },
-      { label: "최근 7일",  from: ago(6),                                                   to: today },
-      { label: "최근 30일", from: ago(29),                                                  to: today },
-      { label: "이번 달",   from: first,                                                    to: today },
-      { label: "지난달",    from: `${iso(prev).slice(0, 8)}01`,                             to: iso(prev) },
-    ],
-  };
-}
-
 function Stat({ label, value, href, icon, tone, wide = false }: { label: string; value: number; href: string; icon: string; tone: "yellow" | "green" | "primary" | "blue" | "red"; wide?: boolean }) {
   return (
     <div className={wide ? "col-6" : "col-4"}>

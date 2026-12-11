@@ -4,7 +4,7 @@ import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
 import { BackLink } from "@/shared/components/BackLink";
 import { ListPager } from "@/shared/components/ListPager";
-import { INTRO_RETURN_LABEL, ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL, grantPriceLabel, orderPriceLabel } from "@/features/payment/domain/payment";
+import { GRANT_KIND, GRANT_KIND_LABEL, INTRO_RETURN_LABEL, ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL, grantPriceLabel, orderPriceLabel } from "@/features/payment/domain/payment";
 import { buildQuery, parsePage, totalPagesOf } from "@/shared/lib/pagination";
 import { findReturnedMatchTickets, listGrantsForMember, listOrdersForMember, listReturnedIntroductions } from "@/features/payment/server/repository";
 import { MATCH_TICKET_RETURN_LABEL } from "@/features/payment/domain/match-ticket";
@@ -41,7 +41,7 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
   // 주문에 더해, 아직 주문으로 바뀌지 않은 운영진 지급 매칭권(보유분)도 같은 목록에 시간순으로 보여 준다. 소개권 지급은 주문으로 이미 들어 있다.
   const history = [
     ...orders.map((order) => ({ type: "order" as const, at: order.createdAt, order })),
-    ...grants.filter((grant) => grant.kind === ORDER_KIND.MATCH).map((grant) => ({ type: "grant" as const, at: grant.createdAt, grant })),
+    ...grants.filter((grant) => grant.kind !== GRANT_KIND.PLAN).map((grant) => ({ type: "grant" as const, at: grant.createdAt, grant })),
     ...returned.map((intro) => ({ type: "returned" as const, at: intro.returnedAt, intro })), // 자동으로 돌려받은 소개 수
     ...tickets.map((ticket) => ({ type: "ticket" as const, at: ticket.returnedAt, ticket })), // 자동으로 돌려받은 매칭권(상대가 사지 않은 채 연결이 끝남)
   ].sort((a, b) => b.at.getTime() - a.at.getTime());
@@ -76,8 +76,8 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
           ) : item.type === "grant" ? (
             <li key={`grant-${item.grant.id}`} className="flex items-center justify-between gap-3 py-3">
               <div>
-                <p className="text-sm font-bold text-zinc-900">{ORDER_KIND_LABEL[item.grant.kind]} {item.grant.quantity}장</p>
-                <p className="text-xs text-zinc-500">{formatWhen(item.grant.createdAt)} · {grantPriceLabel(item.grant.reason)}</p>
+                <p className="text-sm font-bold text-zinc-900">{GRANT_KIND_LABEL[item.grant.kind]} +{item.grant.quantity}{item.grant.kind === GRANT_KIND.MATCH ? "장" : "개"}</p>
+                <p className="text-xs text-zinc-500">{formatWhen(item.grant.createdAt)} · {grantPriceLabel(item.grant)}</p>
               </div>
               <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">운영진 지급</span>
             </li>

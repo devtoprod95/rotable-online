@@ -25,7 +25,7 @@ export const GRANTABLE_PAGES: { key: AdminPageKey; label: string; description: s
   { key: ADMIN_PAGE.MEMBER_APPROVE, label: "승인 · 승인 거절", description: "심사 대기 회원을 승인하거나, 사유를 적어 거절해요. 회원 관리와 함께 허용해야 해요." },
   { key: ADMIN_PAGE.MEMBER_EDIT,    label: "회원 정보 수정", description: "회원의 프로필과 선호 조건을 고쳐 저장해요. 회원 관리와 함께 허용해야 해요." },
   { key: ADMIN_PAGE.INTRODUCE,      label: "소개 관리", description: "회원 상세에서 소개권의 남은 소개 수만큼 상대를 소개하고, 소개·매칭 이력을 봐요. 회원 관리와 함께 허용해야 해요." },
-  { key: ADMIN_PAGE.PAYMENTS,       label: "결제 관리 · 설정", description: "주문 내역을 보고, 매칭권을 환불 처리하며, 소개권·매칭권 가격과 입금 계좌·프립 링크를 설정하고, 오픈채팅에서 구매를 확인한 회원에게 소개권·매칭권을 직접 지급하고, 회원이 가진 선호 조건 개수를 바꿔요." },
+  { key: ADMIN_PAGE.PAYMENTS,       label: "결제 관리 · 설정", description: "주문 내역과 매출을 보고, 매칭권을 환불 처리하며, 소개권·매칭권 가격과 입금 계좌·프립 링크를 설정하고, 오픈채팅에서 구매를 확인한 회원에게 소개권·매칭권·선호 조건 추가를 받은 금액·결제수단과 함께 직접 지급해요." },
 ];
 
 export const isGrantablePage = (value: string): value is AdminPageKey =>
@@ -52,6 +52,7 @@ export const ADMIN_MENU: AdminMenuItem[] = [
   { section: "회원 · 소개", label: "소개 이력",   icon: "heart-handshake", href: "/admin/introductions", page: ADMIN_PAGE.INTRODUCE },
   { section: "회원 · 소개", label: "탈퇴 회원",   icon: "user-off",        href: "/admin/withdrawals",   superOnly: true }, // 분리 보관(결제·분쟁 확인용)
   { section: "결제",        label: "결제 관리",   icon: "credit-card",     href: "/admin/payments",      page: ADMIN_PAGE.PAYMENTS },
+  { section: "결제",        label: "매출",        icon: "chart-line",      href: "/admin/sales",         page: ADMIN_PAGE.PAYMENTS },
   { section: "결제",        label: "환불 · 반환", icon: "receipt-refund",  href: "/admin/refunds",       page: ADMIN_PAGE.PAYMENTS },
   { section: "운영", label: "추천 설정",         icon: "arrows-sort", href: "/admin/recommend",   page: ADMIN_PAGE.INTRODUCE }, // 보기는 소개 권한, 고치기는 최고관리자
   { section: "운영", label: "푸시 보내기", icon: "send", href: "/admin/push-messages", superOnly: true }, // 회원에게 직접 쓴 알림 보내기 · 읽음 확인

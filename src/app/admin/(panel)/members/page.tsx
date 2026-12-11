@@ -139,10 +139,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
             <thead>
               <tr>
                 <th className="w-1 text-center align-middle">
-                  <div className="d-flex flex-column align-items-center gap-1">
-                    No
-                    {canGrant || canApprove ? <SelectAllCheck ids={pickable} /> : null}
-                  </div>
+                  {canGrant || canApprove ? <SelectAllCheck ids={pickable}>No</SelectAllCheck> : "No"}
                 </th>
                 <th>회원</th>
                 <th>휴대폰 · 활동</th>

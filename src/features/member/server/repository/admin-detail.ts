@@ -3,7 +3,7 @@ import type { Gender, MemberStatus, PhotoKind } from "@/features/member/domain/m
 import type { MemberProfile } from "@/generated/prisma/client";
 import { prisma } from "@/shared/server/prisma";
 import { suspendMembers } from "@/features/introduction/server/repository";
-import { applyHeldTickets } from "@/features/payment/server/repository";
+import { applyHeldTickets, findPrefPickLimit } from "@/features/payment/server/repository";
 import { type AdminMemberSummary, findRejoinedPhones } from "./admin-list";
 
 /** 관리자 회원 상세와 심사(승인·거절·상태 변경). */
@@ -36,7 +36,7 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
     birthYear:     row.profile.birthYear,
     region:        row.profile.region,
     status:        row.status as MemberStatus,
-    prefPickLimit: row.prefPickLimit,
+    prefPickLimit: await findPrefPickLimit(Number(row.id)),
     createdAt:     row.createdAt,
     lastLoginAt:   row.lastLoginAt,
     lastActiveAt:  row.lastActiveAt,

@@ -5,7 +5,7 @@ import { MobileToc } from "@/shared/components/admin/MobileToc";
 import { INTRO_INTERVAL_HOURS, MAX_INTRODUCE, NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MUTUAL_VISIBLE_DAYS, SUSPEND_REASON_MATCH_UNPAID } from "@/features/payment/domain/match-ticket";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
-import { BANK_REASON, FRIP_REASON, GRANT_REASONS, INTRO_RETURN_LABEL, OPEN_EVENT } from "@/features/payment/domain/payment";
+import { GRANT_REASONS, PAY_METHOD_LABEL, INTRO_RETURN_LABEL, OPEN_EVENT } from "@/features/payment/domain/payment";
 import { PUSH_MESSAGE } from "@/features/push/domain/push";
 import { LOG_KEEP_DAYS, SYSTEM_JOBS } from "@/features/system/domain/system";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
@@ -91,8 +91,8 @@ async function PolicyBody() {
 
           <Part id="todo" no={2} title="운영진이 할 일" lead="자동으로 처리되지 않아 사람이 직접 해야 하는 일이에요.">
             <div className="d-flex flex-column gap-2">
-              <Todo icon="user-check"     title="가입 심사"          where="회원 관리 → 심사 대기 회원"           body="승인하면서 필요하면 소개권·매칭권을 함께 지급해요. 선호 조건을 따로 결제받으면 지급 → 선호 조건에서 N개로 바꿔요." />
-              <Todo icon="brand-kakao-talk" title="구매 확인 → 지급" where="카카오톡 오픈채팅 → 회원 상세 → 지급" body={`회원이 남긴 입금자명·상품(프립은 리뷰 인증)을 확인하고, 명목 "${BANK_REASON}" 또는 "${FRIP_REASON}"으로 지급해요. 지급해야 주문 내역이 생겨요.`} />
+              <Todo icon="user-check"     title="가입 심사"          where="회원 관리 → 심사 대기 회원"           body="승인하면서 필요하면 소개권·매칭권을 함께 지급해요. 선호 조건을 따로 결제받으면 지급 → 선호 조건에서 추가 개수와 받은 금액을 넣어요." />
+              <Todo icon="brand-kakao-talk" title="구매 확인 → 지급" where="카카오톡 오픈채팅 → 회원 상세 → 지급" body={`회원이 남긴 입금자명·상품(프립은 리뷰 인증)을 확인하고, 받은 금액과 결제수단(${PAY_METHOD_LABEL.bank}·${PAY_METHOD_LABEL.frip}·${PAY_METHOD_LABEL.munto})을 넣어 지급해요. 이 금액이 매출 화면에 합산되고, 지급해야 주문 내역이 생겨요.`} />
               <Todo icon="heart-handshake" title="소개하기"          where="회원 목록 → 소개하기"                body="회원이 결제 후 선호 조건 화면에서 선호 조건을 저장해야 소개할 수 있어요(0개 저장도 가능). 저장 전에는 목록에 ‘선호 조건 저장 전’으로 보여요. 한 번에 지금 소개권의 남은 소개 수까지만 돼요." />
               <Todo icon="receipt-refund" title="매칭권 환불"        where="환불 · 반환 메뉴"                     body="회원이 환불을 요청했을 때만. 환불은 구매일로부터 30일 이내, 서비스 제공 전에만 돼요(환불 규정). 상대가 사지 않아 연결되지 못한 매칭권은 환불이 아니라 자동으로 되돌려줘요." />
               <Todo icon="lock-open"      title="정지 풀기(주의)"   where="회원 목록 → 상태 변경 → 승인 완료"   body="매칭권 미구매로 정지된 회원은 먼저 매칭권을 지급한 뒤 풀어야 해요. 매칭권 없이 풀면 다음 정각에 다시 정지돼요." tone="orange" />
@@ -195,7 +195,7 @@ async function PolicyBody() {
             <div className="row g-2">
               <Rule title="남은 소개 수"     body="받은 소개권의 소개 수 합 − 소개받은 수(반환된 소개는 빼고 셈). 평생소개권이 있으면 무제한" />
               <Rule title="소개권 사용 순서" body="소개 수가 정해진 소개권부터 먼저 받은 순으로 쓰고, 다 쓰면 평생소개권으로 이어서 소개해요." />
-              <Rule title="선호 조건 개수"   body={`회원이 가진 개수(기본 ${PREF_PICK_LIMIT.DEFAULT}개, 최대 ${PREF_PICK_LIMIT.MAX}개). 소개권과 관계없이 계속 써요. 따로 결제받으면 지급 → 선호 조건에서 N개로 바꿔요. 이미 고른 수보다 줄이면 회원이 다시 골라야 소개돼요.`} />
+              <Rule title="선호 조건 개수"   body={`회원이 가진 개수(기본 ${PREF_PICK_LIMIT.DEFAULT}개, 최대 ${PREF_PICK_LIMIT.MAX}개). 소개권과 관계없이 계속 써요. 따로 결제받으면 지급 → 선호 조건에서 추가 개수와 받은 금액을 넣어요. 개수가 늘면 회원이 새 개수 안에서 다시 골라 저장해야 해요.`} />
               <Rule title="보유 매칭권"      body="지급한 장수 − 쓴 장수. 서로 매칭 희망이 되면 오래된 순으로 자동으로 써요. 상대가 기한 안에 사지 않거나 정지·탈퇴하면 쓴 1장이 자동으로 되돌아와요(환불이 아니라 되돌림)." />
               <Rule title="연락처 공개"      body="두 분 모두 매칭권이 확인됐을 때 공개돼요." />
             </div>

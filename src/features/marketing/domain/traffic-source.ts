@@ -138,6 +138,34 @@ export const TRAFFIC_SOURCE_ICON: Record<TrafficSource, string> = {
 /** 대시보드 차트의 날짜 범위(?from=&to=, 한국 시간 날짜). 형식·순서·길이가 틀리면 오늘 하루. 끝 날짜는 오늘을 넘지 않는다. */
 export const CHART_MAX_DAYS = 366;
 
+/** 날짜 범위 빠른 선택 버튼(한국 시간). 대시보드 차트와 매출 화면이 같이 쓴다. today 는 날짜 입력의 최댓값. */
+export interface RangePreset {
+  label: string;
+  from:  string;
+  to:    string;
+}
+
+export function chartPresets(now: Date = new Date()): { today: string; list: RangePreset[] } {
+  const kst   = new Date(now.getTime() + 9 * 3_600_000);
+  const iso   = (d: Date): string => d.toISOString().slice(0, 10);
+  const today = iso(kst);
+  const ago   = (n: number): string => iso(new Date(kst.getTime() - n * 86_400_000));
+  const first = `${today.slice(0, 8)}01`;
+  const prev  = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), 0)); // 지난달 마지막 날
+
+  return {
+    today,
+    list: [
+      { label: "오늘",      from: today,                        to: today },
+      { label: "어제",      from: ago(1),                       to: ago(1) },
+      { label: "최근 7일",  from: ago(6),                       to: today },
+      { label: "최근 30일", from: ago(29),                      to: today },
+      { label: "이번 달",   from: first,                        to: today },
+      { label: "지난달",    from: `${iso(prev).slice(0, 8)}01`, to: iso(prev) },
+    ],
+  };
+}
+
 export function parseChartRange(fromRaw: string | undefined, toRaw: string | undefined, now: Date = new Date()): { from: string; to: string; since: Date; until: Date } {
   const kstOffset = 9 * 3_600_000;
   const today     = new Date(now.getTime() + kstOffset).toISOString().slice(0, 10);

@@ -147,7 +147,7 @@ src/
 
 ## 선호 선택·내 정보
 
-- **선호 선택**: 회원이 가진 선호 조건 개수(`member_accounts.pref_pick_limit`, 기본 1, 소개권과 관계없음)만큼, 회원이 **자신이 제한을 건 선호 조건**(후보: "상관없음"이 아닌 항목) 중에서 중요한 조건을 고른다(`/picks`, `POST /api/member/pref-picks`). 항목 목록·후보 판정은 `src/features/member/domain/pref-items.ts`, 선택 결과는 `member_pref_picks`(마이그레이션 012), 완료 판정은 `src/features/member/server/member-prefs.ts` 한 곳(후보가 한도보다 적으면 후보 수만큼). 선택을 마쳐야 홈 진행 단계가 "소개"로 넘어가고, 마치기 전에는 홈·매칭 화면이 선택을 안내한다.
+- **선호 선택**: 회원이 가진 선호 조건 개수(저장하지 않고 `findPrefPickLimit` 이 계산: 기본 1 + `payment_grants` 의 kind=pick 수량 합계, 최대 6. 소개권과 관계없음)만큼, 회원이 **자신이 제한을 건 선호 조건**(후보: "상관없음"이 아닌 항목) 중에서 중요한 조건을 고른다(`/picks`, `POST /api/member/pref-picks`). 항목 목록·후보 판정은 `src/features/member/domain/pref-items.ts`, 선택 결과는 `member_pref_picks`(마이그레이션 012), 완료 판정은 `src/features/member/server/member-prefs.ts` 한 곳(후보가 한도보다 적으면 후보 수만큼). 선택을 마쳐야 홈 진행 단계가 "소개"로 넘어가고, 마치기 전에는 홈·매칭 화면이 선택을 안내한다.
 - **내 정보에서 고칠 수 있는 것**은 선호 조건(`/me/preferences`), 프로필 사진(`/me/photos`), 비밀번호(`/me/password`)까지다. 선호 조건을 바꿔도 이미 고른 선호 조건은 그대로 둔다. 프로필 본문은 회원이 고치지 않는다(운영진이 회원 상세에서 고친다). 승인 거절된 회원은 홈에서 다시 등록한다.
 - 화면 이름은 "매칭 결과"가 아니라 **"매칭"**이다.
 

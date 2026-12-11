@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminBackButton } from "@/shared/components/admin/AdminBackButton";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
+import { PAY_METHOD_LABEL } from "@/features/payment/domain/payment";
+import { won } from "@/features/payment/domain/sales";
 import { ApproveGrantFields, approveGrantPayload, EMPTY_APPROVE_GRANT, type ApproveGrant } from "@/features/payment/components/ApproveGrantFields";
 import type { GrantPlan } from "@/features/payment/components/GrantForm";
 import { ActionBar, Section } from "@/shared/components/admin/ui";
@@ -62,7 +64,11 @@ export function MemberDetailForm({
   const [notice, setNotice] = useState<{ title: string; message: string; ok: boolean } | null>(null);
 
   const grantPayload = approveGrantPayload(grant);
-  const grantSummary = grantPayload === null ? "없음" : [grantPayload.planId === undefined ? "" : `소개권 ${plans.find((p) => p.id === grantPayload.planId)?.name ?? ""}`, grantPayload.matchQuantity === undefined ? "" : `매칭권 ${grantPayload.matchQuantity}장`].filter(Boolean).join(" · ") + ` (${grantPayload.reason})`;
+  const grantSummary = grantPayload === null ? "없음" : [
+    grantPayload.planId === undefined ? "" : `소개권 ${plans.find((p) => p.id === grantPayload.planId)?.name ?? ""} ${won(grantPayload.planAmount ?? 0)}`,
+    grantPayload.matchQuantity === undefined ? "" : `매칭권 +${grantPayload.matchQuantity}장 ${won(grantPayload.matchAmount ?? 0)}`,
+    grantPayload.pickQuantity === undefined ? "" : `선호 조건 +${grantPayload.pickQuantity}개 ${won(grantPayload.pickAmount ?? 0)}`,
+  ].filter(Boolean).join(" · ") + ` (${grantPayload.reason} · ${PAY_METHOD_LABEL[grantPayload.method]})`;
   const reviewing = canApprove && status === MEMBER_STATUS.PENDING;
   const canSave   = canEdit && status !== MEMBER_STATUS.REJECTED; // 승인 거절된 회원은 고치지 않는다(회원이 다시 요청할 때까지 그대로 둔다)
 

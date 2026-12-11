@@ -9,7 +9,7 @@ import { parseIdParam } from "@/shared/lib/route-id";
 import { readJsonBody } from "@/shared/lib/read-json-body";
 
 /**
- * 가입 승인. body: { grant?: { planId?, matchQuantity?, reason } }. 선호 조건 개수는 회원 기본값(1)이고 회원 상세에서 바꾼다.
+ * 가입 승인. body: { grant?: { planId?, planAmount?, matchQuantity?, matchAmount?, pickQuantity?, pickAmount?, reason, method } }. 상품마다 받은 금액(회원 1명당)을 따로 받는다.
  * grant 가 있으면 승인한 뒤 소개권·매칭권을 함께 지급한다(명목 reason).
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

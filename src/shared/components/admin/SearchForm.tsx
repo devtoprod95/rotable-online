@@ -26,6 +26,7 @@ export interface SearchFilter {
  * - 위: enum 필터(라디오). 고르는 즉시 그 조건으로 다시 조회한다.
  * - 맨 아래 한 줄: [검색 조건 select] [검색어] [초기화] [검색] 이 한 세트. (검색어는 버튼이나 Enter 로 검색)
  * 값은 주소(?type=&q=&status=…)에 담겨 새로고침해도 유지되고, 검색하면 1쪽으로 돌아간다.
+ * keep 은 검색폼 밖에서 정한 주소 값(매출의 날짜 범위 ?from=&to= 등)이다. 검색·초기화해도 그대로 둔다.
  */
 export function SearchForm({
   action,
@@ -35,6 +36,7 @@ export function SearchForm({
   placeholder,
   filters = [],
   sort,
+  keep = {},
 }: {
   action:      string;
   searchTypes: SearchOption[];
@@ -43,12 +45,15 @@ export function SearchForm({
   placeholder: string;
   filters?:    SearchFilter[];
   sort?:       string;
+  keep?:       Record<string, string>;
 }) {
   const router                     = useRouter();
   const [pending, startTransition] = useTransition();
 
   const hasSearch = q !== "" || filters.some((f) => f.value !== f.options[0]?.value);
   const dirty     = hasSearch || sort !== undefined;
+  const keepQuery = new URLSearchParams(keep).toString();
+  const resetHref = keepQuery === "" ? action : `${action}?${keepQuery}`;
 
   /** 폼 값을 주소로 바꿔 이동한다. 기본값(전체)과 빈 검색어는 주소에서 뺀다. */
   function go(form: HTMLFormElement) {
@@ -93,6 +98,7 @@ export function SearchForm({
         style={pending ? { opacity: 0.7 } : undefined}
       >
         {sort !== undefined ? <input type="hidden" name="sort" value={sort} /> : null}
+        {Object.entries(keep).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
 
         {filters.filter((f) => f.select).map((f) => (
           <div key={f.name} className="col-6 col-md-3 col-xl-2">
@@ -148,7 +154,7 @@ export function SearchForm({
             </div>
             <div className="col-12 col-lg-3 d-flex gap-2">
               {dirty ? (
-                <Link href={action} className="btn flex-fill">
+                <Link href={resetHref} className="btn flex-fill">
                   초기화
                 </Link>
               ) : null}

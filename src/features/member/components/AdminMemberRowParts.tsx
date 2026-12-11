@@ -4,12 +4,14 @@ import { MemberQuickView } from "@/features/member/components/MemberQuickView";
 import { ImpersonateButton } from "@/features/auth/components/ImpersonateButton";
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
 import { TicketRevokeButton } from "@/features/payment/components/TicketRevokeButton";
+import { MemberGrantButton } from "@/features/payment/components/GrantSelection";
 import { INTRO_NEEDED_HINT, SUSPENSION_INFO, shortTimeLeft, type SuspensionCause } from "@/features/introduction/domain/introduction-rules";
 import { HintTip } from "@/shared/components/admin/HintTip";
 import { MEMBER_STATUS, type MemberStatus } from "@/features/member/domain/member-options";
 import { MatchTicketHoldBadge } from "@/features/payment/components/MatchTicketHoldBadge";
 import type { MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { formatDateTime } from "@/shared/lib/format-date";
+import { formatRemaining } from "@/features/payment/domain/payment";
 
 /** 관리자 회원 목록의 행 조각(활동 시각·이용 배지·소개 정보·작업 버튼). PC 표와 모바일 카드가 같이 쓴다. */
 
@@ -125,11 +127,12 @@ export function MemberIntroInfo({ member, now }: { member: IntroInfoMember; now:
   );
 }
 
-export function MemberActions({ member, canIntroduce, canGrant }: { member: { id: number; name: string; status: MemberStatus; ticketHold: MatchTicketHold | null; planName: string | null }; canIntroduce: boolean; canGrant: boolean }) {
+export function MemberActions({ member, canIntroduce, canGrant }: { member: { id: number; name: string; status: MemberStatus; ticketHold: MatchTicketHold | null; planName: string | null; remaining: number; prefPickLimit: number; matchTickets: number }; canIntroduce: boolean; canGrant: boolean }) {
   const manage    = canImpersonate(member.status);
   const quick     = member.status !== MEMBER_STATUS.WITHDRAWN;
   const intro     = manage && canIntroduce && member.status === MEMBER_STATUS.ACTIVE && member.ticketHold === null;
   const revoke    = canGrant && quick && member.planName !== null; // 받은 소개권이 있는 회원만(결제 관리 권한)
+  const grant     = canGrant && (member.status === MEMBER_STATUS.ACTIVE || member.status === MEMBER_STATUS.PENDING); // 지급할 수 있는 상태(서버 grantToMembers 와 같은 기준)
   // PC 에서는 버튼을 두 개씩 둔다. 짧은 버튼이 홀수면 마지막 하나가 한 줄을 다 써서 옆이 비지 않게 한다(글자가 긴 이력 버튼은 늘 맨 아래 한 줄).
   const shorts    = (quick ? 1 : 0) + 1 + (intro ? 1 : 0) + (manage ? 1 : 0);
   const lastWide  = shorts % 2 === 1;
@@ -146,6 +149,7 @@ export function MemberActions({ member, canIntroduce, canGrant }: { member: { id
       {manage && canIntroduce ? (
         <div className="adm-btn-wide"><MemberHistoryButton memberId={member.id} className="btn btn-outline-secondary btn-sm text-nowrap w-100" /></div>
       ) : null}
+      {grant ? <div className="adm-btn-wide"><MemberGrantButton id={member.id} name={member.name} planName={member.planName} remaining={formatRemaining(member.remaining)} picks={member.prefPickLimit} matchHeld={member.matchTickets} /></div> : null}
       {revoke ? <div className="adm-btn-wide"><TicketRevokeButton memberId={member.id} memberName={member.name} /></div> : null}
     </div>
   );

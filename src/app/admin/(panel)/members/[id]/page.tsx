@@ -99,7 +99,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
   const quota = member.status === MEMBER_STATUS.ACTIVE ? await getQuota(member.id) : null;
   const hold  = await getMatchTicketHold(member.id);
   const push  = await countPushSubscriptions(member.id); // 알림을 켠 기기 수(테스트 알림)
-  const pick  = await getPrefPickState(member.id);       // 중요 선호 조건(회원 홈·회원 목록 필터와 같은 판정). base = 가진 개수(member_accounts.pref_pick_limit)
+  const pick  = await getPrefPickState(member.id);       // 중요 선호 조건(회원 홈·회원 목록 필터와 같은 판정). base = 가진 개수(기본 1 + 선호 조건 추가 지급 합계)
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -218,7 +218,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         <Section title="소개권·매칭권 지급" icon="gift">
           <div className="row g-4">
             <div className="col-12 col-lg-5">
-              <GrantForm plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount, unlimited: pl.unlimited }))} memberIds={[member.id]} picks={pick?.base} />
+              <GrantForm plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount, unlimited: pl.unlimited }))} memberIds={[member.id]} picks={pick?.base} matchHeld={(await getMatchTicketBalance(member.id)).remaining} />
             </div>
             <div className="col-12 col-lg-7">
               <div className="text-secondary small mb-1">지급 내역 (승인 뒤에 쓸 수 있어요)</div>

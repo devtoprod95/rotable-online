@@ -123,7 +123,7 @@ export function IntroductionManager({
       {tab === "grant" && canGrant ? (
         <div className="row g-4">
           <div className="col-12 col-lg-5">
-            <GrantForm plans={plans} memberIds={[memberId]} picks={picks} />
+            <GrantForm plans={plans} memberIds={[memberId]} picks={picks} matchHeld={balance.remaining} />
           </div>
           <div className="col-12 col-lg-7">
             <div className="text-secondary small mb-1">지급 내역</div>
