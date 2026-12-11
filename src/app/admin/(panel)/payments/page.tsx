@@ -102,7 +102,10 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
                     {r.memberName === WITHDRAWN_NAME ? <span className="adm-name-withdrawn">{r.memberName}</span> : <MemberNameLink id={r.memberId} name={r.memberName} />}
                     {r.memberPhone !== "" ? <span className="d-block text-secondary small">{r.memberPhone}</span> : null}
                   </span>,
-                  <span key="p"><span className="badge bg-purple-lt me-1">{PURCHASE_KIND_LABEL[r.kind]}</span>{grantProductText(r)}</span>,
+                  <span key="p">
+                    {grantProductText(r)}
+                    {r.kind === PURCHASE_KIND.MATCH ? <span className="d-block text-secondary small">{r.quantity}장 중 {r.used}장 사용</span> : null}
+                  </span>,
                   r.amount > 0 ? won(r.amount) : <span key="f" className="badge bg-yellow-lt">무료 · 0원</span>,
                   PAY_METHOD_LABEL[r.method],
                   <RefundCell key="r" row={r} />,
@@ -119,32 +122,18 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
 }
 
 /**
- * 환불 칸. 소개권은 주문 1건의 상태(결제 완료·환불 완료), 매칭권은 지급한 장수 중 쓴 장수·환불한 장수, 선호 조건은 주문이 없어 "-".
- * 상태 이름은 TICKET_STATUS_LABEL 한 곳에서 읽는다(status-label 규칙). 돌려준 금액이 있으면 함께 적는다.
+ * 환불 칸. 환불·반환한 것이 없으면 상품과 관계없이 "-". 있으면 "환불 완료"(매칭권은 장수)와 돌려준 금액.
+ * 상태 이름은 TICKET_STATUS_LABEL 한 곳에서 읽는다(status-label 규칙).
  */
 function RefundCell({ row }: { row: PaymentRow }) {
-  const money = row.refundAmount > 0 ? <span className="d-block small text-danger">-{won(row.refundAmount)}</span> : null;
-
-  if (row.kind === PURCHASE_KIND.PICK) {
+  if (row.refunded === 0) {
     return <span className="text-secondary">-</span>;
-  }
-
-  if (row.kind === PURCHASE_KIND.PLAN) {
-    const refunded = row.refunded > 0;
-
-    return (
-      <span>
-        <span className={`badge ${refunded ? "bg-orange-lt" : "bg-green-lt"}`}>{TICKET_STATUS_LABEL[refunded ? TICKET_STATUS.REFUNDED : TICKET_STATUS.CONFIRMED]}</span>
-        {money}
-      </span>
-    );
   }
 
   return (
     <span>
-      <span className="text-secondary small">{row.quantity}장 중 {row.used}장 사용</span>
-      {row.refunded > 0 ? <span className="badge bg-orange-lt ms-1">{TICKET_STATUS_LABEL[TICKET_STATUS.REFUNDED]} {row.refunded}장</span> : null}
-      {money}
+      <span className="badge bg-orange-lt">{TICKET_STATUS_LABEL[TICKET_STATUS.REFUNDED]}{row.kind === PURCHASE_KIND.MATCH ? ` ${row.refunded}장` : ""}</span>
+      {row.refundAmount > 0 ? <span className="d-block small text-danger">-{won(row.refundAmount)}</span> : null}
     </span>
   );
 }

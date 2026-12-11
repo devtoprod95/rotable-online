@@ -7,17 +7,13 @@ import { grantProductText, won, type PaymentRow } from "@/features/payment/domai
 import { formatDateTime } from "@/shared/lib/format-date";
 import type { WithdrawalRow as Withdrawal } from "@/features/member/server/repository";
 
-/** 결제 한 건의 환불 상태. 결제 관리 화면과 같은 기준(소개권은 상태, 매칭권은 사용·환불 장수, 선호 조건은 환불 없음). */
+/** 결제 한 건의 환불. 결제 관리 화면과 같은 기준: 환불·반환한 것이 없으면 "-", 있으면 "환불 완료"(매칭권은 장수)와 돌려준 금액. */
 function refundText(p: PaymentRow): string {
-  const money = p.refundAmount > 0 ? ` · -${won(p.refundAmount)}` : "";
-  if (p.kind === PURCHASE_KIND.PICK) {
+  if (p.refunded === 0) {
     return "-";
   }
-  if (p.kind === PURCHASE_KIND.PLAN) {
-    return `${TICKET_STATUS_LABEL[p.refunded > 0 ? TICKET_STATUS.REFUNDED : TICKET_STATUS.CONFIRMED]}${money}`;
-  }
 
-  return `${p.quantity}장 중 ${p.used}장 사용${p.refunded > 0 ? ` · ${TICKET_STATUS_LABEL[TICKET_STATUS.REFUNDED]} ${p.refunded}장` : ""}${money}`;
+  return `${TICKET_STATUS_LABEL[TICKET_STATUS.REFUNDED]}${p.kind === PURCHASE_KIND.MATCH ? ` ${p.refunded}장` : ""}${p.refundAmount > 0 ? ` · -${won(p.refundAmount)}` : ""}`;
 }
 
 /**
