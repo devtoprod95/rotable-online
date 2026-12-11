@@ -35,7 +35,7 @@ export function HeaderActions({
       <Link
         href="/me"
         aria-label="내 정보"
-        className={`flex max-w-32 items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-xs font-bold ${GENDER_TONE[gender].pill}`}
+        className={`flex max-w-32 items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-xs max-[430px]:pr-1 font-bold ${GENDER_TONE[gender].pill}`}
       >
         <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/80 text-[13px] font-extrabold">
           {facePhotoId !== null ? (
@@ -45,7 +45,7 @@ export function HeaderActions({
             name.slice(0, 1)
           )}
         </span>
-        <span className="truncate">{name}</span>
+        <span className="truncate max-[430px]:hidden">{name}</span>
       </Link>
       <Link
         href={MEMBER_PUSH_LIST_PATH}

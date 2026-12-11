@@ -109,6 +109,7 @@ export async function listIntroCandidates(
     where:  {
       id:           { not: memberId },
       status:       MEMBER_STATUS.ACTIVE,
+      prefPicksSavedAt: { not: null }, // 선호 조건을 아직 저장하지 않은 회원은 매칭 탭을 쓸 수 없어 후보에서 뺀다
       profile:      { is: { gender: gender === "M" ? "F" : "M", ...(q !== "" && !/^\d+$/.test(q) ? { name: { contains: q } } : {}) } },
       introducedTo:  { none: { memberId } },           // 이 회원에게 이미 소개한 분
       introductions: { none: { targetId: memberId } }, // 반대로 이 회원을 이미 소개받은 분(중복 노출·이미 패스한 분 제외)

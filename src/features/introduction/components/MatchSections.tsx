@@ -267,7 +267,15 @@ export async function MyChoicesSection({ memberId }: { memberId: number }) {
   return (
     <Section title="내가 선택한 분" description="내가 매칭 희망을 보낸 분이에요. 상대도 매칭 희망을 보내면 서로 매칭 희망 탭으로 옮겨 알려 드려요.">
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
-      <p className="mb-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">⏳ {MINE_VISIBLE_NOTICE} {NO_REPLY_NOTICE.mine}</p>
+      <div className="mb-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm leading-relaxed text-zinc-700">
+        <p className="font-extrabold text-brand-700">⏳ 상대의 답을 기다리는 중이에요</p>
+        <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-5">
+          <li>상대도 매칭 희망을 보내면 <b>{MUTUAL_LABEL}</b> 탭으로 옮겨 알려 드려요.</li>
+          <li>상대가 패스하면 해당 카드에 안내가 나와요.</li>
+          <li>{NO_REPLY_NOTICE.mine}</li>
+        </ul>
+        <p className="mt-1.5 text-xs text-zinc-500">{MINE_VISIBLE_NOTICE} 기다리는 동안 다른 소개도 계속 받을 수 있어요.</p>
+      </div>
       {mine.length === 0 ? (
         <Empty>아직 매칭 희망을 보낸 분이 없어요. 받은 소개에서 마음에 드는 분께 매칭 희망을 보내 보세요.</Empty>
       ) : (
@@ -281,7 +289,10 @@ export async function MyChoicesSection({ memberId }: { memberId: number }) {
                 {c.passed ? (
                   <p className="rounded-2xl border border-zinc-300 bg-white px-4 py-3 text-center text-sm font-bold text-zinc-800">🙏 아쉽게도 이번에는 인연이 닿지 않았어요. 상대가 패스했어요</p>
                 ) : (
-                  <p className="rounded-2xl bg-brand-50 px-4 py-3 text-center text-sm font-semibold text-brand-700">💗 매칭 희망을 보냈어요. 상대의 답을 기다리고 있어요</p>
+                  <p className="rounded-2xl bg-brand-50 px-4 py-3 text-center text-sm font-semibold leading-relaxed text-brand-700">
+                    💗 매칭 희망을 보냈어요. 상대가 아직 답하지 않았어요
+                    {c.chosenAt !== null ? <><br /><Countdown deadline={noReplyDeadline(c.chosenAt).toISOString()} initialNow={new Date().toISOString()} /> 안에 답이 없으면 이 소개는 사라지고 소개 수를 돌려드려요</> : null}
+                  </p>
                 )}
                 <IntroProfileView profile={c.profile} year={year} />
               </div>
