@@ -106,6 +106,12 @@ function Summary({ data }: { data: MemberSummary }) {
               <div className="adm-quick-value"><AdminPhoneCopy phone={data.phone} large /></div>
             </div>
           </div>
+          {data.suspendReason !== "" ? (
+            <div className="alert alert-danger mb-0 py-2">
+              <div className="fw-bold small">정지 사유</div>
+              <div className="text-break" style={{ whiteSpace: "pre-wrap" }}>{data.suspendReason}</div>
+            </div>
+          ) : null}
           {data.usage !== null ? (
             <div className="d-flex flex-wrap justify-content-center gap-1 pt-3 border-top">
               <span className="badge bg-blue-lt"><i className="ti ti-ticket me-1" aria-hidden="true" />{data.usage.planName ?? "소개권 없음"}</span>
@@ -150,6 +156,9 @@ function Summary({ data }: { data: MemberSummary }) {
 
       {data.prefs.length > 0 ? (
         <Block title="선호 조건" icon="heart-search">
+          {data.picksNone ? (
+            <div className="alert alert-warning mb-2 py-2 small">중요 선호 조건을 고르지 않고 저장했어요.</div>
+          ) : null}
           <div className="d-flex flex-column">
             {data.prefs.map((p, i) => (
               <div key={p.label} className={"d-flex align-items-center gap-2 py-2" + (i > 0 ? " border-top" : "")}>

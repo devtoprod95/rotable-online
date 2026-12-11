@@ -8,6 +8,8 @@ export interface MemberSummary {
   phone:   string;
   gender:  string;
   status:  string;
+  suspendReason: string;  // 정지 사유(member_accounts.suspend_reason). 정지 상태일 때만 채워서 보낸다. 빈 문자열 = 표시 안 함
+  picksNone:     boolean; // 선호 조건을 저장했지만 중요 조건을 하나도 고르지 않음(저장 시각은 있고 고른 항목이 0개)
   photos:  { id: number; kind: "face" | "style" }[];
   facts:   { label: string; value: string }[];
   hobbies: string[];

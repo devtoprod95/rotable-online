@@ -29,6 +29,8 @@ export async function buildMemberSummary(id: number): Promise<MemberSummary | nu
     phone:   member.phone,
     gender:  member.gender,
     status:  member.status,
+    suspendReason: member.status === MEMBER_STATUS.SUSPENDED ? member.suspendReason : "",
+    picksNone:     pick !== null && pick.saved && pick.picks.length === 0,
     photos,
     facts:   [
       { label: "출생",   value: `${p.birthYear}년생 (${koreanAge(new Date().getFullYear(), p.birthYear)}세)` },
