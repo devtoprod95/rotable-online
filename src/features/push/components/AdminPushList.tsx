@@ -27,6 +27,7 @@ export function AdminPushList({ items }: { items: PushNotificationView[] }) {
     }
 
     await setAppBadge(res.data?.unread ?? 0);
+    router.refresh(); // 사이드바의 안 읽음 점은 레이아웃이 그린다. 레이아웃은 이동해도 다시 그려지지 않으므로 읽음 처리 직후 새로 받는다
 
     return true;
   }
@@ -51,9 +52,7 @@ export function AdminPushList({ items }: { items: PushNotificationView[] }) {
   async function readAll() {
     setBusy(true);
     try {
-      if (await read({ all: true })) {
-        router.refresh();
-      }
+      await read({ all: true });
     } finally {
       setBusy(false);
     }
