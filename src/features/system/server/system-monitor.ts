@@ -78,6 +78,6 @@ export async function checkConnections(): Promise<ConnectionCheck[]> {
     },
     { label: "사진 저장소", ok: missing.length === 0, detail: missing.length === 0 ? `${storage} 설정됨` : `${storage}: ${missing.join(", ")} 이(가) 없어요` },
     { label: "텔레그램 알림", ok: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_ADMIN_CHAT_ID), detail: env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_ADMIN_CHAT_ID ? "설정됨" : "TELEGRAM_BOT_TOKEN, TELEGRAM_ADMIN_CHAT_ID 가 없어요" },
-    { label: "공개 주소", ok: Boolean(env.SITE_URL || env.RAILWAY_PUBLIC_DOMAIN), detail: env.SITE_URL || env.RAILWAY_PUBLIC_DOMAIN || "SITE_URL 이 없어요(링크 미리보기 주소가 localhost 가 돼요)" },
+    { label: "공개 주소", ok: Boolean(env.SITE_URL), detail: env.SITE_URL || "SITE_URL 이 없어요(대표 주소 상수 PRODUCTION_URL 을 쓰고, 예전 Railway 주소에서 새 주소로 이동하지 않아요)" },
   ];
 }

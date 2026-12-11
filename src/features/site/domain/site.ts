@@ -9,13 +9,12 @@ export const SITE_NAME_KO      = "로테이블";
 export const KAKAO_SUPPORT_URL = "https://open.kakao.com/o/sgOVAPZi";
 // 오프라인 로테이블 신청 주소는 관리자가 고치는 DB 값이다(marketing_settings.offline_event_url, OfflinePromoCard 가 읽는다).
 
-/** 채팅방 안내 멘트에 적는 서비스 주소. 운영 주소(SITE_URL·Railway 도메인)를 쓰고, 개발 환경처럼 둘 다 없으면 운영 주소를 돌려준다(로컬 주소를 안내 멘트에 적지 않도록). */
+/** 안내·초대 멘트와 유입 경로 링크에 적는 서비스 주소. SITE_URL, 없으면 대표 주소(PRODUCTION_URL). 개발 환경에서도 로컬 주소를 멘트에 적지 않는다. */
 export const PRODUCTION_URL = "https://online.rotable.kr/"; // 대표 주소. 예전 Railway 주소(rotable-online-production.up.railway.app)는 proxy.ts 가 이 주소로 301 이동시킨다
 
 export function getGuideSiteUrl(): string {
-  const { SITE_URL, RAILWAY_PUBLIC_DOMAIN } = process.env;
-
-  return SITE_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}/` : PRODUCTION_URL);
+  // Railway 도메인(RAILWAY_PUBLIC_DOMAIN)은 쓰지 않는다: 회원에게 나가는 링크는 늘 대표 주소(online.rotable.kr)여야 한다.
+  return process.env.SITE_URL || PRODUCTION_URL;
 }
 
 /**
