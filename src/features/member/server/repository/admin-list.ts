@@ -6,7 +6,7 @@ import { clampPage, type Paged } from "@/shared/lib/pagination";
 import { prisma } from "@/shared/server/prisma";
 import type { MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { findAtRiskMemberIds, findMatchTicketHolds, getSuspensionDeadlines } from "@/features/introduction/server/repository";
-import { computeQuotas, findMemberIdsWithMatchTickets, findPrefPickLimits, getCurrentPlan, getMatchTicketBalances, type MemberQuota } from "@/features/payment/server/repository";
+import { computeQuotas, findMemberIdsWithMatchTickets, findPrefPickLimits, getCurrentPlans, getMatchTicketBalances, type MemberQuota } from "@/features/payment/server/repository";
 import { searchTermWhere, splitSearchTerms } from "@/features/member/server/member-search";
 
 /** 관리자 회원 목록(검색·필터·정렬)과 대시보드 집계. */
@@ -171,9 +171,10 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
   // 선호 조건 필터: 저장된 행을 그대로 세지 않고, 회원 화면과 같은 판정(getPrefPickState)으로 거른다.
   // "상관없음"으로 바꾼 조건은 고른 것으로 보지 않는다. 저장했는가(0개 저장 포함)로 나눈다.
   if (query.picked !== "all" || query.prefKey !== null) {
-    const { getPrefPickState } = await import("@/features/member/server/member-prefs"); // member-prefs 가 이 파일을 불러서, 순환을 피하려고 쓸 때 불러온다
-    const pool                 = await prisma.memberAccount.findMany({ where: { AND: [...and, { status: MEMBER_STATUS.ACTIVE }] }, select: { id: true } });
-    const states               = await Promise.all(pool.map(async (r) => ({ id: r.id, state: await getPrefPickState(Number(r.id)) })));
+    const { getPrefPickStates } = await import("@/features/member/server/member-prefs"); // member-prefs 가 이 파일을 불러서, 순환을 피하려고 쓸 때 불러온다
+    const pool                  = await prisma.memberAccount.findMany({ where: { AND: [...and, { status: MEMBER_STATUS.ACTIVE }] }, select: { id: true } });
+    const byId                  = await getPrefPickStates(pool.map((r) => Number(r.id))); // 회원 수와 관계없이 쿼리 몇 번으로 판정한다
+    const states                = pool.map((r) => ({ id: r.id, state: byId.get(Number(r.id)) ?? null }));
     const matched              = states.filter(({ state }) => {
       if (state === null || state.base === 0) {
         return false;
@@ -238,7 +239,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
     findMatchTicketHolds(rowIds),
     getSuspensionDeadlines(rowIds),
     getMatchTicketBalances(rowIds),
-    Promise.all(rowIds.map(async (id) => [id, (await getCurrentPlan(id))?.name ?? null] as const)).then((pairs) => new Map(pairs)),
+    getCurrentPlans(rowIds), // 한 쪽의 회원을 한 번에(회원마다 조회하면 연결 대기로 느려진다)
     findPrefPickLimits(rowIds),
   ]);
   const items = rows.flatMap((row) =>

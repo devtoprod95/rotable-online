@@ -1,8 +1,8 @@
 import "server-only";
 import { PREF_KEYS, activePrefItems, requiredPickCount, type ActivePrefItem } from "@/features/member/domain/pref-items";
 import { prefValuesOf, type ParsedPreferences, type PrefValues } from "@/features/member/domain/preference-form";
-import { findPickData } from "@/features/member/server/repository";
-import { getCurrentPlan } from "@/features/payment/server/repository";
+import { findPickData, findPickDataMany } from "@/features/member/server/repository";
+import { findPlanHolders, getCurrentPlan } from "@/features/payment/server/repository";
 
 export interface PrefPickState {
   base:     number;           // 회원이 가진 선호 조건 개수(기본 1 + 선호 조건 추가 지급 합계, findPrefPickLimit)
@@ -43,6 +43,13 @@ export async function getPrefPickState(memberId: number): Promise<PrefPickState 
   const plan = await getCurrentPlan(memberId);
 
   return pickStateOf(data.limit, plan !== null, data.profile, data.picks, data.savedAt);
+}
+
+/** 여러 회원의 선택 상태(getPrefPickState 와 같은 판정). 회원 목록의 선호 필터처럼 많은 회원을 볼 때 쿼리 몇 번으로 끝낸다. */
+export async function getPrefPickStates(memberIds: number[]): Promise<Map<number, PrefPickState>> {
+  const [data, paid] = await Promise.all([findPickDataMany(memberIds), findPlanHolders(memberIds)]);
+
+  return new Map([...data].map(([id, d]) => [id, pickStateOf(d.limit, paid.has(id), d.profile, d.picks, d.savedAt)]));
 }
 
 /** 저장하기 전에, 새 선호 조건(prefs)으로 바뀔 선택 상태. 선호 조건 화면이 한 번에 저장할 때 선호 조건을 이 상태로 확인한다. */

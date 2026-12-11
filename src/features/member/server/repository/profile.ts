@@ -1,7 +1,7 @@
 import "server-only";
 import { normalizeVisibility, type VisibilityKey } from "@/features/member/domain/profile-visibility";
 import type { Prisma } from "@/generated/prisma/client";
-import { findPrefPickLimit } from "@/features/payment/server/repository";
+import { findPrefPickLimit, findPrefPickLimits } from "@/features/payment/server/repository";
 import { getSchema, prisma } from "@/shared/server/prisma";
 import type { MemberEditInput } from "@/features/member/server/member-edit";
 import type { MemberProfileForm } from "@/features/member/domain/member-profile-form";
@@ -55,6 +55,26 @@ export async function findPickData(memberId: number): Promise<{ limit: number; p
   const profile = await findProfileForm(memberId);
 
   return account && profile ? { limit: await findPrefPickLimit(memberId), profile, picks: account.prefPicks.map((p) => p.prefKey), savedAt: account.prefPicksSavedAt } : null;
+}
+
+/** 여러 회원의 선호 선택 데이터(findPickData 와 같은 값)를 쿼리 두 번으로 읽는다. 프로필이 없는 회원은 빠진다. */
+export async function findPickDataMany(memberIds: number[]): Promise<Map<number, { limit: number; profile: MemberProfileForm; picks: string[]; savedAt: Date | null }>> {
+  const [accounts, limits] = await Promise.all([
+    prisma.memberAccount.findMany({ where: { id: { in: memberIds } }, include: { prefPicks: true, profile: true } }),
+    findPrefPickLimits(memberIds),
+  ]);
+  const result = new Map<number, { limit: number; profile: MemberProfileForm; picks: string[]; savedAt: Date | null }>();
+
+  for (const account of accounts) {
+    if (account.profile === null) {
+      continue;
+    }
+
+    const { memberId: _memberId, createdAt: _createdAt, updatedAt: _updatedAt, ...profile } = account.profile; // eslint-disable-line @typescript-eslint/no-unused-vars
+    result.set(Number(account.id), { limit: limits.get(Number(account.id)) ?? 1, profile, picks: account.prefPicks.map((p) => p.prefKey), savedAt: account.prefPicksSavedAt });
+  }
+
+  return result;
 }
 
 /** 고른 중요 선호 조건을 통째로 바꾼다. */

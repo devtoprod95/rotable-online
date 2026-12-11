@@ -87,17 +87,12 @@ export interface PlanTicket {
   active:    boolean; // 지금 쓰는 소개권(남은 소개가 있는 가장 오래된 것)
 }
 
-/** 결제 완료된 소개권 목록(받은 순). 지금 쓰는 소개권이 없으면(모두 소진) 가장 최근 소개권을 active 로 본다. */
-export async function listPlanTickets(memberId: number): Promise<PlanTicket[]> {
-  const [orders, used] = await Promise.all([
-    prisma.paymentOrder.findMany({
-      where:   { memberId, ...PLAN_ORDER },
-      orderBy: [{ confirmedAt: "asc" }, { id: "asc" }],
-      select:  { id: true, profileCount: true, plan: { select: { name: true, unlimited: true } }, grant: { select: { reason: true } } },
-    }),
-    prisma.matchIntroduction.count({ where: { memberId, source: INTRO_SOURCE.ADMIN, returnedAt: null } }), // 반환된 소개는 소개 수를 쓰지 않는다
-  ]);
+const TICKET_SELECT = { id: true, memberId: true, profileCount: true, plan: { select: { name: true, unlimited: true } }, grant: { select: { reason: true } } } as const;
 
+type TicketOrder = { id: bigint; profileCount: number; plan: { name: string; unlimited: boolean } | null; grant: { reason: string } | null };
+
+/** 소개권 주문(받은 순)과 소개받은 수로 소개권별 사용량을 계산한다. 계산 규칙은 여기 한 곳(한 명·여러 명 조회가 같이 쓴다). */
+function ticketsOf(orders: TicketOrder[], used: number): PlanTicket[] {
   // 소개 수가 정해진 소개권부터 받은 순으로 채우고, 남은 소개는 평생소개권이 맡는다.
   let left = used;
   const limited = orders.filter((o) => !o.plan?.unlimited).map((o) => {
@@ -128,6 +123,34 @@ export async function listPlanTickets(memberId: number): Promise<PlanTicket[]> {
 }
 
 /**
+ * 여러 회원의 결제 완료된 소개권 목록(받은 순)을 쿼리 두 번으로 읽는다. 회원 목록처럼 한 쪽에 여러 명이 있을 때 회원마다 따로 조회하지 않게 한다
+ * (회원마다 조회하면 동시에 수십 개의 쿼리가 연결을 기다려 느린 쿼리로 잡혔다).
+ */
+export async function listPlanTicketsFor(memberIds: number[]): Promise<Map<number, PlanTicket[]>> {
+  const result = new Map<number, PlanTicket[]>(memberIds.map((id) => [id, []]));
+  if (memberIds.length === 0) {
+    return result;
+  }
+
+  const [orders, used] = await Promise.all([
+    prisma.paymentOrder.findMany({ where: { memberId: { in: memberIds }, ...PLAN_ORDER }, orderBy: [{ confirmedAt: "asc" }, { id: "asc" }], select: TICKET_SELECT }),
+    prisma.matchIntroduction.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, source: INTRO_SOURCE.ADMIN, returnedAt: null }, _count: { _all: true } }), // 반환된 소개는 소개 수를 쓰지 않는다
+  ]);
+  const usedBy = new Map(used.map((r) => [Number(r.memberId), r._count._all]));
+
+  for (const id of memberIds) {
+    result.set(id, ticketsOf(orders.filter((o) => Number(o.memberId) === id), usedBy.get(id) ?? 0));
+  }
+
+  return result;
+}
+
+/** 결제 완료된 소개권 목록(받은 순). 지금 쓰는 소개권이 없으면(모두 소진) 가장 최근 소개권을 active 로 본다. */
+export async function listPlanTickets(memberId: number): Promise<PlanTicket[]> {
+  return (await listPlanTicketsFor([memberId])).get(memberId) ?? [];
+}
+
+/**
  * 지금 소개권 표시 이름. 남은 소개가 있는 소개권을 쓰는 순서대로 " + " 로 잇는다(예: Basic 을 쓰는 중에 평생소개권도 있으면 "Basic + 평생소개권").
  * 모두 다 썼으면 가장 최근 소개권 이름. 소개권을 받은 적 없으면 null. 회원 목록·상세 보기·홈·내 정보가 같이 쓴다.
  */
@@ -142,4 +165,18 @@ export async function getCurrentPlan(memberId: number): Promise<{ name: string }
   const name = planLabel(await listPlanTickets(memberId));
 
   return name === null ? null : { name };
+}
+
+/** 여러 회원의 지금 소개권 표시 이름(planLabel). 소개권을 받은 적 없으면 null. 쿼리 두 번. */
+export async function getCurrentPlans(memberIds: number[]): Promise<Map<number, string | null>> {
+  const tickets = await listPlanTicketsFor(memberIds);
+
+  return new Map(memberIds.map((id) => [id, planLabel(tickets.get(id) ?? [])]));
+}
+
+/** 결제 완료된 소개권이 있는 회원(선호 조건을 고를 수 있는가의 "결제 확인"). 쿼리 한 번. */
+export async function findPlanHolders(memberIds: number[]): Promise<Set<number>> {
+  const rows = await prisma.paymentOrder.findMany({ where: { memberId: { in: memberIds }, ...PLAN_ORDER }, select: { memberId: true }, distinct: ["memberId"] });
+
+  return new Set(rows.map((r) => Number(r.memberId)));
 }

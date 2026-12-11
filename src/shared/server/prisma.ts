@@ -1,5 +1,6 @@
 import "server-only";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
 import { SLOW_QUERY_MS } from "@/features/system/domain/system";
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 
@@ -31,7 +32,8 @@ function createClient(): PrismaClient {
     throw new Error("DB_HOST, DB_DATABASE, DB_USERNAME 환경변수가 필요합니다.");
   }
 
-  const adapter = new PrismaPg(
+  // 연결 풀을 직접 만들어 넘긴다: 느린 쿼리를 기록할 때 그 순간 연결을 기다리던 쿼리 수를 함께 남기려고(아래 $on).
+  const pool = new Pool(
     {
       host:     DB_HOST,
       port:     Number(DB_PORT ?? 5432),
@@ -45,16 +47,19 @@ function createClient(): PrismaClient {
       // Supabase 는 SSL 이 필요하다. DB_SSLMODE=disable 이면 끈다.
       ssl:      DB_SSLMODE === "disable" ? false : { rejectUnauthorized: false },
     },
-    { schema: getSchema() },
   );
+  const adapter = new PrismaPg(pool, { schema: getSchema() });
 
   // 쿼리 시간을 잰다. 값(params)은 전화번호·해시가 섞일 수 있어 남기지 않는다.
-  // SLOW_QUERY_MS 이상 걸린 쿼리는 system_logs 에 기록한다(서버 대시보드). 모든 쿼리를 콘솔에 찍지는 않는다(개발 로그 파일이 계속 커지고 개발 서버가 다시 그리는 원인이 됐다).
+  // SLOW_QUERY_MS 이상 걸린 쿼리는 system_logs 에 기록한다(서버 대시보드).
+  // 이 시간에는 DB 가 실제로 쿼리를 처리한 시간뿐 아니라 풀에서 연결이 날 때까지 기다린 시간도 들어간다. 그래서 기록에 그 순간의 풀 상태를 붙인다:
+  // "연결 대기"가 크면 쿼리가 무거운 게 아니라 한 요청이 동시에 너무 많은 쿼리를 보낸 것이다(회원마다 따로 조회하는 코드 등). 모든 쿼리를 콘솔에 찍지는 않는다(개발 로그 파일이 계속 커지고 개발 서버가 다시 그리는 원인이 됐다).
   const client = new PrismaClient({ adapter, log: [{ emit: "event", level: "query" }] });
   client.$on("query", (e) => {
     // 기록 자체의 쿼리(system_logs)는 건너뛴다. 기록이 기록을 낳지 않게 한다. 순환 import 를 피하려고 동적으로 불러온다.
     if (e.duration >= SLOW_QUERY_MS && !e.query.includes("system_logs")) {
-      void import("@/features/system/server/repository").then((m) => m.addLog("slow_query", e.query.replace(/\s+/g, " ").slice(0, 200), e.query.replace(/\s+/g, " ").slice(0, 2000), e.duration));
+      const poolState = `[연결 대기 ${pool.waitingCount} · 사용 중 ${pool.totalCount - pool.idleCount}/${pool.options.max ?? 10}]`;
+      void import("@/features/system/server/repository").then((m) => m.addLog("slow_query", e.query.replace(/\s+/g, " ").slice(0, 200), `${poolState} ${e.query.replace(/\s+/g, " ").slice(0, 1900)}`, e.duration));
     }
   });
 
