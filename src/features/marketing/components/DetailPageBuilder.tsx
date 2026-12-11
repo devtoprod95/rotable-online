@@ -257,6 +257,9 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
   const textOnly    = DETAIL_PLATFORMS[platform].format === "text"; // 문토: 이미지 대신 글 복사(DetailTextBuilder)
   const hasOptions  = DETAIL_PLATFORMS[platform].optionDefs !== null;     // 프립: 옵션별 판매 가격을 화면에서 고친다
 
+  // 글 플랫폼(문토·네이버)은 이 글이 상세페이지 전부라 맨 위에, 프립은 이미지 편집 카드 아래에 둔다(이미지와 함께 올릴 글). 가격을 저장하면 글도 새 가격으로 다시 만든다(key)
+  const textBuilder = <DetailTextBuilder key={`${platform}-${options.map((o) => o.price).join(",")}`} platform={platform} year={year} options={options} />;
+
   /** 가격을 저장했으면 기본 틀을 새 가격으로 다시 불러온다. 고친 내용·저장본이 있으면 그대로 두고 안내만 한다(저장본에는 예전 가격이 그려져 있다). */
   function onPricesSaved(next: DetailOption[]) {
     setOptions(next);
@@ -346,7 +349,7 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
 
       {hasOptions ? <DetailPriceEditor key={platform} platform={platform} platformName={DETAIL_PLATFORMS[platform].name} options={options} disabled={working} onSaved={onPricesSaved} onError={setError} /> : null}
 
-      {textOnly ? <DetailTextBuilder key={platform} platform={platform} year={year} /> : null}
+      {textOnly ? textBuilder : null}
 
       {/* 그림 편집 카드. 글 플랫폼에서는 숨기기만 한다(그림 편집 상태를 잃지 않게) */}
       <div className={"card" + (textOnly ? " d-none" : "")}>
@@ -394,6 +397,8 @@ export function DetailPageBuilder({ initialPlatform, initialSaveId, plans, prefI
           </div>
         </div>
       </div>
+
+      {textOnly ? null : textBuilder}
 
       {/* 기본 틀의 원본. 보이지 않게 그려 두고 HTML 만 가져간다 */}
       <div ref={templateRef} hidden>
