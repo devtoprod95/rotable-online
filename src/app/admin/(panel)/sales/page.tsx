@@ -6,6 +6,7 @@ import { MemberQuickView } from "@/features/member/components/MemberQuickView";
 import { WITHDRAWN_NAME } from "@/features/member/domain/member-options";
 import { TrafficRangePicker } from "@/features/marketing/components/TrafficRangePicker";
 import { SALES_COLOR, SalesChart } from "@/features/payment/components/SalesChart";
+import { FeeRateEditor } from "@/features/payment/components/FeeRateEditor";
 import { ResponsiveRecords } from "@/features/system/components/ServerDashboardParts";
 import { AdminPage, EmptyState, Section, TableSkeleton } from "@/shared/components/admin/ui";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
@@ -59,7 +60,6 @@ async function SalesBody({ searchParams }: { searchParams: Promise<Record<string
     { name: "pay",    label: "유료·무료", value: filter.pay, select: true, options: SALES_FILTERS.map((f) => ({ value: f.value, label: f.label })) },
   ];
   const searching = filter.q !== "" || method !== "all" || kind !== "all" || filter.pay !== "all";
-  const average = summary.paidCount === 0 ? 0 : Math.round(summary.total / summary.paidCount);
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -72,20 +72,22 @@ async function SalesBody({ searchParams }: { searchParams: Promise<Record<string
       {searching ? <div className="text-secondary small"><i className="ti ti-filter me-1" aria-hidden="true" />검색 조건이 아래 합계·차트·표·결제 내역에 모두 적용돼 있어요.</div> : null}
 
       <div className="row row-cards g-2 g-md-3">
-        <Total label="총 매출"     value={won(summary.total)}      icon="coin"        tone="green" />
-        <Total label="결제 건수"   value={`${summary.paidCount.toLocaleString("ko-KR")}건`} icon="receipt" tone="blue" />
-        <Total label="건당 평균"   value={won(average)}            icon="calculator"  tone="purple" />
-        <Total label="무료 지급"   value={`${summary.freeCount.toLocaleString("ko-KR")}건`} icon="gift"    tone="yellow" />
+        <Total label="받은 금액"  value={won(summary.total)} note={`결제 ${summary.paidCount.toLocaleString("ko-KR")}건 · 무료 ${summary.freeCount.toLocaleString("ko-KR")}건`} icon="coin"         tone="blue" />
+        <Total label="수수료"     value={won(summary.fee)}   note="프립·문토 등 플랫폼"                                                                                         icon="percentage"   tone="orange" />
+        <Total label="정산액"     value={won(summary.net)}   note="받은 금액 - 수수료"                                                                                          icon="wallet"       tone="green" />
+        <Total label="건당 평균"  value={won(summary.paidCount === 0 ? 0 : Math.round(summary.net / summary.paidCount))} note="정산액 기준"                                     icon="calculator"   tone="purple" />
       </div>
 
       <SalesChart series={summary.series} />
+
+      <FeeRateEditor rates={summary.rates} today={presets.today} />
 
       <div className="row row-cards g-2 g-md-3">
         <div className="col-12 col-lg-6">
           <Section title="결제수단별" icon="wallet" fill>
             <ResponsiveRecords
-              columns={["결제수단", "유료", "무료", "금액", "비중"]}
-              numericColumns={[1, 2, 3, 4]}
+              columns={["결제수단", "유료", "무료", "받은 금액", "수수료", "정산액", "비중"]}
+              numericColumns={[1, 2, 3, 4, 5, 6]}
               rows={summary.byMethod.map((r) => ({
                 key:   r.method,
                 cells: [
@@ -93,6 +95,8 @@ async function SalesBody({ searchParams }: { searchParams: Promise<Record<string
                   r.count.toLocaleString("ko-KR"),
                   r.free.toLocaleString("ko-KR"),
                   won(r.amount),
+                  `${won(r.fee)} (${r.rate}%)`,
+                  won(r.amount - r.fee),
                   rateText(r.amount, summary.total),
                 ],
               }))}
@@ -102,11 +106,11 @@ async function SalesBody({ searchParams }: { searchParams: Promise<Record<string
         <div className="col-12 col-lg-6">
           <Section title="상품별" icon="package" fill>
             <ResponsiveRecords
-              columns={["상품", "건수", "금액", "비중"]}
-              numericColumns={[1, 2, 3]}
+              columns={["상품", "건수", "받은 금액", "정산액", "비중"]}
+              numericColumns={[1, 2, 3, 4]}
               rows={summary.byKind.map((r) => ({
                 key:   r.kind,
-                cells: [GRANT_KIND_LABEL[r.kind], r.count.toLocaleString("ko-KR"), won(r.amount), rateText(r.amount, summary.total)],
+                cells: [GRANT_KIND_LABEL[r.kind], r.count.toLocaleString("ko-KR"), won(r.amount), won(r.amount - r.fee), rateText(r.amount, summary.total)],
               }))}
             />
           </Section>
@@ -118,8 +122,8 @@ async function SalesBody({ searchParams }: { searchParams: Promise<Record<string
           <EmptyState title="해당하는 내역이 없어요" message={searching ? "검색 조건이나 날짜를 바꿔 보세요." : "지급할 때 받은 금액과 결제수단을 넣으면 여기에 쌓여요."} />
         ) : (
           <ResponsiveRecords
-            columns={["일시", "회원", "상품", "결제수단", "금액", "명목"]}
-            numericColumns={[4]}
+            columns={["일시", "회원", "상품", "결제수단", "받은 금액", "정산액", "명목"]}
+            numericColumns={[4, 5]}
             titleIndex={1}
             rows={summary.recent.map((r) => ({
               key:    r.id,
@@ -138,18 +142,19 @@ async function SalesBody({ searchParams }: { searchParams: Promise<Record<string
                 `${GRANT_KIND_LABEL[r.kind]}${r.kind === GRANT_KIND.PLAN ? "" : ` +${r.quantity}${r.kind === GRANT_KIND.MATCH ? "장" : "개"}`}`,
                 PAY_METHOD_LABEL[r.method],
                 r.amount > 0 ? won(r.amount) : <span key="u" className="badge bg-yellow-lt">무료 · 0원</span>,
+                r.amount > 0 ? <span key="net">{won(r.amount - r.fee)}{r.fee > 0 ? <span className="text-secondary small ms-1">(-{r.ratePercent}%)</span> : null}</span> : "-",
                 <span key="r" className="text-secondary">{r.reason}</span>,
               ],
             }))}
           />
         )}
-        <div className="text-secondary small mt-2">최근 100건까지 보여요. 0원은 무료 지급으로 보고, [수정]으로 받은 금액과 결제수단을 바로 고칠 수 있어요. 환불은 빼지 않은 금액이고, 환불은 환불 · 반환 화면에서 봐요.</div>
+        <div className="text-secondary small mt-2">최근 100건까지 보여요. 탈퇴한 회원의 결제도 ‘탈퇴 회원’으로 남아 합계에 들어가요. 0원은 무료 지급으로 보고, [수정]으로 받은 금액과 결제수단을 바로 고칠 수 있어요. 환불은 빼지 않은 금액이고, 환불은 환불 · 반환 화면에서 봐요.</div>
       </Section>
     </div>
   );
 }
 
-function Total({ label, value, icon, tone }: { label: string; value: ReactNode; icon: string; tone: string }) {
+function Total({ label, value, note, icon, tone }: { label: string; value: ReactNode; note: string; icon: string; tone: string }) {
   return (
     <div className="col-6 col-lg-3">
       <div className="card h-100">
@@ -157,9 +162,10 @@ function Total({ label, value, icon, tone }: { label: string; value: ReactNode; 
           <span className={`avatar avatar-md bg-${tone}-lt d-none d-sm-inline-flex flex-shrink-0`}>
             <i className={`ti ti-${icon} fs-2`} aria-hidden="true" />
           </span>
-          <div className="w-100 text-center text-sm-start">
+          <div className="w-100 text-center text-sm-start" style={{ minWidth: 0 }}>
             <div className="text-secondary">{label}</div>
             <div className="adm-stat text-break">{value}</div>
+            <div className="text-secondary small text-break">{note}</div>
           </div>
         </div>
       </div>

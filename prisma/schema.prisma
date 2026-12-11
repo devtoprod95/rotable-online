@@ -220,6 +220,18 @@ model PaymentSetting {
   @@map("payment_settings")
 }
 
+/// 결제수단별 수수료율 이력. 수수료·정산액은 저장하지 않고 지급 날짜에 맞는 비율로 계산한다(src/features/payment/domain/sales.ts)
+model PaymentFeeRate {
+  id          BigInt   @id @default(autoincrement())
+  method      String   @db.VarChar(5)
+  ratePercent Int      @default(dbgenerated("0")) @map("rate_percent") @db.SmallInt
+  startsOn    DateTime @map("starts_on") @db.Date
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([method, startsOn], map: "payment_fee_rates_unique")
+  @@map("payment_fee_rates")
+}
+
 /// 소개 추천 설정(한 행, id=1). 정렬 기준 키의 원본은 src/features/introduction/domain/recommend-settings.ts
 model MatchSetting {
   id               Int      @id @default(dbgenerated("1")) @db.SmallInt

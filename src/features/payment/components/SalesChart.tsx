@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useState } from "react";
 import { PAY_METHOD, PAY_METHOD_LABEL, type PayMethod } from "@/features/payment/domain/payment";
 import { SALES_METHODS, won, type SalesSeries } from "@/features/payment/domain/sales";
 
@@ -18,20 +19,28 @@ export const SALES_COLOR: Record<PayMethod, string> = {
 const axisText = (v: number): string => (v >= 10_000 ? `${Math.round(v / 1000) / 10}만` : String(Math.round(v)));
 
 /**
- * 날짜별(길면 달별) 매출 차트: 결제수단별로 쌓은 막대. 제목 한 줄, 차트는 전체 폭 높이 260px, 범례는 차트 아래.
+ * 날짜별(길면 달별) 매출 차트: 결제수단별로 쌓은 막대. 위 버튼으로 받은 금액(총액)·정산액(수수료 뺀 금액)을 바꾼다.
+ * 제목 한 줄, 그 아래 버튼 두 개 전체 폭(모바일·데스크톱 같음), 차트는 전체 폭 높이 260px, 범례는 차트 아래.
  * 마우스를 올리면(모바일은 누르면) 그날 결제수단별 금액과 합계가 보인다.
  */
 export function SalesChart({ series }: { series: SalesSeries }) {
-  const rows  = SALES_METHODS.map((method) => ({ method, values: series.data[method] ?? [] })).filter((r) => r.values.some((v) => v > 0));
+  const [view, setView] = useState<"gross" | "net">("gross");
+  const source = view === "gross" ? series.data : series.net;
+  const rows  = SALES_METHODS.map((method) => ({ method, values: source[method] ?? [] })).filter((r) => r.values.some((v) => v > 0));
   const total = rows.reduce((sum, r) => sum + r.values.reduce((a, b) => a + b, 0), 0);
 
   return (
     <div className="card">
-      <div className="card-header">
-        <h3 className="card-title">
+      <div className="card-header d-block">
+        <h3 className="card-title mb-2">
           <i className="ti ti-chart-bar me-1" aria-hidden="true" />
           {series.unit === "month" ? "달별 매출" : "날짜별 매출"}
         </h3>
+        <div className="btn-group w-100" role="group" aria-label="금액 기준">
+          {([["gross", "받은 금액"], ["net", "정산액(수수료 제외)"]] as const).map(([value, label]) => (
+            <button key={value} type="button" className={"btn btn-sm" + (view === value ? " btn-primary" : "")} aria-pressed={view === value} style={{ minHeight: "2.5rem" }} onClick={() => setView(value)}>{label}</button>
+          ))}
+        </div>
       </div>
       <div className="card-body">
         {total === 0 ? (
