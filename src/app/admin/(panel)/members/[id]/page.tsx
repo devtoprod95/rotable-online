@@ -23,7 +23,7 @@ import { MemberScoreManager } from "@/features/introduction/components/MemberSco
 import { listIntroductionsForAdmin } from "@/features/introduction/server/repository";
 import { findMemberForAdmin } from "@/features/member/server/repository";
 import { getPrefPickState } from "@/features/member/server/member-prefs";
-import { getMatchTicketBalance, getQuota, listGrantsForMember, listPlanTickets, listPlans } from "@/features/payment/server/repository";
+import { getMatchTicketBalance, getQuota, listPurchasesForMember, listHeldTickets, listPlans } from "@/features/payment/server/repository";
 import { getMemberScore } from "@/features/introduction/server/score-repository";
 import { MemberHistoryButton } from "@/features/introduction/components/MemberHistoryButton";
 import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
@@ -222,7 +222,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
             </div>
             <div className="col-12 col-lg-7">
               <div className="text-secondary small mb-1">지급 내역 (승인 뒤에 쓸 수 있어요)</div>
-              <GrantHistory grants={await listGrantsForMember(member.id)} />
+              <GrantHistory grants={await listPurchasesForMember(member.id)} />
             </div>
           </div>
         </Section>
@@ -238,11 +238,11 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
           canOpenPicker={member.status === MEMBER_STATUS.ACTIVE && hold === null}
           memberName={member.name}
           balance={await getMatchTicketBalance(member.id)}
-          grants={await listGrantsForMember(member.id)}
+          grants={await listPurchasesForMember(member.id)}
           plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount, unlimited: pl.unlimited }))}
           canGrant={canAccess(admin, ADMIN_PAGE.PAYMENTS)}
           picks={pick?.base ?? 1}
-          tickets={(await listPlanTickets(member.id)).map((t) => ({ ...t, remaining: Number.isFinite(t.remaining) ? t.remaining : -1 }))} // 평생소개권의 Infinity 는 클라이언트로 못 넘겨 -1 로
+          tickets={await listHeldTickets(member.id)} // 더 돌려줄 수 있는 금액을 붙이고, 평생소개권의 Infinity 는 -1 로
         />
       ) : null}
 

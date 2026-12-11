@@ -27,5 +27,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return apiFail("받은 금액과 결제수단을 확인해 주세요.");
   }
 
-  return (await updateGrantPay(id, pay)) ? apiSuccess(null, "고쳤어요.") : apiFail("지급 내역을 찾을 수 없어요.", 404);
+  const result = await updateGrantPay(id, pay);
+  if (result === "not_found") {
+    return apiFail("결제 내역을 찾을 수 없어요.", 404);
+  }
+  if (typeof result === "object") {
+    return apiFail(`이 결제에서 이미 ${result.refunded.toLocaleString("ko-KR")}원을 돌려줬어요. 받은 금액은 그보다 적게 고칠 수 없어요.`, 409);
+  }
+
+  return apiSuccess(null, "고쳤어요.");
 }

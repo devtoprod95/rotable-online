@@ -13,7 +13,7 @@ import {
   mutualProgressText,
   mutualVisibleUntil,
 } from "@/features/payment/domain/match-ticket";
-import { ORDER_STATUS } from "@/features/payment/domain/payment";
+import { TICKET_STATUS } from "@/features/payment/domain/payment";
 
 const DAY = 86_400_000;
 const at  = (iso: string): Date => new Date(iso);
@@ -60,14 +60,14 @@ describe("holdOf (매칭권 미구매 묶임)", () => {
   });
 
   it("결제 확인·환불된 주문이 있으면 묶이지 않는다(산 적이 있다)", () => {
-    expect(holdOf(ORDER_STATUS.CONFIRMED)).toBeNull();
-    expect(holdOf(ORDER_STATUS.REFUNDED)).toBeNull();
+    expect(holdOf(TICKET_STATUS.CONFIRMED)).toBeNull();
+    expect(holdOf(TICKET_STATUS.REFUNDED)).toBeNull();
   });
 });
 
 describe("mutualProgressText", () => {
   it("돌려받았으면 가장 먼저 그 사실을 알린다", () => {
-    expect(mutualProgressText(ORDER_STATUS.CONFIRMED, false, true)).toBe("매칭권 돌려받음");
+    expect(mutualProgressText(TICKET_STATUS.CONFIRMED, false, true)).toBe("매칭권 돌려받음");
     expect(mutualProgressText(null, false, true)).toBe("매칭권 돌려받음");
   });
 
@@ -76,14 +76,14 @@ describe("mutualProgressText", () => {
   });
 
   it("나는 샀고 상대는 아직이면 상대 결제를 기다린다", () => {
-    expect(mutualProgressText(ORDER_STATUS.CONFIRMED, false)).toBe("상대의 결제를 기다리는 중");
+    expect(mutualProgressText(TICKET_STATUS.CONFIRMED, false)).toBe("상대의 결제를 기다리는 중");
   });
 
   it("둘 다 샀으면 연락처 공개됨", () => {
-    expect(mutualProgressText(ORDER_STATUS.CONFIRMED, true)).toBe("연락처 공개됨");
+    expect(mutualProgressText(TICKET_STATUS.CONFIRMED, true)).toBe("연락처 공개됨");
   });
 
   it("환불된 주문은 환불 완료로 보인다", () => {
-    expect(mutualProgressText(ORDER_STATUS.REFUNDED, true)).toBe("매칭권 환불 완료");
+    expect(mutualProgressText(TICKET_STATUS.REFUNDED, true)).toBe("매칭권 환불 완료");
   });
 });

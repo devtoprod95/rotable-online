@@ -1,5 +1,5 @@
 import "server-only";
-import { ORDER_KIND, ORDER_STATUS } from "@/features/payment/domain/payment";
+import { TICKET_KIND, TICKET_STATUS } from "@/features/payment/domain/payment";
 import { TRAFFIC_METRICS, TRAFFIC_ROW_ORDER, VISIT_KEEP_DAYS, type TrafficMetric, type TrafficSeries, type TrafficSource } from "@/features/marketing/domain/traffic-source";
 import { Prisma } from "@/generated/prisma/client";
 import { getSchema, prisma } from "@/shared/server/prisma";
@@ -82,8 +82,8 @@ export async function listTrafficRows(since: Date | null): Promise<TrafficRow[]>
              COUNT(*) AS signups,
              COUNT(*) FILTER (WHERE a.approved_at IS NOT NULL) AS approved,
              COUNT(*) FILTER (WHERE EXISTS (
-               SELECT 1 FROM ${schema}.payment_orders o
-                WHERE o.member_id = a.id AND o.kind = ${ORDER_KIND.MATCH} AND o.status = ${ORDER_STATUS.CONFIRMED}
+               SELECT 1 FROM ${schema}.payment_tickets o
+                WHERE o.member_id = a.id AND o.kind = ${TICKET_KIND.MATCH} AND o.status = ${TICKET_STATUS.CONFIRMED}
              )) AS paid
         FROM ${schema}.member_accounts a
         LEFT JOIN ${schema}.marketing_visits v ON v.id = a.signup_visit_id
@@ -159,8 +159,8 @@ export async function getTrafficSeries(since: Date | null, until: Date | null, n
              COUNT(*) AS signups,
              COUNT(*) FILTER (WHERE a.approved_at IS NOT NULL) AS approved,
              COUNT(*) FILTER (WHERE EXISTS (
-               SELECT 1 FROM ${schema}.payment_orders o
-                WHERE o.member_id = a.id AND o.kind = ${ORDER_KIND.MATCH} AND o.status = ${ORDER_STATUS.CONFIRMED}
+               SELECT 1 FROM ${schema}.payment_tickets o
+                WHERE o.member_id = a.id AND o.kind = ${TICKET_KIND.MATCH} AND o.status = ${TICKET_STATUS.CONFIRMED}
              )) AS paid
         FROM ${schema}.member_accounts a
         LEFT JOIN ${schema}.marketing_visits v ON v.id = a.signup_visit_id

@@ -2,7 +2,7 @@ import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, type Gender, type PhotoKind } from "@/features/member/domain/member-options";
 import { compareByUrgency, noReplyDeadline } from "@/features/introduction/domain/introduction-rules";
 import { holdOf, isMutualVisible, matchTicketDeadline, PAID_MATCH_STATUSES, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
-import { INTRO_RESPONSE, INTRO_SOURCE, ORDER_KIND, ORDER_STATUS, type OrderStatus } from "@/features/payment/domain/payment";
+import { INTRO_RESPONSE, INTRO_SOURCE, TICKET_KIND, TICKET_STATUS, type TicketStatus } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/server/prisma";
 import { findReturnedMatchTickets } from "@/features/payment/server/repository";
@@ -57,7 +57,7 @@ export interface ChosenMe {
   region:           string;                 // 탈퇴했으면 빈 문자열
   mutual:           boolean;                // 나도 상대에게 OK 했는가(서로 OK)
   orderId:          number | null;          // 취소되지 않은 매칭권 주문
-  orderStatus:      OrderStatus | null;     // 내 매칭권 주문(취소 제외)의 상태
+  orderStatus:      TicketStatus | null;     // 내 매칭권 주문(취소 제외)의 상태
   paid:             boolean;                // 내 매칭권 결제가 확인됨
   partnerPaid:      boolean;                // 상대도 매칭권 결제가 확인됨(둘 다 사야 연결된다)
   partnerPhone:     string | null;          // 상대 휴대폰 번호(숫자만). 두 분 모두 결제가 확인된(confirmed) 서로 매칭 희망일 때만 채운다. NULL = 아직 공개하지 않음(원본은 member_accounts.phone)
@@ -141,7 +141,7 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
     where:   { targetId: memberId, returnedAt: null, response: INTRO_RESPONSE.OK },
     include: {
       member: { include: PROFILE_INCLUDE },
-      orders: { where: { memberId, kind: ORDER_KIND.MATCH }, orderBy: { id: "desc" }, take: 1 },
+      tickets: { where: { memberId, kind: TICKET_KIND.MATCH }, orderBy: { id: "desc" }, take: 1 },
     },
     orderBy: { id: "desc" },
   });
@@ -149,7 +149,7 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
   // 내가 상대에게 보낸 행: ok 면 서로 매칭 희망, pass 면 목록에서 뺀다. 상대의 매칭권은 내 행을 가리킨다.
   const mine = await prisma.matchIntroduction.findMany({
     where:  { memberId, returnedAt: null, targetId: { in: rows.map((r) => r.memberId) }, response: { not: INTRO_RESPONSE.NONE } },
-    select: { id: true, targetId: true, response: true, respondedAt: true, orders: { where: { kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } }, select: { id: true, status: true, confirmedAt: true } } },
+    select: { id: true, targetId: true, response: true, respondedAt: true, tickets: { where: { kind: TICKET_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } }, select: { id: true, status: true, confirmedAt: true } } },
   });
   const myRow    = new Map(mine.map((m) => [Number(m.targetId), m]));
   const returned = new Map((await findReturnedMatchTickets([memberId])).map((r) => [r.orderId, r.returnedAt]));
@@ -167,12 +167,12 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
       return [];
     }
 
-    const order       = row.orders[0];
-    const orderStatus = order ? (order.status as OrderStatus) : null;
+    const order       = row.tickets[0];
+    const orderStatus = order ? (order.status as TicketStatus) : null;
     const mutual      = back?.response === INTRO_RESPONSE.OK;
     const suspended   = row.member.status === MEMBER_STATUS.SUSPENDED;
-    const partnerPay  = back?.orders.find((o) => o.status === ORDER_STATUS.CONFIRMED);
-    const bothPaid    = mutual && !withdrawn && !suspended && orderStatus === ORDER_STATUS.CONFIRMED && partnerPay !== undefined;
+    const partnerPay  = back?.tickets.find((o) => o.status === TICKET_STATUS.CONFIRMED);
+    const bothPaid    = mutual && !withdrawn && !suspended && orderStatus === TICKET_STATUS.CONFIRMED && partnerPay !== undefined;
     const revealedAt  = bothPaid && order.confirmedAt !== null && partnerPay.confirmedAt !== null
       ? new Date(Math.max(order.confirmedAt.getTime(), partnerPay.confirmedAt.getTime()))
       : null;
@@ -186,8 +186,8 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
       mutual,
       orderId:          order ? Number(order.id) : null,
       orderStatus,
-      paid:             orderStatus === ORDER_STATUS.CONFIRMED,
-      partnerPaid:      (back?.orders.length ?? 0) > 0,
+      paid:             orderStatus === TICKET_STATUS.CONFIRMED,
+      partnerPaid:      (back?.tickets.length ?? 0) > 0,
       partnerPhone:     bothPaid ? row.member.phone : null,
       revealedAt,
       partnerSuspended: suspended,

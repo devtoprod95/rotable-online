@@ -133,7 +133,7 @@ if (one === null) {
         title: "개수·합계",
         code: `const total = await prisma.marketingDetailPage.count({ where: { platform: "munto" } });
 
-const sum = await prisma.paymentGrant.aggregate({
+const sum = await prisma.paymentPurchase.aggregate({
   where: { memberId, kind: "match" },
   _sum:  { quantity: true },
 });
@@ -253,13 +253,13 @@ return result.count > 0;`,
     id:    "tx",
     title: "트랜잭션",
     lead:  "여러 쓰기가 모두 되거나 모두 안 되어야 할 때 써요. 안에서는 prisma 대신 tx 를 써야 같은 트랜잭션이 돼요.",
-    where: "src/features/payment/server/repository/grants.ts → grantToMembers",
+    where: "src/features/payment/server/repository/purchases.ts → grantToMembers",
     examples: [
       {
         title: "묶어서 쓰기",
         code: `await prisma.$transaction(async (tx) => {
-  const grant = await tx.paymentGrant.create({ data: { memberId, kind, reason, adminId } });
-  await tx.paymentOrder.create({ data: { memberId, kind, grantId: grant.id, amount: 0 } });
+  const grant = await tx.paymentPurchase.create({ data: { memberId, kind, reason, adminId } });
+  await tx.paymentTicket.create({ data: { memberId, kind, purchaseId: grant.id } });
 });
 // 안에서 예외가 나면 둘 다 취소된다`,
         laravel: "DB::transaction(function () { ... })",
@@ -325,7 +325,7 @@ pages.map((p) => p.admin?.name ?? "(삭제된 관리자)");`,
 await prisma.memberAccount.findMany({ where: { profile: { is: null } } });
 
 // 주문이 하나도 없는 승인 완료 회원
-await prisma.memberAccount.findMany({ where: { status: "active", orders: { none: {} } } });
+await prisma.memberAccount.findMany({ where: { status: "active", tickets: { none: {} } } });
 
 // 모든 소개에 답한 회원(답 안 한 소개가 하나도 없음)
 await prisma.memberAccount.findMany({ where: { introductions: { every: { response: { not: "none" } } } } });`,
@@ -364,7 +364,7 @@ const rows = await prisma.$queryRaw<{ id: bigint; name: string; grants: number; 
          COALESCE(SUM(g.quantity), 0)::int AS tickets
     FROM \${schema}.member_accounts m
     JOIN \${schema}.member_profiles p     ON p.member_id = m.id
-    LEFT JOIN \${schema}.payment_grants g ON g.member_id = m.id AND g.kind = \${"match"}
+    LEFT JOIN \${schema}.payment_purchases g ON g.member_id = m.id AND g.kind = \${"match"}
    WHERE m.status = \${"active"}
    GROUP BY m.id, p.name
    ORDER BY tickets DESC
@@ -454,7 +454,7 @@ const rows = await prisma.memberAccount.findMany({
     status:      "active",
     lastLoginAt: { gte: since },
     photos:      { none: { kind: "face" } },      // 얼굴 사진이 하나도 없는
-    grants:      { some: { kind: "match" } },     // 매칭권을 한 번이라도 받은
+    purchases:   { some: { kind: "match" } },     // 매칭권을 한 번이라도 받은
   },
   select: { id: true, phone: true, profile: { select: { name: true } } },
 });`,
@@ -480,7 +480,7 @@ const byStatus = await prisma.memberAccount.groupBy({ by: ["status"], _count: { 
 // [{ status: "active", _count: { _all: 12 } }, ...]
 
 // 회원별 매칭권 지급 합계 → Map
-const sums     = await prisma.paymentGrant.groupBy({
+const sums     = await prisma.paymentPurchase.groupBy({
   by:    ["memberId"],
   where: { kind: "match", memberId: { in: ids } },
   _sum:  { quantity: true },

@@ -4,7 +4,7 @@
 //       npm run db:reset-members -- --yes --force-production
 //
 // 지우는 것: member_accounts 와 여기에 연결된 member_profiles·member_photos·member_sessions·member_consents (FK CASCADE),
-//            주문(payment_orders)·지급(payment_grants)·환불(payment_refunds)·소개(match_introductions)·점수(match_score_entries)·탈퇴 보관(member_withdrawals) (모두 회원을 가리키는 FK 라 함께 지운다. 아래 TRUNCATE 에 주문·지급·환불은 이름을 적어 둔다),
+//            주문(payment_tickets)·지급(payment_purchases)·환불(payment_refunds)·소개(match_introductions)·점수(match_score_entries)·탈퇴 보관(member_withdrawals) (모두 회원을 가리키는 FK 라 함께 지운다. 아래 TRUNCATE 에 주문·지급·환불은 이름을 적어 둔다),
 //            그리고 업로드된 사진 파일(PHOTO_STORAGE=local 이면 UPLOAD_DIR, s3 이면 S3_PREFIX, firebase 이면 rotable-online/dev|prod 아래).
 // 지우지 않는 것: 테이블 구조, schema_migrations(마이그레이션 기록), 이용권 종류(ticket_plans)·결제 설정, 관리자 계정, public 스키마(rotable).
 // 운영(NODE_ENV=production)에서는 --force-production 없이는 실행되지 않는다. 되돌릴 수 없다.
@@ -27,12 +27,12 @@ try {
     SELECT (SELECT count(*) FROM member_accounts) AS accounts,
            (SELECT count(*) FROM member_photos)   AS photos,
            (SELECT count(*) FROM member_sessions) AS sessions,
-           (SELECT count(*) FROM payment_orders)  AS orders,
-           (SELECT count(*) FROM payment_grants)  AS grants
+           (SELECT count(*) FROM payment_tickets)  AS orders,
+           (SELECT count(*) FROM payment_purchases)  AS grants
   `)).rows[0];
 
   console.log(`DB ${env.DB_HOST} / 스키마 "${schema}"`);
-  console.log(`  회원 ${counts.accounts}명, 사진 ${counts.photos}장, 로그인 세션 ${counts.sessions}개, 주문 ${counts.orders}건, 지급 ${counts.grants}건을 지웁니다.`);
+  console.log(`  회원 ${counts.accounts}명, 사진 ${counts.photos}장, 로그인 세션 ${counts.sessions}개, 이용권 ${counts.orders}건, 결제 ${counts.grants}건을 지웁니다.`);
   console.log(`  사진 파일 저장소: ${env.PHOTO_STORAGE === "s3" ? `S3 ${env.AWS_BUCKET}` : env.PHOTO_STORAGE === "firebase" ? `Firebase ${firebaseBucketName()} / ${firebasePrefix()}` : `local ${resolve(env.UPLOAD_DIR ?? "./storage/uploads")}`}`);
 
   if (!args.has("--yes")) {
@@ -51,7 +51,7 @@ try {
   await client.query("BEGIN");
   // member_accounts 를 비우면 CASCADE 로 회원을 가리키는 모든 테이블(회원 하위·소개·점수·탈퇴 보관·주문·지급·환불)이 함께 비워진다.
   // 주문 목록은 이름을 적어 두어 CASCADE 가 없어도 지워지게 한다. id 번호도 1부터 다시 시작한다.
-  await client.query("TRUNCATE member_accounts, payment_orders, payment_grants, payment_refunds RESTART IDENTITY CASCADE");
+  await client.query("TRUNCATE member_accounts, payment_tickets, payment_purchases, payment_refunds RESTART IDENTITY CASCADE");
   await client.query("COMMIT");
   console.log("회원 데이터를 모두 지웠습니다.");
 

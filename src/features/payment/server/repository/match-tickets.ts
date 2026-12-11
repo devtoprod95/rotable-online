@@ -1,7 +1,7 @@
 import "server-only";
 import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { MATCH_TICKET_DEADLINE_DAYS, PAID_MATCH_STATUSES, type MatchTicketReturnReason } from "@/features/payment/domain/match-ticket";
-import { ORDER_KIND, ORDER_STATUS, INTRO_RESPONSE } from "@/features/payment/domain/payment";
+import { TICKET_KIND, TICKET_STATUS, INTRO_RESPONSE } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { getSchema, prisma } from "@/shared/server/prisma";
 
@@ -22,7 +22,7 @@ export interface MatchTicketBalance {
 export interface ReturnedMatchTicket {
   orderId:    number;
   memberId:   number;
-  grantId:    number;
+  purchaseId: number;
   partnerId:  number;
   reason:     MatchTicketReturnReason;
   returnedAt: Date;
@@ -37,21 +37,21 @@ export async function findReturnedMatchTickets(memberIds: number[] | null): Prom
   // b = 상대가 나를 매칭 희망한 행(내 매칭권 주문이 가리킴), a = 내가 상대를 매칭 희망한 행(상대의 매칭권 주문이 가리킴).
   const schema = Prisma.raw(`"${getSchema()}"`);
   const only   = memberIds === null ? Prisma.empty : Prisma.sql`AND o.member_id = ANY(${memberIds}::bigint[])`;
-  const rows   = await prisma.$queryRaw<{ order_id: bigint; member_id: bigint; grant_id: bigint; partner_id: bigint; partner_status: string; deadline: Date; closed_at: Date | null }[]>`
-    SELECT o.id AS order_id, o.member_id, o.grant_id, b.member_id AS partner_id, t.status AS partner_status,
+  const rows   = await prisma.$queryRaw<{ order_id: bigint; member_id: bigint; purchase_id: bigint; partner_id: bigint; partner_status: string; deadline: Date; closed_at: Date | null }[]>`
+    SELECT o.id AS order_id, o.member_id, o.purchase_id, b.member_id AS partner_id, t.status AS partner_status,
            GREATEST(a.responded_at, b.responded_at) + make_interval(days => ${MATCH_TICKET_DEADLINE_DAYS}) AS deadline,
            COALESCE(t.withdrawn_at, t.suspended_at) AS closed_at
-      FROM ${schema}.payment_orders o
+      FROM ${schema}.payment_tickets o
       JOIN ${schema}.match_introductions b ON b.id = o.introduction_id
       JOIN ${schema}.match_introductions a ON a.member_id = b.target_id AND a.target_id = b.member_id AND a.response = ${INTRO_RESPONSE.OK}
       JOIN ${schema}.member_accounts t     ON t.id = b.member_id
-     WHERE o.kind = ${ORDER_KIND.MATCH}
-       AND o.status = ${ORDER_STATUS.CONFIRMED}
-       AND o.grant_id IS NOT NULL
+     WHERE o.kind = ${TICKET_KIND.MATCH}
+       AND o.status = ${TICKET_STATUS.CONFIRMED}
+       AND o.purchase_id IS NOT NULL
        ${only}
        AND NOT EXISTS (
-         SELECT 1 FROM ${schema}.payment_orders p
-          WHERE p.member_id = b.member_id AND p.kind = ${ORDER_KIND.MATCH} AND p.introduction_id = a.id AND p.status IN (${Prisma.join([...PAID_MATCH_STATUSES])})
+         SELECT 1 FROM ${schema}.payment_tickets p
+          WHERE p.member_id = b.member_id AND p.kind = ${TICKET_KIND.MATCH} AND p.introduction_id = a.id AND p.status IN (${Prisma.join([...PAID_MATCH_STATUSES])})
        )
        AND (t.status IN (${MEMBER_STATUS.WITHDRAWN}, ${MEMBER_STATUS.SUSPENDED}) OR GREATEST(a.responded_at, b.responded_at) + make_interval(days => ${MATCH_TICKET_DEADLINE_DAYS}) <= now())
   `;
@@ -63,7 +63,7 @@ export async function findReturnedMatchTickets(memberIds: number[] | null): Prom
     return {
       orderId:    Number(r.order_id),
       memberId:   Number(r.member_id),
-      grantId:    Number(r.grant_id),
+      purchaseId: Number(r.purchase_id),
       partnerId:  Number(r.partner_id),
       reason:     closed && at !== r.deadline ? (r.partner_status === MEMBER_STATUS.WITHDRAWN ? "withdrawn" : "suspended") : "unpaid",
       returnedAt: at,
@@ -77,8 +77,8 @@ export async function findReturnedMatchTickets(memberIds: number[] | null): Prom
  */
 export async function getMatchTicketBalance(memberId: number): Promise<MatchTicketBalance> {
   const [sum, paid, returned] = await Promise.all([
-    prisma.paymentGrant.aggregate({ where: { memberId, kind: ORDER_KIND.MATCH }, _sum: { quantity: true } }),
-    prisma.paymentOrder.count({ where: { memberId, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED, grantId: { not: null } } }),
+    prisma.paymentPurchase.aggregate({ where: { memberId, kind: TICKET_KIND.MATCH }, _sum: { quantity: true } }),
+    prisma.paymentTicket.count({ where: { memberId, kind: TICKET_KIND.MATCH, status: TICKET_STATUS.CONFIRMED, purchaseId: { not: null } } }),
     findReturnedMatchTickets([memberId]),
   ]);
   const granted = sum._sum.quantity ?? 0;
@@ -105,15 +105,15 @@ export async function applyHeldTickets(memberId: number): Promise<AppliedTicket[
       return [];
     }
 
-    const grants = await tx.paymentGrant.findMany({
-      where:   { memberId, kind: ORDER_KIND.MATCH },
+    const grants = await tx.paymentPurchase.findMany({
+      where:   { memberId, kind: TICKET_KIND.MATCH },
       orderBy: { id: "asc" },
-      select:  { id: true, quantity: true, _count: { select: { orders: { where: { status: ORDER_STATUS.CONFIRMED } } } } },
+      select:  { id: true, quantity: true, _count: { select: { tickets: { where: { status: TICKET_STATUS.CONFIRMED } } } } },
     });
     // 돌려받은 매칭권(상대가 사지 않아 끝난 연결)은 그 지급분에 다시 남은 것으로 센다.
     const back = new Map<number, number>();
-    (await findReturnedMatchTickets([memberId])).forEach((r) => back.set(r.grantId, (back.get(r.grantId) ?? 0) + 1));
-    const free = grants.map((g) => ({ id: g.id, left: g.quantity - g._count.orders + (back.get(Number(g.id)) ?? 0) })).filter((g) => g.left > 0);
+    (await findReturnedMatchTickets([memberId])).forEach((r) => back.set(r.purchaseId, (back.get(r.purchaseId) ?? 0) + 1));
+    const free = grants.map((g) => ({ id: g.id, left: g.quantity - g._count.tickets + (back.get(Number(g.id)) ?? 0) })).filter((g) => g.left > 0);
     const left = free.reduce((sum, g) => sum + g.left, 0);
     if (left === 0) {
       return [];
@@ -126,7 +126,7 @@ export async function applyHeldTickets(memberId: number): Promise<AppliedTicket[
         response:   INTRO_RESPONSE.OK,
         returnedAt: null,
         member:     { status: { notIn: [MEMBER_STATUS.WITHDRAWN, MEMBER_STATUS.SUSPENDED] }, introducedTo: { some: { memberId, response: INTRO_RESPONSE.OK, returnedAt: null } } },
-        orders:     { none: { memberId, kind: ORDER_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } } },
+        tickets:     { none: { memberId, kind: TICKET_KIND.MATCH, status: { in: [...PAID_MATCH_STATUSES] } } },
       },
       orderBy: [{ respondedAt: "asc" }, { id: "asc" }],
       take:    left,
@@ -137,7 +137,7 @@ export async function applyHeldTickets(memberId: number): Promise<AppliedTicket[
     for (const intro of intros) {
       const grant = free[0];
 
-      await tx.paymentOrder.create({ data: { memberId, kind: ORDER_KIND.MATCH, introductionId: intro.id, grantId: grant.id, amount: 0, status: ORDER_STATUS.CONFIRMED, confirmedAt: now } });
+      await tx.paymentTicket.create({ data: { memberId, kind: TICKET_KIND.MATCH, introductionId: intro.id, purchaseId: grant.id, status: TICKET_STATUS.CONFIRMED, confirmedAt: now } });
 
       grant.left -= 1;
       if (grant.left === 0) {
@@ -151,8 +151,8 @@ export async function applyHeldTickets(memberId: number): Promise<AppliedTicket[
 
 /** partnerId 와의 서로 매칭 희망에서 memberId 의 매칭권이 확인됐는가(결제 완료). memberId 의 주문은 partnerId→memberId 소개 행을 가리킨다. */
 export async function isMatchPaid(memberId: number, partnerId: number): Promise<boolean> {
-  const count = await prisma.paymentOrder.count({
-    where: { memberId, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED, introduction: { memberId: partnerId, targetId: memberId } },
+  const count = await prisma.paymentTicket.count({
+    where: { memberId, kind: TICKET_KIND.MATCH, status: TICKET_STATUS.CONFIRMED, introduction: { memberId: partnerId, targetId: memberId } },
   });
 
   return count > 0;
@@ -161,8 +161,8 @@ export async function isMatchPaid(memberId: number, partnerId: number): Promise<
 /** 보유 매칭권이 1장 이상인 회원(getMatchTicketBalance 와 같은 계산을 전체 회원에 대해 한 번에). 회원 목록의 "보유 매칭권" 필터가 쓴다. */
 export async function findMemberIdsWithMatchTickets(): Promise<Set<number>> {
   const [granted, used] = await Promise.all([
-    prisma.paymentGrant.groupBy({ by: ["memberId"], where: { kind: ORDER_KIND.MATCH }, _sum: { quantity: true } }),
-    prisma.paymentOrder.groupBy({ by: ["memberId"], where: { kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED, grantId: { not: null } }, _count: { _all: true } }),
+    prisma.paymentPurchase.groupBy({ by: ["memberId"], where: { kind: TICKET_KIND.MATCH }, _sum: { quantity: true } }),
+    prisma.paymentTicket.groupBy({ by: ["memberId"], where: { kind: TICKET_KIND.MATCH, status: TICKET_STATUS.CONFIRMED, purchaseId: { not: null } }, _count: { _all: true } }),
   ]);
   const usedBy = new Map(used.map((r) => [Number(r.memberId), r._count._all]));
 
@@ -176,8 +176,8 @@ export async function getMatchTicketBalances(memberIds: number[]): Promise<Map<n
   }
 
   const [granted, used, returned] = await Promise.all([
-    prisma.paymentGrant.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: ORDER_KIND.MATCH }, _sum: { quantity: true } }),
-    prisma.paymentOrder.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: ORDER_KIND.MATCH, status: ORDER_STATUS.CONFIRMED, grantId: { not: null } }, _count: { _all: true } }),
+    prisma.paymentPurchase.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: TICKET_KIND.MATCH }, _sum: { quantity: true } }),
+    prisma.paymentTicket.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: TICKET_KIND.MATCH, status: TICKET_STATUS.CONFIRMED, purchaseId: { not: null } }, _count: { _all: true } }),
     findReturnedMatchTickets(memberIds),
   ]);
   const backBy = new Map<number, number>();

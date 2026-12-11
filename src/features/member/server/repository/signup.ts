@@ -95,7 +95,7 @@ export async function createMember(
 }
 
 /**
- * 승인 완료 더미 회원이 함께 받는 데이터: 가진 선호 조건 개수(기본 개수보다 많으면 선호 조건 추가 지급 payment_grants kind=pick 으로 만든다), 결제 완료된 소개권 주문 1건, 고른 중요 선호 조건.
+ * 승인 완료 더미 회원이 함께 받는 데이터: 가진 선호 조건 개수(기본 개수보다 많으면 선호 조건 추가 결제 payment_purchases kind=pick 으로 만든다), 결제 1건과 그 결제에서 나온 소개권 1장, 고른 중요 선호 조건.
  */
 export interface DummyActiveData {
   prefPickLimit: number;
@@ -121,27 +121,45 @@ export async function insertDummyMember(
   const now = new Date();
 
   try {
-    await prisma.memberAccount.create({
-      data: {
-        phone,
-        passwordHash,
-        status,
-        prefPicksSavedAt: active ? now : undefined, // 더미 승인 회원은 선호 조건을 저장한 상태로 만든다
-        approvedAt:    status === "active" || status === "suspended" ? now : undefined,
-        rejectReason:  status === "rejected" ? "더미 데이터: 얼굴이 잘 보이는 사진으로 다시 올려 주세요." : undefined,
-        rejectedAt:    status === "rejected" ? now : undefined,
-        profile:       { create: profileData(profile) },
-        photos:        { create: photos },
-        scoreEntries:  { create: { points: score, reason: "더미 데이터: 랜덤 점수" } }, // 합계(match_score)는 DB 트리거가 같이 더한다
-        ...(active === null
-          ? {}
-          : {
-              orders:    { create: { kind: "plan", planId: active.plan.id, profileCount: active.plan.profileCount, amount: active.amount, status: "confirmed", confirmedAt: now } },
-              prefPicks: { create: active.picks.map((prefKey) => ({ prefKey })) },
-              // 기본 개수보다 더 가진 더미는 선호 조건 추가 지급(0원·계좌이체)으로 만든다. 보유 개수는 지급에서 계산한다.
-              grants:    active.prefPickLimit > PREF_PICK_LIMIT.DEFAULT ? { create: { kind: "pick", quantity: active.prefPickLimit - PREF_PICK_LIMIT.DEFAULT, reason: "더미 데이터" } } : undefined,
-            }),
-      },
+    // 회원·결제·이용권을 한 트랜잭션으로 만들어, 중간에 실패하면 반쯤 만든 더미가 남지 않게 한다.
+    await prisma.$transaction(async (tx) => {
+      const created = await tx.memberAccount.create({
+        data: {
+          phone,
+          passwordHash,
+          status,
+          prefPicksSavedAt: active ? now : undefined, // 더미 승인 회원은 선호 조건을 저장한 상태로 만든다
+          approvedAt:    status === "active" || status === "suspended" ? now : undefined,
+          rejectReason:  status === "rejected" ? "더미 데이터: 얼굴이 잘 보이는 사진으로 다시 올려 주세요." : undefined,
+          rejectedAt:    status === "rejected" ? now : undefined,
+          profile:       { create: profileData(profile) },
+          photos:        { create: photos },
+          scoreEntries:  { create: { points: score, reason: "더미 데이터: 랜덤 점수" } }, // 합계(match_score)는 DB 트리거가 같이 더한다
+          ...(active === null
+            ? {}
+            : {
+                prefPicks: { create: active.picks.map((prefKey) => ({ prefKey })) },
+              }),
+        },
+        select: { id: true },
+      });
+
+      // 승인 완료 더미는 실제 지급과 같게 결제(payment_purchases) 한 건과 그 결제에서 나온 소개권(payment_tickets) 한 장을 만든다.
+      // 기본 개수보다 선호 조건을 더 가진 더미는 선호 조건 추가 결제(0원·계좌이체)도 만든다. 보유 개수는 결제에서 계산한다.
+      if (active !== null) {
+        await tx.paymentPurchase.create({
+          data: {
+            memberId: created.id,
+            kind:     "plan",
+            reason:   "더미 데이터",
+            amount:   active.amount,
+            tickets:  { create: { memberId: created.id, kind: "plan", planId: active.plan.id, profileCount: active.plan.profileCount, status: "confirmed", confirmedAt: now } },
+          },
+        });
+        if (active.prefPickLimit > PREF_PICK_LIMIT.DEFAULT) {
+          await tx.paymentPurchase.create({ data: { memberId: created.id, kind: "pick", quantity: active.prefPickLimit - PREF_PICK_LIMIT.DEFAULT, reason: "더미 데이터" } });
+        }
+      }
     });
 
     return "ok";

@@ -11,7 +11,7 @@ import { Countdown } from "@/shared/components/Countdown";
 import { MINE_VISIBLE_NOTICE, NO_REPLY_NOTICE, noReplyDeadline } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MUTUAL_VISIBLE_NOTICE, matchTicketDeadline, mutualVisibleUntil, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/features/member/domain/member-options";
-import { MUTUAL_LABEL, ORDER_STATUS, type OrderStatus } from "@/features/payment/domain/payment";
+import { MUTUAL_LABEL, TICKET_STATUS, type TicketStatus } from "@/features/payment/domain/payment";
 import { getMatchTicketDeadline, getMatchTicketHold, listChosenMe, listMyChoices, listNewIntroductions, listVisibleMutuals, type ChosenMe } from "@/features/introduction/server/repository";
 import { getPaymentSettings, getQuota } from "@/features/payment/server/repository";
 
@@ -69,7 +69,7 @@ async function HoldNotice({ hold, memberId }: { hold: MatchTicketHold; memberId:
 
 /** 서로 매칭 희망 카드 아래: 내 매칭권 상태에 따라 구매 안내·상대 결제 대기·연결 안내 중 하나. */
 function MutualAction({ item, pay, now }: { item: ChosenMe; pay: { price: number; bank: BankInfo; fripUrl: string }; now: Date }) {
-  const status: OrderStatus | null = item.orderStatus;
+  const status: TicketStatus | null = item.orderStatus;
 
   // 나는 샀는데 상대가 사지 않은 채 끝난 연결: 매칭권은 자동으로 돌아와 보유 매칭권에 다시 있다(규칙은 match-ticket.ts).
   if (item.ticketReturnedAt !== null) {
@@ -104,10 +104,10 @@ function MutualAction({ item, pay, now }: { item: ChosenMe; pay: { price: number
   }
 
   // 상대의 남은 시간: 서로 매칭 희망이 된 뒤 기한 안에 상대가 사지 않으면 내 매칭권이 자동으로 돌아온다(규칙은 matchTicketDeadline).
-  const deadline = status === ORDER_STATUS.CONFIRMED && !item.partnerPaid && item.mutualAt !== null ? matchTicketDeadline(item.mutualAt) : null;
+  const deadline = status === TICKET_STATUS.CONFIRMED && !item.partnerPaid && item.mutualAt !== null ? matchTicketDeadline(item.mutualAt) : null;
   const box      = "rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700";
 
-  if (status === ORDER_STATUS.REFUNDED) {
+  if (status === TICKET_STATUS.REFUNDED) {
     return <p className={box}>매칭권 환불이 처리되었어요.</p>;
   }
 

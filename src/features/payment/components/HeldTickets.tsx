@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
+import { RefundAmountInput, parseRefundAmount } from "@/features/payment/components/RefundAmountInput";
 import { PAYMENT_LIMITS } from "@/features/payment/domain/payment";
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
@@ -16,6 +17,7 @@ export interface HeldTicket {
   unlimited: boolean;
   reason:    string | null;
   active:    boolean;
+  refundable: number; // 이 소개권 결제에서 더 돌려줄 수 있는 금액(findRefundable). 반환 창의 기본값
 }
 
 /**
@@ -27,16 +29,23 @@ export function HeldTickets({ tickets, canRevoke, title = true, onChanged }: { t
   const router                = useRouter();
   const [target, setTarget]   = useState<HeldTicket | null>(null);
   const [reason, setReason]   = useState("");
+  const [amount, setAmount]   = useState("0");
   const [busy, setBusy]       = useState(false);
   const [notice, setNotice]   = useState<{ message: string; ok: boolean } | null>(null);
+  const won                   = parseRefundAmount(amount);
+
+  function choose(t: HeldTicket) {
+    setTarget(t);
+    setAmount(String(t.refundable));
+  }
 
   async function revoke() {
-    if (target === null) {
+    if (target === null || won === null) {
       return;
     }
     setBusy(true);
     try {
-      const res = await adminRequest(`/api/admin/payments/${target.orderId}/refund`, { method: "POST", json: { reason: reason.trim() } });
+      const res = await adminRequest(`/api/admin/payments/${target.orderId}/refund`, { method: "POST", json: { reason: reason.trim(), amount: won } });
 
       setTarget(null);
       setNotice({ message: res.message, ok: res.ok });
@@ -66,11 +75,12 @@ export function HeldTickets({ tickets, canRevoke, title = true, onChanged }: { t
               반환하면 이 소개권의 소개 수가 빠져요{target && target.used > 0 ? ` (이 소개권으로 이미 ${target.used}명 소개받았어요. 받은 소개는 그대로 남아요)` : ""}.
               주문 내역에는 환불 완료로 남아요. 실제 환불 송금은 따로 해 주세요.
             </div>
+            {target ? <RefundAmountInput value={amount} max={target.refundable} onChange={setAmount} /> : null}
             <textarea rows={3} className="form-control" maxLength={PAYMENT_LIMITS.REFUND_REASON_MAX} placeholder="반환 사유 (예: 잘못 지급, 환불 요청)" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
           </div>
         }
         confirmText={busy ? "처리 중…" : "반환하기"}
-        busy={busy || reason.trim() === ""}
+        busy={busy || reason.trim() === "" || won === null}
         onConfirm={revoke}
         onClose={() => setTarget(null)}
       />
@@ -95,7 +105,7 @@ export function HeldTickets({ tickets, canRevoke, title = true, onChanged }: { t
                 </div>
               </div>
               {canRevoke ? (
-                <button type="button" className="btn btn-outline-danger" style={{ minHeight: 40 }} onClick={() => setTarget(t)}>반환</button>
+                <button type="button" className="btn btn-outline-danger" style={{ minHeight: 40 }} onClick={() => choose(t)}>반환</button>
               ) : null}
             </div>
           ))}

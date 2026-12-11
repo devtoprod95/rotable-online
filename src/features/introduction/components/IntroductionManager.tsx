@@ -10,7 +10,7 @@ import { koreanAge } from "@/features/member/domain/member-options";
 import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, formatRemaining, type IntroResponse } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
 import type { AdminIntroduction } from "@/features/introduction/server/repository";
-import type { GrantRow, MatchTicketBalance, Quota } from "@/features/payment/server/repository";
+import type { PurchaseRow, MatchTicketBalance, Quota } from "@/features/payment/server/repository";
 
 const RESPONSE_LABEL: Record<IntroResponse, { label: string; color: string }> = {
   [INTRO_RESPONSE.NONE]: { label: INTRO_RESPONSE_LABEL[INTRO_RESPONSE.NONE], color: "bg-yellow-lt" },
@@ -45,7 +45,7 @@ export function IntroductionManager({
   canOpenPicker: boolean; // 승인 완료이고 매칭권 미구매로 묶이지 않았을 때만 소개할 수 있다
   memberName:    string;
   balance:       MatchTicketBalance;
-  grants:        GrantRow[];
+  grants:        PurchaseRow[];
   plans:         GrantPlan[];
   canGrant:      boolean; // 결제 관리 권한이 있을 때만 지급 폼을 보여 준다
   picks:         number;  // 회원이 가진 선호 조건 개수(지급 폼의 "선호 조건" 탭 처음 값)

@@ -1,6 +1,6 @@
 import "server-only";
 import { WITHDRAWN_NAME, type Gender } from "@/features/member/domain/member-options";
-import { INTRO_RESPONSE, type IntroResponse, type IntroReturn, type OrderStatus } from "@/features/payment/domain/payment";
+import { INTRO_RESPONSE, type IntroResponse, type IntroReturn, type TicketStatus } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { clampPage } from "@/shared/lib/pagination";
 import { getSchema, prisma } from "@/shared/server/prisma";
@@ -37,7 +37,7 @@ export interface IntroHistoryRow {
   reverseResponse: IntroResponse | null; // 상대가 이 회원을 소개받은 적이 있으면 그 응답. NULL = 소개받은 적 없음(상대 쪽 기록이 없음)
   reverseRespondedAt: Date | null;       // 상대가 답한 시각. NULL = 아직 답하지 않음 또는 기록 없음
   matched:         boolean;              // 서로 OK: 이 소개와 반대 방향 소개가 모두 ok
-  orderStatus:     OrderStatus | null;   // 이 소개로 만든 매칭권 주문의 상태. NULL = 주문 없음
+  orderStatus:     TicketStatus | null;   // 이 소개로 만든 매칭권 주문의 상태. NULL = 주문 없음
   adminName:       string | null;        // 소개한 관리자. NULL = 기록 없음(이전 기록·계정 삭제)
   returned:        IntroReturn | null;   // 소개 수를 돌려준 사유. NULL = 반환 안 됨
   source:          "admin" | "reply";    // admin = 운영진 소개, reply = 나를 선택한 분에게 직접 답함
@@ -104,7 +104,7 @@ export async function listIntroductionHistory(query: IntroHistoryQuery): Promise
       member: { select: { profile: { select: { name: true, gender: true } } } },
       target: { select: { profile: { select: { name: true, gender: true } } } },
       admin:  { select: { name: true } },
-      orders: { select: { status: true }, orderBy: { id: "desc" }, take: 1 },
+      tickets: { select: { status: true }, orderBy: { id: "desc" }, take: 1 },
     },
     orderBy: query.sort === "oldest" ? [{ createdAt: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
     skip:    (page - 1) * query.size,
@@ -136,7 +136,7 @@ export async function listIntroductionHistory(query: IntroHistoryQuery): Promise
       reverseResponse: back,
       reverseRespondedAt: backRow?.respondedAt ?? null,
       matched:         r.response === INTRO_RESPONSE.OK && back === INTRO_RESPONSE.OK,
-      orderStatus:     (r.orders[0]?.status ?? null) as OrderStatus | null,
+      orderStatus:     (r.tickets[0]?.status ?? null) as TicketStatus | null,
       adminName:       r.admin?.name ?? null,
       returned:        r.returnedAt === null ? null : (r.returnedReason as IntroReturn),
       source:          r.source as "admin" | "reply",

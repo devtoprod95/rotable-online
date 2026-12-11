@@ -1,7 +1,7 @@
 "use client";
 
 import type { GrantPlan } from "@/features/payment/components/GrantForm";
-import { GRANT_LIMITS, GRANT_REASONS, PAY_METHOD, planCountText, type PayMethod } from "@/features/payment/domain/payment";
+import { PURCHASE_LIMITS, PURCHASE_REASONS, PAY_METHOD, planCountText, type PayMethod } from "@/features/payment/domain/payment";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { PayAmountInput, PayMethodField } from "@/features/payment/components/PayFields";
 
@@ -27,7 +27,7 @@ export const EMPTY_APPROVE_GRANT: ApproveGrant = {
   matchAmount: "0",
   pickQty:     "0",
   pickAmount:  "0",
-  choice:      GRANT_REASONS[0],
+  choice:      PURCHASE_REASONS[0],
   custom:      "",
   method:      PAY_METHOD.BANK,
 };
@@ -53,7 +53,7 @@ export function approveGrantPayload(g: ApproveGrant): { planId?: number; planAmo
   };
 }
 
-const validAmount = (value: string): boolean => Number.isInteger(Number(value || 0)) && Number(value || 0) >= 0 && Number(value || 0) <= GRANT_LIMITS.AMOUNT_MAX;
+const validAmount = (value: string): boolean => Number.isInteger(Number(value || 0)) && Number(value || 0) >= 0 && Number(value || 0) <= PURCHASE_LIMITS.AMOUNT_MAX;
 const validQty    = (value: string, max: number): boolean => value === "0" || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= max);
 
 /** 입력이 올바른가(지급하지 않으면 올바르다). */
@@ -64,7 +64,7 @@ export function approveGrantValid(g: ApproveGrant): boolean {
   }
 
   return payload.reason !== ""
-    && validQty(g.matchQty, GRANT_LIMITS.QUANTITY_MAX) && validQty(g.pickQty, PICK_ROOM)
+    && validQty(g.matchQty, PURCHASE_LIMITS.QUANTITY_MAX) && validQty(g.pickQty, PICK_ROOM)
     && validAmount(g.planAmount) && validAmount(g.matchAmount) && validAmount(g.pickAmount);
 }
 
@@ -96,7 +96,7 @@ export function ApproveGrantFields({ plans, value, onChange }: { plans: GrantPla
       <div className="row g-2">
         <div className="col-12 col-md-8">
           <label className="form-label mb-1" htmlFor="ag-match">추가할 매칭권 (+장)</label>
-          <input id="ag-match" type="number" inputMode="numeric" min={0} max={GRANT_LIMITS.QUANTITY_MAX} className="form-control" value={value.matchQty} onChange={(e) => set({ matchQty: e.target.value })} />
+          <input id="ag-match" type="number" inputMode="numeric" min={0} max={PURCHASE_LIMITS.QUANTITY_MAX} className="form-control" value={value.matchQty} onChange={(e) => set({ matchQty: e.target.value })} />
         </div>
         {Number(value.matchQty) > 0 ? (
           <div className="col-12 col-md-4"><PayAmountInput id="ag-match-amount" label="매칭권 받은 금액" value={value.matchAmount} onChange={(matchAmount) => set({ matchAmount })} /></div>
@@ -119,11 +119,11 @@ export function ApproveGrantFields({ plans, value, onChange }: { plans: GrantPla
           <div>
             <label className="form-label mb-1" htmlFor="ag-reason">지급 명목</label>
             <select id="ag-reason" className="form-select" value={value.choice} onChange={(e) => set({ choice: e.target.value })}>
-              {GRANT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+              {PURCHASE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
               <option value={CUSTOM}>직접 입력</option>
             </select>
             {value.choice === CUSTOM ? (
-              <input className="form-control mt-2" maxLength={GRANT_LIMITS.REASON_MAX} placeholder="지급 명목" value={value.custom} onChange={(e) => set({ custom: e.target.value })} aria-label="지급 명목 직접 입력" />
+              <input className="form-control mt-2" maxLength={PURCHASE_LIMITS.REASON_MAX} placeholder="지급 명목" value={value.custom} onChange={(e) => set({ custom: e.target.value })} aria-label="지급 명목 직접 입력" />
             ) : null}
             <div className="form-hint mt-1">금액은 실제로 받은 금액이에요. 돈을 받지 않았으면 0원으로 두세요(매출 화면에 무료로 남아요).</div>
           </div>

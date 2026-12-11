@@ -34,7 +34,7 @@ export async function withdrawMember(memberId: number): Promise<WithdrawResult> 
     // 나와 끝나지 않은 다른 회원의 소개를 반환해 그분들의 소개 수를 돌려준다(정지와 같은 규칙, docs/product/suspend-withdraw.md).
     await closeIntroductionsWith(tx, memberId, "withdrawn", now);
 
-    await tx.matchIntroduction.deleteMany({ where: { memberId, response: { not: "ok" }, orders: { none: {} } } }); // 주문이 걸린 소개는 결제 기록이라 남긴다
+    await tx.matchIntroduction.deleteMany({ where: { memberId, response: { not: "ok" }, tickets: { none: {} } } }); // 주문이 걸린 소개는 결제 기록이라 남긴다
     await tx.memberPhoto.deleteMany({ where: { memberId } });
     await tx.memberSession.deleteMany({ where: { memberId } });
     await tx.memberPushSubscription.deleteMany({ where: { memberId } }); // 탈퇴하면 모든 기기의 알림을 끊는다
@@ -59,16 +59,17 @@ export async function withdrawMember(memberId: number): Promise<WithdrawResult> 
   });
 }
 
-/** 분리 보관 중인 탈퇴 회원 한 명(최고관리자 화면). 주문 합계는 payment_orders 에서 계산한다. */
+/** 분리 보관 중인 탈퇴 회원 한 명(최고관리자 화면). 결제 합계는 결제(payment_purchases)에서, 환불 합계는 환불(payment_refunds)에서 계산한다. */
 export interface WithdrawalRow {
   memberId:      number;
   name:          string;
   phone:         string;
   withdrawnAt:   Date;
   keepUntil:     Date;
-  paidCount:     number; // 결제 완료 주문 수
-  paidAmount:    number; // 결제 완료 주문 금액 합계
-  refundedCount: number; // 환불 완료 주문 수
+  paidCount:     number; // 결제 수(0원 무료 지급 포함)
+  paidAmount:    number; // 받은 금액 합계
+  refundedCount: number; // 환불·반환한 이용권 수
+  refundAmount:  number; // 돌려준 금액 합계
 }
 
 export type WithdrawalSort = "newest" | "oldest";
@@ -81,7 +82,7 @@ export async function listWithdrawalsForAdmin(query: { searchType: "name" | "pho
   const page  = clampPage(query.page, total, query.size);
   const rows  = await prisma.memberWithdrawal.findMany({
     where,
-    include: { member: { select: { withdrawnAt: true, orders: { select: { status: true, amount: true } } } } },
+    include: { member: { select: { withdrawnAt: true, purchases: { select: { amount: true } }, tickets: { select: { refund: { select: { amount: true } } } } } } },
     orderBy: [{ member: { withdrawnAt: query.sort === "oldest" ? "asc" : "desc" } }, { memberId: query.sort === "oldest" ? "asc" : "desc" }],
     skip:    (page - 1) * query.size,
     take:    query.size,
@@ -90,7 +91,7 @@ export async function listWithdrawalsForAdmin(query: { searchType: "name" | "pho
   return {
     items: rows.map((r) => {
       const at   = r.member.withdrawnAt ?? new Date(0); // 이 테이블의 행은 탈퇴 때만 생기므로 withdrawnAt 이 항상 있다
-      const paid = r.member.orders.filter((o) => o.status === "confirmed");
+      const refunds = r.member.tickets.flatMap((t) => (t.refund === null ? [] : [t.refund.amount]));
 
       return {
         memberId:      Number(r.memberId),
@@ -98,9 +99,10 @@ export async function listWithdrawalsForAdmin(query: { searchType: "name" | "pho
         phone:         r.phone,
         withdrawnAt:   at,
         keepUntil:     withdrawalKeepUntil(at),
-        paidCount:     paid.length,
-        paidAmount:    paid.reduce((sum, o) => sum + o.amount, 0),
-        refundedCount: r.member.orders.length - paid.length,
+        paidCount:     r.member.purchases.length,
+        paidAmount:    r.member.purchases.reduce((sum, p) => sum + p.amount, 0),
+        refundedCount: refunds.length,
+        refundAmount:  refunds.reduce((sum, amount) => sum + amount, 0),
       };
     }),
     total,

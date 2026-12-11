@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BackLink } from "@/shared/components/BackLink";
 import { KakaoSupportButton } from "@/features/site/components/KakaoSupportButton";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_TICKET_RETURN_NOTICE } from "@/features/payment/domain/match-ticket";
-import { OPEN_EVENT, ORDER_STATUS, ORDER_STATUS_LABEL, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
+import { OPEN_EVENT, TICKET_STATUS, TICKET_STATUS_LABEL, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 
 export const metadata: Metadata = { title: "문의" };
@@ -31,7 +31,7 @@ const FAQ_GROUPS = [
       { q: "매칭권은 환불되나요?", a: `${REFUND_POLICY_TEXT} 서로 매칭 희망에 쓴 매칭권은 서비스가 제공된 것이라 환불 대상이 아니에요. 다만 상대가 매칭권을 사지 않아 연결되지 못하면, 쓴 매칭권을 자동으로 되돌려드려요(환불이 아니라 다시 쓸 수 있게 돌려드리는 거예요).` },
       { q: "매칭권을 구매하지 않으면 어떻게 되나요?", a: MATCH_TICKET_POLICY[0] },
       { q: "소개권은 환불되나요?", a: REFUND_POLICY_TEXT },
-      { q: "환불은 어떻게 받나요?", a: `카카오톡 1:1 문의로 요청해 주세요. 운영진이 구매일(30일 이내)과 서비스 제공 여부를 확인한 뒤 환불을 진행해요. 임의로 취소하면 수수료가 발생할 수 있어요. 처리가 끝나면 주문 탭에서 '${ORDER_STATUS_LABEL[ORDER_STATUS.REFUNDED]}'로 바뀌어요.` },
+      { q: "환불은 어떻게 받나요?", a: `카카오톡 1:1 문의로 요청해 주세요. 운영진이 구매일(30일 이내)과 서비스 제공 여부를 확인한 뒤 환불을 진행해요. 임의로 취소하면 수수료가 발생할 수 있어요. 처리가 끝나면 주문 탭에서 '${TICKET_STATUS_LABEL[TICKET_STATUS.REFUNDED]}'로 바뀌어요.` },
     ],
   },
 ] as const;

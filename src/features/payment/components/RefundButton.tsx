@@ -3,20 +3,26 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
+import { RefundAmountInput, parseRefundAmount } from "@/features/payment/components/RefundAmountInput";
 import { PAYMENT_LIMITS } from "@/features/payment/domain/payment";
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
-/** 매칭권 환불 버튼. 사유를 적어야 처리된다. 실제 송금은 운영진이 하고, 여기서는 기록과 주문 상태(환불 완료)만 바꾼다. */
-export function RefundButton({ orderId, summary }: { orderId: number; summary: string }) {
+/**
+ * 매칭권 환불 버튼. 돌려준 금액과 사유를 적어야 처리된다. 실제 송금은 운영진이 하고, 여기서는 기록과 주문 상태(환불 완료)만 바꾼다.
+ * refundable = 더 돌려줄 수 있는 금액(기본값으로 채운다).
+ */
+export function RefundButton({ orderId, summary, refundable }: { orderId: number; summary: string; refundable: number }) {
   const router              = useRouter();
   const [open, setOpen]     = useState(false);
   const [reason, setReason] = useState("");
+  const [amount, setAmount] = useState(String(refundable));
   const [busy, setBusy]     = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   async function send() {
-    if (reason.trim() === "") {
-      setNotice("환불 사유를 적어 주세요.");
+    const won = parseRefundAmount(amount);
+    if (reason.trim() === "" || won === null) {
+      setNotice(won === null ? "돌려준 금액을 숫자로 적어 주세요. 돌려준 돈이 없으면 0원이에요." : "환불 사유를 적어 주세요.");
 
       return;
     }
@@ -24,7 +30,7 @@ export function RefundButton({ orderId, summary }: { orderId: number; summary: s
     setBusy(true);
 
     try {
-      const res = await adminRequest(`/api/admin/payments/${orderId}/refund`, { method: "POST", json: { reason } });
+      const res = await adminRequest(`/api/admin/payments/${orderId}/refund`, { method: "POST", json: { reason, amount: won } });
 
       setOpen(false);
       if (res.ok) {
@@ -48,6 +54,7 @@ export function RefundButton({ orderId, summary }: { orderId: number; summary: s
           <span className="d-block text-start">
             <span className="d-block mb-2">{summary}</span>
             <span className="d-block text-secondary small mb-2">실제 송금은 따로 해 주세요. 처리하면 주문이 &lsquo;환불 완료&rsquo;로 바뀌고 되돌릴 수 없어요.</span>
+            <RefundAmountInput value={amount} max={refundable} onChange={setAmount} />
             <textarea
               className="form-control"
               rows={3}

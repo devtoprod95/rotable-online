@@ -3,7 +3,7 @@ import { HintTip } from "@/shared/components/admin/HintTip";
 import { MemberNameLink } from "@/features/member/components/MemberNameLink";
 import { MemberPhotoPreview } from "@/features/member/components/MemberPhotoPreview";
 import type { GalleryPhoto } from "@/features/member/components/PhotoGallery";
-import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, ORDER_STATUS_LABEL, type IntroResponse } from "@/features/payment/domain/payment";
+import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, TICKET_STATUS_LABEL, type IntroResponse } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
 import type { IntroHistoryRow } from "@/features/introduction/server/repository";
 
@@ -64,7 +64,7 @@ function HowBadge({ r, compact = false }: { r: IntroHistoryRow; compact?: boolea
 function OutcomeBadges({ r }: { r: IntroHistoryRow }) {
   const badges = [
     r.matched ? <span key="m" className="badge bg-pink-lt">매칭 성사</span> : null,
-    r.orderStatus !== null ? <span key="o" className="badge bg-purple-lt">매칭권 {ORDER_STATUS_LABEL[r.orderStatus]}</span> : null,
+    r.orderStatus !== null ? <span key="o" className="badge bg-purple-lt">매칭권 {TICKET_STATUS_LABEL[r.orderStatus]}</span> : null,
     r.returned ? <span key="r" className="badge bg-orange-lt" title="소개 수 1회를 돌려줬어요">반환 · {INTRO_RETURN_LABEL[r.returned]}</span> : null,
   ].filter(Boolean);
 

@@ -13,7 +13,7 @@ inclusion: always
 | 회원(계정·프로필·사진·세션) | `member_` | `member_accounts`, `member_profiles` |
 | 관리자(계정·역할·권한·세션) | `admin_` | `admin_accounts`, `admin_roles` |
 | 소개권 종류 | `ticket_` | `ticket_plans` |
-| 결제(설정·주문·지급) | `payment_` | `payment_settings`, `payment_orders`, `payment_grants` |
+| 결제(설정·결제·이용권·환불) | `payment_` | `payment_settings`, `payment_purchases`(결제 한 건), `payment_tickets`(이용권 한 장), `payment_refunds` |
 | 소개·응답 | `match_` | `match_introductions`, `match_score_entries` |
 | 서버 운영 기록(예약 작업 실행, 느린 쿼리·오류) | `system_` | `system_job_runs`, `system_logs` |
 | 홍보(판매 플랫폼 상세페이지 등) | `marketing_` | `marketing_detail_pages` |

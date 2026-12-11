@@ -50,8 +50,8 @@ model MemberAccount {
 
   introductions MatchIntroduction[] @relation("IntroductionMember")
   introducedTo  MatchIntroduction[] @relation("IntroductionTarget")
-  orders        PaymentOrder[]
-  grants        PaymentGrant[]
+  tickets       PaymentTicket[]
+  purchases     PaymentPurchase[]
   scoreEntries  MatchScoreEntry[]
 
   @@index([matchScore(sort: Desc)], map: "member_accounts_match_score_idx")
@@ -202,7 +202,7 @@ model TicketPlan {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  orders PaymentOrder[]
+  tickets PaymentTicket[]
 
   @@map("ticket_plans")
 }
@@ -263,7 +263,7 @@ model MatchIntroduction {
   member MemberAccount  @relation("IntroductionMember", fields: [memberId], references: [id], onDelete: Cascade)
   target MemberAccount  @relation("IntroductionTarget", fields: [targetId], references: [id], onDelete: Cascade)
   admin  AdminAccount?  @relation(fields: [adminId], references: [id], onDelete: SetNull)
-  orders PaymentOrder[]
+  tickets PaymentTicket[]
   score  MatchScoreEntry?
 
   @@unique([memberId, targetId], map: "match_introductions_pair_unique")
@@ -290,16 +290,16 @@ model MatchScoreEntry {
   @@map("match_score_entries")
 }
 
-model PaymentOrder {
+// 이용권 1장. 소개권 1장, 또는 매칭 하나에 쓴 매칭권 1장
+model PaymentTicket {
   id             BigInt    @id @default(autoincrement())
   memberId       BigInt    @map("member_id")
-  kind           String    @db.VarChar(5)
-  planId         BigInt?   @map("plan_id")
-  introductionId BigInt?   @map("introduction_id")
-  grantId        BigInt?   @map("grant_id")
-  profileCount   Int       @default(dbgenerated("0")) @map("profile_count") @db.SmallInt
-  amount         Int
-  status         String    @default(dbgenerated("'confirmed'")) @db.VarChar(10)
+  kind           String    @db.VarChar(5)                   // plan=소개권, match=매칭권
+  planId         BigInt?   @map("plan_id")                  // 소개권 종류. 매칭권은 NULL
+  introductionId BigInt?   @map("introduction_id")          // 매칭권을 쓴 매칭. 소개권은 NULL
+  purchaseId     BigInt?   @map("purchase_id")              // 이 이용권이 나온 결제. NULL=예전 주문
+  profileCount   Int       @default(dbgenerated("0")) @map("profile_count") @db.SmallInt // 소개 수(결제 때 값으로 고정)
+  status         String    @default(dbgenerated("'confirmed'")) @db.VarChar(10) // confirmed=사용 가능, refunded=환불됨
   confirmedAt    DateTime? @map("confirmed_at") @db.Timestamptz(6)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -307,44 +307,46 @@ model PaymentOrder {
   member       MemberAccount      @relation(fields: [memberId], references: [id], onDelete: Cascade)
   plan         TicketPlan?        @relation(fields: [planId], references: [id], onDelete: Restrict)
   introduction MatchIntroduction? @relation(fields: [introductionId], references: [id], onDelete: Restrict)
-  grant        PaymentGrant?      @relation(fields: [grantId], references: [id], onDelete: Restrict)
+  purchase     PaymentPurchase?   @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
   refund       PaymentRefund?
 
-  @@index([memberId], map: "payment_orders_member_idx")
-  @@index([status], map: "payment_orders_status_idx")
-  @@map("payment_orders")
+  @@index([memberId], map: "payment_tickets_member_idx")
+  @@index([status], map: "payment_tickets_status_idx")
+  @@map("payment_tickets")
 }
 
-model PaymentGrant {
+// 결제 1건. 운영진이 입금을 확인하고 넣는다(무료 지급 포함). 매출의 원본
+model PaymentPurchase {
   id        BigInt   @id @default(autoincrement())
   memberId  BigInt   @map("member_id")
-  kind      String   @db.VarChar(5)
-  quantity  Int      @default(dbgenerated("1")) @db.SmallInt // 매칭권 장수·선호 조건 추가 개수(이용권은 1)
-  reason    String   @db.VarChar(100)
-  amount    Int      @default(dbgenerated("0"))             // 받은 금액(원). 매출의 원본
-  method    String   @default(dbgenerated("'bank'")) @db.VarChar(5) // bank=계좌이체, frip=프립, munto=문토, free=무료
-  adminId   BigInt?  @map("admin_id")
+  kind      String   @db.VarChar(5)                         // plan=소개권, match=매칭권, pick=선호 조건 추가
+  quantity  Int      @default(dbgenerated("1")) @db.SmallInt // 매칭권 장수·선호 조건 개수, 소개권은 1
+  reason    String   @db.VarChar(100)                       // 명목
+  amount    Int      @default(dbgenerated("0"))             // 받은 금액(원). 0=무료
+  method    String   @default(dbgenerated("'bank'")) @db.VarChar(5) // bank=계좌이체, frip=프립, munto=문토
+  adminId   BigInt?  @map("admin_id")                       // NULL=시스템 또는 삭제된 관리자
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  member MemberAccount  @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  admin  AdminAccount?  @relation(fields: [adminId], references: [id], onDelete: SetNull)
-  orders PaymentOrder[]
+  member  MemberAccount   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  admin   AdminAccount?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  tickets PaymentTicket[]
 
-  @@index([memberId, id(sort: Desc)], map: "payment_grants_member_idx")
-  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "payment_grants_created_idx")
-  @@map("payment_grants")
+  @@index([memberId, id(sort: Desc)], map: "payment_purchases_member_idx")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "payment_purchases_created_idx")
+  @@map("payment_purchases")
 }
 
+// 환불·반환 1건. 이용권 1장당 최대 1번
 model PaymentRefund {
   id        BigInt   @id @default(autoincrement())
-  orderId   BigInt   @unique @map("order_id")
-  amount    Int
+  ticketId  BigInt   @unique @map("ticket_id")
+  amount    Int                                             // 돌려준 금액(원). 0=이용권만 회수
   reason    String   @db.VarChar(500)
   adminId   BigInt?  @map("admin_id")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  order PaymentOrder  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  admin AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  ticket PaymentTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  admin  AdminAccount? @relation(fields: [adminId], references: [id], onDelete: SetNull)
 
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "payment_refunds_created_idx")
   @@map("payment_refunds")
@@ -369,7 +371,7 @@ model AdminAccount {
   scoreEntries MatchScoreEntry[]
   introduced   MatchIntroduction[]
   refunds      PaymentRefund[]
-  grants       PaymentGrant[]
+  purchases    PaymentPurchase[]
   pushSubscriptions AdminPushSubscription[]
   pushNotifications AdminPushNotification[]
   sentMemberPushes  MemberPushNotification[]

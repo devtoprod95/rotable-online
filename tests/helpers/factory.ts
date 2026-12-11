@@ -3,7 +3,7 @@ import type { SignupInput } from "@/features/auth/server/signup-validator";
 import { DRINK_FREQUENCY_OPTIONS, GENDER, RELIGION_OPTIONS, type Gender } from "@/features/member/domain/member-options";
 import { approveMember, createMember, replacePrefPicks } from "@/features/member/server/repository";
 import { grantToMembers } from "@/features/payment/server/repository";
-import { ORDER_KIND } from "@/features/payment/domain/payment";
+import { TICKET_KIND } from "@/features/payment/domain/payment";
 import { adminId, planId } from "./db";
 
 let seq = 0;
@@ -83,7 +83,7 @@ export async function approvedMember(gender: Gender = GENDER.MALE): Promise<numb
 /** 승인 + Basic 소개권(소개 8명) 지급까지 마친 회원. 운영진이 소개할 수 있다. */
 export async function readyMember(gender: Gender = GENDER.MALE): Promise<number> {
   const id = await approvedMember(gender);
-  await grantToMembers([id], { kind: ORDER_KIND.PLAN, planId: await planId() }, "테스트 지급", await adminId(), { amount: 0, method: "bank" });
+  await grantToMembers([id], { kind: TICKET_KIND.PLAN, planId: await planId() }, "테스트 지급", await adminId(), { amount: 0, method: "bank" });
   await replacePrefPicks(id, []); // 회원이 선호 조건을 0개로 저장한 상태(저장해야 소개할 수 있다)
 
   return id;
@@ -91,5 +91,5 @@ export async function readyMember(gender: Gender = GENDER.MALE): Promise<number>
 
 /** 매칭권 n 장을 지급한다(서로 매칭 희망이 되면 한 장씩 쓰인다). */
 export async function giveMatchTickets(memberId: number, quantity = 1): Promise<void> {
-  await grantToMembers([memberId], { kind: ORDER_KIND.MATCH, quantity }, "테스트 지급", await adminId(), { amount: 0, method: "bank" });
+  await grantToMembers([memberId], { kind: TICKET_KIND.MATCH, quantity }, "테스트 지급", await adminId(), { amount: 0, method: "bank" });
 }

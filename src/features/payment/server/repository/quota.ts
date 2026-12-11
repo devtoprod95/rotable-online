@@ -1,5 +1,5 @@
 import "server-only";
-import { ORDER_KIND, ORDER_STATUS, INTRO_SOURCE } from "@/features/payment/domain/payment";
+import { TICKET_KIND, TICKET_STATUS, INTRO_SOURCE } from "@/features/payment/domain/payment";
 import { prisma } from "@/shared/server/prisma";
 
 /** 소개 수(받을 수 있는 수·남은 수)와 지금 쓰는 소개권. */
@@ -11,7 +11,7 @@ export interface Quota {
   unlimited: boolean; // 평생소개권(ticket_plans.unlimited)을 가졌는가
 }
 
-type Db = Pick<typeof prisma, "paymentOrder" | "matchIntroduction">;
+type Db = Pick<typeof prisma, "paymentTicket" | "matchIntroduction">;
 
 /** 소개 수 계산 결과에 마지막으로 소개받은 시각을 더한 것(회원 목록의 "소개 필요" 판정용). NULL = 소개받은 적 없음. */
 export interface MemberQuota extends Quota {
@@ -19,7 +19,7 @@ export interface MemberQuota extends Quota {
 }
 
 /** 결제 완료된 소개권 주문 조건. 소개 수 계산·소개권 목록·평생소개권 확인이 같이 쓴다. */
-const PLAN_ORDER = { kind: ORDER_KIND.PLAN, status: ORDER_STATUS.CONFIRMED } as const;
+const PLAN_TICKET = { kind: TICKET_KIND.PLAN, status: TICKET_STATUS.CONFIRMED } as const;
 
 /**
  * 소개 수 계산. 판정 규칙은 여기 한 곳이다(회원 화면·관리자 화면·소개 만들기 트랜잭션·회원 목록이 같이 쓴다). db 에 트랜잭션을 넘길 수 있다.
@@ -34,8 +34,8 @@ export async function computeQuotas(db: Db, memberIds: number[]): Promise<Map<nu
   }
 
   const [plans, lifetime, used] = await Promise.all([
-    db.paymentOrder.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, ...PLAN_ORDER }, _sum: { profileCount: true } }),
-    db.paymentOrder.findMany({ where: { memberId: { in: memberIds }, ...PLAN_ORDER, plan: { unlimited: true } }, select: { memberId: true }, distinct: ["memberId"] }),
+    db.paymentTicket.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, ...PLAN_TICKET }, _sum: { profileCount: true } }),
+    db.paymentTicket.findMany({ where: { memberId: { in: memberIds }, ...PLAN_TICKET, plan: { unlimited: true } }, select: { memberId: true }, distinct: ["memberId"] }),
     // 나를 선택한 분에게 직접 답한 행(source=reply)은 운영진 소개가 아니라서 세지 않는다.
     db.matchIntroduction.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, source: INTRO_SOURCE.ADMIN, returnedAt: null }, _count: { _all: true }, _max: { createdAt: true } }),
   ]);
@@ -65,8 +65,8 @@ export async function computeQuota(db: Db, memberId: number): Promise<Quota> {
 export const getQuota = (memberId: number): Promise<Quota> => computeQuota(prisma, memberId);
 
 /** 이 회원이 평생소개권을 받은 적이 있는가(결제 완료 주문). 한 계정에 한 번만 지급한다. */
-export async function findLifetimeHolders(db: Pick<typeof prisma, "paymentOrder">, memberIds: number[]): Promise<Set<number>> {
-  const rows = await db.paymentOrder.findMany({ where: { memberId: { in: memberIds }, ...PLAN_ORDER, plan: { unlimited: true } }, select: { memberId: true }, distinct: ["memberId"] });
+export async function findLifetimeHolders(db: Pick<typeof prisma, "paymentTicket">, memberIds: number[]): Promise<Set<number>> {
+  const rows = await db.paymentTicket.findMany({ where: { memberId: { in: memberIds }, ...PLAN_TICKET, plan: { unlimited: true } }, select: { memberId: true }, distinct: ["memberId"] });
 
   return new Set(rows.map((r) => Number(r.memberId)));
 }
@@ -74,7 +74,7 @@ export async function findLifetimeHolders(db: Pick<typeof prisma, "paymentOrder"
 /**
  * 소개권 한 장(결제 완료된 소개권 주문). 소개는 먼저 받은 소개권부터 차례로 쓴다(저장하지 않고 소개받은 건수를 오래된 소개권부터 채워 계산한다).
  * 평생소개권은 앞의 소개권이 다 쓰인 뒤 남은 소개를 모두 맡는다(남은 수 Infinity).
- * 선호 조건 개수는 소개권과 관계없다(지급 payment_grants kind=pick 에서 계산).
+ * 선호 조건 개수는 소개권과 관계없다(지급 payment_purchases kind=pick 에서 계산).
  */
 export interface PlanTicket {
   orderId:   number;
@@ -87,9 +87,9 @@ export interface PlanTicket {
   active:    boolean; // 지금 쓰는 소개권(남은 소개가 있는 가장 오래된 것)
 }
 
-const TICKET_SELECT = { id: true, memberId: true, profileCount: true, plan: { select: { name: true, unlimited: true } }, grant: { select: { reason: true } } } as const;
+const TICKET_SELECT = { id: true, memberId: true, profileCount: true, plan: { select: { name: true, unlimited: true } }, purchase: { select: { reason: true } } } as const;
 
-type TicketOrder = { id: bigint; profileCount: number; plan: { name: string; unlimited: boolean } | null; grant: { reason: string } | null };
+type TicketOrder = { id: bigint; profileCount: number; plan: { name: string; unlimited: boolean } | null; purchase: { reason: string } | null };
 
 /** 소개권 주문(받은 순)과 소개받은 수로 소개권별 사용량을 계산한다. 계산 규칙은 여기 한 곳(한 명·여러 명 조회가 같이 쓴다). */
 function ticketsOf(orders: TicketOrder[], used: number): PlanTicket[] {
@@ -105,7 +105,7 @@ function ticketsOf(orders: TicketOrder[], used: number): PlanTicket[] {
   const lifetime = orders.find((o) => o.plan?.unlimited);
 
   const tickets: PlanTicket[] = orders.map((o) => {
-    const reason = o.grant?.reason ?? null;
+    const reason = o.purchase?.reason ?? null;
     if (o.plan?.unlimited) {
       return { orderId: Number(o.id), name: o.plan.name, total: 0, used: o === lifetime ? left : 0, remaining: Infinity, unlimited: true, reason, active: false };
     }
@@ -133,7 +133,7 @@ export async function listPlanTicketsFor(memberIds: number[]): Promise<Map<numbe
   }
 
   const [orders, used] = await Promise.all([
-    prisma.paymentOrder.findMany({ where: { memberId: { in: memberIds }, ...PLAN_ORDER }, orderBy: [{ confirmedAt: "asc" }, { id: "asc" }], select: TICKET_SELECT }),
+    prisma.paymentTicket.findMany({ where: { memberId: { in: memberIds }, ...PLAN_TICKET }, orderBy: [{ confirmedAt: "asc" }, { id: "asc" }], select: TICKET_SELECT }),
     prisma.matchIntroduction.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, source: INTRO_SOURCE.ADMIN, returnedAt: null }, _count: { _all: true } }), // 반환된 소개는 소개 수를 쓰지 않는다
   ]);
   const usedBy = new Map(used.map((r) => [Number(r.memberId), r._count._all]));
@@ -176,7 +176,7 @@ export async function getCurrentPlans(memberIds: number[]): Promise<Map<number, 
 
 /** 결제 완료된 소개권이 있는 회원(선호 조건을 고를 수 있는가의 "결제 확인"). 쿼리 한 번. */
 export async function findPlanHolders(memberIds: number[]): Promise<Set<number>> {
-  const rows = await prisma.paymentOrder.findMany({ where: { memberId: { in: memberIds }, ...PLAN_ORDER }, select: { memberId: true }, distinct: ["memberId"] });
+  const rows = await prisma.paymentTicket.findMany({ where: { memberId: { in: memberIds }, ...PLAN_TICKET }, select: { memberId: true }, distinct: ["memberId"] });
 
   return new Set(rows.map((r) => Number(r.memberId)));
 }

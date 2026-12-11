@@ -60,7 +60,7 @@ export function PlanPurchase({ plans, bank, fripUrl }: { plans: Plan[]; bank: Ba
 }
 
 /**
- * 선호 조건 추가 구매 안내. 소개권과 따로 사고, 산 개수는 계속 쓴다(지급 payment_grants kind=pick 에서 계산).
+ * 선호 조건 추가 구매 안내. 소개권과 따로 사고, 산 개수는 계속 쓴다(지급 payment_purchases kind=pick 에서 계산).
  * 주문은 만들지 않고, 운영진이 입금을 확인해 회원 상세에서 개수를 늘린다. 계좌이체만 안내한다(프립 상품에는 이 옵션이 없다).
  * 모바일: 설명과 −/+ 버튼이 한 줄에 들어가고, 버튼은 40px 이다.
  */

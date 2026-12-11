@@ -6,7 +6,7 @@ import { SortSelect } from "@/shared/components/admin/SortSelect";
 import { WITHDRAWAL_KEEP_YEARS } from "@/features/member/domain/member-options";
 import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/shared/lib/pagination";
 import { WithdrawalRow } from "@/features/member/components/WithdrawalRow";
-import { listOrdersForMembers } from "@/features/payment/server/repository";
+import { listPaymentsForMembers } from "@/features/payment/server/repository";
 import { listWithdrawalsForAdmin, type WithdrawalSort } from "@/features/member/server/repository";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
 
@@ -44,13 +44,13 @@ async function WithdrawalList({ searchParams }: { searchParams: Search }) {
   const q      = parseQuery(params.q);
   const sort   = pick(params.sort, SORT_FILTER.map((f) => f.value), "newest");
   const result = await listWithdrawalsForAdmin({ searchType: type, q, sort, page: parsePage(params.page), size: PAGE_SIZE });
-  const orders = await listOrdersForMembers(result.items.map((w) => w.memberId));
+  const payments = await listPaymentsForMembers(result.items.map((w) => w.memberId));
   const query  = { type: q === "" ? undefined : type, q: q === "" ? undefined : q, sort: sort === "newest" ? undefined : sort };
 
   return (
     <div className="d-flex flex-column gap-3">
       <div className="alert alert-info mb-0" role="note">
-        탈퇴하면 프로필·사진은 바로 지우고, 결제·환불 분쟁을 확인할 수 있도록 이름·휴대폰 번호만 여기에 따로 보관해요. 행을 누르면 산 소개권·매칭권을 볼 수 있어요(전자상거래법, 탈퇴 후 {WITHDRAWAL_KEEP_YEARS}년).
+        탈퇴하면 프로필·사진은 바로 지우고, 결제·환불 분쟁을 확인할 수 있도록 이름·휴대폰 번호만 여기에 따로 보관해요. 행을 누르면 결제 내역(소개권·매칭권·선호 조건)을 볼 수 있어요(전자상거래법, 탈퇴 후 {WITHDRAWAL_KEEP_YEARS}년).
         기한이 지나면 자동으로 지워져요. 같은 번호로 다시 가입할 수 있고, 다시 가입하면 새 회원으로 시작해요.
       </div>
 
@@ -82,7 +82,7 @@ async function WithdrawalList({ searchParams }: { searchParams: Search }) {
               </thead>
               <tbody>
                 {result.items.map((w, index) => (
-                  <WithdrawalRow key={w.memberId} no={(result.page - 1) * result.size + index + 1} row={w} orders={orders.get(w.memberId) ?? []} />
+                  <WithdrawalRow key={w.memberId} no={(result.page - 1) * result.size + index + 1} row={w} payments={payments.get(w.memberId) ?? []} />
                 ))}
               </tbody>
             </table>

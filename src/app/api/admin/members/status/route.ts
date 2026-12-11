@@ -1,6 +1,6 @@
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 import { BULK_STATUS_FROM, MEMBER_STATUS_LABEL, STATUS_NEEDS_REASON, type MemberStatus } from "@/features/member/domain/member-options";
-import { GRANT_LIMITS } from "@/features/payment/domain/payment";
+import { PURCHASE_LIMITS } from "@/features/payment/domain/payment";
 import { PUSH_KIND } from "@/features/push/domain/push";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
@@ -28,8 +28,8 @@ export async function POST(request: Request) {
   const target = body?.status as MemberStatus;
   const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
 
-  if (ids.length === 0 || ids.length > GRANT_LIMITS.MEMBERS_MAX || ids.some((id) => !Number.isInteger(id) || id < 1)) {
-    return apiFail(`회원을 1~${GRANT_LIMITS.MEMBERS_MAX}명 골라 주세요.`);
+  if (ids.length === 0 || ids.length > PURCHASE_LIMITS.MEMBERS_MAX || ids.some((id) => !Number.isInteger(id) || id < 1)) {
+    return apiFail(`회원을 1~${PURCHASE_LIMITS.MEMBERS_MAX}명 골라 주세요.`);
   }
 
   if (BULK_STATUS_FROM[target] === undefined) {

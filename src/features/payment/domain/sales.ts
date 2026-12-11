@@ -1,10 +1,11 @@
-import { GRANT_KIND, PAY_METHOD, type GrantKind, type PayMethod } from "@/features/payment/domain/payment";
+import { PURCHASE_KIND, PAY_METHOD, type PurchaseKind, type PayMethod } from "@/features/payment/domain/payment";
 
 /**
- * 매출 화면의 값. 매출은 저장하지 않고 조회할 때 payment_grants(amount·method)에서 센다. 원본은 그 표 한 곳이다.
+ * 매출 화면의 값. 매출은 저장하지 않고 조회할 때 결제 payment_purchases(amount·method)에서 센다. 원본은 그 표 한 곳이다.
  * 매출 = 받은 금액(amount, 회원이 낸 총액) 합계. 무료 지급(0원)은 합계에 0원으로 들어간다.
  * 수수료 = 받은 금액 × 지급 날짜에 적용 중인 수수료율(payment_fee_rates). 정산액 = 받은 금액 - 수수료. 둘 다 저장하지 않고 계산한다(feeOf·rateOn).
- * 환불은 빼지 않는다(환불 금액은 따로 저장하지 않는다. 환불은 환불 · 반환 화면에서 본다).
+ * 환불 = 돌려준 금액(payment_refunds.amount, 환불할 때 운영진이 적는다) 합계. 환불한 날 기준으로 센다. 환불 후 매출 = 받은 금액 - 환불.
+ * 정산액 = 받은 금액 - 환불 - 수수료. 플랫폼 수수료는 환불해도 돌려받지 못한다고 보고 받은 금액 기준으로 둔다.
  */
 export interface SalesSeries {
   labels: string[];
@@ -18,7 +19,7 @@ export interface SalesRow {
   memberId:   number;
   memberName: string;
   photoId:    number | null; // 회원 얼굴 사진 첫 장(썸네일). null = 없음(탈퇴 등)
-  kind:       GrantKind;
+  kind:       PurchaseKind;
   quantity:   number;
   method:     PayMethod;
   amount:     number;
@@ -31,12 +32,14 @@ export interface SalesRow {
 
 export interface SalesSummary {
   total:     number;                                                // 받은 금액 합계(원)
+  refund:    number;                                                // 환불 합계(기간 안에 환불한 금액)
+  refundCount: number;                                              // 환불 건수(0원 반환 포함)
   fee:       number;                                                // 수수료 합계
-  net:       number;                                                // 정산액 합계(total - fee)
+  net:       number;                                                // 정산액 합계(total - refund - fee)
   paidCount: number;                                                // 돈을 받은 지급 수(amount > 0)
   freeCount: number;                                                // 무료 지급 수(amount = 0)
-  byMethod:  { method: PayMethod; count: number; free: number; amount: number; fee: number; rate: number }[]; // count 는 돈을 받은 건수, free 는 무료(0원) 건수, rate 는 오늘 적용 중인 수수료율
-  byKind:    { kind: GrantKind; count: number; amount: number; fee: number }[];
+  byMethod:  { method: PayMethod; count: number; free: number; amount: number; refund: number; fee: number; rate: number }[]; // count 는 돈을 받은 건수, free 는 무료(0원) 건수, rate 는 오늘 적용 중인 수수료율
+  byKind:    { kind: PurchaseKind; count: number; amount: number; refund: number; fee: number }[];
   rates:     FeeRate[];                                             // 수수료율 이력(결제수단별 최신순)
   series:    SalesSeries;
   recent:    SalesRow[];                                            // 지급 내역(최근 순, 검색·필터 적용)
@@ -67,13 +70,49 @@ export interface SalesFilter {
   type:   SalesSearchType;
   q:      string;
   method: PayMethod | null;
-  kind:   GrantKind | null;
+  kind:   PurchaseKind | null;
   pay:    SalesPayFilter;
 }
 
 export const NO_SALES_FILTER: SalesFilter = { type: "name", q: "", method: null, kind: null, pay: "all" };
 
-export const SALES_KINDS: GrantKind[] = [GRANT_KIND.PLAN, GRANT_KIND.MATCH, GRANT_KIND.PICK];
+export const SALES_KINDS: PurchaseKind[] = [PURCHASE_KIND.PLAN, PURCHASE_KIND.MATCH, PURCHASE_KIND.PICK];
+
+/**
+ * 결제 관리 목록 한 줄 = 결제(payment_purchases) 한 건. 매출과 같은 표를 읽어 두 화면의 건수·금액이 같다.
+ * 소개권 이름·사용·환불은 결제에 연결된 이용권(payment_tickets.purchase_id)과 환불(payment_refunds)에서 읽는다(저장하지 않는다).
+ * used = 이 결제에서 나온 이용권 수(소개권 1, 매칭권은 쓴 장수, 선호 조건은 이용권이 없어 0). refunded = 그중 환불·반환한 이용권 수.
+ */
+export interface PaymentRow {
+  id:           number;
+  memberId:     number;
+  memberName:   string;
+  memberPhone:  string;
+  kind:         PurchaseKind;
+  planName:     string | null;
+  quantity:     number;
+  amount:       number;
+  method:       PayMethod;
+  reason:       string;
+  adminName:    string | null; // NULL = 시스템(이벤트 등) 또는 지워진 관리자
+  used:         number;
+  refunded:     number;
+  refundAmount: number;
+  createdAt:    Date;
+}
+
+/** 결제 관리 정렬. 첫 값(최신순)이 기본. */
+export const PAYMENT_SORTS = [
+  { value: "newest", label: "결제 최신순" },
+  { value: "oldest", label: "결제 오래된순" },
+  { value: "amount", label: "금액 높은순" },
+] as const;
+
+export type PaymentSort = (typeof PAYMENT_SORTS)[number]["value"];
+
+/** 결제 한 건의 상품 표시. 예) "소개권 Basic", "매칭권 +2장", "선호 조건 +1개". 결제 관리·매출이 같이 쓴다. */
+export const grantProductText = (g: { kind: PurchaseKind; planName: string | null; quantity: number }): string =>
+  g.kind === PURCHASE_KIND.PLAN ? `소개권 ${g.planName ?? ""}`.trim() : g.kind === PURCHASE_KIND.MATCH ? `매칭권 +${g.quantity}장` : `선호 조건 +${g.quantity}개`;
 
 /** 날짜별 막대가 이보다 많으면 달별로 묶는다. */
 export const SALES_MONTHLY_OVER_DAYS = 92;

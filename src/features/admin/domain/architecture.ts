@@ -42,7 +42,7 @@ export const FEATURES: FeatureInfo[] = [
     name:   "결제",
     icon:   "credit-card",
     role:   "소개권·매칭권 안내와 지급, 주문 내역, 환불, 결제 설정(계좌·프립 링크)",
-    tables: ["ticket_plans", "payment_settings", "payment_orders", "payment_grants", "payment_refunds"],
+    tables: ["ticket_plans", "payment_settings", "payment_tickets", "payment_purchases", "payment_refunds"],
     routes: ["/tickets/*", "/admin/payments · refunds", "/api/admin/grants · payments · payment-settings"],
   },
   {
@@ -119,7 +119,7 @@ export const REQUEST_FLOW: { layer: string; where: string; does: string }[] = [
 /** 의존 규칙. */
 export const DEPENDENCY_RULES: string[] = [
   "방향은 app → features → shared 하나뿐이다. shared 는 features 를 import 하지 않는다(예외: shared/server/prisma.ts 가 느린 쿼리를 system 로그에 남긴다).",
-  "원칙: 다른 기능의 테이블은 직접 쿼리하지 않고 그 기능의 server 함수를 부른다. 현재 소개 저장소와 결제 저장소는 서로의 테이블(payment_orders, match_introductions)을 직접 조회하는 쿼리가 있어 점차 줄인다.",
+  "원칙: 다른 기능의 테이블은 직접 쿼리하지 않고 그 기능의 server 함수를 부른다. 현재 소개 저장소와 결제 저장소는 서로의 테이블(payment_tickets, match_introductions)을 직접 조회하는 쿼리가 있어 점차 줄인다.",
   "기능끼리 서로 import 해 순환하지 않게 한다. 두 기능 이상이 쓰는 코드는 shared 로 올린다.",
   "새 기능은 features/<기능>/ 폴더를 만들고 components·domain·server 로 나눈다. 이 화면과 docs/dev-patterns.md 도 함께 고친다.",
 ];

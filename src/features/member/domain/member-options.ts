@@ -299,7 +299,7 @@ export const PROFILE_TEXT_LABEL = Object.fromEntries(PROFILE_TEXT_FIELDS.map((f)
 
 
 /**
- * 회원이 가진 선호 조건 개수의 범위. 소개권과 관계없이 영구적으로 쓴다. 개수는 저장하지 않고 계산한다: DEFAULT + 선호 조건 추가 지급(payment_grants kind=pick)의 수량 합계, 최대 MAX.
+ * 회원이 가진 선호 조건 개수의 범위. 소개권과 관계없이 영구적으로 쓴다. 개수는 저장하지 않고 계산한다: DEFAULT + 선호 조건 추가 지급(payment_purchases kind=pick)의 수량 합계, 최대 MAX.
  * 더 갖고 싶으면 따로 결제(1개당 payment_settings.pref_pick_price 원)하고, 운영진이 지급 → 선호 조건에서 추가 개수와 받은 금액을 넣는다. 조건 항목은 11가지(나이~자가).
  * 개수의 원본은 이 상수(DEFAULT)와 지급 기록이다. 지급 한 번에 줄 수 있는 개수는 MAX - DEFAULT(DB CHECK 5)까지다.
  */

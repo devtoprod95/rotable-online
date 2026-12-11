@@ -3,7 +3,7 @@ import { cache } from "react";
 import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY, type SuspensionCause } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_HOLD, matchTicketDeadline, PAID_MATCH_STATUSES, SUSPEND_REASON_MATCH_UNPAID, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
-import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, ORDER_KIND, type IntroReturn } from "@/features/payment/domain/payment";
+import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, TICKET_KIND, type IntroReturn } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { getSchema, prisma } from "@/shared/server/prisma";
 import { applyHeldTickets, findReturnedMatchTickets, type AppliedTicket } from "@/features/payment/server/repository";
@@ -31,8 +31,8 @@ export async function findMatchTicketHolds(memberIds: number[] | null): Promise<
        AND a.returned_at IS NULL
        ${only}
        AND NOT EXISTS (
-         SELECT 1 FROM ${schema}.payment_orders o
-          WHERE o.member_id = a.member_id AND o.kind = ${ORDER_KIND.MATCH} AND o.introduction_id = b.id AND o.status IN (${Prisma.join([...PAID_MATCH_STATUSES])})
+         SELECT 1 FROM ${schema}.payment_tickets o
+          WHERE o.member_id = a.member_id AND o.kind = ${TICKET_KIND.MATCH} AND o.introduction_id = b.id AND o.status IN (${Prisma.join([...PAID_MATCH_STATUSES])})
        )
      GROUP BY a.member_id
   `;
@@ -58,8 +58,8 @@ async function findUnpaidMutualSince(memberIds: number[] | null): Promise<Map<nu
        AND a.returned_at IS NULL
        ${only}
        AND NOT EXISTS (
-         SELECT 1 FROM ${schema}.payment_orders o
-          WHERE o.member_id = a.member_id AND o.kind = ${ORDER_KIND.MATCH} AND o.introduction_id = b.id
+         SELECT 1 FROM ${schema}.payment_tickets o
+          WHERE o.member_id = a.member_id AND o.kind = ${TICKET_KIND.MATCH} AND o.introduction_id = b.id
             AND o.status IN (${Prisma.join([...PAID_MATCH_STATUSES])})
        )
      GROUP BY a.member_id
@@ -94,13 +94,13 @@ export async function closeIntroductionsWith(db: IntroDb, memberId: number, reas
 
   // 1) 다른 회원 → 이 회원: 답 대기, 또는 서로 매칭 희망이 아닌 매칭 희망. 그분들의 소개 수를 돌려준다.
   const toMe = await db.matchIntroduction.updateMany({
-    where: { targetId: memberId, returnedAt: null, orders: { none: {} }, OR: [{ response: INTRO_RESPONSE.NONE }, { response: INTRO_RESPONSE.OK, memberId: { notIn: myOks } }] },
+    where: { targetId: memberId, returnedAt: null, tickets: { none: {} }, OR: [{ response: INTRO_RESPONSE.NONE }, { response: INTRO_RESPONSE.OK, memberId: { notIn: myOks } }] },
     data:  { returnedAt: now, returnedReason: reason },
   });
   // 2) 이 회원 → 다른 회원: 답 대기, 또는 서로 매칭 희망이 아닌 매칭 희망. 정지가 풀렸을 때 오래된 기한으로 바로 다시 정지되거나(받은 소개 무응답),
   //    상대가 오래된 매칭 희망 때문에 바로 정지되지(나를 선택한 분 무응답) 않게 함께 닫는다. 이 회원의 소개 수도 그만큼 돌아온다.
   const fromMe = await db.matchIntroduction.updateMany({
-    where: { memberId, returnedAt: null, orders: { none: {} }, OR: [{ response: INTRO_RESPONSE.NONE }, { response: INTRO_RESPONSE.OK, targetId: { notIn: theirOks } }] },
+    where: { memberId, returnedAt: null, tickets: { none: {} }, OR: [{ response: INTRO_RESPONSE.NONE }, { response: INTRO_RESPONSE.OK, targetId: { notIn: theirOks } }] },
     data:  { returnedAt: now, returnedReason: reason },
   });
 
@@ -197,7 +197,7 @@ async function findNoReplyRows(targetIds: number[] | null = null): Promise<{ id:
          SELECT 1 FROM ${schema}.match_introductions b
           WHERE b.member_id = a.target_id AND b.target_id = a.member_id AND b.response <> ${INTRO_RESPONSE.NONE}
        )
-       AND NOT EXISTS (SELECT 1 FROM ${schema}.payment_orders o WHERE o.introduction_id = a.id)
+       AND NOT EXISTS (SELECT 1 FROM ${schema}.payment_tickets o WHERE o.introduction_id = a.id)
   `;
 }
 
@@ -244,7 +244,7 @@ export async function expireNoReplyIntroductions(): Promise<{ restored: number[]
   const targets  = new Set<number>();
 
   for (const row of rows) {
-    const { count } = await prisma.matchIntroduction.updateMany({ where: { id: row.id, response: INTRO_RESPONSE.OK, returnedAt: null, orders: { none: {} } }, data: { returnedAt: now, returnedReason: INTRO_RETURN.NO_REPLY } });
+    const { count } = await prisma.matchIntroduction.updateMany({ where: { id: row.id, response: INTRO_RESPONSE.OK, returnedAt: null, tickets: { none: {} } }, data: { returnedAt: now, returnedReason: INTRO_RETURN.NO_REPLY } });
     if (count > 0) {
       restored.add(Number(row.member_id));
       if (!held.has(Number(row.target_id))) {

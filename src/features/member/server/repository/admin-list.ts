@@ -156,7 +156,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
 
   if (query.plan !== "all") {
     const confirmedPlan = { kind: "plan", status: "confirmed" } as const;
-    and.push(query.plan === "none" ? { orders: { none: confirmedPlan } } : { orders: { some: { ...confirmedPlan, planId: query.plan } } });
+    and.push(query.plan === "none" ? { tickets: { none: confirmedPlan } } : { tickets: { some: { ...confirmedPlan, planId: query.plan } } });
   }
 
   if (query.joinedDays !== null) {

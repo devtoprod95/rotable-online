@@ -1,5 +1,5 @@
 import { NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
-import { ORDER_STATUS, REFUND_POLICY, type OrderStatus } from "@/features/payment/domain/payment";
+import { TICKET_STATUS, REFUND_POLICY, type TicketStatus } from "@/features/payment/domain/payment";
 
 /**
  * 매칭권 규칙. 단일 저장소.
@@ -13,7 +13,7 @@ import { ORDER_STATUS, REFUND_POLICY, type OrderStatus } from "@/features/paymen
  * - 상대가 탈퇴했으면 그 매칭으로는 묶지 않는다(매칭권을 살 수 없다).
  * - 서로 매칭 희망이 된 뒤(나중에 답한 시각) MATCH_TICKET_DEADLINE_DAYS 일 안에 매칭권이 없으면 예약 작업이 정지한다.
  *   상대가 정지되면 그 매칭으로는 묶지 않는다(탈퇴와 같다).
- * - 운영진이 지급한 보유 매칭권(payment_grants)이 있으면 서로 매칭 희망이 되는 순간 한 장을 써서 0원·결제 완료 주문을 만든다(applyHeldTickets). 그래서 묶이지 않는다.
+ * - 운영진이 지급한 보유 매칭권(payment_purchases)이 있으면 서로 매칭 희망이 되는 순간 한 장을 써서 0원·결제 완료 주문을 만든다(applyHeldTickets). 그래서 묶이지 않는다.
  * 이 상태는 저장하지 않는다. 양쪽 소개 행의 response 와 매칭권 주문 상태로 계산한다(findMatchTicketHolds).
  */
 export const MATCH_TICKET_HOLD = {
@@ -65,15 +65,15 @@ export const MATCH_TICKET_RETURN_LABEL: Record<MatchTicketReturnReason, string> 
 export const MATCH_TICKET_RETURN_NOTICE = `매칭권을 구매했는데 상대가 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 구매하지 않거나 정지·탈퇴해 연결되지 못하면, 매칭권은 자동으로 돌려드려요. 다음 매칭에 그대로 쓸 수 있어요.`;
 
 /** 이 주문 상태면 "매칭권을 샀다"로 본다(환불은 산 뒤 돌려받은 것). */
-export const PAID_MATCH_STATUSES: readonly OrderStatus[] = [ORDER_STATUS.CONFIRMED, ORDER_STATUS.REFUNDED];
+export const PAID_MATCH_STATUSES: readonly TicketStatus[] = [TICKET_STATUS.CONFIRMED, TICKET_STATUS.REFUNDED];
 
 /** 한 서로 매칭 희망에서 내 매칭권 상태 → 묶임. 샀으면 null. */
-export function holdOf(myOrderStatus: OrderStatus | null): MatchTicketHold | null {
+export function holdOf(myOrderStatus: TicketStatus | null): MatchTicketHold | null {
   return myOrderStatus !== null && PAID_MATCH_STATUSES.includes(myOrderStatus) ? null : MATCH_TICKET_HOLD.UNPAID;
 }
 
 /** 서로 매칭 희망 한 건의 진행 문구. 홈 카드와 매칭 탭이 같이 쓴다. */
-export function mutualProgressText(myOrderStatus: OrderStatus | null, partnerPaid: boolean, ticketReturned = false): string {
+export function mutualProgressText(myOrderStatus: TicketStatus | null, partnerPaid: boolean, ticketReturned = false): string {
   if (ticketReturned) {
     return "매칭권 돌려받음";
   }
@@ -83,7 +83,7 @@ export function mutualProgressText(myOrderStatus: OrderStatus | null, partnerPai
     return MATCH_TICKET_HOLD_LABEL[hold];
   }
 
-  if (myOrderStatus === ORDER_STATUS.REFUNDED) {
+  if (myOrderStatus === TICKET_STATUS.REFUNDED) {
     return "매칭권 환불 완료";
   }
 

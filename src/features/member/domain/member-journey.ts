@@ -5,7 +5,7 @@
  *      → 회원이 선호 조건 선택 → 소개받기 → 서로 매칭 희망 → 결제(매칭권, 두 분 모두) → 두 분 모두 결제가 확인되면 서로 연락처 공개, 매칭 완료
  *
  * 지금은 회원 상태(pending/active), 소개권 결제 상태, 선호 선택 완료 여부로 알 수 있는 단계까지만 판정한다.
- * 결제 상태는 회원 상태에 따로 저장하지 않고 소개권 주문(payment_orders)에서 읽는다.
+ * 결제 상태는 회원 상태에 따로 저장하지 않고 소개권 주문(payment_tickets)에서 읽는다.
  * 소개 이후 단계는 해당 데이터(소개, 양쪽 매칭 희망, 결제)가 생기면 `resolveJourneyStep` 에 조건을 추가한다.
  */
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL, type MemberStatus } from "@/features/member/domain/member-options";

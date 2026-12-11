@@ -1,5 +1,5 @@
 import "server-only";
-import { GRANT_KIND, GRANT_LIMITS, isPayMethod, type PayMethod } from "@/features/payment/domain/payment";
+import { PURCHASE_KIND, PURCHASE_LIMITS, isPayMethod, type PayMethod } from "@/features/payment/domain/payment";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { parseGrantPay } from "@/features/payment/server/grant-pay";
 import { grantToMembers } from "@/features/payment/server/repository";
@@ -29,7 +29,7 @@ export function parseApproveGrant(value: unknown): ApproveGrantInput | null | "i
   const num    = (key: string): number => Number(g[key]);
   const pay    = (key: string) => parseGrantPay({ amount: g[key] ?? 0, method: g.method });
 
-  if (reason === "" || reason.length > GRANT_LIMITS.REASON_MAX || !isPayMethod(g.method) || (!has("planId") && !has("matchQuantity") && !has("pickQuantity"))) {
+  if (reason === "" || reason.length > PURCHASE_LIMITS.REASON_MAX || !isPayMethod(g.method) || (!has("planId") && !has("matchQuantity") && !has("pickQuantity"))) {
     return "invalid";
   }
 
@@ -50,7 +50,7 @@ export function parseApproveGrant(value: unknown): ApproveGrantInput | null | "i
     const quantity = num("matchQuantity");
     const p        = pay("matchAmount");
 
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > GRANT_LIMITS.QUANTITY_MAX || p === null) {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > PURCHASE_LIMITS.QUANTITY_MAX || p === null) {
       return "invalid";
     }
 
@@ -74,7 +74,7 @@ export function parseApproveGrant(value: unknown): ApproveGrantInput | null | "i
 /** 방금 승인한 회원들에게 지급한다. 소개권이 없어서 못 준 경우 false. */
 export async function applyApproveGrant(memberIds: number[], grant: ApproveGrantInput, adminId: number): Promise<boolean> {
   if (grant.plan !== undefined) {
-    const result = await grantToMembers(memberIds, { kind: GRANT_KIND.PLAN, planId: grant.plan.planId }, grant.reason, adminId, { amount: grant.plan.amount, method: grant.method });
+    const result = await grantToMembers(memberIds, { kind: PURCHASE_KIND.PLAN, planId: grant.plan.planId }, grant.reason, adminId, { amount: grant.plan.amount, method: grant.method });
     if (result === "no_plan") {
       return false;
     }
@@ -82,14 +82,14 @@ export async function applyApproveGrant(memberIds: number[], grant: ApproveGrant
   }
 
   if (grant.match !== undefined) {
-    const result = await grantToMembers(memberIds, { kind: GRANT_KIND.MATCH, quantity: grant.match.quantity }, grant.reason, adminId, { amount: grant.match.amount, method: grant.method });
+    const result = await grantToMembers(memberIds, { kind: PURCHASE_KIND.MATCH, quantity: grant.match.quantity }, grant.reason, adminId, { amount: grant.match.amount, method: grant.method });
     if (result !== "no_plan") {
       await notifyGrantResult(result);
     }
   }
 
   if (grant.pick !== undefined) {
-    await grantToMembers(memberIds, { kind: GRANT_KIND.PICK, quantity: grant.pick.quantity }, grant.reason, adminId, { amount: grant.pick.amount, method: grant.method });
+    await grantToMembers(memberIds, { kind: PURCHASE_KIND.PICK, quantity: grant.pick.quantity }, grant.reason, adminId, { amount: grant.pick.amount, method: grant.method });
   }
 
   return true;

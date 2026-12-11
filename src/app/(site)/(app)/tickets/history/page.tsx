@@ -4,9 +4,9 @@ import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
 import { BackLink } from "@/shared/components/BackLink";
 import { ListPager } from "@/shared/components/ListPager";
-import { GRANT_KIND, GRANT_KIND_LABEL, INTRO_RETURN_LABEL, ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL } from "@/features/payment/domain/payment";
+import { PURCHASE_KIND, PURCHASE_KIND_LABEL, INTRO_RETURN_LABEL, TICKET_KIND, TICKET_KIND_LABEL, TICKET_STATUS_LABEL } from "@/features/payment/domain/payment";
 import { buildQuery, parsePage, totalPagesOf } from "@/shared/lib/pagination";
-import { findReturnedMatchTickets, listGrantsForMember, listOrdersForMember, listReturnedIntroductions } from "@/features/payment/server/repository";
+import { findReturnedMatchTickets, listPurchasesForMember, listTicketsForMember, listReturnedIntroductions } from "@/features/payment/server/repository";
 import { MATCH_TICKET_RETURN_LABEL } from "@/features/payment/domain/match-ticket";
 import { getCurrentMember } from "@/features/auth/server/session";
 
@@ -37,12 +37,12 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
   }
 
   // 승인 전 회원도 주문 탭의 [주문 내역] 버튼으로 들어올 수 있으므로 쫓아내지 않는다. 내역이 없으면 빈 목록 안내가 나온다.
-  const [orders, grants, returned, tickets] = await Promise.all([listOrdersForMember(member.id), listGrantsForMember(member.id, 200), listReturnedIntroductions(member.id), findReturnedMatchTickets([member.id])]);
+  const [orders, grants, returned, tickets] = await Promise.all([listTicketsForMember(member.id), listPurchasesForMember(member.id, 200), listReturnedIntroductions(member.id), findReturnedMatchTickets([member.id])]);
 
   // 주문에 더해, 아직 주문으로 바뀌지 않은 운영진 지급 매칭권(보유분)도 같은 목록에 시간순으로 보여 준다. 소개권 지급은 주문으로 이미 들어 있다.
   const history = [
     ...orders.map((order) => ({ type: "order" as const, at: order.createdAt, order })),
-    ...grants.filter((grant) => grant.kind !== GRANT_KIND.PLAN).map((grant) => ({ type: "grant" as const, at: grant.createdAt, grant })),
+    ...grants.filter((grant) => grant.kind !== PURCHASE_KIND.PLAN).map((grant) => ({ type: "grant" as const, at: grant.createdAt, grant })),
     ...returned.map((intro) => ({ type: "returned" as const, at: intro.returnedAt, intro })), // 자동으로 돌려받은 소개 수
     ...tickets.map((ticket) => ({ type: "ticket" as const, at: ticket.returnedAt, ticket })), // 자동으로 돌려받은 매칭권(상대가 사지 않은 채 연결이 끝남)
   ].sort((a, b) => b.at.getTime() - a.at.getTime());
@@ -77,7 +77,7 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
           ) : item.type === "grant" ? (
             <li key={`grant-${item.grant.id}`} className="flex items-center justify-between gap-3 py-3">
               <div>
-                <p className="text-sm font-bold text-zinc-900">{GRANT_KIND_LABEL[item.grant.kind]} +{item.grant.quantity}{item.grant.kind === GRANT_KIND.MATCH ? "장" : "개"}</p>
+                <p className="text-sm font-bold text-zinc-900">{PURCHASE_KIND_LABEL[item.grant.kind]} +{item.grant.quantity}{item.grant.kind === PURCHASE_KIND.MATCH ? "장" : "개"}</p>
                 <p className="text-xs text-zinc-500">{formatWhen(item.grant.createdAt)}</p>
               </div>
               <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">운영진 지급</span>
@@ -86,13 +86,13 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
             <li key={item.order.id} className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="text-sm font-bold text-zinc-900">
-                  {item.order.kind === ORDER_KIND.PLAN
-                    ? `${ORDER_KIND_LABEL[item.order.kind]} · ${item.order.planName}`
+                  {item.order.kind === TICKET_KIND.PLAN
+                    ? `${TICKET_KIND_LABEL[item.order.kind]} · ${item.order.planName}`
                     : `매칭권 사용${item.order.counterpart ? `(${item.order.counterpart}님)` : ""}`}
                 </p>
                 <p className="text-xs text-zinc-500">{formatWhen(item.order.createdAt)}</p>
               </div>
-              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">{ORDER_STATUS_LABEL[item.order.status]}</span>
+              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">{TICKET_STATUS_LABEL[item.order.status]}</span>
             </li>
           ))}
         </ul>

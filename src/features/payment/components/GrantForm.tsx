@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
-import { GRANT_KIND, GRANT_KIND_LABEL, GRANT_LIMITS, GRANT_REASONS, OPEN_EVENT, planCountText, type GrantKind } from "@/features/payment/domain/payment";
+import { PURCHASE_KIND, PURCHASE_KIND_LABEL, PURCHASE_LIMITS, PURCHASE_REASONS, OPEN_EVENT, planCountText, type PurchaseKind } from "@/features/payment/domain/payment";
 import { EMPTY_PAY, PayFields, payPayload, payText, payValid, type PayInput } from "@/features/payment/components/PayFields";
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
@@ -29,10 +29,10 @@ export function GrantForm({ plans, memberIds, picks, matchHeld, onDone }: { plan
   const router                = useRouter();
   // 입력 칸 값. choice 는 명목 선택(CUSTOM 이면 custom 에 직접 입력), 숫자 칸은 문자열로 두고 보낼 때 바꾼다.
   const [input, setInput]     = useState({
-    kind:     GRANT_KIND.PLAN as GrantKind,
+    kind:     PURCHASE_KIND.PLAN as PurchaseKind,
     planId:   String(plans[0]?.id ?? ""),
     quantity: "1",
-    choice:   GRANT_REASONS[0] as string,
+    choice:   PURCHASE_REASONS[0] as string,
     custom:   "",
   });
   const [pay, setPay]         = useState<PayInput>(EMPTY_PAY);
@@ -42,16 +42,16 @@ export function GrantForm({ plans, memberIds, picks, matchHeld, onDone }: { plan
   const [busy, setBusy]       = useState(false);
   const [notice, setNotice]   = useState<{ message: string; ok: boolean } | null>(null);
 
-  const isPick = kind === GRANT_KIND.PICK;
+  const isPick = kind === PURCHASE_KIND.PICK;
   const reason = (choice === CUSTOM ? custom : choice).trim();
   const plan   = plans.find((p) => String(p.id) === planId);
   const room   = picks === undefined ? PREF_PICK_LIMIT.MAX - PREF_PICK_LIMIT.DEFAULT : PREF_PICK_LIMIT.MAX - picks; // 더 추가할 수 있는 개수(1명일 때는 지금 개수 기준)
-  const target = kind === GRANT_KIND.PLAN
+  const target = kind === PURCHASE_KIND.PLAN
     ? `소개권 ${plan?.name ?? ""} (${plan ? planCountText(plan) : ""})`
-    : kind === GRANT_KIND.MATCH ? `매칭권 +${quantity}장` : `선호 조건 +${quantity}개`;
-  const valid  = memberIds.length > 0 && reason !== "" && payValid(pay) && (kind === GRANT_KIND.PLAN
+    : kind === PURCHASE_KIND.MATCH ? `매칭권 +${quantity}장` : `선호 조건 +${quantity}개`;
+  const valid  = memberIds.length > 0 && reason !== "" && payValid(pay) && (kind === PURCHASE_KIND.PLAN
     ? plan !== undefined
-    : Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Number(quantity) <= (isPick ? Math.max(1, room) : GRANT_LIMITS.QUANTITY_MAX) && !(isPick && room < 1));
+    : Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Number(quantity) <= (isPick ? Math.max(1, room) : PURCHASE_LIMITS.QUANTITY_MAX) && !(isPick && room < 1));
 
   async function send() {
     setBusy(true);
@@ -59,7 +59,7 @@ export function GrantForm({ plans, memberIds, picks, matchHeld, onDone }: { plan
     try {
       const res = await adminRequest("/api/admin/grants", {
         method: "POST",
-        json:   { memberIds, kind, reason, ...payPayload(pay), ...(kind === GRANT_KIND.PLAN ? { planId: Number(planId) } : { quantity: Number(quantity) }) },
+        json:   { memberIds, kind, reason, ...payPayload(pay), ...(kind === PURCHASE_KIND.PLAN ? { planId: Number(planId) } : { quantity: Number(quantity) }) },
       });
 
       setConfirm(false);
@@ -83,7 +83,7 @@ export function GrantForm({ plans, memberIds, picks, matchHeld, onDone }: { plan
     }
   }
 
-  const tabs = [GRANT_KIND.PLAN, GRANT_KIND.MATCH, GRANT_KIND.PICK] as const;
+  const tabs = [PURCHASE_KIND.PLAN, PURCHASE_KIND.MATCH, PURCHASE_KIND.PICK] as const;
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -101,12 +101,12 @@ export function GrantForm({ plans, memberIds, picks, matchHeld, onDone }: { plan
       <div className="btn-group w-100" role="group" aria-label="지급 종류">
         {tabs.map((t) => (
           <button key={t} type="button" className={`btn ${kind === t ? "btn-primary" : "btn-outline-primary"}`} aria-pressed={kind === t} onClick={() => set("kind", t)}>
-            {GRANT_KIND_LABEL[t]}
+            {PURCHASE_KIND_LABEL[t]}
           </button>
         ))}
       </div>
 
-      {kind === GRANT_KIND.PLAN ? (
+      {kind === PURCHASE_KIND.PLAN ? (
         <div>
           <label className="form-label mb-1" htmlFor="grant-plan">소개권</label>
           <select id="grant-plan" className="form-select" value={planId} onChange={(e) => set("planId", e.target.value)}>
@@ -118,10 +118,10 @@ export function GrantForm({ plans, memberIds, picks, matchHeld, onDone }: { plan
               : "지급한 소개권은 따로 한 장이 더 생겨요. 먼저 받은 소개권의 소개를 다 쓴 뒤에 쓰고, 평생소개권이 있으면 이 소개권을 먼저 써요."}
           </div>
         </div>
-      ) : kind === GRANT_KIND.MATCH ? (
+      ) : kind === PURCHASE_KIND.MATCH ? (
         <div>
           <label className="form-label mb-1" htmlFor="grant-qty">추가할 매칭권 (+장)</label>
-          <input id="grant-qty" type="number" inputMode="numeric" min={1} max={GRANT_LIMITS.QUANTITY_MAX} className="form-control" value={quantity} onChange={(e) => set("quantity", e.target.value)} />
+          <input id="grant-qty" type="number" inputMode="numeric" min={1} max={PURCHASE_LIMITS.QUANTITY_MAX} className="form-control" value={quantity} onChange={(e) => set("quantity", e.target.value)} />
           <div className="form-hint mt-1">
             {matchHeld !== undefined && Number(quantity) >= 1 ? <b>지금 {matchHeld}장 + {Number(quantity)}장 = {matchHeld + Number(quantity)}장. </b> : null}
             지금 보유한 매칭권에 더해져요. 서로 매칭 희망이 되면 한 장씩 써서 바로 연결돼요.
@@ -144,11 +144,11 @@ export function GrantForm({ plans, memberIds, picks, matchHeld, onDone }: { plan
       <div>
         <label className="form-label mb-1" htmlFor="grant-reason">지급 명목 (회원이 주문 화면에서 봐요)</label>
         <select id="grant-reason" className="form-select" value={choice} onChange={(e) => set("choice", e.target.value)}>
-          {GRANT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          {PURCHASE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
           <option value={CUSTOM}>직접 입력</option>
         </select>
         {choice === CUSTOM ? (
-          <input className="form-control mt-2" maxLength={GRANT_LIMITS.REASON_MAX} placeholder="지급 명목" value={custom} onChange={(e) => set("custom", e.target.value)} aria-label="지급 명목 직접 입력" />
+          <input className="form-control mt-2" maxLength={PURCHASE_LIMITS.REASON_MAX} placeholder="지급 명목" value={custom} onChange={(e) => set("custom", e.target.value)} aria-label="지급 명목 직접 입력" />
         ) : null}
       </div>
 

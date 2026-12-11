@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { REQUIRED_CONSENT_KINDS } from "@/features/auth/domain/consents";
 import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { approveMember, createMember, rejectMember, replacePrefPicks } from "@/features/member/server/repository";
-import { GRANT_KIND, ORDER_KIND } from "@/features/payment/domain/payment";
+import { PURCHASE_KIND, TICKET_KIND } from "@/features/payment/domain/payment";
 import { findPrefPickLimit, getQuota, grantToMembers } from "@/features/payment/server/repository";
 import { prisma } from "@/shared/server/prisma";
 import { approvedMember, readyMember, signUp, signupInput } from "./helpers/factory";
@@ -82,16 +82,16 @@ describe("소개권 지급", () => {
     const id       = await approvedMember();
     const lifetime = await planId("평생소개권");
 
-    expect(await grantToMembers([id], { kind: ORDER_KIND.PLAN, planId: lifetime }, "테스트 지급", await adminId(), { amount: 0, method: "bank" })).toMatchObject({ granted: 1, already: 0 });
+    expect(await grantToMembers([id], { kind: TICKET_KIND.PLAN, planId: lifetime }, "테스트 지급", await adminId(), { amount: 0, method: "bank" })).toMatchObject({ granted: 1, already: 0 });
     expect(await getQuota(id)).toMatchObject({ unlimited: true, remaining: Infinity });
-    expect(await grantToMembers([id], { kind: ORDER_KIND.PLAN, planId: lifetime }, "테스트 지급", await adminId(), { amount: 0, method: "bank" })).toMatchObject({ granted: 0, already: 1 });
+    expect(await grantToMembers([id], { kind: TICKET_KIND.PLAN, planId: lifetime }, "테스트 지급", await adminId(), { amount: 0, method: "bank" })).toMatchObject({ granted: 0, already: 1 });
   });
 
   it("평생소개권이 있어도 Basic 소개권을 더 받을 수 있다", async () => {
     const id = await approvedMember();
 
-    await grantToMembers([id], { kind: ORDER_KIND.PLAN, planId: await planId("평생소개권") }, "테스트 지급", await adminId(), { amount: 0, method: "bank" });
-    expect(await grantToMembers([id], { kind: ORDER_KIND.PLAN, planId: await planId() }, "테스트 지급", await adminId(), { amount: 0, method: "bank" })).toMatchObject({ granted: 1 });
+    await grantToMembers([id], { kind: TICKET_KIND.PLAN, planId: await planId("평생소개권") }, "테스트 지급", await adminId(), { amount: 0, method: "bank" });
+    expect(await grantToMembers([id], { kind: TICKET_KIND.PLAN, planId: await planId() }, "테스트 지급", await adminId(), { amount: 0, method: "bank" })).toMatchObject({ granted: 1 });
     expect(await getQuota(id)).toMatchObject({ granted: 8, unlimited: true });
   });
 });
@@ -100,17 +100,17 @@ describe("선호 조건 개수", () => {
   it("선호 조건 추가를 지급하면 기본 개수에 더해지고, 최대 개수를 넘으면 건너뛴다", async () => {
     const id = await readyMember();
 
-    expect(await grantToMembers([id], { kind: GRANT_KIND.PICK, quantity: 2 }, "테스트 지급", await adminId(), { amount: 10000, method: "bank" })).toMatchObject({ granted: 1, capped: 0 });
+    expect(await grantToMembers([id], { kind: PURCHASE_KIND.PICK, quantity: 2 }, "테스트 지급", await adminId(), { amount: 10000, method: "bank" })).toMatchObject({ granted: 1, capped: 0 });
     expect(await findPrefPickLimit(id)).toBe(3);
-    expect(await grantToMembers([id], { kind: GRANT_KIND.PICK, quantity: 5 }, "테스트 지급", await adminId(), { amount: 0, method: "bank" })).toMatchObject({ granted: 0, capped: 1 });
+    expect(await grantToMembers([id], { kind: PURCHASE_KIND.PICK, quantity: 5 }, "테스트 지급", await adminId(), { amount: 0, method: "bank" })).toMatchObject({ granted: 0, capped: 1 });
     expect(await findPrefPickLimit(id)).toBe(3);
   });
 
   it("지급한 금액과 결제수단이 지급 행에 남는다", async () => {
     const id = await readyMember();
 
-    await grantToMembers([id], { kind: GRANT_KIND.PICK, quantity: 1 }, "테스트 지급", await adminId(), { amount: 5000, method: "frip" });
-    const grant = await prisma.paymentGrant.findFirstOrThrow({ where: { memberId: id, kind: GRANT_KIND.PICK } });
+    await grantToMembers([id], { kind: PURCHASE_KIND.PICK, quantity: 1 }, "테스트 지급", await adminId(), { amount: 5000, method: "frip" });
+    const grant = await prisma.paymentPurchase.findFirstOrThrow({ where: { memberId: id, kind: PURCHASE_KIND.PICK } });
     expect(grant).toMatchObject({ amount: 5000, method: "frip", quantity: 1 });
   });
 });

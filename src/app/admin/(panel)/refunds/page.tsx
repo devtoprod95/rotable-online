@@ -7,25 +7,26 @@ import { SortSelect } from "@/shared/components/admin/SortSelect";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
-import { formatPrice, ORDER_KIND, ORDER_STATUS_LABEL, type OrderKind } from "@/features/payment/domain/payment";
+import { formatPrice, TICKET_KIND, TICKET_STATUS_LABEL, type TicketKind } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
 import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/shared/lib/pagination";
-import { listRefundCandidates, listRefunds, type OrderSearchType, type RefundSort } from "@/features/payment/server/repository";
+import { listRefundCandidates, listRefunds, type TicketSearchType, type RefundSort } from "@/features/payment/server/repository";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 /** 매칭권 금액 표시. 운영진이 지급한 보유 매칭권으로 쓴 주문은 0원이라 금액 대신 "매칭권 1장"(환불하면 보유 매칭권이 1장 돌아간다). 실제 돈 환불은 운영진이 따로 한다. */
-const matchTicketText = (amount: number): string => (amount > 0 ? formatPrice(amount) : "매칭권 1장");
+/** 매칭권 한 장이 나온 결제. 받은 금액이 있으면 함께 적는다(원본은 결제 payment_purchases). */
+const matchTicketText = (purchase: { amount: number } | null): string => (purchase !== null && purchase.amount > 0 ? `매칭권 1장 · 결제 ${formatPrice(purchase.amount)}` : "매칭권 1장");
 
 export const metadata: Metadata = { title: "환불 · 반환" };
 
 /** 이력 종류 필터. 매칭권 환불과 소개권 반환이 같은 기록(payment_refunds)에 남는다. */
 const KIND_FILTERS = [
   { value: "all",            label: "전체" },
-  { value: ORDER_KIND.MATCH, label: "매칭권 환불" },
-  { value: ORDER_KIND.PLAN,  label: "소개권 반환" },
+  { value: TICKET_KIND.MATCH, label: "매칭권 환불" },
+  { value: TICKET_KIND.PLAN,  label: "소개권 반환" },
 ];
 
-const SEARCH_TYPES: { value: OrderSearchType; label: string }[] = [
+const SEARCH_TYPES: { value: TicketSearchType; label: string }[] = [
   { value: "name",        label: "회원 이름" },
   { value: "phone",       label: "휴대폰 번호" },
   { value: "counterpart", label: "매칭권 상대 이름" },
@@ -68,7 +69,7 @@ async function RefundsBody({ searchParams }: { searchParams: Promise<Record<stri
   const now    = new Date();
   const [candidates, refunds] = await Promise.all([
     listRefundCandidates(),
-    listRefunds({ sort, page: parsePage(params.page), size: PAGE_SIZE, kind: kind === "all" ? null : (kind as OrderKind), searchType: type, q }),
+    listRefunds({ sort, page: parsePage(params.page), size: PAGE_SIZE, kind: kind === "all" ? null : (kind as TicketKind), searchType: type, q }),
   ]);
 
   return (
@@ -103,21 +104,21 @@ async function RefundsBody({ searchParams }: { searchParams: Promise<Record<stri
                     <tr key={c.order.id}>
                       <td>
                         <MemberNameLink id={c.order.memberId} name={c.order.memberName} />
-                        <div className="text-secondary small">{c.order.memberPhone} · 주문 #{c.order.id}</div>
+                        <div className="text-secondary small">{c.order.memberPhone} · 이용권 #{c.order.id}</div>
                       </td>
                       <td>
                         <MemberNameLink id={c.partnerId} name={c.partnerName} />
                         <div className="small">
                           {c.partnerStatus === MEMBER_STATUS.WITHDRAWN ? <span className="badge bg-red-lt me-1">{MEMBER_STATUS_LABEL[MEMBER_STATUS.WITHDRAWN]}</span> : null}
-                          <span className="text-secondary">매칭권 {c.partnerOrder === null ? "주문 없음" : ORDER_STATUS_LABEL[c.partnerOrder]}</span>
+                          <span className="text-secondary">매칭권 {c.partnerOrder === null ? "주문 없음" : TICKET_STATUS_LABEL[c.partnerOrder]}</span>
                         </div>
                       </td>
                       <td>
-                        <div>{matchTicketText(c.order.amount)}</div>
+                        <div>{matchTicketText(c.order.purchase)}</div>
                         <div className="text-secondary small">{c.order.confirmedAt ? `${formatDateTime(c.order.confirmedAt)} · ${days}일째` : "-"}</div>
                       </td>
                       <td>
-                        <RefundButton orderId={c.order.id} summary={`${c.order.memberName}님 · 매칭권(상대: ${c.partnerName}) · ${matchTicketText(c.order.amount)}`} />
+                        <RefundButton orderId={c.order.id} refundable={c.refundable} summary={`${c.order.memberName}님 · 매칭권(상대: ${c.partnerName}) · ${matchTicketText(c.order.purchase)}`} />
                       </td>
                     </tr>
                   );
@@ -148,7 +149,7 @@ async function RefundsBody({ searchParams }: { searchParams: Promise<Record<stri
                 <tr>
                   <th>종류</th>
                   <th>회원 · 상대</th>
-                  <th>금액</th>
+                  <th>돌려준 금액</th>
                   <th>사유</th>
                   <th>처리</th>
                 </tr>
@@ -157,15 +158,15 @@ async function RefundsBody({ searchParams }: { searchParams: Promise<Record<stri
                 {refunds.items.map((r) => (
                   <tr key={r.id}>
                     <td>
-                      {r.kind === ORDER_KIND.PLAN
+                      {r.kind === TICKET_KIND.PLAN
                         ? <><span className="badge bg-azure-lt">소개권 반환</span><div className="text-secondary small mt-1">{r.planName ?? "-"}</div></>
                         : <span className="badge bg-pink-lt">매칭권 환불</span>}
                     </td>
                     <td>
                       <MemberNameLink id={r.memberId} name={r.memberName} />
-                      <div className="text-secondary small">{r.kind === ORDER_KIND.MATCH ? `상대: ${r.counterpart ?? "-"} · ` : ""}주문 #{r.orderId}</div>
+                      <div className="text-secondary small">{r.kind === TICKET_KIND.MATCH ? `상대: ${r.counterpart ?? "-"} · ` : ""}이용권 #{r.orderId}</div>
                     </td>
-                    <td>{r.kind === ORDER_KIND.PLAN ? (r.amount > 0 ? formatPrice(r.amount) : "0원(운영진 지급)") : matchTicketText(r.amount)}</td>
+                    <td>{r.amount > 0 ? `${r.amount.toLocaleString("ko-KR")}원 돌려줌` : "0원(이용권만 회수)"}</td>
                     <td className="text-wrap" style={{ maxWidth: "28rem", whiteSpace: "pre-wrap" }}>{r.reason}</td>
                     <td>
                       <div>{r.adminName ?? "삭제된 관리자"}</div>

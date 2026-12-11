@@ -10,7 +10,7 @@ export async function resetDb(): Promise<void> {
     throw new Error(`테스트 스키마(${TEST_SCHEMA})가 아니라서 데이터를 지우지 않아요: ${process.env.DB_SCHEMA}`);
   }
 
-  const tables = ["member_accounts", "payment_orders", "payment_grants", "payment_refunds"].map((t) => `"${TEST_SCHEMA}"."${t}"`).join(", "); // 어댑터는 search_path 를 쓰지 않아 스키마 이름을 직접 적는다
+  const tables = ["member_accounts", "payment_tickets", "payment_purchases", "payment_refunds"].map((t) => `"${TEST_SCHEMA}"."${t}"`).join(", "); // 어댑터는 search_path 를 쓰지 않아 스키마 이름을 직접 적는다
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables} RESTART IDENTITY CASCADE`);
 }
 

@@ -1,8 +1,8 @@
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
-import { GRANT_LIMITS, GRANT_KIND } from "@/features/payment/domain/payment";
+import { PURCHASE_LIMITS, PURCHASE_KIND } from "@/features/payment/domain/payment";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
 import { guardAdmin } from "@/features/admin/server/admin-api";
-import { grantToMembers, type GrantInput } from "@/features/payment/server/repository";
+import { grantToMembers, type PurchaseInput } from "@/features/payment/server/repository";
 import { notifyGrantResult } from "@/features/payment/server/grant-notify";
 import { parseGrantPay } from "@/features/payment/server/grant-pay";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
@@ -24,45 +24,45 @@ export async function POST(request: Request) {
   const ids    = Array.isArray(body?.memberIds) ? [...new Set<number>(body.memberIds.map(Number))] : [];
   const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
 
-  if (ids.length === 0 || ids.length > GRANT_LIMITS.MEMBERS_MAX || ids.some((id) => !Number.isInteger(id) || id < 1)) {
-    return apiFail(`지급할 회원을 1~${GRANT_LIMITS.MEMBERS_MAX}명 골라 주세요.`);
+  if (ids.length === 0 || ids.length > PURCHASE_LIMITS.MEMBERS_MAX || ids.some((id) => !Number.isInteger(id) || id < 1)) {
+    return apiFail(`지급할 회원을 1~${PURCHASE_LIMITS.MEMBERS_MAX}명 골라 주세요.`);
   }
 
-  if (reason === "" || reason.length > GRANT_LIMITS.REASON_MAX) {
-    return apiFail(`지급 명목을 1~${GRANT_LIMITS.REASON_MAX}자로 입력해 주세요.`);
+  if (reason === "" || reason.length > PURCHASE_LIMITS.REASON_MAX) {
+    return apiFail(`지급 명목을 1~${PURCHASE_LIMITS.REASON_MAX}자로 입력해 주세요.`);
   }
 
   const pay = parseGrantPay({ amount: body?.amount, method: body?.method });
   if (pay === null) {
-    return apiFail(`받은 금액(0~${GRANT_LIMITS.AMOUNT_MAX.toLocaleString("ko-KR")}원)과 결제수단을 확인해 주세요.`);
+    return apiFail(`받은 금액(0~${PURCHASE_LIMITS.AMOUNT_MAX.toLocaleString("ko-KR")}원)과 결제수단을 확인해 주세요.`);
   }
 
-  let input: GrantInput;
+  let input: PurchaseInput;
 
-  if (body?.kind === GRANT_KIND.PLAN) {
+  if (body?.kind === PURCHASE_KIND.PLAN) {
     const planId = Number(body.planId);
 
     if (!Number.isInteger(planId) || planId < 1) {
       return apiFail("소개권을 골라 주세요.");
     }
 
-    input = { kind: GRANT_KIND.PLAN, planId };
-  } else if (body?.kind === GRANT_KIND.PICK) {
+    input = { kind: PURCHASE_KIND.PLAN, planId };
+  } else if (body?.kind === PURCHASE_KIND.PICK) {
     const quantity = Number(body.quantity);
 
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > PREF_PICK_LIMIT.MAX - PREF_PICK_LIMIT.DEFAULT) {
       return apiFail(`선호 조건은 1~${PREF_PICK_LIMIT.MAX - PREF_PICK_LIMIT.DEFAULT}개까지 추가할 수 있어요.`);
     }
 
-    input = { kind: GRANT_KIND.PICK, quantity };
-  } else if (body?.kind === GRANT_KIND.MATCH) {
+    input = { kind: PURCHASE_KIND.PICK, quantity };
+  } else if (body?.kind === PURCHASE_KIND.MATCH) {
     const quantity = Number(body.quantity);
 
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > GRANT_LIMITS.QUANTITY_MAX) {
-      return apiFail(`매칭권은 1~${GRANT_LIMITS.QUANTITY_MAX}장까지 지급할 수 있어요.`);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > PURCHASE_LIMITS.QUANTITY_MAX) {
+      return apiFail(`매칭권은 1~${PURCHASE_LIMITS.QUANTITY_MAX}장까지 지급할 수 있어요.`);
     }
 
-    input = { kind: GRANT_KIND.MATCH, quantity };
+    input = { kind: PURCHASE_KIND.MATCH, quantity };
   } else {
     return apiFail("소개권·매칭권·선호 조건 중 하나를 골라 주세요.");
   }
