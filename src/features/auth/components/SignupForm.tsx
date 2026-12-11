@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type MouseEvent } from "react";
 import { Field, Section, inputClass, primaryButtonClass } from "@/shared/components/form-ui";
 import { ConsentSection } from "@/features/auth/components/ConsentSection";
+import { SignupDoneModal } from "@/features/auth/components/SignupDoneModal";
 import { AlertModal, ConfirmModal, LoadingOverlay } from "@/shared/components/ui/Modal";
 import { PhoneInput } from "@/features/member/components/PhoneInput";
 import { PhotoPicker } from "@/features/member/components/PhotoPicker";
@@ -64,6 +65,7 @@ export function SignupForm({
   const { idCard: idPhotos, setIdCard: setIdPhotos, job: jobPhotos, setJob: setJobPhotos }         = photos;
   const [errors, setErrors]                 = useState<Record<string, string>>({});
   const [pending, setPending]               = useState(false);
+  const [done, setDone]                     = useState(false);
   const [confirmForm, setConfirmForm]       = useState<FormData | null>(null); // 마지막 확인을 기다리는 제출 내용
   const [hobbies, setHobbies]               = useState<string[]>(initial?.hobbies ?? []);
   const [gender, setGender]                 = useState<string | null>(initial?.gender ?? null);
@@ -192,11 +194,19 @@ export function SignupForm({
         return;
       }
 
-      router.replace("/home");
-      router.refresh();
+      if (reapply) {
+        goHome();
+      } else {
+        setDone(true); // 가입을 마치면 오픈채팅방 안내를 먼저 보여 주고, 닫으면 홈으로 간다
+      }
     } finally {
       setPending(false);
     }
+  }
+
+  function goHome() {
+    router.replace("/home");
+    router.refresh();
   }
 
   return (
@@ -334,6 +344,7 @@ export function SignupForm({
 
       <button type="submit" disabled={pending || photos.loading || !consentsOk} className={primaryButtonClass}>
         {pending ? (reapply ? "요청 중…" : "가입 중…") : reapply ? "다시 승인 요청하기" : "가입하기"}
+      <SignupDoneModal open={done} onGoHome={goHome} />
       </button>
       <LoadingOverlay open={pending} message={reapply ? "승인 요청 중입니다…" : "가입 처리 중입니다…"} />
       {reapply ? null : (
