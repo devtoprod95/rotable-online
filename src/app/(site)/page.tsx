@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { OpeningNotice } from "@/features/introduction/components/OpeningNotice";
 import { OfflinePromoCard } from "@/features/site/components/OfflinePromoCard";
@@ -10,6 +9,7 @@ import { KakaoSupportButton } from "@/features/site/components/KakaoSupportButto
 import { PhotoSwiper, type SwipePhoto } from "@/features/member/components/PhotoSwiper";
 import { ScrollJumpButtons } from "@/features/site/components/ScrollJumpButtons";
 import { PublicHeader } from "@/features/site/components/PublicHeader";
+import { MemberAware } from "@/features/site/components/MemberAware";
 import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_TICKET_RETURN_NOTICE, MATCH_WISH_WARNING } from "@/features/payment/domain/match-ticket";
 import { OPEN_EVENT, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
@@ -19,7 +19,6 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_NAME_KO, getSiteUrl } from "@/feature
 import { BRIDGE, COMPARE_NOTE, CREW, DOCS_PRIVATE_NOTE, EASY_POINTS, JOIN_DOCS, KEEP_CHOSEN, OWN_STRENGTHS, PREF_STORY, WORRIES, commonNotices, compareRows, joinPeople, mannerRules, privacyItems, standardSteps } from "@/features/marketing/domain/brand-story";
 import { PREF_ITEMS } from "@/features/member/domain/pref-items";
 import { feeText } from "@/features/marketing/domain/detail-page";
-import { getCurrentMember } from "@/features/auth/server/session";
 import { FIRST_COME } from "@/features/marketing/domain/open-event-limit";
 import { getOpenEventLimit } from "@/features/marketing/server/open-event";
 import { ServiceScreens } from "@/features/marketing/components/ServiceScreens";
@@ -208,9 +207,6 @@ export default function Home() {
       <TrackVisit />
       {/* 검색엔진용 구조화 데이터: 서비스(조직·사이트)와 자주 묻는 질문. 화면에 보이는 FAQ 와 같은 문장을 쓴다(FAQS 한 곳). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
-      <Suspense>
-        <MemberRedirect />
-      </Suspense>
 
       <PublicHeader sections={SECTIONS} />
 
@@ -260,7 +256,10 @@ export default function Home() {
               <FirstCome part="action" />
             </Suspense>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
-              <Link href="/signup" className={`${primaryButtonClass} text-center sm:w-auto sm:px-7`}>회원가입</Link>
+              <MemberAware
+                member={<Link href="/home" className={`${primaryButtonClass} text-center sm:w-auto sm:px-7`}>앱으로</Link>}
+                guest={<Link href="/signup" className={`${primaryButtonClass} text-center sm:w-auto sm:px-7`}>회원가입</Link>}
+              />
               <a href="#offline" className={`${secondaryButtonClass} sm:w-auto sm:px-7`}>오프라인 현장 보기</a>
             </div>
           </div>
@@ -636,7 +635,10 @@ export default function Home() {
             <div className="card-soft rounded-3xl border border-brand-100 bg-white px-5 py-8 text-center sm:px-8 sm:py-10">
               <h2 id="signup-title" className={H2}>프로필부터 등록해 볼까요?</h2>
               <p className={`${LEAD} mx-auto`}>나를 소개하고, 만나고 싶은 분의 조건을 알려 주세요.</p>
-              <Link href="/signup" className={`${primaryButtonClass} mt-6 inline-flex justify-center sm:w-auto sm:px-8`}>회원가입</Link>
+              <MemberAware
+                member={<Link href="/home" className={`${primaryButtonClass} mt-6 inline-flex justify-center sm:w-auto sm:px-8`}>앱으로</Link>}
+                guest={<Link href="/signup" className={`${primaryButtonClass} mt-6 inline-flex justify-center sm:w-auto sm:px-8`}>회원가입</Link>}
+              />
             </div>
           </div>
         </section>
@@ -646,9 +648,16 @@ export default function Home() {
 
       {/* 모바일 하단 고정 버튼(로그인·회원가입). 화면을 내려도 계속 보인다. 넓은 화면은 상단 헤더에 있어 숨긴다. 아래 footer 는 이 버튼에 가리지 않게 여백을 둔다. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-100 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-2 gap-2">
-          <Link href="/login" className={`${secondaryButtonClass} py-3`}>로그인</Link>
-          <Link href="/signup" className={`${primaryButtonClass} py-3 text-center`}>회원가입</Link>
+        <div className="mx-auto max-w-md">
+          <MemberAware
+            member={<Link href="/home" className={`${primaryButtonClass} block py-3 text-center`}>앱으로</Link>}
+            guest={
+              <div className="grid grid-cols-2 gap-2">
+                <Link href="/login" className={`${secondaryButtonClass} py-3`}>로그인</Link>
+                <Link href="/signup" className={`${primaryButtonClass} py-3 text-center`}>회원가입</Link>
+              </div>
+            }
+          />
         </div>
       </div>
 
@@ -666,10 +675,3 @@ export default function Home() {
   );
 }
 
-async function MemberRedirect() {
-  if (await getCurrentMember() !== null) {
-    redirect("/home");
-  }
-
-  return null;
-}
