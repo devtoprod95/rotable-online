@@ -4,7 +4,7 @@ import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
 import { BackLink } from "@/shared/components/BackLink";
 import { ListPager } from "@/shared/components/ListPager";
-import { GRANT_KIND, GRANT_KIND_LABEL, INTRO_RETURN_LABEL, ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL, grantPriceLabel, orderPriceLabel } from "@/features/payment/domain/payment";
+import { GRANT_KIND, GRANT_KIND_LABEL, INTRO_RETURN_LABEL, ORDER_KIND, ORDER_KIND_LABEL, ORDER_STATUS_LABEL } from "@/features/payment/domain/payment";
 import { buildQuery, parsePage, totalPagesOf } from "@/shared/lib/pagination";
 import { findReturnedMatchTickets, listGrantsForMember, listOrdersForMember, listReturnedIntroductions } from "@/features/payment/server/repository";
 import { MATCH_TICKET_RETURN_LABEL } from "@/features/payment/domain/match-ticket";
@@ -14,7 +14,8 @@ const formatWhen = (date: Date): string => date.toLocaleString("ko-KR", { timeZo
 
 export const metadata: Metadata = { title: "주문 내역" };
 
-/** 주문 내역(주문 탭의 [주문 내역] 버튼). 운영진이 지급해 생긴 주문, 지급받은 매칭권, 자동으로 돌려받은 소개 수·매칭권을 시간순(최신순)으로 10개씩 보여 준다. 승인 전 회원에게는 빈 목록이 보인다. */
+/** 주문 내역(주문 탭의 [주문 내역] 버튼). 운영진이 지급해 생긴 주문, 지급받은 매칭권, 자동으로 돌려받은 소개 수·매칭권을 시간순(최신순)으로 10개씩 보여 준다. 승인 전 회원에게는 빈 목록이 보인다.
+ * 금액과 지급 명목(운영 기록용. 예: "기존 데이터 이전")은 회원에게 보여 주지 않는다. 받은 금액은 관리자 매출 화면에서만 본다. */
 const PAGE_SIZE = 10;
 
 export default function OrderHistoryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -77,7 +78,7 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
             <li key={`grant-${item.grant.id}`} className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="text-sm font-bold text-zinc-900">{GRANT_KIND_LABEL[item.grant.kind]} +{item.grant.quantity}{item.grant.kind === GRANT_KIND.MATCH ? "장" : "개"}</p>
-                <p className="text-xs text-zinc-500">{formatWhen(item.grant.createdAt)} · {grantPriceLabel(item.grant)}</p>
+                <p className="text-xs text-zinc-500">{formatWhen(item.grant.createdAt)}</p>
               </div>
               <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">운영진 지급</span>
             </li>
@@ -89,7 +90,7 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
                     ? `${ORDER_KIND_LABEL[item.order.kind]} · ${item.order.planName}`
                     : `매칭권 사용${item.order.counterpart ? `(${item.order.counterpart}님)` : ""}`}
                 </p>
-                <p className="text-xs text-zinc-500">{formatWhen(item.order.createdAt)} · {orderPriceLabel(item.order)}</p>
+                <p className="text-xs text-zinc-500">{formatWhen(item.order.createdAt)}</p>
               </div>
               <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">{ORDER_STATUS_LABEL[item.order.status]}</span>
             </li>
