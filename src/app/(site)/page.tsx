@@ -15,7 +15,7 @@ import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_TICKET_RETURN_NO
 import { OPEN_EVENT, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
 import { MAX_INTRODUCE, NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
 import { GENDER, JOIN_MIN_HEIGHT, PREF_PICK_LIMIT, joinAgeText } from "@/features/member/domain/member-options";
-import { SITE_DESCRIPTION } from "@/features/site/domain/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_NAME_KO, getSiteUrl } from "@/features/site/domain/site";
 import { BRIDGE, COMPARE_NOTE, CREW, DOCS_PRIVATE_NOTE, EASY_POINTS, JOIN_DOCS, KEEP_CHOSEN, OWN_STRENGTHS, PREF_STORY, WORRIES, commonNotices, compareRows, joinPeople, mannerRules, privacyItems, standardSteps } from "@/features/marketing/domain/brand-story";
 import { PREF_ITEMS } from "@/features/member/domain/pref-items";
 import { feeText } from "@/features/marketing/domain/detail-page";
@@ -167,10 +167,36 @@ async function FirstCome({ part }: { part: "banner" | "action" }) {
   );
 }
 
+/** 구조화 데이터(JSON-LD). 조직·웹사이트·FAQ. "<" 를 이스케이프해 문장 안의 글자가 script 를 닫지 못하게 한다. */
+function jsonLd(): string {
+  const url = getSiteUrl().origin;
+  const data = [
+    {
+      "@context":   "https://schema.org",
+      "@type":      "Organization",
+      name:         SITE_NAME_KO,
+      alternateName: [SITE_NAME, "로테이블 온라인", "Rotable"],
+      url,
+      logo:         `${url}/icon-512.png`,
+      description:  SITE_DESCRIPTION,
+    },
+    { "@context": "https://schema.org", "@type": "WebSite", name: `${SITE_NAME_KO} 온라인 소개팅`, alternateName: SITE_NAME, url, inLanguage: "ko-KR" },
+    {
+      "@context":  "https://schema.org",
+      "@type":     "FAQPage",
+      mainEntity:  FAQS.map((f) => ({ "@type": "Question", name: f.question, acceptedAnswer: { "@type": "Answer", text: f.answer } })),
+    },
+  ];
+
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 export default function Home() {
   return (
     <>
       <TrackVisit />
+      {/* 검색엔진용 구조화 데이터: 서비스(조직·사이트)와 자주 묻는 질문. 화면에 보이는 FAQ 와 같은 문장을 쓴다(FAQS 한 곳). */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
       <Suspense>
         <MemberRedirect />
       </Suspense>
@@ -180,9 +206,12 @@ export default function Home() {
       <main className="flex-1">
         <section aria-labelledby="hero-title" className={`${CONTENT_WIDTH} ${SECTION_SPACE} grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-12`}>
           <div className="min-w-0">
-            <p className="text-sm font-bold break-keep text-brand-700 sm:text-base">운영진이 직접 소개하는 온라인 소개팅</p>
-            <h1 id="hero-title" className="mt-3 max-w-xl text-[clamp(2.1rem,5.2vw,4rem)] font-extrabold leading-[1.17] tracking-tight text-balance break-keep text-zinc-900">
-              내 기준에 맞는 분을 <span className="text-brand-700">소개받아요</span>
+            {/* 검색어(온라인 소개팅)가 제목(h1)에 들어가도록 윗줄 문구를 h1 안에 둔다. 모양은 예전(작은 분홍 윗줄 + 큰 제목)과 같다. */}
+            <h1 id="hero-title" className="max-w-xl">
+              <span className="block text-sm font-bold break-keep text-brand-700 sm:text-base">로테이블 · 운영진이 직접 소개하는 온라인 소개팅</span>
+              <span className="mt-3 block text-[clamp(2.1rem,5.2vw,4rem)] font-extrabold leading-[1.17] tracking-tight text-balance break-keep text-zinc-900">
+                내 기준에 맞는 분을 <span className="text-brand-700">소개받아요</span>
+              </span>
             </h1>
             <p className={`${LEAD} sm:text-lg`}>
               오프라인에서 로테이션 소개팅과 와인파티를 운영하는 로테이블이 프로필을 직접 확인하고 어울리는 분을 소개해요. 서로 만나고 싶은 마음이 들면 다음 단계로 이어져요.

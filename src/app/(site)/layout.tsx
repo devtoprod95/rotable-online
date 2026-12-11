@@ -2,18 +2,21 @@ import { splashImages } from "@/features/pwa/domain/splash";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/features/pwa/components/ServiceWorkerRegister";
-import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TAGLINE, getSiteUrl } from "@/features/site/domain/site";
+import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_SEO_TITLE, getSiteUrl } from "@/features/site/domain/site";
 
 export const metadata: Metadata = {
   metadataBase:    getSiteUrl(),
   applicationName: SITE_NAME,
-  title:           { default: `${SITE_NAME} | ${SITE_TAGLINE}`, template: `%s | ${SITE_NAME}` },
+  title:           { default: SITE_SEO_TITLE, template: `%s | 로테이블 온라인 소개팅` },
   description:     SITE_DESCRIPTION,
   keywords:        SITE_KEYWORDS,
   manifest:        "/manifest.webmanifest", // PWA 설치 정보(src/app/manifest.webmanifest/route.ts). 회원 화면에만 건다
   appleWebApp:     { capable: true, title: SITE_NAME, statusBarStyle: "default", startupImage: splashImages("member") /* iOS 시작 화면(src/features/pwa/domain/splash.ts) */ },
   // Next 16 은 mobile-web-app-capable 만 내보낸다. iOS 는 예전 이름이 있어야 시작 화면(startupImage)을 보여 줘서 직접 넣는다.
-  other:           { "apple-mobile-web-app-capable": "yes" },
+  other:           { "apple-mobile-web-app-capable": "yes", ...(process.env.NAVER_SITE_VERIFICATION ? { "naver-site-verification": process.env.NAVER_SITE_VERIFICATION } : {}) },
+  // 검색 등록 확인(구글 Search Console·네이버 서치어드바이저). 값은 각 사이트가 주는 코드로, 환경변수에만 둔다.
+  verification:    process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
+  formatDetection: { telephone: false },
   icons:           {
     // 파비콘은 public/favicon.ico 를 여기서만 건다(app/favicon.ico 파일 규칙을 쓰면 관리자 화면에도 걸린다).
     icon:  [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }, { url: "/icon-512.png", sizes: "512x512", type: "image/png" }],
@@ -23,13 +26,13 @@ export const metadata: Metadata = {
     type:        "website",
     locale:      "ko_KR",
     siteName:    SITE_NAME,
-    title:       `${SITE_NAME} | ${SITE_TAGLINE}`,
+    title:       SITE_SEO_TITLE,
     description: SITE_DESCRIPTION,
     images:      [{ url: "/og-image.png", width: 1200, height: 630, alt: `${SITE_NAME} 로고` }],
   },
   twitter:         {
     card:        "summary_large_image",
-    title:       `${SITE_NAME} | ${SITE_TAGLINE}`,
+    title:       SITE_SEO_TITLE,
     description: SITE_DESCRIPTION,
     images:      ["/og-image.png"],
   },

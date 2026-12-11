@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { PushToast } from "@/features/push/components/PushToast";
@@ -24,6 +25,9 @@ import { MEMBER_STATUS } from "@/features/member/domain/member-options";
  * - 쿠키가 있지만 세션이 만료·정지면 AuthGuard 가 /login 으로 보낸다.
  * - 페이지 본문에서 회원 정보가 필요한 부분은 각 페이지 안에서 Suspense 로 감싼다(home, me).
  */
+/** 로그인한 회원 화면은 검색 결과에 나오지 않게 한다(robots.ts 의 Disallow 는 수집만 막고, 링크로 알려진 주소의 색인은 이 표시가 막는다). */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex-1 bg-zinc-200">
