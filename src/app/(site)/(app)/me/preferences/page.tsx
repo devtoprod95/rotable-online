@@ -48,7 +48,7 @@ async function Body() {
   const initial = toReapplyInitial(profile, new Date().getFullYear());
 
   // 선호 조건 칸은 승인 완료 회원만. 개수는 회원이 가진 개수(지급에서 계산). 후보는 화면이 입력에서 바로 계산한다.
-  const pickInfo = pick !== null && pick.base > 0 ? { paid: pick.paid, limit: pick.limit, picks: pick.picks } : null;
+  const pickInfo = pick !== null && pick.base > 0 ? { paid: pick.paid, limit: pick.limit, held: pick.base, picks: pick.picks } : null;
 
   return <PreferencesForm initial={initial} pick={pickInfo} />;
 }

@@ -6,14 +6,16 @@ import { PreferenceFields, usePreferenceState } from "@/features/member/componen
 import { primaryButtonClass } from "@/shared/components/form-ui";
 import { AlertModal, ConfirmModal } from "@/shared/components/ui/Modal";
 import type { ReapplyInitial } from "@/features/member/domain/member-profile-form";
-import { prefSliderRanges } from "@/features/member/domain/member-options";
+import Link from "next/link";
+import { PREF_PICK_LIMIT, prefSliderRanges } from "@/features/member/domain/member-options";
 import { request } from "@/shared/lib/request";
 import { useImportantPicks } from "@/features/member/components/use-important-picks";
 
 /** 선호 조건 고르기 정보. 승인 완료 회원만 있다(null 이면 이 칸을 숨긴다). */
 export interface PickInfo {
   paid:  boolean;  // 소개권 결제가 확인됐는가. 아니면 고를 수 없다는 안내만 보인다
-  limit: number;   // 고를 수 있는 개수(기본 + 소개권 추가). 실제로 고를 수는 후보 수와 비교해 정한다(requiredPickCount)
+  limit: number;   // 고를 수 있는 개수(결제 확인 후 = held). 실제로 고를 수는 후보 수와 비교해 정한다(requiredPickCount)
+  held:  number;   // 가진 선호 조건 개수(기본 1 + 추가 지급 합계, 최대 PREF_PICK_LIMIT.MAX). 결제 전에도 안내에 쓴다
   picks: string[]; // 지금 저장된 선택
 }
 
@@ -114,9 +116,21 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
             </p>
           ) : (
             <>
-              <p className={"rounded-2xl px-4 py-3 text-sm font-semibold " + (errors.picks ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand-700")}>
-                최대 {need}개 중 {chosen.length}개 골랐어요 · 0개로 저장해도 돼요
-              </p>
+              {/* 가진 개수(held)와 지금 고를 수 있는 개수(need)가 다르면 이유를 따로 알린다: 위에서 정한 조건(후보)이 가진 개수보다 적을 때. */}
+              <div className={"rounded-2xl px-4 py-3 text-sm " + (errors.picks ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand-700")}>
+                <p className="font-semibold">가진 선호 조건 {pick.held}개 · {chosen.length}개 골랐어요 <span className="font-normal">(0개로 저장해도 돼요)</span></p>
+                {need < pick.held ? (
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-600">위에서 정한 조건이 {items.length}개라 지금은 {need}개까지 고를 수 있어요. 조건을 더 정하면 더 고를 수 있어요.</p>
+                ) : null}
+                {pick.held < PREF_PICK_LIMIT.MAX ? (
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-600">
+                    더 고르고 싶으면 {PREF_PICK_LIMIT.MAX - pick.held}개까지 더 추가할 수 있어요(최대 {PREF_PICK_LIMIT.MAX}개).{" "}
+                    <Link href="/tickets#pref-pick" className="font-semibold text-brand-700 underline underline-offset-2">추가하러 가기</Link>
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-600">최대 {PREF_PICK_LIMIT.MAX}개를 모두 가지고 있어요.</p>
+                )}
+              </div>
               <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800">
                 ⏳ 선호 조건을 많이 고를수록 모두 맞는 분이 적어져서 소개가 어렵고 늦어질 수 있어요. 꼭 지키고 싶은 조건만 골라 주세요.
               </p>

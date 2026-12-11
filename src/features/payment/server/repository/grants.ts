@@ -36,6 +36,19 @@ export interface GrantRow {
   createdAt: Date;
 }
 
+/** 직렬화 트랜잭션이 동시 실행과 부딪혀 실패하면(P2034) 다시 시도한다. 다시 할 때 트랜잭션 안의 확인(최대 개수 등)도 새로 한다. */
+async function withSerializableRetry<T>(run: () => Promise<T>, tries = 3): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= tries || !(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2034") {
+        throw error;
+      }
+    }
+  }
+}
+
 /** 소개권 지급 한 건: 지급 행과 0원·결제 완료 주문을 함께 만든다. 소개 수는 주문으로 계산된다. */
 async function createPlanGrant(tx: Prisma.TransactionClient, memberId: number, plan: PlanRow, reason: string, adminId: number | null, pay: GrantPay): Promise<void> {
   const grant = await tx.paymentGrant.create({
@@ -71,8 +84,9 @@ export async function grantToMembers(memberIds: number[], input: GrantInput, rea
 
   const allowed = (await prisma.memberAccount.findMany({ where: { id: { in: memberIds }, status: { in: [MEMBER_STATUS.ACTIVE, MEMBER_STATUS.PENDING] } }, select: { id: true } })).map((m) => Number(m.id));
 
-  // 평생소개권 확인과 지급을 한 트랜잭션에서 해, 동시에 눌러도 두 번 들어가지 않게 한다.
-  const active = await prisma.$transaction(async (tx) => {
+  // 평생소개권·선호 조건 최대 개수 확인과 지급을 한 트랜잭션(직렬화)에서 해, 동시에 눌러도 두 번 들어가거나 최대 개수를 넘지 않게 한다.
+  // 직렬화 충돌(P2034)이 나면 처음부터 다시 확인한다(세 번까지).
+  const active = await withSerializableRetry(() => prisma.$transaction(async (tx) => {
     const holders = plan?.unlimited ? await findLifetimeHolders(tx, allowed) : new Set<number>();
     // 선호 조건은 최대 개수를 넘기지 않는다: 지금 개수 + 추가 개수가 넘는 회원은 건너뛴다.
     const limits  = input.kind === GRANT_KIND.PICK ? await findPrefPickLimits(allowed) : new Map<number, number>();
@@ -87,7 +101,7 @@ export async function grantToMembers(memberIds: number[], input: GrantInput, rea
     }
 
     return { targets, capped: input.kind === GRANT_KIND.PICK ? allowed.length - targets.length : 0 };
-  }, plan?.unlimited ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : undefined);
+  }, plan?.unlimited || input.kind === GRANT_KIND.PICK ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : undefined));
 
   const applied: AppliedTicket[] = [];
   if (input.kind === GRANT_KIND.MATCH) {

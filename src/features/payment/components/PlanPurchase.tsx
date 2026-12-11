@@ -67,30 +67,50 @@ export function PlanPurchase({ plans, bank, fripUrl }: { plans: Plan[]; bank: Ba
 export function PrefPickPurchase({ held, room, price, bank }: { held: number; room: number; price: number; bank: BankInfo }) {
   const [extra, setExtra] = useState(1);
 
-  if (price <= 0 || room <= 0) {
+  if (price <= 0) {
     return null;
   }
 
+  const max = held + room;
+
   return (
-    <section className="card-soft flex flex-col gap-4 rounded-3xl bg-white p-5">
+    <section id="pref-pick" className="card-soft flex scroll-mt-24 flex-col gap-4 rounded-3xl bg-white p-5">
       <div>
         <h2 className="text-base font-bold text-zinc-900">
           선호 조건 추가 <span className="ml-1 text-sm font-bold text-brand-600">지금 {held}개</span>
         </h2>
         <p className="mt-1 text-[13px] leading-relaxed text-zinc-700">꼭 맞출 조건을 더 고르고 싶을 때 따로 구매해요. 늘린 개수는 소개권이 바뀌어도 계속 쓸 수 있어요.</p>
       </div>
-      <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3">
-        <span className="flex flex-col">
-          <span className="text-sm font-semibold text-zinc-800">추가할 개수</span>
-          <span className="text-xs text-zinc-600">1개당 {formatPrice(price)} · 최대 {held + room}개까지</span>
-        </span>
-        <span className="flex items-center gap-3">
-          <button type="button" onClick={() => setExtra(Math.max(1, extra - 1))} disabled={extra <= 1} aria-label="하나 줄이기" className="size-10 rounded-full bg-white text-lg font-bold text-brand-600 disabled:opacity-40">−</button>
-          <span className="w-6 text-center text-lg font-extrabold text-zinc-900">{extra}</span>
-          <button type="button" onClick={() => setExtra(Math.min(room, extra + 1))} disabled={extra >= room} aria-label="하나 늘리기" className="size-10 rounded-full bg-white text-lg font-bold text-brand-600 disabled:opacity-40">+</button>
-        </span>
+      {/* 더 살 수 있는 개수를 먼저 크게 보여 준다(최대 개수를 넘게 결제하지 않게). */}
+      <div className="grid grid-cols-3 gap-2 text-center">
+        {[["지금", `${held}개`], ["최대", `${max}개`], ["더 살 수 있어요", `${room}개`]].map(([label, value], i) => (
+          <div key={label} className={"rounded-2xl px-2 py-3 " + (i === 2 ? "bg-brand-500 text-white" : "bg-zinc-50 text-zinc-800")}>
+            <p className={"text-xs " + (i === 2 ? "text-brand-50" : "text-zinc-500")}>{label}</p>
+            <p className="text-lg font-extrabold">{value}</p>
+          </div>
+        ))}
       </div>
-      <PurchaseGuide product={`선호 조건 ${extra}개 추가 (${held}개 → ${held + extra}개)`} amount={price * extra} bank={bank} fripUrl="" />
+      {room <= 0 ? (
+        <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-sm font-semibold leading-relaxed text-zinc-700">선호 조건을 최대 {max}개 모두 가지고 있어요. 더 구매할 수 없어요.</p>
+      ) : (
+        <>
+          <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3">
+            <span className="flex flex-col">
+              <span className="text-sm font-semibold text-zinc-800">추가할 개수</span>
+              <span className="text-xs text-zinc-600">1개당 {formatPrice(price)} · {room}개까지</span>
+            </span>
+            <span className="flex items-center gap-3">
+              <button type="button" onClick={() => setExtra(Math.max(1, extra - 1))} disabled={extra <= 1} aria-label="하나 줄이기" className="size-10 rounded-full bg-white text-lg font-bold text-brand-600 disabled:opacity-40">−</button>
+              <span className="w-6 text-center text-lg font-extrabold text-zinc-900">{Math.min(extra, room)}</span>
+              <button type="button" onClick={() => setExtra(Math.min(room, extra + 1))} disabled={extra >= room} aria-label="하나 늘리기" className="size-10 rounded-full bg-white text-lg font-bold text-brand-600 disabled:opacity-40">+</button>
+            </span>
+          </div>
+          <p className="rounded-2xl bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800">
+            최대 {max}개를 넘게 결제하면 넘는 만큼은 넣어 드릴 수 없어요. 결제한 개수는 운영진이 확인한 뒤에 늘어나니, 늘어나기 전에 같은 내용으로 다시 결제하지 마세요.
+          </p>
+          <PurchaseGuide product={`선호 조건 ${Math.min(extra, room)}개 추가 (${held}개 → ${held + Math.min(extra, room)}개)`} amount={price * Math.min(extra, room)} bank={bank} fripUrl="" />
+        </>
+      )}
     </section>
   );
 }
