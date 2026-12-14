@@ -85,9 +85,9 @@ async function TicketsBody() {
         ) : null}
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[
-            { label: "받을 수 있는 수", value: quota.unlimited ? "무제한" : quota.granted },
-            { label: "받은 수",         value: quota.used },
-            { label: "남은 수",         value: quota.unlimited ? formatRemaining(quota.remaining) : quota.remaining },
+            { label: "받을 수 있는 소개", value: quota.unlimited ? "무제한" : quota.granted },
+            { label: "받은 소개(누계)",   value: quota.used },
+            { label: "남은 소개",         value: quota.unlimited ? formatRemaining(quota.remaining) : quota.remaining },
           ].map((item) => (
             <div key={item.label} className="rounded-2xl bg-brand-50 px-2 py-3">
               <p className="text-xl font-extrabold text-zinc-900">{item.value}</p>
@@ -95,7 +95,10 @@ async function TicketsBody() {
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[13px] leading-relaxed text-zinc-700">
+        <p className="mt-3 text-[13px] leading-relaxed text-zinc-500">
+          &lsquo;받은 소개(누계)&rsquo;는 지금까지 받은 소개의 총 수예요.
+        </p>
+        <p className="mt-2 text-[13px] leading-relaxed text-zinc-700">
           {quota.unlimited ? `${OPEN_EVENT.planName}이 있어 소개 횟수 제한 없이 소개받아요.` : "소개 수를 모두 받으면 소개가 멈춰요. 소개권을 더 구매하면 남은 소개를 다 쓴 뒤 이어서 사용돼요."}
           {" "}선호 조건은 {base}개를 가지고 있어요.
         </p>
