@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactEventHandler, type ReactNode } from "react";
 import { A11y, Pagination } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperInstance } from "swiper";
@@ -14,6 +14,22 @@ export const PHOTO_ZONE_CLASS = "intro-photo-zone";
 
 /** 사진 칸 크기. 모든 카드·화면 폭에서 같은 비율(4:5)이고, 너무 커지지 않게 최대 높이를 둔다. 사진은 잘리지 않게 전체를 보여 주고, 남는 곳은 같은 사진을 흐리게 깔아 채운다. */
 const PHOTO_BOX = "aspect-[4/5] max-h-[26rem] w-full";
+
+/** 사진 요청이 한 번 실패하면(no-store 라 브라우저가 다시 시도하지 않는다) 주소를 바꿔 최대 RETRY_MAX 번 다시 받는다. */
+const RETRY_MAX = 2;
+
+const retryPhoto: ReactEventHandler<HTMLImageElement> = (event) => {
+  const img   = event.currentTarget;
+  const tries = Number(img.dataset.tries ?? "0");
+
+  if (tries >= RETRY_MAX) {
+    return;
+  }
+
+  img.dataset.tries = String(tries + 1);
+  const base        = img.src.replace(/&retry=\d+$/, "");
+  window.setTimeout(() => { img.src = `${base}&retry=${tries + 1}`; }, 500 * (tries + 1));
+};
 
 const MODULES    = [Pagination, A11y];
 const PAGINATION = { clickable: true };
@@ -76,10 +92,10 @@ export function IntroPhotoSwiper({ name, photos, children }: { name: string; pho
               <>
                 {/* 뒤: 같은 사진을 칸에 꽉 채워 흐리게(가로 사진·긴 세로 사진의 남는 곳을 채운다). 같은 주소라 한 번만 받는다 */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/photos/${id}?w=96`} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" draggable={false} decoding="async" />
+                <img src={`/api/photos/${id}?w=96`} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" draggable={false} decoding="async" onError={retryPhoto} />
                 {/* 앞: 사진 전체를 비율대로 */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/photos/${id}?w=960`} alt={`${name}님 사진 ${i + 1}`} className="absolute inset-0 h-full w-full object-contain" draggable={false} decoding="async" />
+                <img src={`/api/photos/${id}?w=960`} alt={`${name}님 사진 ${i + 1}`} className="absolute inset-0 h-full w-full object-contain" draggable={false} decoding="async" onError={retryPhoto} />
               </>
             ) : null}
           </SwiperSlide>

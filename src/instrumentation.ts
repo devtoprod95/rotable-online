@@ -35,7 +35,9 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   );
 
   // 리다이렉트·404 처럼 Next 가 흐름 제어용으로 던지는 것은 오류가 아니다.
-  if (!digest.startsWith("NEXT_")) {
+  // "resumable slots" 는 배포 직후 이전 화면을 열어 둔 브라우저가 보낸 요청에서 React 가 클라이언트 렌더링으로 스스로 복구하는 경고라 알리지 않는다(system_logs 에는 남는다).
+  const selfRecovered = err.message.includes("Couldn't find all resumable slots");
+  if (!digest.startsWith("NEXT_") && !selfRecovered) {
     await reportError(err, { where: "요청", method: request.method, path: request.path.split("?")[0], route: `${context.routePath} (${context.routeType})` });
   }
 };
