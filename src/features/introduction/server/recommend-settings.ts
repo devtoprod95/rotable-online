@@ -14,6 +14,11 @@ export async function getRecommendSettings(): Promise<RecommendSettings & { upda
   cacheTag(RECOMMEND_SETTINGS_TAG);
   cacheLife("hours");
 
+  return readRecommendSettings();
+}
+
+/** 캐시 없이 DB 에서 읽는다. 요청 밖(예약 작업)에서는 캐시 함수를 쓰지 않고 이것을 쓴다. */
+export async function readRecommendSettings(): Promise<RecommendSettings & { updatedAt: Date; adminName: string | null }> {
   const row = await prisma.matchSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 }, include: { admin: { select: { name: true } } } });
 
   return {

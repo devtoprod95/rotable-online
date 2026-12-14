@@ -87,7 +87,8 @@ export async function changeMemberStatus(id: number, target: MemberStatus, { rea
 
     const { count } = await prisma.memberAccount.updateMany({
       where: { id, status: { in: ["rejected", "suspended"] } },
-      data:  { status: "active", rejectReason: "", rejectedAt: null, reapplyMessage: "", reappliedAt: null, suspendReason: "", suspendedAt: null },
+      // approvedAt 은 "마지막으로 승인·복구한 시각"으로 갱신한다(선호 조건 저장 기한을 복구한 때부터 다시 센다. 예약 작업 suspend-pref-unsaved).
+      data:  { status: "active", approvedAt: new Date(), rejectReason: "", rejectedAt: null, reapplyMessage: "", reappliedAt: null, suspendReason: "", suspendedAt: null },
     });
     if (count === 0) {
       return false;

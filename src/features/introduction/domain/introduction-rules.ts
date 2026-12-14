@@ -36,6 +36,14 @@ export const NO_REPLY_DAYS = 2;
 /** 무응답으로 정지할 때 남기는 사유(member_accounts.suspend_reason). */
 export const SUSPEND_REASON_NO_REPLY = `매칭 희망을 받고 ${NO_REPLY_DAYS}일 동안 응답하지 않아 이용이 정지되었어요.`;
 
+/**
+ * 선호 조건 저장 기한. 승인 완료 회원이 소개권 결제가 확인된 뒤(승인·결제 중 늦은 쪽부터) PREF_SAVE_DAYS 일 안에 선호 조건을 저장하지 않으면
+ * 예약 작업(suspend-pref-unsaved)이 정지한다. 정지는 운영진이 복구하면 풀리고, 복구한 시각부터 다시 센다(approvedAt 을 복구 시각으로 갱신).
+ */
+export const PREF_SAVE_DAYS = 5;
+
+export const SUSPEND_REASON_PREF_UNSAVED = `소개권 결제 확인 후 ${PREF_SAVE_DAYS}일 동안 선호 조건을 저장하지 않아 이용이 정지되었어요.`;
+
 /** 매칭 희망을 받은 쪽이 답해야 하는 기한(상대가 매칭 희망한 시각 + NO_REPLY_DAYS 일). */
 export const noReplyDeadline = (chosenAt: Date): Date => new Date(chosenAt.getTime() + NO_REPLY_DAYS * 86_400_000);
 

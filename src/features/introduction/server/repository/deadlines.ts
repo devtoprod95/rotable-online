@@ -1,9 +1,9 @@
 import "server-only";
 import { cache } from "react";
 import { MEMBER_STATUS } from "@/features/member/domain/member-options";
-import { NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY, type SuspensionCause } from "@/features/introduction/domain/introduction-rules";
+import { NO_REPLY_DAYS, PREF_SAVE_DAYS, SUSPEND_REASON_NO_REPLY, SUSPEND_REASON_PREF_UNSAVED, type SuspensionCause } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_HOLD, matchTicketDeadline, PAID_MATCH_STATUSES, SUSPEND_REASON_MATCH_UNPAID, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
-import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, TICKET_KIND, type IntroReturn } from "@/features/payment/domain/payment";
+import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, TICKET_KIND, TICKET_STATUS, type IntroReturn } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { getSchema, prisma } from "@/shared/server/prisma";
 import { applyHeldTickets, findReturnedMatchTickets, type AppliedTicket } from "@/features/payment/server/repository";
@@ -158,6 +158,42 @@ export async function suspendUnpaidMatchMembers(): Promise<{ suspended: number[]
   const ids    = [...(await findUnpaidMutualSince(null)).entries()].filter(([, since]) => since.getTime() <= cutoff).map(([id]) => id);
 
   return { suspended: ids.length === 0 ? [] : await suspendMembers(ids, SUSPEND_REASON_MATCH_UNPAID), applied };
+}
+
+/**
+ * 선호 조건을 아직 저장하지 않은 승인 완료 회원의 저장 기한 시작 시각(회원 → 시작). 저장하지 않고 계산한다.
+ * 시작 = 승인(또는 정지 복구) 시각과 첫 소개권 결제 확인 시각 중 늦은 쪽. 선호 조건은 소개권 결제가 확인돼야 고를 수 있어 결제 전에는 세지 않는다(결제 전 회원은 담기지 않는다).
+ * 저장 여부는 member_accounts.pref_picks_saved_at 한 곳(getPrefPickState 의 saved 와 같다). 0개로 저장해도 저장이다.
+ * 정지와 기한 알림이 이 한 곳의 판정을 같이 쓴다.
+ */
+async function findPrefUnsavedSince(): Promise<Map<number, number>> {
+  const rows = await prisma.memberAccount.findMany({
+    where:  { status: MEMBER_STATUS.ACTIVE, prefPicksSavedAt: null, tickets: { some: { kind: TICKET_KIND.PLAN, status: TICKET_STATUS.CONFIRMED } } },
+    select: { id: true, approvedAt: true, createdAt: true, tickets: { where: { kind: TICKET_KIND.PLAN, status: TICKET_STATUS.CONFIRMED }, select: { confirmedAt: true, createdAt: true } } },
+  });
+
+  return new Map(rows.map((r) => {
+    const paidAt = Math.min(...r.tickets.map((t) => (t.confirmedAt ?? t.createdAt).getTime()));
+
+    return [Number(r.id), Math.max((r.approvedAt ?? r.createdAt).getTime(), paidAt)];
+  }));
+}
+
+/** 예약 작업: 선호 조건을 PREF_SAVE_DAYS 일 안에 저장하지 않은 회원을 정지하고 사유를 남긴다. 정지한 회원을 돌려준다. */
+export async function suspendPrefUnsavedMembers(): Promise<number[]> {
+  const cutoff = Date.now() - PREF_SAVE_DAYS * 86_400_000;
+  const ids    = [...(await findPrefUnsavedSince()).entries()].filter(([, since]) => since <= cutoff).map(([id]) => id);
+
+  return ids.length === 0 ? [] : suspendMembers(ids, SUSPEND_REASON_PREF_UNSAVED);
+}
+
+/** 선호 조건 저장 기한까지 24시간이 남지 않은(23~24시간 남은) 회원. 기한 알림(remind-pref-unsaved)이 매시간 부른다. 1시간 구간이라 매시간 실행하면 회원마다 한 번만 걸린다. */
+export async function findMembersNearPrefDeadline(): Promise<number[]> {
+  const now = Date.now();
+
+  return [...(await findPrefUnsavedSince()).entries()]
+    .filter(([, since]) => { const left = since + PREF_SAVE_DAYS * 86_400_000 - now; return left > 23 * 3_600_000 && left <= 24 * 3_600_000; })
+    .map(([id]) => id);
 }
 
 /**

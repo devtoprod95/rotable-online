@@ -1,6 +1,7 @@
 import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind } from "@/features/member/domain/member-options";
 import { makeCandidateComparer, rankCandidate, recommendCount } from "@/features/introduction/domain/introduction-rules";
+import type { RecommendSettings } from "@/features/introduction/domain/recommend-settings";
 import { getRecommendSettings } from "@/features/introduction/server/recommend-settings";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/features/member/domain/pref-items";
 import { INTRO_RESPONSE, type IntroResponse, type IntroReturn } from "@/features/payment/domain/payment";
@@ -94,7 +95,7 @@ export async function listIntroCandidates(
   memberId: number,
   gender: Gender,
   remaining: number,
-  { page = 1, onlyMatched = true, q = "" }: { page?: number; onlyMatched?: boolean; q?: string } = {},
+  { page = 1, onlyMatched = true, q = "", settings: given }: { page?: number; onlyMatched?: boolean; q?: string; settings?: RecommendSettings } = {}, // settings: 요청 밖(자동 소개)에서 캐시 없이 읽은 추천 설정
 ): Promise<IntroCandidateList> {
   const seeker = await prisma.memberAccount.findUnique({ where: { id: memberId }, include: { profile: true, prefPicks: true } });
   if (seeker?.profile == null) {
@@ -134,7 +135,7 @@ export async function listIntroCandidates(
 
   const now      = new Date();
   const me       = { picks, prefs, traits: prefs };
-  const settings = await getRecommendSettings();
+  const settings = given ?? (await getRecommendSettings());
   const ranked = pool
     .flatMap((r) => r.profile === null || held.has(Number(r.id)) ? [] : [rankCandidate(me, {
       id:           Number(r.id),
@@ -208,11 +209,11 @@ export async function listIntroCandidates(
 export type CreateIntroResult = "ok" | "no_quota" | "invalid" | "duplicate" | "ticket_hold";
 
 /**
- * 운영진이 회원에게 상대 여러 명을 한 번에 소개한다. 소개권의 남은 소개 수가 상대 수 이상이어야 하고,
+ * 운영진이(adminId NULL 이면 자동 소개 예약 작업이) 회원에게 상대 여러 명을 한 번에 소개한다. 소개권의 남은 소개 수가 상대 수 이상이어야 하고,
  * 둘 다 승인된 이성 회원이어야 하며, 같은 상대를 두 번 소개하지 않는다. 하나라도 어긋나면 아무도 소개하지 않는다.
  * 소개 수 확인과 생성을 한 트랜잭션에서 한다.
  */
-export async function createIntroductions(memberId: number, targetIds: number[], adminId: number): Promise<CreateIntroResult> {
+export async function createIntroductions(memberId: number, targetIds: number[], adminId: number | null): Promise<CreateIntroResult> {
   const ids = [...new Set(targetIds)];
   if (ids.length === 0) {
     return "invalid";

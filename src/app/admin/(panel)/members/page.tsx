@@ -17,6 +17,7 @@ import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/shared/lib
 import { listMembersForAdmin } from "@/features/member/server/repository";
 import { listPlans } from "@/features/payment/server/repository";
 import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
+import { INTRO_NEEDED_HINT } from "@/features/introduction/domain/introduction-rules";
 import { STATUS_FILTER, SORT_FILTER, INTRO_FILTER, QUOTA_FILTER, AGE_FILTER, PICKED_FILTER, HOLD_FILTER, PREF_KEY_FILTER, REAPPLY_FILTER, REJOIN_FILTER, TICKETS_FILTER, JOINED_FILTER, LOGIN_FILTER, RISK_FILTER, QUICK_FILTERS, GENDER_FILTER, REGION_FILTER } from "@/features/member/components/admin-member-filters";
 import { MemberActivity, introAgo, MemberMobileInfo, MemberIntroInfo, MemberActions } from "@/features/member/components/AdminMemberRowParts";
 
@@ -126,6 +127,10 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
             {canGrant ? <GrantButton /> : null}
             <div className="adm-list-sort"><SortSelect action="/admin/members" value={sort} options={SORT_FILTER} /></div>
           </div>
+        </div>
+        {/* "소개 필요"의 뜻을 목록 위에 늘 보여 준다(배지·필터의 말풍선은 모바일에서 볼 수 없다). 판정은 needsIntroduction, 문구는 INTRO_NEEDED_HINT 한 곳. */}
+        <div className="card-body border-bottom py-2 small text-secondary">
+          <i className="ti ti-info-circle me-1" aria-hidden="true" /><b className="text-orange">소개 필요</b> = {INTRO_NEEDED_HINT}
         </div>
       {members.length === 0 ? (
         <div className="card-body">

@@ -17,6 +17,7 @@ export const PUSH_KIND = {
   REJECTED:        "rejected",        // 가입 거절
   DEADLINE_SOON:   "deadline_soon",   // 매칭권 결제 기한 하루 전
   NO_REPLY_SOON:   "no_reply_soon",   // 매칭 희망에 답할 기한 하루 전(받은 쪽)
+  PREF_SOON:       "pref_soon",       // 선호 조건 저장 기한 하루 전
   NO_REPLY_BACK:   "no_reply_back",   // 상대가 답하지 않아 소개 수를 돌려받음(보낸 쪽)
   SUSPENDED:       "suspended",       // 이용 정지(예약 작업·운영진)
   TEST:            "test",            // 관리자가 회원 상세에서 보내는 테스트 알림
@@ -45,6 +46,7 @@ export const PUSH_MESSAGE: Record<PushKind, PushMessage> = {
   [PUSH_KIND.ADMIN_MESSAGE]:   { title: "📢 운영진 안내",                    body: "",                                                              url: "/home" },
   [PUSH_KIND.TEST]:            { title: "🔔 테스트 알림이에요",               body: "운영진이 알림이 잘 도착하는지 확인하고 있어요.",                url: "/home" },
   [PUSH_KIND.NO_REPLY_SOON]:   { title: "⏰ 내일까지 답해 주세요",             body: "받은 소개나 나를 선택한 분에게 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.", url: MATCH_TAB_PATH.RECEIVED },
+  [PUSH_KIND.PREF_SOON]:       { title: "⏰ 내일까지 선호 조건을 저장해 주세요", body: "기한이 지나면 이용이 정지돼요. 고르지 않고 저장해도 돼요.",         url: "/me/preferences" },
   [PUSH_KIND.NO_REPLY_BACK]:   { title: "소개 수를 돌려드렸어요",              body: "매칭 희망을 보낸 분이 답하지 않아 소개 1회를 돌려드렸어요.",            url: "/tickets" },
   [PUSH_KIND.DEADLINE_SOON]:   { title: "⏰ 내일까지 매칭권을 구매해 주세요",  body: "기한이 지나면 이용이 정지돼요. 서로 매칭 희망 탭에서 구매할 수 있어요.", url: MATCH_TAB_PATH.MUTUAL },
 };

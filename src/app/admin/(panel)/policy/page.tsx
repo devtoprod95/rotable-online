@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
 import { MobileToc } from "@/shared/components/admin/MobileToc";
-import { INTRO_INTERVAL_HOURS, MAX_INTRODUCE, NO_REPLY_DAYS, SUSPEND_REASON_NO_REPLY } from "@/features/introduction/domain/introduction-rules";
+import { INTRO_INTERVAL_HOURS, MAX_INTRODUCE, NO_REPLY_DAYS, PREF_SAVE_DAYS, SUSPEND_REASON_NO_REPLY } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MUTUAL_VISIBLE_DAYS, SUSPEND_REASON_MATCH_UNPAID } from "@/features/payment/domain/match-ticket";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { PURCHASE_REASONS, PAY_METHOD_LABEL, INTRO_RETURN_LABEL, OPEN_EVENT } from "@/features/payment/domain/payment";
@@ -84,7 +84,7 @@ async function PolicyBody() {
             <div className="row g-2">
               <Key value={`${NO_REPLY_DAYS}일`}              label="답하기·매칭권 구매 기한"         note="받은 소개·나를 선택한 분에 답하기, 서로 매칭 희망 후 매칭권. 넘기면 정지" tone="red" />
               <Key value={`${MUTUAL_VISIBLE_DAYS}일`}         label="연락처 공개 후 보이는 기간"       note="지나면 숨김" tone="azure" />
-              <Key value={`${MAX_INTRODUCE}명`}               label="한 번에 소개할 수 있는 인원"       note={`${INTRO_INTERVAL_HOURS / 24}일 간격 권장`} tone="green" />
+              <Key value={`${MAX_INTRODUCE}명`}               label="한 번에 소개할 수 있는 인원"       note={`자동 소개는 회원마다 ${INTRO_INTERVAL_HOURS / 24}일 간격`} tone="green" />
               <Key value={`${PREF_PICK_LIMIT.DEFAULT}개`}     label="선호 조건 기본 개수"               note={`회원마다 바꿀 수 있어요(최대 ${PREF_PICK_LIMIT.MAX}개)`} tone="purple" />
             </div>
           </Part>
@@ -94,6 +94,7 @@ async function PolicyBody() {
               <Todo icon="user-check"     title="가입 심사"          where="회원 관리 → 심사 대기 회원"           body="승인하면서 필요하면 소개권·매칭권을 함께 지급해요. 선호 조건을 따로 결제받으면 지급 → 선호 조건에서 추가 개수와 받은 금액을 넣어요." />
               <Todo icon="brand-kakao-talk" title="구매 확인 → 지급" where="카카오톡 오픈채팅 → 회원 상세 → 지급" body={`회원이 남긴 입금자명·상품(프립은 리뷰 인증)을 확인하고, 받은 금액과 결제수단(${PAY_METHOD_LABEL.bank}·${PAY_METHOD_LABEL.frip}·${PAY_METHOD_LABEL.munto})을 넣어 지급해요. 이 금액이 매출 화면에 합산되고, 지급해야 주문 내역이 생겨요.`} />
               <Todo icon="heart-handshake" title="소개하기"          where="회원 목록 → 소개하기"                body="회원이 결제 후 선호 조건 화면에서 선호 조건을 저장해야 소개할 수 있어요(0개 저장도 가능). 저장 전에는 목록에 ‘선호 조건 저장 전’으로 보여요. 한 번에 지금 소개권의 남은 소개 수까지만 돼요." />
+              <Todo icon="robot" title="자동 소개(참고)" where="서버 → 예약 작업 → 자동 소개" tone="blue" body={`소개가 필요한 회원(회원 목록의 ‘소개 필요’)에게 매일 9~21시 매시 5분에 시스템 추천(선호 조건을 모두 충족한 분)을 최대 ${MAX_INTRODUCE}명까지 자동으로 소개해요. 마지막 소개 후 ${INTRO_INTERVAL_HOURS / 24}일이 지나야 하고, 답하지 않은 받은 소개가 남았거나 추천할 분이 없거나 매칭권 미구매로 묶인 회원은 건너뛰어요. 후보가 모자라면 있는 만큼만 소개해요. 소개하면 회원에게 푸시가 가고, 운영진 텔레그램에 소개 정보(누구에게 누구를 소개했는지)가 와요. 운영진은 자동 소개와 별개로 직접 더 소개할 수도 있어요.`} />
               <Todo icon="receipt-refund" title="매칭권 환불"        where="환불 · 반환 메뉴"                     body="회원이 환불을 요청했을 때만. 환불은 구매일로부터 30일 이내, 서비스 제공 전에만 돼요(환불 규정). 상대가 사지 않아 연결되지 못한 매칭권은 환불이 아니라 자동으로 되돌려줘요." />
               <Todo icon="lock-open"      title="정지 풀기(주의)"   where="회원 목록 → 상태 변경 → 승인 완료"   body="매칭권 미구매로 정지된 회원은 먼저 매칭권을 지급한 뒤 풀어야 해요. 매칭권 없이 풀면 다음 정각에 다시 정지돼요." tone="orange" />
             </div>
@@ -119,6 +120,7 @@ async function PolicyBody() {
               <Deadline label="받은 소개에 답하기"            days={NO_REPLY_DAYS}              result="정지"                      danger />
               <Deadline label="나를 선택한 분에게 답하기"     days={NO_REPLY_DAYS}              result="정지 · 보낸 쪽 소개 수 +1" danger />
               <Deadline label="서로 매칭 희망 후 매칭권 구매" days={MATCH_TICKET_DEADLINE_DAYS} result="정지"                      danger />
+              <Deadline label="소개권 결제 확인 후 선호 조건 저장" days={PREF_SAVE_DAYS}        result="정지" danger />
               <Deadline label="내가 선택한 분 목록에 보임"     days={NO_REPLY_DAYS}              result="목록에서 숨김" />
               <Deadline label="연락처 공개 후 탭에 보임"       days={MUTUAL_VISIBLE_DAYS}        result="탭에서 숨김" />
             </div>
