@@ -8,7 +8,7 @@ import { DummyMembersCard } from "@/features/member/components/DummyMembersCard"
 import { MemberPhotoPreview } from "@/features/member/components/MemberPhotoPreview";
 import { AdminPhoneCopy } from "@/features/member/components/AdminPhoneCopy";
 import { GenderBadge } from "@/features/member/components/GenderBadge";
-import { MemberStatusBadge } from "@/features/member/components/MemberStatusBadge";
+import { MemberStatusWithReason } from "@/features/member/components/MemberStatusWithReason";
 import { MemberSearch, type FilterGroup } from "@/features/member/components/MemberSearch";
 import { SortSelect } from "@/shared/components/admin/SortSelect";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
@@ -177,7 +177,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                   </td>
                   <td><MemberIntroInfo member={m} now={now} /></td>
                   <td>
-                    <MemberStatusBadge status={m.status} />
+                    <MemberStatusWithReason status={m.status} suspendReason={m.suspendReason} />
                     {m.reapplied ? <span className="badge bg-blue-lt ms-1">재요청</span> : null}
                     {m.rejoined ? <span className="badge bg-purple-lt ms-1">재가입</span> : null}
                     {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">선호 기본 {m.prefPickLimit}개</div> : null}
@@ -205,7 +205,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                   <div className="d-flex align-items-center flex-wrap gap-1">
                     <GenderBadge gender={m.gender} />
                     <span className="fw-bold text-truncate">{m.name}</span>
-                    <MemberStatusBadge status={m.status} />
+                    <MemberStatusWithReason status={m.status} suspendReason={m.suspendReason} />
                     {m.reapplied ? <span className="badge bg-blue-lt">재요청</span> : null}
                     {m.rejoined ? <span className="badge bg-purple-lt">재가입</span> : null}
                   </div>

@@ -21,6 +21,7 @@ export interface AdminMemberSummary {
   birthYear:     number;
   region:        string;
   status:        MemberStatus;
+  suspendReason: string; // 정지 사유(member_accounts.suspend_reason). 정지 상태일 때만 채운다. 빈 문자열 = 표시 안 함
   prefPickLimit: number;
   createdAt:     Date;
   lastLoginAt:   Date | null;
@@ -252,6 +253,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           birthYear:     row.profile.birthYear,
           region:        row.profile.region,
           status:        row.status as MemberStatus,
+          suspendReason: row.status === MEMBER_STATUS.SUSPENDED ? row.suspendReason : "",
           prefPickLimit: pickLimits.get(Number(row.id)) ?? 1,
           createdAt:     row.createdAt,
           lastLoginAt:   row.lastLoginAt,
