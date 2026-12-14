@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PICKS_PATH } from "@/features/member/domain/pref-items";
 import { OfflinePromoCard } from "@/features/site/components/OfflinePromoCard";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { InstallAppCard } from "@/features/pwa/components/InstallAppCard";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
@@ -77,6 +78,13 @@ async function MemberStatus() {
 
   const active   = member?.status === MEMBER_STATUS.ACTIVE;
   const pick     = active ? await getPrefPickState(member.id) : null;
+
+  // 소개권 결제가 확인됐지만 선호 조건을 아직 저장하지 않은 회원은 홈 대신 선호 조건 화면으로 보낸다(저장해야 소개가 시작된다. 판정은 getPrefPickState 의 saved 한 곳).
+  // 다른 탭은 그대로 쓸 수 있고, 홈에 올 때마다 이 화면으로 다시 온다. 0개로 저장해도 저장한 것으로 본다.
+  if (pick !== null && pick.paid && !pick.saved) {
+    redirect(PICKS_PATH);
+  }
+
   const plan     = active ? await getCurrentPlan(member.id) : null;
   const paid     = plan !== null;
   const hold     = active ? await getMatchTicketHold(member.id) : null; // 매칭권 미구매
@@ -122,19 +130,7 @@ async function MemberStatus() {
       {active ? <GuideFlowButton compact /> : null}
       <InstallAppCard />
 
-      {/* 승인 완료 + 결제 완료 회원의 우선순위: (매칭권 미구매 안내) > 서로 매칭 희망 > 새로 도착한 소개 = 나를 선택한 분 > 인삿말 = 진행 안내. 선호 조건을 아직 못 골랐다면 그 안내가 먼저다. */}
-      {pick !== null && pick.paid && !pick.saved ? (
-        <section className="card-soft rounded-3xl bg-white p-5">
-          <h2 className="text-base font-bold text-zinc-900">선호 조건을 저장하면 소개가 시작돼요</h2>
-          <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
-            {`정한 선호 조건 중 꼭 지키고 싶은 조건을 최대 ${pick.max}개까지 골라 저장해 주세요. 없으면 고르지 않고 저장해도 돼요. 많이 고를수록 맞는 분이 적어 소개가 늦어질 수 있어요.`}
-          </p>
-          <Link href={PICKS_PATH} className={primaryButtonClass + " block text-center"}>
-            선호 조건 고르기
-          </Link>
-        </section>
-      ) : null}
-
+      {/* 승인 완료 + 결제 완료 회원의 우선순위: (매칭권 미구매 안내) > 서로 매칭 희망 > 새로 도착한 소개 = 나를 선택한 분 > 인삿말 = 진행 안내. */}
       {full ? <HomeMatchSummary memberId={member.id} /> : null}
 
       {full ? (
