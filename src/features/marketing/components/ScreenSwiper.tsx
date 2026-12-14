@@ -1,12 +1,15 @@
 "use client";
 
 import { Children, useState, useSyncExternalStore, type ReactNode } from "react";
-import { A11y, Pagination } from "swiper/modules";
+import { A11y, Autoplay, Pagination } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
 import "swiper/css";
 import "swiper/css/pagination";
+import { autoplayOptions } from "@/shared/lib/swiper-autoplay";
 
 const noopSubscribe = () => () => {};
+
+const AUTOPLAY_MS = 4500; // 화면 한 장과 설명을 읽을 시간
 
 /**
  * 메인 화면 "이렇게 소개받아요"의 서비스 화면 넘기기(Swiper, PhotoSwiper 와 같은 라이브러리). 아래 점으로 몇 번째 화면인지 보여 준다.
@@ -26,8 +29,10 @@ export function ScreenSwiper({ children }: { children: ReactNode }) {
     <div className="w-full min-w-0">
       <Swiper
         key={dots ? "dots" : "none"}
-        modules={[A11y, Pagination]}
+        modules={[A11y, Autoplay, Pagination]}
         pagination={dots ? { el: dots, clickable: true } : false}
+        autoplay={autoplayOptions(AUTOPLAY_MS)}
+        rewind
         spaceBetween={16}
         slidesPerView={1.2}
         centeredSlides

@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import { useSyncExternalStore } from "react";
-import { A11y, Pagination } from "swiper/modules";
+import { A11y, Autoplay, Pagination } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
 import "swiper/css";
 import "swiper/css/pagination";
+import { autoplayOptions } from "@/shared/lib/swiper-autoplay";
 
 const noopSubscribe = () => () => {};
 
@@ -18,9 +19,10 @@ export interface SwipePhoto {
 /**
  * 첫 화면·오프라인 소개의 사진 스와이프(Swiper, 회원 화면 소개 카드와 같은 라이브러리). 아래 점으로 몇 번째 사진인지 보여 준다.
  * ratio: 사진 칸 비율(Tailwind aspect 클래스). fit: cover 는 칸을 채우고, contain 은 후기 캡처처럼 잘리면 안 되는 이미지에 쓴다.
+ * autoplay: 자동으로 넘기는 간격(밀리초). 주지 않으면 넘기지 않는다(후기처럼 읽는 글은 길게).
  * perView: 넓은 화면에서 한 번에 보여 줄 장수(모바일은 항상 1장). 후기처럼 PC 에서 옆이 비어 보이는 목록에 쓴다.
  */
-export function PhotoSwiper({ photos, ratio = "aspect-[4/3]", fit = "cover", sizes, priority = false, perView }: { photos: SwipePhoto[]; ratio?: string; fit?: "cover" | "contain"; sizes: string; priority?: boolean; perView?: { md: number; lg: number } }) {
+export function PhotoSwiper({ photos, ratio = "aspect-[4/3]", fit = "cover", sizes, priority = false, perView, autoplay }: { photos: SwipePhoto[]; ratio?: string; fit?: "cover" | "contain"; sizes: string; priority?: boolean; autoplay?: number; perView?: { md: number; lg: number } }) {
   // Swiper 는 화면을 그릴 때 시각(new Date)을 읽어 미리 렌더링(Cache Components)에서 오류가 난다. 서버와 첫 화면은 첫 사진만 그리고, 브라우저에서 Swiper 로 바꾼다.
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const slide   = (photo: SwipePhoto, index: number) => (
@@ -49,8 +51,10 @@ export function PhotoSwiper({ photos, ratio = "aspect-[4/3]", fit = "cover", siz
   return (
     <div className="w-full min-w-0">
       <Swiper
-        modules={[A11y, Pagination]}
+        modules={[A11y, Autoplay, Pagination]}
         pagination={{ clickable: true }}
+        autoplay={autoplay === undefined ? false : autoplayOptions(autoplay)}
+        rewind
         spaceBetween={12}
         slidesPerView={1}
         breakpoints={perView ? { 768: { slidesPerView: perView.md }, 1024: { slidesPerView: perView.lg } } : undefined}

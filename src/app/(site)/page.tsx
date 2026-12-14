@@ -103,13 +103,17 @@ const SECTIONS = [
   { id: "faq",          label: "가입 FAQ" },
 ];
 
+/** 자동으로 넘기는 간격(밀리초). 사진은 짧게, 후기는 글을 읽을 수 있게 길게. */
+const PHOTO_AUTOPLAY_MS  = 3500;
+const REVIEW_AUTOPLAY_MS = 6000;
+
 /** 오프라인 로테이블 현장 사진(rotable 오프라인 행사). 참가자 얼굴은 원본에서 가렸다. */
-const ROTATION_PHOTOS: SwipePhoto[] = [1, 2, 3, 4].map((n) => ({ src: `/images/offline/rotation-${n}.jpg`, alt: "로테이블 1:1 로테이션 소개팅 현장. 테이블마다 두 사람이 마주 앉아 대화하고 있어요", caption: "1:1 로테이션 소개팅 현장 · 참가자 얼굴은 가렸어요" }));
+const ROTATION_PHOTOS: SwipePhoto[] = [5, 6, 1, 2, 3, 4].map((n) => ({ src: `/images/offline/rotation-${n}.jpg`, alt: "로테이블 1:1 로테이션 소개팅 현장. 테이블마다 두 사람이 마주 앉아 대화하고 있어요", caption: "1:1 로테이션 소개팅 현장 · 참가자 얼굴은 가렸어요" }));
 const WINE_PHOTOS: SwipePhoto[]     = [1, 2].map((n) => ({ src: `/images/offline/wine-${n}.jpg`, alt: "로테이블 와인파티 현장. 여러 사람이 와인 잔을 두고 모여 대화하고 있어요", caption: "와인파티 현장 · 참가자 얼굴은 가렸어요" }));
 const HERO_PHOTOS                   = [...ROTATION_PHOTOS.slice(0, 2), WINE_PHOTOS[1], ...ROTATION_PHOTOS.slice(2)];
 
 /** 오프라인 행사 참가자 후기 캡처(rotable). 이름·프로필 사진은 원본에서 가렸다. 온라인 서비스 후기가 아니라는 것을 화면에 밝힌다. */
-const REVIEW_PHOTOS: SwipePhoto[] = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ src: `/images/offline/review-${n}.jpg`, alt: `로테이블 오프라인 행사 참가자 후기 ${n}` }));
+const REVIEW_PHOTOS: SwipePhoto[] = [10, 11, 12, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ src: `/images/offline/review-${n}.jpg`, alt: `로테이블 오프라인 행사 참가자 후기 ${n}` }));
 
 const OFFLINE_EVENTS = [
   {
@@ -267,6 +271,7 @@ export default function Home() {
           <PhotoSwiper
             photos={HERO_PHOTOS}
             priority
+            autoplay={PHOTO_AUTOPLAY_MS}
             sizes="(min-width: 1152px) 540px, (min-width: 1024px) 48vw, (min-width: 640px) calc(100vw - 4rem), calc(100vw - 2rem)"
           />
         </section>
@@ -285,7 +290,7 @@ export default function Home() {
                   <h3 className="text-xl font-extrabold break-keep text-zinc-900">{event.title}</h3>
                   <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-zinc-600">{event.body}</p>
                   <div className="mt-4">
-                    <PhotoSwiper photos={event.photos} sizes="(min-width: 1152px) 520px, (min-width: 768px) 45vw, calc(100vw - 4.5rem)" />
+                    <PhotoSwiper photos={event.photos} autoplay={PHOTO_AUTOPLAY_MS} sizes="(min-width: 1152px) 520px, (min-width: 768px) 45vw, calc(100vw - 4.5rem)" />
                   </div>
                 </article>
               ))}
@@ -295,7 +300,7 @@ export default function Home() {
               <h3 className="text-xl font-extrabold break-keep text-zinc-900">오프라인 행사 참가 후기</h3>
               <p className="mt-2 text-sm break-keep text-zinc-500">오프라인 행사에 참가한 분들이 남긴 실제 후기 캡처예요. 이름과 프로필 사진은 가렸어요.</p>
               <div className="mt-4 w-full min-w-0">
-                <PhotoSwiper photos={REVIEW_PHOTOS} ratio="aspect-[16/9]" fit="contain" perView={{ md: 2, lg: 3 }} sizes="(min-width: 1024px) 360px, (min-width: 768px) 45vw, calc(100vw - 2rem)" />
+                <PhotoSwiper photos={REVIEW_PHOTOS} autoplay={REVIEW_AUTOPLAY_MS} ratio="aspect-[16/9]" fit="contain" perView={{ md: 2, lg: 3 }} sizes="(min-width: 1024px) 360px, (min-width: 768px) 45vw, calc(100vw - 2rem)" />
               </div>
             </div>
 
