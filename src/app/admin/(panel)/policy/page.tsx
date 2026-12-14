@@ -176,7 +176,7 @@ async function PolicyBody() {
                 { icon: "receipt",          title: "주문 내역 생김", note: "회원·관리자 모두" },
               ]}
             />
-            <div className="text-secondary small mt-3">지급 명목: {PURCHASE_REASONS.join(" · ")} · 직접 입력. 잘못 지급한 것은 아직 되돌리는 기능이 없어요.</div>
+            <div className="text-secondary small mt-3">지급 명목: {PURCHASE_REASONS.join(" · ")} · 직접 입력. 잘못 지급한 매칭권·선호 조건은 회원 목록의 [상품 반환]에서 회수하고, 소개권은 반환해요.</div>
             <div className="alert alert-info mt-3 mb-0">
               <b>{OPEN_EVENT.title}</b> ({OPEN_EVENT.period}): 랜딩에 아래 상품 중 택1로 안내 중이에요. 자동 지급은 없어요.
               <ul className="my-1">

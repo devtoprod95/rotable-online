@@ -10,5 +10,6 @@ export * from "./tickets";
 export * from "./refunds";
 export * from "./purchases";
 export * from "./pref-picks";
+export * from "./revocations";
 export * from "./sales";
 export * from "./match-tickets";

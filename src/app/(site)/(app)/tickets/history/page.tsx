@@ -78,7 +78,7 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
             <li key={`grant-${item.grant.id}`} className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="text-sm font-bold text-zinc-900">{PURCHASE_KIND_LABEL[item.grant.kind]} +{item.grant.quantity}{item.grant.kind === PURCHASE_KIND.MATCH ? "장" : "개"}</p>
-                <p className="text-xs text-zinc-500">{formatWhen(item.grant.createdAt)}</p>
+                <p className="text-xs text-zinc-500">{formatWhen(item.grant.createdAt)}{item.grant.revokedQuantity !== null ? ` · ${item.grant.revokedQuantity}${item.grant.kind === PURCHASE_KIND.MATCH ? "장" : "개"} 회수됨` : ""}</p>
               </div>
               <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">운영진 지급</span>
             </li>

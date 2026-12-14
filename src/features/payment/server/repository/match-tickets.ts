@@ -4,11 +4,12 @@ import { MATCH_TICKET_DEADLINE_DAYS, PAID_MATCH_STATUSES, type MatchTicketReturn
 import { TICKET_KIND, TICKET_STATUS, INTRO_RESPONSE } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { getSchema, prisma } from "@/shared/server/prisma";
+import { sumRevokedByMember } from "./revoked";
 
 /** 매칭권 보유 수·사용·반환과 미구매 대기분 자동 적용. */
 
 export interface MatchTicketBalance {
-  granted:   number; // 운영진이 지급한 매칭권 합계
+  granted:   number; // 운영진이 지급한 매칭권 합계(회수한 수 뺀 값)
   used:      number; // 그중 서로 매칭 희망에 쓴 수(결제 완료 상태인 보유분 주문)
   remaining: number;
 }
@@ -72,16 +73,17 @@ export async function findReturnedMatchTickets(memberIds: number[] | null): Prom
 }
 
 /**
- * 보유 매칭권. 저장하지 않고 계산한다: 지급 합계 - 쓴 수. 환불해도 한 장이 돌아온다.
+ * 보유 매칭권. 저장하지 않고 계산한다: (지급 합계 - 회수 합계) - 쓴 수. 환불해도 한 장이 돌아온다.
  * 쓴 수 = 보유분으로 처리된 결제 완료 매칭권 주문 - 돌려받은 매칭권(findReturnedMatchTickets).
  */
 export async function getMatchTicketBalance(memberId: number): Promise<MatchTicketBalance> {
-  const [sum, paid, returned] = await Promise.all([
+  const [sum, revoked, paid, returned] = await Promise.all([
     prisma.paymentPurchase.aggregate({ where: { memberId, kind: TICKET_KIND.MATCH }, _sum: { quantity: true } }),
+    sumRevokedByMember(TICKET_KIND.MATCH, [memberId]),
     prisma.paymentTicket.count({ where: { memberId, kind: TICKET_KIND.MATCH, status: TICKET_STATUS.CONFIRMED, purchaseId: { not: null } } }),
     findReturnedMatchTickets([memberId]),
   ]);
-  const granted = sum._sum.quantity ?? 0;
+  const granted = (sum._sum.quantity ?? 0) - (revoked.get(memberId) ?? 0);
   const used    = paid - returned.length;
 
   return { granted, used, remaining: Math.max(0, granted - used) };
@@ -108,13 +110,15 @@ export async function applyHeldTickets(memberId: number): Promise<AppliedTicket[
     const grants = await tx.paymentPurchase.findMany({
       where:   { memberId, kind: TICKET_KIND.MATCH },
       orderBy: { id: "asc" },
-      select:  { id: true, quantity: true, _count: { select: { tickets: { where: { status: TICKET_STATUS.CONFIRMED } } } } },
+      select:  { id: true, quantity: true, revocation: { select: { quantity: true } }, _count: { select: { tickets: { where: { status: TICKET_STATUS.CONFIRMED } } } } },
     });
     // 돌려받은 매칭권(상대가 사지 않아 끝난 연결)은 그 지급분에 다시 남은 것으로 센다.
     const back = new Map<number, number>();
     (await findReturnedMatchTickets([memberId])).forEach((r) => back.set(r.purchaseId, (back.get(r.purchaseId) ?? 0) + 1));
-    const free = grants.map((g) => ({ id: g.id, left: g.quantity - g._count.tickets + (back.get(Number(g.id)) ?? 0) })).filter((g) => g.left > 0);
-    const left = free.reduce((sum, g) => sum + g.left, 0);
+    // 회수한 수는 그 지급분에서 뺀다. 회수 때 보유 수를 확인하므로 전체로는 음수가 되지 않지만, 장이 쓰인 지급분과 회수한 지급분이 달라 한 지급분만 보면 음수일 수 있어 전체 남은 수로 한도를 둔다.
+    const net   = grants.map((g) => ({ id: g.id, left: g.quantity - (g.revocation?.quantity ?? 0) - g._count.tickets + (back.get(Number(g.id)) ?? 0) }));
+    const free  = net.filter((g) => g.left > 0);
+    const left  = Math.min(free.reduce((sum, g) => sum + g.left, 0), Math.max(0, net.reduce((sum, g) => sum + g.left, 0)));
     if (left === 0) {
       return [];
     }
@@ -160,13 +164,14 @@ export async function isMatchPaid(memberId: number, partnerId: number): Promise<
 
 /** 보유 매칭권이 1장 이상인 회원(getMatchTicketBalance 와 같은 계산을 전체 회원에 대해 한 번에). 회원 목록의 "보유 매칭권" 필터가 쓴다. */
 export async function findMemberIdsWithMatchTickets(): Promise<Set<number>> {
-  const [granted, used] = await Promise.all([
+  const [granted, revoked, used] = await Promise.all([
     prisma.paymentPurchase.groupBy({ by: ["memberId"], where: { kind: TICKET_KIND.MATCH }, _sum: { quantity: true } }),
+    sumRevokedByMember(TICKET_KIND.MATCH, null),
     prisma.paymentTicket.groupBy({ by: ["memberId"], where: { kind: TICKET_KIND.MATCH, status: TICKET_STATUS.CONFIRMED, purchaseId: { not: null } }, _count: { _all: true } }),
   ]);
   const usedBy = new Map(used.map((r) => [Number(r.memberId), r._count._all]));
 
-  return new Set(granted.filter((g) => (g._sum.quantity ?? 0) - (usedBy.get(Number(g.memberId)) ?? 0) > 0).map((g) => Number(g.memberId)));
+  return new Set(granted.filter((g) => (g._sum.quantity ?? 0) - (revoked.get(Number(g.memberId)) ?? 0) - (usedBy.get(Number(g.memberId)) ?? 0) > 0).map((g) => Number(g.memberId)));
 }
 
 /** 여러 회원의 보유 매칭권 수(getMatchTicketBalance 의 remaining 과 같은 계산). 회원 목록 한 쪽에 쓴다. */
@@ -175,8 +180,9 @@ export async function getMatchTicketBalances(memberIds: number[]): Promise<Map<n
     return new Map();
   }
 
-  const [granted, used, returned] = await Promise.all([
+  const [granted, revoked, used, returned] = await Promise.all([
     prisma.paymentPurchase.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: TICKET_KIND.MATCH }, _sum: { quantity: true } }),
+    sumRevokedByMember(TICKET_KIND.MATCH, memberIds),
     prisma.paymentTicket.groupBy({ by: ["memberId"], where: { memberId: { in: memberIds }, kind: TICKET_KIND.MATCH, status: TICKET_STATUS.CONFIRMED, purchaseId: { not: null } }, _count: { _all: true } }),
     findReturnedMatchTickets(memberIds),
   ]);
@@ -184,5 +190,5 @@ export async function getMatchTicketBalances(memberIds: number[]): Promise<Map<n
   returned.forEach((r) => backBy.set(r.memberId, (backBy.get(r.memberId) ?? 0) + 1));
   const usedBy = new Map(used.map((r) => [Number(r.memberId), r._count._all - (backBy.get(Number(r.memberId)) ?? 0)]));
 
-  return new Map(granted.map((g) => [Number(g.memberId), Math.max(0, (g._sum.quantity ?? 0) - (usedBy.get(Number(g.memberId)) ?? 0))]));
+  return new Map(granted.map((g) => [Number(g.memberId), Math.max(0, (g._sum.quantity ?? 0) - (revoked.get(Number(g.memberId)) ?? 0) - (usedBy.get(Number(g.memberId)) ?? 0))]));
 }

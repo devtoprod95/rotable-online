@@ -161,7 +161,7 @@ export const OPEN_EVENT = {
  * 운영진 직접 지급(payment_purchases). 소개권은 한 장, 매칭권은 보유 수, 선호 조건은 추가 개수로 준다. 받은 금액과 결제수단(PAY_METHOD)도 함께 남긴다.
  * 명목은 아래 정해진 항목이나 직접 입력한 문구다(회원이 주문 화면에서 본다). 결제수단은 명목에 적지 않고 method 로 남긴다.
  */
-export const PURCHASE_REASONS = ["구매 확인", OPEN_EVENT.reason, "이벤트 보상", "오류·불편 보상", "환불 대체", "신규 가입 혜택"] as const;
+export const PURCHASE_REASONS = [OPEN_EVENT.reason, "구매 확인", "이벤트 보상", "오류·불편 보상", "환불 대체", "신규 가입 혜택"] as const;
 
 export const PURCHASE_LIMITS = {
   REASON_MAX:   100, // payment_purchases.reason VARCHAR(100)

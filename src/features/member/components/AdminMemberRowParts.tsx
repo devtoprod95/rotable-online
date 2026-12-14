@@ -3,7 +3,7 @@ import { MemberHistoryButton } from "@/features/introduction/components/MemberHi
 import { MemberQuickView } from "@/features/member/components/MemberQuickView";
 import { ImpersonateButton } from "@/features/auth/components/ImpersonateButton";
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
-import { TicketRevokeButton } from "@/features/payment/components/TicketRevokeButton";
+import { ProductRevokeButton } from "@/features/payment/components/ProductRevokeButton";
 import { MemberGrantButton } from "@/features/payment/components/GrantSelection";
 import { INTRO_NEEDED_HINT, SUSPENSION_INFO, shortTimeLeft, type SuspensionCause } from "@/features/introduction/domain/introduction-rules";
 import { HintTip } from "@/shared/components/admin/HintTip";
@@ -150,7 +150,7 @@ export function MemberActions({ member, canIntroduce, canGrant }: { member: { id
         <div className="adm-btn-wide"><MemberHistoryButton memberId={member.id} className="btn btn-outline-secondary btn-sm text-nowrap w-100" /></div>
       ) : null}
       {grant ? <div className="adm-btn-wide"><MemberGrantButton id={member.id} name={member.name} planName={member.planName} remaining={formatRemaining(member.remaining)} picks={member.prefPickLimit} matchHeld={member.matchTickets} /></div> : null}
-      {revoke ? <div className="adm-btn-wide"><TicketRevokeButton memberId={member.id} memberName={member.name} /></div> : null}
+      {revoke ? <div className="adm-btn-wide"><ProductRevokeButton memberId={member.id} memberName={member.name} /></div> : null}
     </div>
   );
 }

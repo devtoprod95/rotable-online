@@ -1,5 +1,6 @@
 import { PURCHASE_KIND, PURCHASE_KIND_LABEL, PAY_METHOD_LABEL, purchasePriceLabel, type PayMethod } from "@/features/payment/domain/payment";
 import { GrantPayEdit } from "@/features/payment/components/GrantPayEdit";
+import { GrantRevoke } from "@/features/payment/components/GrantRevoke";
 import { formatDateTime } from "@/shared/lib/format-date";
 import type { PurchaseRow } from "@/features/payment/server/repository";
 
@@ -20,8 +21,10 @@ export function GrantHistory({ grants }: { grants: PurchaseRow[] }) {
                 </span>
                 <span className="badge bg-azure-lt ms-2">{g.reason}</span>
                 <span className={`badge ms-1 ${g.amount > 0 ? "bg-green-lt" : "bg-secondary-lt"}`}>{g.amount > 0 ? purchasePriceLabel(g) : PAY_METHOD_LABEL[g.method as PayMethod] ?? g.method}</span>
+                {g.revokedQuantity !== null ? <span className="badge bg-red-lt ms-1" title={g.revokedReason ?? undefined}>{g.revokedQuantity}{g.kind === PURCHASE_KIND.MATCH ? "장" : "개"} 회수됨</span> : null}
               </div>
               <div className="text-secondary small ms-auto text-nowrap">{g.adminName ?? "시스템"} · {formatDateTime(g.createdAt)}</div>
+              {g.kind !== PURCHASE_KIND.PLAN && g.revokedQuantity === null ? <GrantRevoke id={g.id} kind={g.kind} quantity={g.quantity} summary={`${PURCHASE_KIND_LABEL[g.kind]} +${g.quantity}${g.kind === PURCHASE_KIND.MATCH ? "장" : "개"} · ${g.reason} · ${formatDateTime(g.createdAt)}`} /> : null}
               <GrantPayEdit id={g.id} amount={g.amount} method={g.method as PayMethod} summary={`${PURCHASE_KIND_LABEL[g.kind]} · ${g.reason} · ${formatDateTime(g.createdAt)}`} />
             </div>
           ))}

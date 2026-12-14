@@ -33,6 +33,9 @@ export interface PurchaseRow {
   amount:    number;
   method:    string;
   adminName: string | null; // NULL = 시스템(오픈 기념 이벤트 등)
+
+  revokedQuantity: number | null; // 회수한 장수·개수. NULL = 회수하지 않음(payment_revocations)
+  revokedReason:   string | null;
   createdAt: Date;
 }
 
@@ -124,7 +127,7 @@ export async function grantToMembers(memberIds: number[], input: PurchaseInput, 
 export async function listPurchasesForMember(memberId: number, take = 30): Promise<PurchaseRow[]> {
   const rows = await prisma.paymentPurchase.findMany({
     where:   { memberId },
-    include: { admin: { select: { name: true } }, tickets: { take: 1, select: { plan: { select: { name: true } } } } }, // 소개권 결제의 소개권 이름은 연결된 이용권(plan_id)이 원본이다
+    include: { admin: { select: { name: true } }, revocation: { select: { quantity: true, reason: true } }, tickets: { take: 1, select: { plan: { select: { name: true } } } } }, // 소개권 결제의 소개권 이름은 연결된 이용권(plan_id)이 원본이다
     orderBy: { id: "desc" },
     take,
   });
@@ -139,6 +142,9 @@ export async function listPurchasesForMember(memberId: number, take = 30): Promi
     method:    r.method,
     adminName: r.admin?.name ?? null,
     createdAt: r.createdAt,
+
+    revokedQuantity: r.revocation?.quantity ?? null,
+    revokedReason:   r.revocation?.reason ?? null,
   }));
 }
 

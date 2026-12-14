@@ -329,7 +329,8 @@ model PaymentPurchase {
 
   member  MemberAccount   @relation(fields: [memberId], references: [id], onDelete: Cascade)
   admin   AdminAccount?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
-  tickets PaymentTicket[]
+  tickets    PaymentTicket[]
+  revocation PaymentRevocation?
 
   @@index([memberId, id(sort: Desc)], map: "payment_purchases_member_idx")
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "payment_purchases_created_idx")
@@ -352,6 +353,22 @@ model PaymentRefund {
   @@map("payment_refunds")
 }
 
+// 매칭권·선호 조건 지급 회수 1건. 지급 한 건에 한 번. 종류·회원은 지급(payment_purchases)이 원본이다
+model PaymentRevocation {
+  id         BigInt   @id @default(autoincrement())
+  purchaseId BigInt   @unique @map("purchase_id")
+  quantity   Int      @db.SmallInt // 회수한 장수·개수
+  reason     String   @db.VarChar(500)
+  adminId    BigInt?  @map("admin_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  purchase PaymentPurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  admin    AdminAccount?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "payment_revocations_created_idx")
+  @@map("payment_revocations")
+}
+
 // ───────────── 관리자(admin_) ─────────────
 
 model AdminAccount {
@@ -371,6 +388,7 @@ model AdminAccount {
   scoreEntries MatchScoreEntry[]
   introduced   MatchIntroduction[]
   refunds      PaymentRefund[]
+  revocations  PaymentRevocation[]
   purchases    PaymentPurchase[]
   pushSubscriptions AdminPushSubscription[]
   pushNotifications AdminPushNotification[]
