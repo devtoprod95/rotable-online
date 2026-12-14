@@ -91,7 +91,7 @@ async function PolicyBody() {
 
           <Part id="todo" no={2} title="운영진이 할 일" lead="자동으로 처리되지 않아 사람이 직접 해야 하는 일이에요.">
             <div className="d-flex flex-column gap-2">
-              <Todo icon="user-check"     title="가입 심사"          where="회원 관리 → 심사 대기 회원"           body="승인하면서 필요하면 소개권·매칭권을 함께 지급해요. 선호 조건을 따로 결제받으면 지급 → 선호 조건에서 추가 개수와 받은 금액을 넣어요." />
+              <Todo icon="user-check"     title="가입 심사"          where="회원 관리 → 심사 대기 회원"           body={`문토 신청자는 남녀 모두 오픈 이벤트 상품 하나를 무료로 지급하고, 여성 회원에게는 여기에 더해 매칭권 ${OPEN_EVENT.femaleMatchTickets}장도 무료로 지급해요(명목 ‘${OPEN_EVENT.reason}’, 문토 상세페이지에 약속한 혜택). 승인하면서 필요하면 소개권·매칭권을 함께 지급해요. 선호 조건을 따로 결제받으면 지급 → 선호 조건에서 추가 개수와 받은 금액을 넣어요.`} />
               <Todo icon="brand-kakao-talk" title="구매 확인 → 지급" where="카카오톡 오픈채팅 → 회원 상세 → 지급" body={`회원이 남긴 입금자명·상품(프립은 리뷰 인증)을 확인하고, 받은 금액과 결제수단(${PAY_METHOD_LABEL.bank}·${PAY_METHOD_LABEL.frip}·${PAY_METHOD_LABEL.munto})을 넣어 지급해요. 이 금액이 매출 화면에 합산되고, 지급해야 주문 내역이 생겨요.`} />
               <Todo icon="heart-handshake" title="소개하기"          where="회원 목록 → 소개하기"                body="회원이 결제 후 선호 조건 화면에서 선호 조건을 저장해야 소개할 수 있어요(0개 저장도 가능). 저장 전에는 목록에 ‘선호 조건 저장 전’으로 보여요. 한 번에 지금 소개권의 남은 소개 수까지만 돼요." />
               <Todo icon="robot" title="자동 소개(참고)" where="서버 → 예약 작업 → 자동 소개" tone="blue" body={`소개가 필요한 회원(회원 목록의 ‘소개 필요’)에게 매일 9~21시 매시 5분에 시스템 추천(선호 조건을 모두 충족한 분)을 최대 ${MAX_INTRODUCE}명까지 자동으로 소개해요. 마지막 소개 후 ${INTRO_INTERVAL_HOURS / 24}일이 지나야 하고, 답하지 않은 받은 소개가 남았거나 추천할 분이 없거나 매칭권 미구매로 묶인 회원은 건너뛰어요. 후보가 모자라면 있는 만큼만 소개해요. 소개하면 회원에게 푸시가 가고, 운영진 텔레그램에 소개 정보(누구에게 누구를 소개했는지)가 와요. 운영진은 자동 소개와 별개로 직접 더 소개할 수도 있어요.`} />

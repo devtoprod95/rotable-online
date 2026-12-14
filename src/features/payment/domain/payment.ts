@@ -139,6 +139,7 @@ export const OPEN_EVENT = {
   label:    LIFETIME_LABEL,     // 참가비 표기("5,000원")
   package:  `소개 횟수 제한 없음 + 선호 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택`, // 평생소개권 구성(가격 표현 없음). 상세페이지는 " + "로 나눠 칩으로 그린다
   offer:    `${LIFETIME_NAME} ${LIFETIME_LABEL}`,
+  femaleMatchTickets: 5, // 문토에서 신청한 여성 회원에게 더 주는 매칭권 수(운영진이 가입 승인 뒤 이 명목으로 지급한다. 문토 상세페이지 글·운영 정책 안내가 읽는다)
   items: [
     {
       name:  LIFETIME_NAME,
