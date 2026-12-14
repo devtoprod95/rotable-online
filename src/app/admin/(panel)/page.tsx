@@ -8,7 +8,7 @@ import { TrafficChart } from "@/features/marketing/components/TrafficChart";
 import { TrafficRangePicker } from "@/features/marketing/components/TrafficRangePicker";
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
 import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/member-options";
-import { countMemberTodos, countMembersByStatus } from "@/features/member/server/repository";
+import { countMemberTodos, countMembersByStatus, countRejoinedMembers } from "@/features/member/server/repository";
 import { chartPresets, parseChartRange, parseTrafficPeriod, periodSince } from "@/features/marketing/domain/traffic-source";
 import { getTrafficBySource, getTrafficSeries } from "@/features/marketing/server/traffic";
 import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
@@ -32,7 +32,7 @@ export default function AdminDashboardPage({ searchParams }: { searchParams: Pro
 async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const admin           = await requireAdminPage(null);
   const canMembers      = canAccess(admin, ADMIN_PAGE.MEMBERS);
-  const [counts, todos] = canMembers ? await Promise.all([countMembersByStatus(), countMemberTodos()]) : [null, null];
+  const [counts, todos, rejoined] = canMembers ? await Promise.all([countMembersByStatus(), countMemberTodos(), countRejoinedMembers()]) : [null, null, null];
   await connection(); // 유입 경로 기간(현재 시각)을 요청 때 계산한다
   const period          = parseTrafficPeriod((await searchParams).days); // 유입 경로 기간: 오늘(기본) · 최근 7일 · 최근 30일 · 이번 달 · 전체
   const traffic         = admin.isSuper ? await getTrafficBySource(periodSince(period)) : null;
@@ -60,6 +60,10 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.PENDING]} value={counts[MEMBER_STATUS.PENDING]} href="/admin/members?status=pending" icon="user-question" tone="yellow" />
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.ACTIVE]}  value={counts[MEMBER_STATUS.ACTIVE]}  href="/admin/members?status=active"  icon="user-check"    tone="green" />
           <Stat label="전체 회원" value={counts.pending + counts.active + counts.rejected + counts.suspended} href="/admin/members?status=all" icon="users" tone="primary" />
+          {/* 정지·탈퇴·재가입. 이름은 회원 상태 이름(MEMBER_STATUS_LABEL)과 같다. 탈퇴 회원 화면은 최고관리자만 열 수 있어 다른 관리자에게는 숫자만 보인다. */}
+          <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.SUSPENDED]} value={counts[MEMBER_STATUS.SUSPENDED]} href="/admin/members?status=suspended" icon="user-off" tone="red" />
+          <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.WITHDRAWN]} value={counts[MEMBER_STATUS.WITHDRAWN]} href={admin.isSuper ? "/admin/withdrawals" : undefined} icon="door-exit" tone="primary" />
+          <Stat label="재가입" value={rejoined ?? 0} href="/admin/members?rejoin=yes" icon="user-plus" tone="blue" />
         </div>
       )}
 
@@ -89,25 +93,27 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
 }
 
 /** 차트 빠른 선택(한국 시간 날짜). today = 오늘 날짜(종료일 상한). */
-function Stat({ label, value, href, icon, tone, wide = false }: { label: string; value: number; href: string; icon: string; tone: "yellow" | "green" | "primary" | "blue" | "red"; wide?: boolean }) {
-  return (
-    <div className={wide ? "col-6" : "col-4"}>
-      <Link href={href} className="card card-link card-link-pop h-100 text-decoration-none">
-        <div className="card-body p-2 p-md-3">
-          <div className="d-flex align-items-center gap-3">
-            <span className={`avatar avatar-md bg-${tone}-lt d-none d-md-inline-flex flex-shrink-0`}>
-              <i className={`ti ti-${icon} fs-2`} aria-hidden="true" />
-            </span>
-            <div className="w-100 text-center text-md-start">
-              <div className="text-secondary">{label}</div>
-              <div className="adm-stat text-break">
-                {value}
-                <span className="fs-5 fw-normal text-secondary ms-1">명</span>
-              </div>
-            </div>
+function Stat({ label, value, href, icon, tone, wide = false }: { label: string; value: number; href?: string; icon: string; tone: "yellow" | "green" | "primary" | "blue" | "red"; wide?: boolean }) {
+  const inner = (
+    <div className="card-body p-2 p-md-3">
+      <div className="d-flex align-items-center gap-3">
+        <span className={`avatar avatar-md bg-${tone}-lt d-none d-md-inline-flex flex-shrink-0`}>
+          <i className={`ti ti-${icon} fs-2`} aria-hidden="true" />
+        </span>
+        <div className="w-100 text-center text-md-start">
+          <div className="text-secondary">{label}</div>
+          <div className="adm-stat text-break">
+            {value}
+            <span className="fs-5 fw-normal text-secondary ms-1">명</span>
           </div>
         </div>
-      </Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={wide ? "col-6" : "col-4"}>
+      {href === undefined ? <div className="card h-100">{inner}</div> : <Link href={href} className="card card-link card-link-pop h-100 text-decoration-none">{inner}</Link>}
     </div>
   );
 }

@@ -291,11 +291,18 @@ export async function countMembersByStatus(): Promise<Record<MemberStatus, numbe
  * 대시보드의 "처리할 일" 숫자. 따로 저장하지 않고 회원 목록 필터(listMembersForAdmin)의 결과 수를 그대로 쓴다.
  * 그래서 대시보드 숫자와 카드를 눌러 가는 목록(?intro=needed · ?reapply=yes)의 건수가 늘 같다.
  */
+const COUNT_BASE: MemberListQuery = {
+  sort: "newest", q: "", status: null, gender: null, region: null, ageGroup: "all", reapplied: false, rejoined: false, intro: "all", quota: "all", picked: "all",
+  prefKey: null, ticketHold: false, atRisk: false, tickets: "all", plan: "all", joinedDays: null, login: "all", page: 1, size: 1,
+};
+
+/** 대시보드의 재가입 회원 수(탈퇴 뒤 같은 번호로 다시 가입). 회원 목록의 재가입 필터(?rejoin=yes)와 같은 결과 수를 쓴다. */
+export async function countRejoinedMembers(): Promise<number> {
+  return (await listMembersForAdmin({ ...COUNT_BASE, rejoined: true })).total;
+}
+
 export async function countMemberTodos(): Promise<{ introNeeded: number; reapplied: number }> {
-  const base: MemberListQuery = {
-    sort: "newest", q: "", status: null, gender: null, region: null, ageGroup: "all", reapplied: false, rejoined: false, intro: "all", quota: "all", picked: "all",
-    prefKey: null, ticketHold: false, atRisk: false, tickets: "all", plan: "all", joinedDays: null, login: "all", page: 1, size: 1,
-  };
+  const base = COUNT_BASE;
   const [introNeeded, reapplied] = await Promise.all([
     listMembersForAdmin({ ...base, intro: "needed" }),
     listMembersForAdmin({ ...base, reapplied: true }),
