@@ -124,7 +124,10 @@ function Summary({ data }: { data: MemberSummary }) {
             <div className="row g-2">
               {data.facts.map((f) => (
                 <div key={f.label} className={f.value.length > WIDE_LENGTH ? "col-12" : "col-6"}>
-                  <div className="text-secondary small">{f.label}</div>
+                  <div className="text-secondary small">
+                    {f.label}
+                    {f.public === undefined ? null : <span className={`badge ms-1 ${f.public ? "bg-green-lt" : "bg-secondary-lt"}`}>{f.public ? "상대에게 공개" : "비공개"}</span>}
+                  </div>
                   <div className="fw-bold text-break">{f.value}</div>
                 </div>
               ))}

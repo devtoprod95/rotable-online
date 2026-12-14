@@ -11,7 +11,7 @@ export interface MemberSummary {
   suspendReason: string;  // 정지 사유(member_accounts.suspend_reason). 정지 상태일 때만 채워서 보낸다. 빈 문자열 = 표시 안 함
   picksNone:     boolean; // 선호 조건을 저장했지만 중요 조건을 하나도 고르지 않음(저장 시각은 있고 고른 항목이 0개)
   photos:  { id: number; kind: "face" | "style" }[];
-  facts:   { label: string; value: string }[];
+  facts:   { label: string; value: string; public?: boolean }[]; // public: 소개 상대에게 공개한 항목인가(member_profiles.public_fields). 공개 설정이 없는 항목은 생략
   hobbies: string[];
   texts:   { label: string; text: string }[];
   prefs:   { label: string; value: string; picked: boolean }[];
