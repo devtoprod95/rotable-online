@@ -26,7 +26,7 @@ export default function AdminDashboardPage({ searchParams }: { searchParams: Pro
 }
 
 /**
- * 대시보드: 회원 수(심사 대기 · 승인 완료 · 전체 회원), 처리할 일(소개 필요 · 재승인 요청), 유입 경로 요약(최고관리자, 기간 선택). 메뉴 바로가기는 왼쪽 메뉴가 맡는다.
+ * 대시보드: 회원 수(심사 대기 · 승인 완료 · 활동 회원), 처리할 일(소개 필요 · 재승인 요청), 유입 경로 요약(최고관리자, 기간 선택). 메뉴 바로가기는 왼쪽 메뉴가 맡는다.
  * 모바일(375px): 회원 수 3칸 한 줄, 처리할 일 2칸 한 줄, 유입 경로는 경로마다 한 줄(방문자·가입·결제 숫자 3칸).
  */
 async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -59,7 +59,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
         <div className="row row-cards g-2 g-md-3">
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.PENDING]} value={counts[MEMBER_STATUS.PENDING]} href="/admin/members?status=pending" icon="user-question" tone="yellow" />
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.ACTIVE]}  value={counts[MEMBER_STATUS.ACTIVE]}  href="/admin/members?status=active"  icon="user-check"    tone="green" />
-          <Stat label="전체 회원" value={counts.pending + counts.active + counts.rejected + counts.suspended} href="/admin/members?status=all" icon="users" tone="primary" />
+          <Stat label="활동 회원" value={counts.pending + counts.active + counts.rejected} href="/admin/members?status=all" icon="users" tone="primary" />
           {/* 정지·탈퇴·재가입. 이름은 회원 상태 이름(MEMBER_STATUS_LABEL)과 같다. 탈퇴 회원 화면은 최고관리자만 열 수 있어 다른 관리자에게는 숫자만 보인다. */}
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.SUSPENDED]} value={counts[MEMBER_STATUS.SUSPENDED]} href="/admin/members?status=suspended" icon="user-off" tone="red" />
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.WITHDRAWN]} value={counts[MEMBER_STATUS.WITHDRAWN]} href={admin.isSuper ? "/admin/withdrawals" : undefined} icon="door-exit" tone="primary" />

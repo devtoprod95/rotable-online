@@ -81,11 +81,14 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions }: 
   return (
     <div className="card">
       <div className="card-body d-flex flex-column gap-3">
-        <div className="btn-group w-100 flex-wrap" role="group" aria-label="멘트 종류">
+        {/* 모바일(375px)은 2열 × 2줄, md 이상은 한 줄에 4개. 버튼 높이는 40px 이상. */}
+        <div className="row g-2" role="group" aria-label="멘트 종류">
           {MODES.map((m) => (
-            <button key={m.value} type="button" className={"btn btn-lg" + (m.value === mode ? " btn-primary" : "")} aria-pressed={m.value === mode} onClick={() => update({ mode: m.value })}>
-              <i className={`ti ti-${m.icon} me-1`} aria-hidden="true" />{m.label}
-            </button>
+            <div key={m.value} className="col-6 col-md">
+              <button type="button" className={"btn btn-lg w-100 text-nowrap" + (m.value === mode ? " btn-primary" : "")} aria-pressed={m.value === mode} onClick={() => update({ mode: m.value })}>
+                <i className={`ti ti-${m.icon} me-1`} aria-hidden="true" />{m.label}
+              </button>
+            </div>
           ))}
         </div>
 
