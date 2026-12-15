@@ -154,6 +154,9 @@ export const BULK_STATUS_FROM: Partial<Record<MemberStatus, MemberStatus[]>> = {
 /** 일괄 상태 변경에서 사유를 적어야 하는 상태(회원도 사유를 본다). */
 export const STATUS_NEEDS_REASON: readonly MemberStatus[] = [MEMBER_STATUS.REJECTED, MEMBER_STATUS.SUSPENDED];
 
+/** 활동 회원으로 세는 상태(탈퇴·정지 제외). 관리자 대시보드의 "활동 회원"과 홍보 피드 현황이 같이 쓴다. */
+export const ACTIVE_MEMBER_STATUSES: readonly MemberStatus[] = [MEMBER_STATUS.PENDING, MEMBER_STATUS.ACTIVE, MEMBER_STATUS.REJECTED];
+
 /** 운영 화면에서 고를 수 있는 상태(탈퇴는 회원 본인만 할 수 있어 목록 필터·더미 생성에서 뺀다). */
 export const SELECTABLE_MEMBER_STATUSES = Object.values(MEMBER_STATUS).filter((s) => s !== MEMBER_STATUS.WITHDRAWN);
 

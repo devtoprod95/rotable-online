@@ -952,3 +952,6 @@ a, .page-link          { -webkit-user-drag: none; }
 @media (max-width: 767.98px) {
   .adm-rdp { --rdp-day-width: calc((100vw - 2rem) / 7); --rdp-day-height: 2.75rem; --rdp-day_button-width: 2.625rem; --rdp-day_button-height: 2.625rem; }
 }
+/* 홍보 피드 미리보기: 1080×1080 그림(.adm-feed-root)을 카드 폭에 맞춰 줄여 보여 준다. 축소 배율은 FeedBuilder 가 폭을 재서 transform 으로 준다 */
+.adm-feed-preview          { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: var(--adm-radius-lg); border: 1px solid var(--adm-line); }
+.adm-feed-root             { position: absolute; top: 0; left: 0; height: 1080px; transform-origin: top left; box-shadow: none; }
