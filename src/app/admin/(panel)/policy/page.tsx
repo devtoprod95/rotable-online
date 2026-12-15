@@ -5,7 +5,8 @@ import { MobileToc } from "@/shared/components/admin/MobileToc";
 import { INTRO_INTERVAL_HOURS, MAX_INTRODUCE, NO_REPLY_DAYS, PREF_SAVE_DAYS, SUSPEND_REASON_NO_REPLY } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MUTUAL_VISIBLE_DAYS, SUSPEND_REASON_MATCH_UNPAID } from "@/features/payment/domain/match-ticket";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
-import { PURCHASE_REASONS, PAY_METHOD_LABEL, INTRO_RETURN_LABEL, OPEN_EVENT } from "@/features/payment/domain/payment";
+import { PURCHASE_REASONS, PAY_METHOD_LABEL, INTRO_RETURN_LABEL, OPEN_EVENT, lifetimeLabel } from "@/features/payment/domain/payment";
+import { getLifetimePrice } from "@/features/payment/server/repository";
 import { PUSH_MESSAGE } from "@/features/push/domain/push";
 import { LOG_KEEP_DAYS, SYSTEM_JOBS } from "@/features/system/domain/system";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
@@ -52,6 +53,7 @@ export default function PolicyPage() {
 
 async function PolicyBody() {
   await requireAdminPage(null);
+  const lifetimePrice = await getLifetimePrice();
 
   return (
     <>
@@ -182,7 +184,7 @@ async function PolicyBody() {
             <div className="alert alert-info mt-3 mb-0">
               <b>{OPEN_EVENT.title}</b> ({OPEN_EVENT.period}): 랜딩에 아래 상품 중 택1로 안내 중이에요. 자동 지급은 없어요.
               <ul className="my-1">
-                {OPEN_EVENT.items.map((item, index) => <li key={item.name}>{index + 1}. {item.name} {item.label} → {item.grant} 지급</li>)}
+                {OPEN_EVENT.items.map((item, index) => <li key={item.name}>{index + 1}. {item.name} {item.label ?? lifetimeLabel(lifetimePrice)} → {item.grant} 지급</li>)}
               </ul>
               구매를 확인하면 승인할 때 &ldquo;함께 지급&rdquo;(또는 회원 상세 → 지급)에서 명목 &ldquo;{OPEN_EVENT.reason}&rdquo;으로 넣어 주세요.
               평생소개권은 한 계정에 한 번만 지급되고(이미 받은 회원은 건너뜀), 재가입한 계정은 다시 받을 수 있어요.

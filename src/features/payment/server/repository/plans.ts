@@ -8,8 +8,8 @@ export interface PlanRow {
   id:           number;
   name:         string;
   profileCount: number;  // 소개 수. 평생소개권은 0
-  price:        number;  // 평생소개권은 0(가격의 원본은 OPEN_EVENT.price)
-  unlimited:    boolean; // 평생소개권(소개 횟수 제한 없음). 회원 구매 화면·결제 설정에는 보이지 않고 운영진이 지급만 한다
+  price:        number;  // 결제 금액(원). 평생소개권도 이 값이 원본이다(결제 설정에서 고친다)
+  unlimited:    boolean; // 평생소개권(소개 횟수 제한 없음). 한 계정에 한 번만 지급한다. 가격은 결제 설정에서 고친다
 }
 
 const toPlanRow = (r: { id: bigint; name: string; profileCount: number; price: number; unlimited: boolean }): PlanRow => ({ id: Number(r.id), name: r.name, profileCount: r.profileCount, price: r.price, unlimited: r.unlimited });
@@ -35,6 +35,11 @@ export async function listPlans(): Promise<PlanRow[]> {
   const rows = await prisma.ticketPlan.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
 
   return rows.map(toPlanRow);
+}
+
+/** 평생소개권 가격(원). 원본은 ticket_plans.price(unlimited 행). 랜딩·소개권 화면·상세페이지·멘트가 같이 읽는다. 행이 없으면 0. */
+export async function getLifetimePrice(): Promise<number> {
+  return (await listPlans()).find((p) => p.unlimited)?.price ?? 0;
 }
 
 export async function findPlan(id: number): Promise<PlanRow | null> {

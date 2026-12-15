@@ -8,7 +8,7 @@ interface Plan {
   id:           number;
   name:         string;
   profileCount: number;
-  price:        number;  // 소개권 가격(계좌이체). 0 이면 아직 정하지 않아 보여 주지 않는다. 평생소개권은 OPEN_EVENT.price 를 넘겨받는다
+  price:        number;  // 소개권 가격(계좌이체). 0 이면 아직 정하지 않아 보여 주지 않는다. 평생소개권도 ticket_plans.price
   unlimited:    boolean; // 평생소개권(소개 횟수 제한 없음, 한 계정에 한 번)
 }
 

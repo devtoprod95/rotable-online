@@ -16,12 +16,12 @@ import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearT
  * 숫자·조건은 서비스의 원본 상수를 읽는다(가입 조건·이벤트 구성·참가비·오픈 초기 안내).
  * 문구는 관리자 화면(채팅방 안내 멘트)에서 고친 뒤 복사해 쓴다. 저장하지 않는다.
  */
-export function buildChatGuide({ platform, url: baseUrl, year, limit = null }: { platform: DetailPlatform; url: string; year: number; limit?: number | null }): string {
+export function buildChatGuide({ platform, url: baseUrl, year, limit = null, lifetimePrice }: { platform: DetailPlatform; url: string; year: number; limit?: number | null; lifetimePrice: number }): string {
   const url   = trackedUrl(baseUrl, platform); // 주소 끝에 ?src=플랫폼 을 붙여 유입 경로를 센다
   const info  = DETAIL_PLATFORMS[platform];
-  const fixed = info.fixedPrice !== null;
-  const fee   = info.fixedPrice ?? 0;
-  const label = fee % 10_000 === 0 ? `${fee / 10_000}만원` : `${fee.toLocaleString("ko-KR")}원`;
+  const fixed = info.fixedFee;
+  const fee   = fixed ? lifetimePrice : 0; // 정액 플랫폼의 참가비 = 평생소개권 가격(DB ticket_plans.price)
+  const label = feeText(fee);
 
   const join = [GENDER.MALE, GENDER.FEMALE].map((gender) => {
     const name   = GENDER_OPTIONS.find((o) => o.value === gender)?.label ?? "";
@@ -84,12 +84,12 @@ export function buildChatGuide({ platform, url: baseUrl, year, limit = null }: {
  * 톤: 운영자가 직접 보내는 담백한 권유체 + 핵심 정보 + 가벼운 마무리. 공감 질문으로 시작하고, 이용자가 얻는 것(사진·외적 조건 확인, 세부 선호 조건 선택, 한 번에 결정)을 장점으로 든다. 정지·암호화·매칭권 반환 같은 운영 규칙은 홍보 멘트에 넣지 않는다. 오픈 초기 소개 지연 안내(OPENING_NOTICE)는 넣지 않는다(채팅방 안내 멘트에는 있다).
  * limit(선착순 인원, 환경변수 OPEN_EVENT_LIMIT)가 있으면 혜택 바로 아래에 한정 문구를, 안내 사이트 앞에 마감 전 가입을 권하는 문구를 넣는다. 없으면 넣지 않는다.
  */
-export function buildInviteMessage({ platform, url: baseUrl, free = true, limit = null, options = [] }: { platform: DetailPlatform; url: string; free?: boolean; limit?: number | null; options?: readonly DetailOption[] }): string {
+export function buildInviteMessage({ platform, url: baseUrl, free = true, limit = null, options = [], lifetimePrice }: { platform: DetailPlatform; url: string; free?: boolean; limit?: number | null; options?: readonly DetailOption[]; lifetimePrice: number }): string {
   const url   = trackedUrl(baseUrl, platform); // 주소 끝에 ?src=플랫폼 을 붙여 유입 경로를 센다
   const info  = DETAIL_PLATFORMS[platform];
-  const fixed = info.fixedPrice !== null;
-  const fee   = info.fixedPrice ?? 0;
-  const label = fee % 10_000 === 0 ? `${fee / 10_000}만원` : `${fee.toLocaleString("ko-KR")}원`;
+  const fixed = info.fixedFee;
+  const fee   = fixed ? lifetimePrice : 0; // 정액 플랫폼의 참가비 = 평생소개권 가격(DB ticket_plans.price)
+  const label = feeText(fee);
 
   // free(무료 타입, 무료 이벤트 플랫폼은 늘 무료): 오픈 기간 이벤트 상품 중 하나를 무료로 준다고 안내한다. 구성은 OPEN_EVENT.items 를 그대로 읽는다.
   const isFree = free || info.freeEvent;

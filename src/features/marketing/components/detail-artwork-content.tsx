@@ -16,8 +16,8 @@ import type { DetailPageData } from "@/features/marketing/components/DetailPageA
  */
 export function detailArtworkContent(data: DetailPageData) {
   const platform = DETAIL_PLATFORMS[data.platform];
-  const fixed     = platform.fixedPrice !== null; // 정액 참가비 플랫폼: 판매가·구매·환불 문구 대신 오픈 기간 이벤트(평생소개권)와 참가비 안내를 그린다
-  const fee       = platform.fixedPrice ?? 0;
+  const fixed     = platform.fixedFee; // 정액 참가비 플랫폼: 판매가·구매·환불 문구 대신 오픈 기간 이벤트(평생소개권)와 참가비 안내를 그린다
+  const fee       = fixed ? data.lifetimePrice : 0; // 정액 참가비 = 평생소개권 가격(DB ticket_plans.price)
   const feeLabel  = feeText(fee);
   const options   = data.options; // 가격은 DB(marketing_platform_prices)에서 읽어 넘긴다
   const events    = options.filter((o) => o.group === "event"); // 오픈 기간 이벤트(택1)

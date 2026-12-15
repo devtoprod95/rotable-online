@@ -74,7 +74,7 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
         회원 상세의 <b>소개 · 소개권 관리 &gt; 지급</b>에서 소개권·매칭권·선호 조건을 넣어 주세요(받은 금액·결제수단과 함께). 지급하면 아래 결제 목록과 매출에 같이 생겨요.
       </div>
 
-      <PaymentSettingsForm settings={settings} plans={plans.filter((p) => !p.unlimited)} />
+      <PaymentSettingsForm settings={settings} plans={plans} />
 
       <SearchForm action="/admin/payments" searchTypes={[...SALES_SEARCH_TYPES]} type={filter.type} q={filter.q} placeholder="회원 이름 또는 휴대폰 번호" filters={filters} sort={query.sort} />
 

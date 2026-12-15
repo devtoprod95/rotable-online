@@ -2,6 +2,7 @@ import "server-only";
 import { DETAIL_LIMITS, DETAIL_PLATFORMS, DETAIL_PRICE_MAX, editableDefs, isDetailPlatform, resolveOptions, type DetailOption, type DetailPlatform, type DetailPriceRow } from "@/features/marketing/domain/detail-page";
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/shared/server/prisma";
+import { getLifetimePrice } from "@/features/payment/server/repository";
 
 /** 상세페이지 저장본 저장소(Prisma). 테이블명(marketing_detail_pages)은 prisma/schema.prisma 의 @@map 한 곳에서만 선언한다. */
 
@@ -108,9 +109,12 @@ export async function getPlatformOptions(platform: DetailPlatform): Promise<Deta
   if (defs === null) {
     return [];
   }
-  const rows = await prisma.marketingPlatformPrice.findMany({ where: { platform }, select: { optionKey: true, listPrice: true, price: true } });
+  const [rows, lifetimePrice] = await Promise.all([
+    prisma.marketingPlatformPrice.findMany({ where: { platform }, select: { optionKey: true, listPrice: true, price: true } }),
+    getLifetimePrice(),
+  ]);
 
-  return resolveOptions(defs, rows.map((r) => ({ key: r.optionKey, list: r.listPrice, price: r.price })));
+  return resolveOptions(defs, rows.map((r) => ({ key: r.optionKey, list: r.listPrice, price: r.price })), lifetimePrice);
 }
 
 export type PlatformPricesInput = { platform: DetailPlatform; prices: DetailPriceRow[] };

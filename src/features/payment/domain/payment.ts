@@ -120,8 +120,6 @@ export const PURCHASE_KIND_LABEL: Record<PurchaseKind, string> = {
   [PURCHASE_KIND.PICK]:  "선호 조건",
 };
 
-const LIFETIME_PRICE = 5_000; // 평생소개권 가격(원). 프립·문토 참가비이자 계좌이체 금액. DB ticket_plans.price 는 0 이고 여기 한 곳이 원본이다
-const LIFETIME_LABEL = `${LIFETIME_PRICE.toLocaleString("ko-KR")}원`;
 const LIFETIME_NAME  = "평생소개권"; // ticket_plans 의 평생소개권 행(unlimited, 마이그레이션 052) 이름과 같다. 빌드 때 그리는 랜딩·상세페이지가 DB 를 읽지 않아 이름을 여기 둔다
 
 /**
@@ -130,20 +128,20 @@ const LIFETIME_NAME  = "평생소개권"; // ticket_plans 의 평생소개권 �
  * 2. Basic 소개권 + 매칭권 1회: 운영진이 Basic 소개권과 매칭권 1장을 함께 지급한다. 소개 수 8은 ticket_plans 의 Basic 과 같은 값이다(랜딩은 빌드 때 그려 DB 를 읽지 않는다).
  * 운영진이 구매를 확인하고 이 명목으로 직접 지급한다. 랜딩·상세페이지·멘트·문의·운영 정책 안내가 이 문구를 같이 쓴다.
  */
+/** 평생소개권 가격 표기("5,000원"). price 는 DB ticket_plans.price(평생소개권 행). */
+export const lifetimeLabel = (price: number): string => `${price.toLocaleString("ko-KR")}원`;
+
 export const OPEN_EVENT = {
   reason:   "오픈 이벤트",      // 지급 명목(payment_purchases.reason). 예전 "오픈 기념 이벤트" 지급 기록은 그대로 남는다
   title:    "오픈 기간 이벤트",
   period:   "오픈 기간 한정",
-  planName: LIFETIME_NAME,
-  price:    LIFETIME_PRICE,     // 참가비(원)
-  label:    LIFETIME_LABEL,     // 참가비 표기("5,000원")
+  planName: LIFETIME_NAME,      // 가격의 원본은 DB ticket_plans.price(평생소개권 행, unlimited). 서버는 getLifetimePrice 로 읽는다
   package:  `소개 횟수 제한 없음 + 선호 조건 ${PREF_PICK_LIMIT.DEFAULT}개 선택`, // 평생소개권 구성(가격 표현 없음). 상세페이지는 " + "로 나눠 칩으로 그린다
-  offer:    `${LIFETIME_NAME} ${LIFETIME_LABEL}`,
   femaleMatchTickets: 5, // 문토에서 신청한 여성 회원에게 더 주는 매칭권 수(운영진이 가입 승인 뒤 이 명목으로 지급한다. 문토 상세페이지 글·운영 정책 안내가 읽는다)
   items: [
     {
       name:  LIFETIME_NAME,
-      label: LIFETIME_LABEL,
+      label: null, // 가격 표기는 DB 가격으로 만든다(lifetimeLabel)
       body:  `소개 횟수 제한 없이 계속 소개받아요. 원하는 선호 조건 중 ${PREF_PICK_LIMIT.DEFAULT}개를 선호 조건으로 골라요. 한 계정에 한 번만 구매할 수 있고, 매칭권은 포함되지 않아요.`,
       short: `소개 횟수 제한 없이 계속 소개 + 선호 조건 ${PREF_PICK_LIMIT.DEFAULT}개`, // 멘트·글 상세페이지의 한 줄 구성
       grant: `소개권 "${LIFETIME_NAME}"`,

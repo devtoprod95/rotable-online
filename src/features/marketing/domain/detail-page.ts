@@ -4,7 +4,7 @@ import { OPEN_EVENT } from "@/features/payment/domain/payment";
  * 외부 판매·초대 플랫폼(프립·문토·네이버)에 올리는 상세페이지 이미지 설정. 단일 저장소.
  * 가격은 플랫폼마다 달라서 상세페이지에 숫자를 적지 않고 "플랫폼 판매가"로만 안내한다(가격의 원본은 각 플랫폼 상품 옵션).
  * 새 플랫폼은 여기 한 줄만 추가하면 관리자 상세페이지 화면의 선택지와 문구가 같이 바뀐다.
- * fixedPrice = 그 플랫폼에 올리는 고정 참가비(원). 문토는 OPEN_EVENT.price(평생소개권 가격) 하나만 판다.
+ * fixedFee = 평생소개권 가격(DB ticket_plans.price) 하나를 참가비로 올리는 플랫폼(문토·네이버). 가격은 서버가 읽어 lifetimePrice 로 넘긴다.
  * null 이면 옵션(optionDefs)으로 여러 상품을 파는 플랫폼이다(프립: 오픈 이벤트 2종·소개권 3종·매칭권·선호 조건 추가). 옵션 가격은 DB(marketing_platform_prices)가 원본이다.
  * 정액이면 판매가·구매·환불 문구 대신 "오픈 기간 이벤트(평생소개권) + 참가비" 안내를 그린다(DetailPageArtwork). 무료로 올리지 않으므로 "무료" 표현은 쓰지 않는다.
  * 플랫폼은 외부 경로 안내를 금지하므로 사이트 주소·오픈채팅은 그림에 넣지 않는다. 구매하면 운영진이 직접 연락해 가입 링크와 안내를 전한다.
@@ -13,7 +13,7 @@ import { OPEN_EVENT } from "@/features/payment/domain/payment";
  * 판매 플랫폼 상품 옵션 한 줄(상세페이지의 가격표). 이름·설명·구성(Def)은 코드가 원본이고, 가격은 DB(marketing_platform_prices)가 원본이다.
  * 가격은 관리자 상세페이지 화면의 "판매 가격"에서 고치고, 서버가 읽어 DetailOption 으로 합쳐 화면·멘트에 넘긴다(resolveOptions). 서비스 안의 소개권 가격 ticket_plans.price 와는 별개.
  * key = 가격 행의 option_key. group: event = 오픈 기간 이벤트(택1), plan = 소개권, extra = 따로 사는 것. plan 은 ticket_plans 의 소개권 이름(소개 수는 DB 에서 읽는다).
- * once = 한 계정에 한 번만 살 수 있음. fixedPrice = DB 가 아니라 서비스 상수가 가격의 원본인 옵션(평생소개권 = OPEN_EVENT.price), 화면에서 고치지 않는다.
+ * once = 한 계정에 한 번만 살 수 있음. lifetime = 가격의 원본이 평생소개권(ticket_plans.price, 결제 설정)인 옵션이라 이 화면에서 고치지 않는다.
  */
 export interface DetailOptionDef {
   key:         string;
@@ -22,7 +22,7 @@ export interface DetailOptionDef {
   plan:        string | null;
   body:        string;
   once?:       boolean;
-  fixedPrice?: number;
+  lifetime?:   true;
 }
 
 /** list = 정가(없으면 null, 줄 그어 보여 준다). */
@@ -33,7 +33,7 @@ export interface DetailOption extends DetailOptionDef {
 
 /** 프립 상품 옵션 구성(2026-12-09 기준). 옵션 이름 앞의 [리뷰약속]은 후기 작성을 약속하면 받는 특가라 가격표에 "리뷰 약속 특가"로 밝힌다. */
 const FRIP_OPTION_DEFS: readonly DetailOptionDef[] = [
-  { key: "event-lifetime", group: "event", name: OPEN_EVENT.planName,          plan: null,       body: "소개 횟수 제한 없음 · 선호 조건 1개",       once: true, fixedPrice: OPEN_EVENT.price },
+  { key: "event-lifetime", group: "event", name: OPEN_EVENT.planName,          plan: null,       body: "소개 횟수 제한 없음 · 선호 조건 1개",       once: true, lifetime: true },
   { key: "event-basic",    group: "event", name: "Basic 소개권 + 매칭권 1회", plan: "Basic",    body: "선호 조건 1개 · 매칭권 1회 포함" },
   { key: "plan-basic",     group: "plan",  name: "Basic 소개권",               plan: "Basic",    body: "선호 조건 1개" },
   { key: "plan-standard",  group: "plan",  name: "Standard 소개권",            plan: "Standard", body: "선호 조건 1개" },
@@ -49,17 +49,17 @@ export interface DetailPriceRow {
   price: number;
 }
 
-/** 옵션 구성(Def)과 DB 가격을 합친다. 가격 행이 없는 옵션은 0원으로 보인다(마이그레이션이 처음 값을 넣는다). */
-export function resolveOptions(defs: readonly DetailOptionDef[] | null, rows: readonly DetailPriceRow[]): DetailOption[] {
+/** 옵션 구성(Def)과 DB 가격을 합친다. 가격 행이 없는 옵션은 0원으로 보인다(마이그레이션이 처음 값을 넣는다). 평생소개권 옵션은 lifetimePrice. */
+export function resolveOptions(defs: readonly DetailOptionDef[] | null, rows: readonly DetailPriceRow[], lifetimePrice: number): DetailOption[] {
   return (defs ?? []).map((def) => {
     const row = rows.find((r) => r.key === def.key);
 
-    return { ...def, list: def.fixedPrice !== undefined || !row || row.list === 0 ? null : row.list, price: def.fixedPrice ?? row?.price ?? 0 };
+    return { ...def, list: def.lifetime || !row || row.list === 0 ? null : row.list, price: def.lifetime ? lifetimePrice : row?.price ?? 0 };
   });
 }
 
-/** 화면에서 가격을 고칠 수 있는 옵션(서비스 상수가 가격의 원본인 옵션은 뺀다). */
-export const editableDefs = (defs: readonly DetailOptionDef[] | null): DetailOptionDef[] => (defs ?? []).filter((d) => d.fixedPrice === undefined);
+/** 화면에서 가격을 고칠 수 있는 옵션(평생소개권은 결제 설정에서 고치므로 뺀다). */
+export const editableDefs = (defs: readonly DetailOptionDef[] | null): DetailOptionDef[] => (defs ?? []).filter((d) => !d.lifetime);
 
 /** 가격 상한(원). 잘못된 입력 방지. */
 export const DETAIL_PRICE_MAX = 10_000_000;
@@ -82,10 +82,10 @@ export const discountRate = (o: DetailOption): number | null => (o.list === null
  * femaleFocus: 여성 회원을 우선 모집하는 글로 쓴다(문토). 이 플랫폼에서 신청한 여성 회원에게 매칭권 OPEN_EVENT.femaleMatchTickets 장을 더 지급한다.
  * freeEvent: 이 플랫폼에서 신청한 분께 오픈 기간 이벤트 상품(OPEN_EVENT.items) 중 하나를 무료로 준다(문토). 가입 후 원하는 상품을 말하면 운영진이 지급한다.
  */
-export const DETAIL_PLATFORMS: Record<"frip" | "munto" | "naver", { name: string; claimIn: string | null; inviteNote: string | null; format: "image" | "text"; freeEvent: boolean; femaleFocus: boolean; sliceHeight: number | null; fixedPrice: number | null; optionDefs: readonly DetailOptionDef[] | null }> = {
-  frip:  { name: "프립", claimIn: null, inviteNote: null, format: "image", freeEvent: false, femaleFocus: false, sliceHeight: null, fixedPrice: null, optionDefs: FRIP_OPTION_DEFS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
-  naver: { name: "네이버", claimIn: "카카오톡 오픈채팅방", inviteNote: "안내 주소로 들어오시면 오프라인 로테이블 일정도 함께 있어요. 같이 구경해 보세요 👀", format: "text",  freeEvent: true,  femaleFocus: false, sliceHeight: null, fixedPrice: OPEN_EVENT.price, optionDefs: null }, // 네이버도 문토처럼 무료로 초대한다(글로 붙여 넣고, 안내 멘트는 chat-guide.ts)
-  munto: { name: "문토", claimIn: null, inviteNote: null, format: "text",  freeEvent: true,  femaleFocus: true,  sliceHeight: null, fixedPrice: OPEN_EVENT.price, optionDefs: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
+export const DETAIL_PLATFORMS: Record<"frip" | "munto" | "naver", { name: string; claimIn: string | null; inviteNote: string | null; format: "image" | "text"; freeEvent: boolean; femaleFocus: boolean; sliceHeight: number | null; fixedFee: boolean; optionDefs: readonly DetailOptionDef[] | null }> = {
+  frip:  { name: "프립", claimIn: null, inviteNote: null, format: "image", freeEvent: false, femaleFocus: false, sliceHeight: null, fixedFee: false, optionDefs: FRIP_OPTION_DEFS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+  naver: { name: "네이버", claimIn: "카카오톡 오픈채팅방", inviteNote: "안내 주소로 들어오시면 오프라인 로테이블 일정도 함께 있어요. 같이 구경해 보세요 👀", format: "text",  freeEvent: true,  femaleFocus: false, sliceHeight: null, fixedFee: true,  optionDefs: null }, // 네이버도 문토처럼 무료로 초대한다(글로 붙여 넣고, 안내 멘트는 chat-guide.ts)
+  munto: { name: "문토", claimIn: null, inviteNote: null, format: "text",  freeEvent: true,  femaleFocus: true,  sliceHeight: null, fixedFee: true,  optionDefs: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
 };
 
 export type DetailPlatform = keyof typeof DETAIL_PLATFORMS;

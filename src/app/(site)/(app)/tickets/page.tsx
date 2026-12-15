@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "주문" };
 
 /**
  * 주문(하단 탭): 소개권 구매 안내(계좌이체·프립)와 선호 조건 추가 구매 안내. 승인된 회원만 쓴다.
- * 평생소개권은 받은 적이 없을 때만 보여 주고, 가격은 OPEN_EVENT.price 다(DB 가격 0).
+ * 평생소개권은 받은 적이 없을 때만 보여 주고, 가격은 다른 소개권처럼 ticket_plans.price 다(결제 설정에서 고친다).
  * 구매는 안내만 하고, 운영진이 확인해 지급하면 주문 내역(/tickets/history)에 생긴다.
  */
 export default function TicketsPage() {
@@ -61,8 +61,8 @@ async function TicketsBody() {
   ]);
 
   const bank     = { name: settings.bankName, account: settings.bankAccount, holder: settings.bankHolder };
-  // 평생소개권은 한 계정에 한 번이라 이미 받았으면 빼고, 가격은 오픈 이벤트 참가비(OPEN_EVENT.price)로 보여 준다.
-  const sellable = plans.filter((p) => !(p.unlimited && quota.unlimited)).map((p) => (p.unlimited ? { ...p, price: OPEN_EVENT.price } : p));
+  // 평생소개권은 한 계정에 한 번이라 이미 받았으면 뺀다.
+  const sellable = plans.filter((p) => !(p.unlimited && quota.unlimited));
 
   return (
     <>

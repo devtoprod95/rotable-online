@@ -34,9 +34,11 @@ export const OWN_STRENGTHS = [
  * 비교표: 다른 만남 방식과 로테이블. 업체 이름·정확한 금액은 쓰지 않고 일반적인 방식만 적는다(로테이블 칸은 실제 규칙).
  * startFee = 가장 싼 상품의 가격 표기(예: "1만원").
  */
+export const COMPARE_COST_LABEL = "비용"; // 비교표의 비용 줄. 랜딩은 이 줄의 로테이블 칸을 DB 가격으로 따로 그린다
+
 export function compareRows(startFee: string, fixed: boolean) {
   return [
-    { label: "비용",      agency: "수백만 원대 가입비", app: "무료 + 유료 결제",      ours: `${startFee}부터` },
+    { label: COMPARE_COST_LABEL,      agency: "수백만 원대 가입비", app: "무료 + 유료 결제",      ours: `${startFee}부터` },
     { label: "소개 방식", agency: "커플매니저 상담",    app: "직접 넘겨 보며 고르기", ours: "오프라인 운영진이 직접" },
     { label: "가입 심사", agency: "서류 심사",          app: "간단한 본인 인증",      ours: fixed ? "사진·소개 글 직접 심사" : "신분증·직업 증명 확인" },
     { label: "조건 반영", agency: "상담으로 전달",      app: "검색 필터",             ours: "선호 조건은 반드시 충족" },

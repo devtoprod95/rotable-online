@@ -5,7 +5,7 @@ import { DetailPageBuilder } from "@/features/marketing/components/DetailPageBui
 import { DEFAULT_DETAIL_PLATFORM, DETAIL_PLATFORM_KEYS, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 import { PREF_ITEMS } from "@/features/member/domain/pref-items";
 import { getPlatformOptions } from "@/features/marketing/server/repository";
-import { listPlans } from "@/features/payment/server/repository";
+import { getLifetimePrice, listPlans } from "@/features/payment/server/repository";
 import { pick } from "@/shared/lib/pagination";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
 
@@ -38,6 +38,7 @@ async function DetailPageBody({ searchParams }: { searchParams: Promise<Record<s
       prefItems={PREF_ITEMS.map((item) => item.label)}
       fripOptions={await getPlatformOptions("frip")}
       year={new Date().getFullYear()}
+      lifetimePrice={await getLifetimePrice()}
     />
   );
 }

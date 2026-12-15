@@ -60,7 +60,10 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
       <div className="row">
         {plans.map((plan) => (
           <div key={plan.id} className="col-12 col-md-4">
-            <FormField label={`${plan.name} 소개권 가격 (소개 ${plan.profileCount}명)`} hint="원 단위. 0 이면 회원이 구매할 수 없어요.">
+            <FormField
+              label={plan.unlimited ? `${plan.name} 가격 (소개 횟수 제한 없음)` : `${plan.name} 소개권 가격 (소개 ${plan.profileCount}명)`}
+              hint={plan.unlimited ? "원 단위. 소개권 화면·랜딩·상세페이지·멘트의 참가비에 같이 쓰여요." : "원 단위. 0 이면 회원이 구매할 수 없어요."}
+            >
               <input type="number" min={0} max={PAYMENT_LIMITS.PRICE_MAX} className="form-control" value={prices[plan.id]} onChange={(e) => setPrices((p) => ({ ...p, [plan.id]: e.target.value }))} />
             </FormField>
           </div>

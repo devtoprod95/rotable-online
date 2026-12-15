@@ -23,6 +23,7 @@ export interface DetailPageData {
   plans:     DetailPlan[]; // 원본 ticket_plans (가격은 플랫폼 판매가라 쓰지 않는다)
   prefItems: string[];     // 원본 PREF_ITEMS
   options:   DetailOption[]; // 플랫폼 상품 옵션(가격은 DB marketing_platform_prices). 옵션이 없는 플랫폼은 빈 배열
+  lifetimePrice: number; // 평생소개권 가격(DB ticket_plans.price). 정액 플랫폼(문토·네이버)의 참가비
 }
 
 /**

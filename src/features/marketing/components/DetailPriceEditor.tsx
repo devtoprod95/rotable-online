@@ -6,25 +6,29 @@ import { DETAIL_PRICE_MAX, feeText, type DetailOption, type DetailPlatform } fro
 
 type Draft = Record<string, { list: string; price: string }>;
 
-const toDraft = (options: DetailOption[]): Draft => Object.fromEntries(options.filter((o) => o.fixedPrice === undefined).map((o) => [o.key, { list: String(o.list ?? 0), price: String(o.price) }]));
+const toDraft = (options: DetailOption[]): Draft => Object.fromEntries(options.filter((o) => !o.lifetime).map((o) => [o.key, { list: String(o.list ?? 0), price: String(o.price) }]));
 
 /**
  * 판매 플랫폼(프립) 옵션 가격 편집. 정가·판매가를 고쳐 저장하면 marketing_platform_prices 에 반영되고(원본), 상세페이지 기본 틀과 안내·초대 멘트가 새 가격을 읽는다.
  * 정가 0 = 정가 없음(줄 그어 보여 주지 않는다). 이름·설명·구성은 고치지 않는다(코드 FRIP_OPTION_DEFS).
  * 모바일: 옵션마다 이름 한 줄 + 정가·판매가를 나란히. PC: 이름 · 정가 · 판매가 한 줄.
  */
-export function DetailPriceEditor({ platform, platformName, options, disabled, onSaved, onError }: {
+export function DetailPriceEditor({ platform, platformName, options, disabled, onSaved, onError, lifetimePrice, tempLifetime, onTempLifetime }: {
   platform:     DetailPlatform;
   platformName: string;
   options:      DetailOption[];
   disabled:     boolean;
   onSaved:      (options: DetailOption[]) => void;
   onError:      (message: string) => void;
+  lifetimePrice:  number;                         // 결제 설정의 평생소개권 가격(원본 ticket_plans.price)
+  tempLifetime:   number | null;                  // 이 화면에서만 쓰는 임시 가격. null = 결제 설정 가격
+  onTempLifetime: (price: number | null) => void; // 임시 가격 적용(숫자) · 되돌리기(null). 저장하지 않는다
 }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(options));
   const [saving, setSaving] = useState(false);
+  const [tempText, setTempText] = useState(String(tempLifetime ?? lifetimePrice));
 
-  const editable = options.filter((o) => o.fixedPrice === undefined);
+  const editable = options.filter((o) => !o.lifetime);
   const changed  = JSON.stringify(draft) !== JSON.stringify(toDraft(options));
 
   function edit(key: string, field: "list" | "price", value: string) {
@@ -68,7 +72,21 @@ export function DetailPriceEditor({ platform, platformName, options, disabled, o
                 <div className="small text-secondary">{o.body}</div>
               </div>
               {d === undefined ? (
-                <div className="col-12 col-md-auto text-secondary small">{feeText(o.price)} · 서비스 참가비와 같아 여기서 고치지 않아요</div>
+                // 평생소개권: 가격의 원본은 결제 설정. 여기서는 이 상세페이지에만 쓸 임시 가격을 넣는다(저장하지 않는다). 모바일은 입력칸과 버튼이 한 줄 전체 폭
+                <div className="col-12 col-md-6">
+                  <label className="form-label small mb-1">
+                    임시 판매가 {tempLifetime !== null ? <span className="badge bg-orange-lt ms-1">임시 {feeText(tempLifetime)} 적용 중</span> : null}
+                  </label>
+                  <div className="input-group">
+                    <input className="form-control" inputMode="numeric" value={tempText} maxLength={String(DETAIL_PRICE_MAX).length} disabled={disabled} aria-label={`${o.name} 임시 판매가`} onChange={(e) => setTempText(e.target.value.replace(/[^0-9]/g, ""))} />
+                    <span className="input-group-text">원</span>
+                    <button type="button" className="btn btn-outline-primary" disabled={disabled || tempText === "" || Number(tempText) === (tempLifetime ?? lifetimePrice)} onClick={() => onTempLifetime(Number(tempText))}>적용</button>
+                    {tempLifetime !== null ? (
+                      <button type="button" className="btn btn-outline-secondary" disabled={disabled} onClick={() => { setTempText(String(lifetimePrice)); onTempLifetime(null); }}>되돌리기</button>
+                    ) : null}
+                  </div>
+                  <div className="form-hint small text-secondary mt-1">결제 설정 가격은 {feeText(lifetimePrice)}이에요. 여기서 바꾼 가격은 이 화면의 그림·글에만 쓰이고 저장되지 않아요(새로고침하면 돌아가요). 계속 쓰려면 결제 관리 → 결제 설정에서 바꿔 주세요.</div>
+                </div>
               ) : (
                 <>
                   <div className="col-6 col-md-3">
