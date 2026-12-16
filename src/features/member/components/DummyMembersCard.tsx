@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AdminAlert } from "@/shared/components/admin/AdminModal";
+import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
 import { CollapsibleCard } from "@/shared/components/admin/CollapsibleCard";
 import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, PREF_PICK_LIMIT, SELECTABLE_MEMBER_STATUSES } from "@/features/member/domain/member-options";
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
@@ -28,6 +28,7 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
   const [planId, setPlanId]   = useState(String(plans[0]?.id ?? ""));
   const [picks, setPicks]     = useState(String(PREF_PICK_LIMIT.DEFAULT));
   const [busy, setBusy]       = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const [notice, setNotice] = useState<{ message: string; ok: boolean } | null>(null);
 
   async function create() {
@@ -48,9 +49,36 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
     }
   }
 
+  // 개발 환경에서만: 회원 데이터 전부 지우기(`npm run db:reset-members -- --yes`). 삭제 로직은 scripts/reset-members.mjs 한 곳.
+  async function reset() {
+    setBusy(true);
+
+    try {
+      const res = await adminRequest("/api/admin/dev/reset-members", { method: "POST" });
+
+      setResetOpen(false);
+      setNotice({ message: res.message, ok: res.ok });
+      if (res.ok) {
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
-      <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? "만들었어요" : "만들 수 없어요"} message={notice?.message} onClose={() => setNotice(null)} />
+      <AdminConfirm
+        open={resetOpen}
+        title="회원 데이터를 모두 지울까요?"
+        message={<span className="d-block text-start small">회원, 사진, 소개, 점수, 이용권, 결제, 환불 기록이 전부 지워지고 되돌릴 수 없어요. 관리자 계정과 설정은 그대로예요. 개발 환경에서만 쓸 수 있어요.</span>}
+        confirmText={busy ? "지우는 중…" : "모두 지우기"}
+        danger
+        busy={busy}
+        onConfirm={() => void reset()}
+        onClose={() => setResetOpen(false)}
+      />
+      <AdminAlert open={notice !== null} tone={notice?.ok ? "success" : "danger"} title={notice?.ok ? "처리했어요" : "처리할 수 없어요"} message={notice?.message} onClose={() => setNotice(null)} />
       <CollapsibleCard
         title="더미 회원 추가"
         icon={<i className="ti ti-flask me-2 text-warning" aria-hidden="true" />}
@@ -96,6 +124,15 @@ export function DummyMembersCard({ plans }: { plans: { id: number; name: string;
               <select className="form-select" value={picks} onChange={(e) => setPicks(e.target.value)}>
                 {countOptions(PREF_PICK_LIMIT.MIN, PREF_PICK_LIMIT.MAX)}
               </select>
+            </div>
+          </div>
+        ) : null}
+        {process.env.NODE_ENV !== "production" ? (
+          <div className="row g-2 mt-1">
+            <div className="col-12 col-md-4">
+              <button type="button" className="btn btn-outline-danger w-100" disabled={busy} onClick={() => setResetOpen(true)}>
+                <i className="ti ti-trash me-1" />회원 데이터 모두 지우기
+              </button>
             </div>
           </div>
         ) : null}
