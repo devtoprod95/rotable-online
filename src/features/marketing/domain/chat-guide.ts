@@ -121,7 +121,7 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true, limit 
     "━━━━━━━━━━━━━━",
     ...(limit === null ? [] : [`⏰ ${FIRST_COME.action(limit)}`, ""]),
     "📌 안내 사이트 (먼저 둘러보세요!)",
-    `👉 ${url}`,
+    ...(info.linkInIntro ? ["👉 클럽에 가입하시면 클럽 소개글 하단 '온라인 소개'에서 안내 주소를 확인하실 수 있어요. 가입 후 편하게 들러 보세요!"] : [`👉 ${url}`]),
     ...(info.inviteNote === null ? [] : [info.inviteNote]),
     ...(isFree
       ? [`✅ 가입하신 뒤 ${claimWhere(info)}원하시는 혜택(1번 또는 2번)을 말씀해 주시면 무료로 넣어 드려요!`]
@@ -227,7 +227,7 @@ export function buildClubIntro(): string {
     "서로 OK 하면 두 분을 이어 드려요.",
     "운영진이 직접 소개하니까 믿고 만나셔도 돼요.",
     "👉 온라인 로테이션 소개 보기",
-    PRODUCTION_URL,
+    PRODUCTION_URL + "?=munto",
     "",
     "-----------------------------------",
     "",
