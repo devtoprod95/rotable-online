@@ -9,18 +9,18 @@ import type { PhotoToSave } from "./signup";
 export async function findOwnPhoto(
   photoId:  number,
   memberId: number,
-): Promise<{ fileKey: string; mime: string } | null> {
-  return prisma.memberPhoto.findFirst({ where: { id: photoId, memberId }, select: { fileKey: true, mime: true } });
+): Promise<{ fileKey: string; mime: string; kind: string } | null> {
+  return prisma.memberPhoto.findFirst({ where: { id: photoId, memberId }, select: { fileKey: true, mime: true, kind: true } });
 }
 
 /** 다른 회원이 볼 수 있는 사진(얼굴·스타일)인지 확인하기 위한 조회. 신분증·직업 증명은 돌려주지 않는다. */
-export async function findSharablePhoto(photoId: number): Promise<{ fileKey: string; mime: string; ownerId: number } | null> {
+export async function findSharablePhoto(photoId: number): Promise<{ fileKey: string; mime: string; kind: string; ownerId: number } | null> {
   const row = await prisma.memberPhoto.findFirst({
     where:  { id: photoId, kind: { in: ["face", "style"] } },
-    select: { fileKey: true, mime: true, memberId: true },
+    select: { fileKey: true, mime: true, kind: true, memberId: true },
   });
 
-  return row ? { fileKey: row.fileKey, mime: row.mime, ownerId: Number(row.memberId) } : null;
+  return row ? { fileKey: row.fileKey, mime: row.mime, kind: row.kind, ownerId: Number(row.memberId) } : null;
 }
 
 export async function listPhotoIds(memberId: number): Promise<{ id: number; kind: PhotoKind }[]> {
@@ -48,8 +48,8 @@ export async function listProfilePhotoIds(memberIds: number[]): Promise<Record<n
 }
 
 /** 관리자가 사진을 볼 때 쓴다. 소유자를 따지지 않는다. 호출 전에 관리자 확인이 필요하다. */
-export async function findPhotoById(photoId: number): Promise<{ fileKey: string; mime: string } | null> {
-  return prisma.memberPhoto.findUnique({ where: { id: photoId }, select: { fileKey: true, mime: true } });
+export async function findPhotoById(photoId: number): Promise<{ fileKey: string; mime: string; kind: string } | null> {
+  return prisma.memberPhoto.findUnique({ where: { id: photoId }, select: { fileKey: true, mime: true, kind: true } });
 }
 
 /** 프로필 사진 한 종류의 새 구성. layout 은 최종 순서이고, 숫자는 그대로 두는 기존 사진 id, null 은 새로 올린 사진(added 에 올린 순서대로)이다. */

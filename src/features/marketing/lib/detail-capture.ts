@@ -1,4 +1,3 @@
-import { domToCanvas } from "modern-screenshot";
 import { DETAIL_MAX_BYTES, DETAIL_SCALE } from "@/features/marketing/domain/detail-page";
 
 /**
@@ -207,6 +206,8 @@ export async function capturePart(root: HTMLElement, sections: HTMLElement[], sc
 
   try {
     await Promise.all([...shell.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined)));
+
+    const { domToCanvas } = await import("modern-screenshot"); // 이미지 만들기를 누를 때만 불러온다
 
     return await domToCanvas(shell, { scale, backgroundColor: "#ffffff", font: { cssText: await fontCssFor(shell) } });
   } finally {
