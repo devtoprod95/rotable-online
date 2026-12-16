@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { buildChatGuide, buildClaimMessage, buildClubIntro, buildInviteMessage } from "@/features/marketing/domain/chat-guide";
+import { buildChatGuide, buildClaimMessage, buildClubIntro, buildHashtags, buildInviteMessage, buildOpenChatNotice } from "@/features/marketing/domain/chat-guide";
 import { TRAFFIC_PARAM, trackedUrl } from "@/features/marketing/domain/traffic-source";
 import { DETAIL_PLATFORMS, DETAIL_PLATFORM_KEYS, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 
-type Mode = "guide" | "invite" | "claim" | "intro";
+type Mode = "guide" | "invite" | "claim" | "intro" | "notice";
 
 /** 멘트 화면을 열 때 선택돼 있는 플랫폼. 상세페이지 화면의 기본(DEFAULT_DETAIL_PLATFORM)과는 따로 정한다. */
 const DEFAULT_PLATFORM: DetailPlatform = "munto";
@@ -18,6 +18,7 @@ const MODES: { value: Mode; label: string; icon: string }[] = [
   { value: "invite", label: "초대 멘트",        icon: "mail-heart" },
   { value: "claim",  label: "접수 멘트",        icon: "clipboard-check" },
   { value: "intro",  label: "소개글",           icon: "heart" },
+  { value: "notice", label: "오픈채팅 공지",    icon: "pin" },
 ];
 
 /** 주소의 ?mode= 값. 새로고침해도 보던 탭이 유지된다. 값이 없거나 모르는 값이면 첫 탭. */
@@ -47,10 +48,11 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions, li
   const [platform, setPlatform] = useState<DetailPlatform>(DEFAULT_PLATFORM);
     const [free, setFree]         = useState(true);
   const [url, setUrl]           = useState(initialUrl);
-  const [copied, setCopied]     = useState<"text" | "url" | null>(null);
+  const [copied, setCopied]     = useState<"text" | "url" | "tags" | null>(null);
 
-  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "claim" ? buildClaimMessage() : m === "intro" ? buildClubIntro() : m === "guide" ? buildChatGuide({ platform: p, url: u, year, limit, lifetimePrice }) : buildInviteMessage({ platform: p, url: u, free: f, limit, options: p === "frip" ? fripOptions : [], lifetimePrice }));
+  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "claim" ? buildClaimMessage() : m === "intro" ? buildClubIntro() : m === "notice" ? buildOpenChatNotice() : m === "guide" ? buildChatGuide({ platform: p, url: u, year, limit, lifetimePrice }) : buildInviteMessage({ platform: p, url: u, free: f, limit, options: p === "frip" ? fripOptions : [], lifetimePrice }));
   const [text, setText]         = useState(() => make(initialMode, DEFAULT_PLATFORM, initialUrl, true));
+  const [tags, setTags]         = useState(() => buildHashtags());
 
   function update(next: Partial<{ mode: Mode; platform: DetailPlatform; url: string; free: boolean }>) {
     const m = next.mode ?? mode;
@@ -71,8 +73,8 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions, li
     }
   }
 
-  async function copy(kind: "text" | "url") {
-    if (await copyText(kind === "text" ? text : trackedUrl(url, platform))) {
+  async function copy(kind: "text" | "url" | "tags") {
+    if (await copyText(kind === "text" ? text : kind === "tags" ? tags : trackedUrl(url, platform))) {
       setCopied(kind);
       window.setTimeout(() => setCopied(null), 1500);
     }
@@ -92,7 +94,7 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions, li
           ))}
         </div>
 
-        {mode === "claim" || mode === "intro" ? null : (
+        {mode === "claim" || mode === "intro" || mode === "notice" ? null : (
         <div className="row g-3">
           <div className="col-12 col-md">
             <label className="form-label mb-1">플랫폼</label>
@@ -118,7 +120,7 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions, li
         </div>
         )}
 
-        {mode === "claim" || mode === "intro" ? null : (
+        {mode === "claim" || mode === "intro" || mode === "notice" ? null : (
         <div>
           <label className="form-label mb-1" htmlFor="chat-guide-url">안내 사이트 주소</label>
           <div className="input-group">
@@ -133,7 +135,7 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions, li
         )}
 
         <div className="d-flex flex-wrap align-items-center gap-2">
-          <span className="badge bg-pink-lt">{mode === "claim" || mode === "intro" ? "" : `${DETAIL_PLATFORMS[platform].name} · `}{MODES.find((m) => m.value === mode)?.label}</span>
+          <span className="badge bg-pink-lt">{mode === "claim" || mode === "intro" || mode === "notice" ? "" : `${DETAIL_PLATFORMS[platform].name} · `}{MODES.find((m) => m.value === mode)?.label}</span>
           <span className="text-secondary small">자유롭게 고친 뒤 복사하세요. 저장되지 않아요.</span>
           <div className="ms-auto d-flex gap-2">
             <button type="button" className="btn btn-outline-secondary" onClick={() => setText(make(mode, platform, url, free))}>
@@ -146,6 +148,24 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions, li
         </div>
 
         <textarea className="form-control" rows={20} value={text} onChange={(e) => setText(e.target.value)} style={{ lineHeight: 1.75 }} />
+
+        {mode === "notice" ? (
+          <div className="d-flex flex-column gap-2">
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <span className="badge bg-pink-lt"><i className="ti ti-hash me-1" aria-hidden="true" />소개팅 태그</span>
+              <span className="text-secondary small">공지와 따로 복사해 붙여 넣으세요. 필요 없는 태그는 지워도 돼요.</span>
+              <div className="ms-auto d-flex gap-2">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setTags(buildHashtags())}>
+                  <i className="ti ti-refresh me-1" aria-hidden="true" />기본 태그로
+                </button>
+                <button type="button" className="btn btn-primary" onClick={() => copy("tags")}>
+                  <i className={`ti ti-${copied === "tags" ? "check" : "copy"} me-1`} aria-hidden="true" />{copied === "tags" ? "복사됨" : "태그 복사"}
+                </button>
+              </div>
+            </div>
+            <textarea className="form-control" rows={8} value={tags} onChange={(e) => setTags(e.target.value)} style={{ lineHeight: 1.75 }} />
+          </div>
+        ) : null}
       </div>
     </div>
   );
