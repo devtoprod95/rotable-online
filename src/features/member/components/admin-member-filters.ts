@@ -1,5 +1,5 @@
 import type { QuickFilter } from "@/features/member/components/MemberSearch";
-import { GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, REGION_OPTIONS, SELECTABLE_MEMBER_STATUSES } from "@/features/member/domain/member-options";
+import { GENDER, GENDER_OPTIONS, MEMBER_STATUS, MEMBER_STATUS_LABEL, REGION_OPTIONS, SELECTABLE_MEMBER_STATUSES } from "@/features/member/domain/member-options";
 import { PREF_ITEMS } from "@/features/member/domain/pref-items";
 import type { MemberAgeGroup, MemberSort } from "@/features/member/server/repository";
 
@@ -8,9 +8,10 @@ import type { MemberAgeGroup, MemberSort } from "@/features/member/server/reposi
  * 판정은 저장소(listMembersForAdmin)가 하고, 여기는 화면에 보일 선택지만 정한다.
  */
 
-/** 상태 필터. 첫 항목(전체)이 기본값이다. */
+/** 상태 필터. 첫 항목(정지 제외)이 기본값이다. all = 정지 포함 전체. 판정은 저장소(listMembersForAdmin). */
 export const STATUS_FILTER: { value: string; label: string }[] = [
-  { value: "all", label: "전체" },
+  { value: "unsuspended", label: "정지 제외" },
+  { value: "all",         label: "전체" },
   ...SELECTABLE_MEMBER_STATUSES.map((status) => ({ value: status, label: MEMBER_STATUS_LABEL[status] })),
 ];
 
@@ -99,6 +100,9 @@ export const RISK_FILTER = [
 /** 빠른 필터(자주 쓰는 조건). 상세 필터와 같은 주소 값을 켜고 끈다. */
 export const QUICK_FILTERS: QuickFilter[] = [
   { name: "status",  value: MEMBER_STATUS.PENDING, label: "심사 대기",       icon: "hourglass" },
+  { name: "status",  value: MEMBER_STATUS.SUSPENDED, label: "정지",        icon: "user-off" },
+  { name: "gender",  value: GENDER.MALE,           label: "남자",            icon: "gender-male" },
+  { name: "gender",  value: GENDER.FEMALE,         label: "여자",            icon: "gender-female" },
   { name: "reapply", value: "yes",                 label: "재승인 요청",     icon: "refresh" },
   { name: "intro",   value: "needed",              label: "소개 필요",       icon: "heart-handshake" },
   { name: "hold",    value: "held",                label: "매칭권 미구매",   icon: "ticket-off" },

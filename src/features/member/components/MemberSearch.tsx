@@ -16,6 +16,7 @@ export interface FilterGroup {
   label:   string;
   options: FilterOption[];
   section: string; // 상세 필터 안의 묶음 이름(기본 정보 · 이용 현황 · 활동 · 선호)
+  outside?: boolean; // true = 상세 필터에는 넣지 않고 빠른 필터로만 켠다(적용된 조건에는 보인다)
 }
 
 /** 자주 쓰는 조건. 누르면 그 값으로 켜지고, 다시 누르면 꺼진다. */
@@ -55,9 +56,11 @@ export function MemberSearch({ action, values, groups, quick, placeholder = "이
     return `${action}${buildQuery(next)}`;
   };
 
+  const detailGroups = groups.filter((g) => !g.outside);
   const activeGroups = groups.filter((g) => values[g.name] !== undefined && values[g.name] !== g.options[0].value);
   const activeQuick  = quick.filter((f) => values[f.name] === f.value && !activeGroups.some((g) => g.name === f.name));
   const activeCount  = activeGroups.length + (values.q ? 1 : 0);
+  const detailActive = activeGroups.filter((g) => !g.outside).length;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -68,11 +71,11 @@ export function MemberSearch({ action, values, groups, quick, placeholder = "이
 
   const details = (
     <div className="d-flex flex-column gap-3">
-      {[...new Set(groups.map((g) => g.section))].map((section) => (
+      {[...new Set(detailGroups.map((g) => g.section))].map((section) => (
         <div key={section}>
           <div className="adm-ms-section">{section}</div>
           <div className="d-flex flex-column gap-2">
-            {groups.filter((g) => g.section === section).map((group) => (
+            {detailGroups.filter((g) => g.section === section).map((group) => (
               <div key={group.name} className="adm-ms-row">
                 <div className="adm-ms-label">{group.label}</div>
                 <div className="d-flex flex-wrap gap-1">
@@ -119,7 +122,7 @@ export function MemberSearch({ action, values, groups, quick, placeholder = "이
             );
           })}
           <button type="button" className={`btn btn-sm text-nowrap ${open ? "btn-dark" : "btn-outline-dark"}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-            <i className="ti ti-adjustments-horizontal me-1" aria-hidden="true" />상세 필터{activeGroups.length > 0 ? ` (${activeGroups.length})` : ""}
+            <i className="ti ti-adjustments-horizontal me-1" aria-hidden="true" />상세 필터{detailActive > 0 ? ` (${detailActive})` : ""}
           </button>
         </div>
 

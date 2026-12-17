@@ -42,7 +42,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const params  = await searchParams;
   const q       = parseQuery(params.q);
   const sort    = pick(params.sort, SORT_FILTER.map((f) => f.value), "newest");
-  const status  = pick(params.status, STATUS_FILTER.map((f) => f.value), "all");
+  const status  = pick(params.status, STATUS_FILTER.map((f) => f.value), "unsuspended");
   const gender  = pick(params.gender, GENDER_FILTER.map((f) => f.value), "all");
   const region  = pick(params.region, REGION_FILTER.map((f) => f.value), "all");
   const intro   = pick(params.intro, INTRO_FILTER.map((f) => f.value), "all");
@@ -64,7 +64,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const result  = await listMembersForAdmin({
     q,
     sort,
-    status:     status === "all" ? null : (status as MemberStatus),
+    status:     status === "all" ? null : (status as MemberStatus | "unsuspended"),
     gender:     gender === "all" ? null : (gender as Gender),
     region:     region === "all" ? null : region,
     ageGroup:   age,
@@ -93,7 +93,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   // 상세 필터 항목(빠른 필터와 같은 주소 값). 첫 옵션이 기본값이다.
   const groups: FilterGroup[] = [
     { name: "status",  label: "상태",         options: STATUS_FILTER,   section: "기본 정보" },
-    { name: "gender",  label: "성별",         options: GENDER_FILTER,   section: "기본 정보" },
+    { name: "gender",  label: "성별",         options: GENDER_FILTER,   section: "기본 정보", outside: true }, // 빠른 필터(남자·여자)로 켠다
     { name: "age",     label: "연령대",       options: AGE_FILTER,      section: "기본 정보" },
     { name: "region",  label: "지역",         options: REGION_FILTER,   section: "기본 정보" },
     { name: "intro",   label: "소개 필요",    options: INTRO_FILTER,    section: "이용 현황" },

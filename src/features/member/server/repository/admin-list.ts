@@ -59,7 +59,7 @@ export type MemberAgeGroup = "all" | "20" | "30" | "40" | "50";
 export interface MemberListQuery {
   sort:       MemberSort;
   q:          string;           // 이름·휴대폰·#회원번호를 섞어 여러 개(쉼표·공백으로 구분). 항목마다 모양으로 구분한다(searchTermWhere)
-  status:     MemberStatus | null;
+  status:     MemberStatus | "unsuspended" | null; // unsuspended = 정지 회원만 뺀다. null = 전체
   gender:     Gender | null;
   region:     string | null;    // 시·도(REGION_OPTIONS)
   ageGroup:   MemberAgeGroup;
@@ -108,7 +108,9 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
   const now = new Date();
   const and: Prisma.MemberAccountWhereInput[] = [{ profile: { isNot: null } }];
 
-  if (query.status !== null) {
+  if (query.status === "unsuspended") {
+    and.push({ status: { not: MEMBER_STATUS.SUSPENDED } });
+  } else if (query.status !== null) {
     and.push({ status: query.status });
   }
 

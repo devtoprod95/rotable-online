@@ -59,7 +59,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
         <div className="row row-cards g-2 g-md-3">
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.PENDING]} value={counts[MEMBER_STATUS.PENDING]} href="/admin/members?status=pending" icon="user-question" tone="yellow" />
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.ACTIVE]}  value={counts[MEMBER_STATUS.ACTIVE]}  href="/admin/members?status=active"  icon="user-check"    tone="green" />
-          <Stat label="활동 회원" value={ACTIVE_MEMBER_STATUSES.reduce((sum, status) => sum + counts[status], 0)} href="/admin/members?status=all" icon="users" tone="primary" />
+          <Stat label="활동 회원" value={ACTIVE_MEMBER_STATUSES.reduce((sum, status) => sum + counts[status], 0)} href="/admin/members" icon="users" tone="primary" />
           {/* 정지·탈퇴·재가입. 이름은 회원 상태 이름(MEMBER_STATUS_LABEL)과 같다. 탈퇴 회원 화면은 최고관리자만 열 수 있어 다른 관리자에게는 숫자만 보인다. */}
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.SUSPENDED]} value={counts[MEMBER_STATUS.SUSPENDED]} href="/admin/members?status=suspended" icon="user-off" tone="red" />
           <Stat label={MEMBER_STATUS_LABEL[MEMBER_STATUS.WITHDRAWN]} value={counts[MEMBER_STATUS.WITHDRAWN]} href={admin.isSuper ? "/admin/withdrawals" : undefined} icon="door-exit" tone="primary" />
