@@ -4,14 +4,14 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { buildChatGuide, buildClaimMessage, buildClubIntro, buildHashtags, buildInviteMessage, buildOpenChatNotice } from "@/features/marketing/domain/chat-guide";
 import { TRAFFIC_PARAM, trackedUrl } from "@/features/marketing/domain/traffic-source";
-import { DETAIL_PLATFORMS, DETAIL_PLATFORM_KEYS, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { DETAIL_PLATFORMS, CHAT_PLATFORM_KEYS, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 
 type Mode = "guide" | "invite" | "claim" | "intro" | "notice";
 
 /** 멘트 화면을 열 때 선택돼 있는 플랫폼. 상세페이지 화면의 기본(DEFAULT_DETAIL_PLATFORM)과는 따로 정한다. */
 const DEFAULT_PLATFORM: DetailPlatform = "munto";
 /** 플랫폼 버튼 순서: 기본 플랫폼을 맨 앞에 둔다. */
-const PLATFORM_ORDER: DetailPlatform[] = [DEFAULT_PLATFORM, ...DETAIL_PLATFORM_KEYS.filter((key) => key !== DEFAULT_PLATFORM)];
+const PLATFORM_ORDER: DetailPlatform[] = [DEFAULT_PLATFORM, ...CHAT_PLATFORM_KEYS.filter((key) => key !== DEFAULT_PLATFORM)];
 
 const MODES: { value: Mode; label: string; icon: string }[] = [
   { value: "guide",  label: "채팅방 안내 멘트", icon: "message-2" },

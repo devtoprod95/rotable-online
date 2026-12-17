@@ -13,6 +13,7 @@ const SOURCE_COLOR: Record<string, string> = {
   frip:      "#f76707",
   offline:   "#d63384",
   naver:     "#03c75a",
+  openchat:  "#f7c600",
   other:     "#ae3ec9",
   direct:    "#667382",
   [UNTRACKED]: "#adb5bd",

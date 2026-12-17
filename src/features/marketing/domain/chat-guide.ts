@@ -99,6 +99,10 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true, limit 
     ? `이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 참가비 ${label} 한 번에 ${OPEN_EVENT.planName}(${OPEN_EVENT.package})을 이용하실 수 있어요.`
     : [`🎁 이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 아래 중 하나를 선택하실 수 있어요.`, ...paidEventLines(options)].join("\n");
 
+  if (info.openChat) {
+    return buildOpenChatInvite({ offer, url, isFree, limit });
+  }
+
   const lines = [
     "안녕하세요 😊 로테이블입니다.",
     "오프라인에서 1:1 로테이션 소개팅과 와인파티를 운영해 온 로테이블이 이번에 온라인 소개팅을 열었어요.",
@@ -112,11 +116,7 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true, limit 
     offer,
     ...(limit === null ? [] : [FIRST_COME.line(limit)]),
     "",
-    "✔ 얼굴 사진과 스타일 사진을 먼저 보고, 첫인상과 분위기를 확인해요",
-    `✔ ${PREF_ITEMS.map((item) => item.label).join("·")}까지 ${PREF_ITEMS.length}가지 세부 조건 중 꼭 지키고 싶은 것만 골라 두면, 그 조건에 모두 맞는 분만 소개해요`,
-    "✔ 소개받은 분의 사진과 프로필을 보고, 버튼 하나로 '매칭 희망' 또는 '패스'를 정해요",
-    "✔ 서로 마음이 맞을 때만 연락처가 공개돼서 부담 없이 시작할 수 있어요",
-    "✔ 가입 심사부터 소개까지 운영진이 직접 해요",
+    ...inviteBenefitLines(),
     "",
     "━━━━━━━━━━━━━━",
     ...(limit === null ? [] : [`⏰ ${FIRST_COME.action(limit)}`, ""]),
@@ -356,6 +356,49 @@ const HASHTAGS: readonly string[] = [
 
 export function buildHashtags(): string {
   return [...new Set(HASHTAGS)].map((tag) => `#${tag}`).join(" ");
+}
+
+/** 초대 멘트의 장점 목록. 일반 초대 멘트와 오픈채팅방용이 같이 쓴다(문구 한 곳). */
+function inviteBenefitLines(): string[] {
+  return [
+    "✔ 얼굴 사진과 스타일 사진을 먼저 보고, 첫인상과 분위기를 확인해요",
+    `✔ ${PREF_ITEMS.map((item) => item.label).join("·")}까지 ${PREF_ITEMS.length}가지 세부 조건 중 꼭 지키고 싶은 것만 골라 두면, 그 조건에 모두 맞는 분만 소개해요`,
+    "✔ 소개받은 분의 사진과 프로필을 보고, 버튼 하나로 '매칭 희망' 또는 '패스'를 정해요",
+    "✔ 서로 마음이 맞을 때만 연락처가 공개돼서 부담 없이 시작할 수 있어요",
+    "✔ 가입 심사부터 소개까지 운영진이 직접 해요",
+  ];
+}
+
+/**
+ * 오픈채팅방용 초대 멘트: 여러 분이 함께 있는 방에 올리는 홍보글. 개인에게 보내는 권유와 달리 방에 들어온 분께 먼저 인사하고, 한눈에 읽히게 짧게 쓴다.
+ * 오픈채팅방은 외부 주소를 지우지 않으므로 안내 사이트 주소를 그대로 넣는다. 아무 오픈채팅방에나 올리는 글이라 "이 채팅방"처럼 그 방을 가리키는 말은 쓰지 않는다(문의·혜택 신청 안내도 사이트 쪽으로만).
+ * 혜택(offer)·선착순(limit)·장점은 일반 초대 멘트와 같은 원본을 읽는다. 압박 표현은 쓰지 않는다.
+ */
+function buildOpenChatInvite({ offer, url, isFree, limit }: { offer: string; url: string; isFree: boolean; limit: number | null }): string {
+  return [
+    "📢 로테이블 온라인 소개팅 안내",
+    "안녕하세요 😊 로테이블입니다.",
+    "오프라인에서 1:1 로테이션 소개팅과 와인파티를 운영해 온 로테이블이 온라인 소개팅을 열었어요 💜",
+    "",
+    "💬 이런 분께 맞아요",
+    "· 만나기 전에 사진과 조건을 먼저 편하게 확인하고 싶으신 분",
+    "· 나이·키·직업처럼 따지게 되는 조건을 일일이 거르기 번거로우신 분",
+    "· 진지하게 만날 분을 찾고 계신 분",
+    "",
+    offer,
+    ...(limit === null ? [] : [FIRST_COME.line(limit)]),
+    "",
+    ...inviteBenefitLines(),
+    "",
+    "━━━━━━━━━━━━━━",
+    ...(limit === null ? [] : [`⏰ ${FIRST_COME.action(limit)}`, ""]),
+    "📌 안내 사이트 (먼저 둘러보세요!)",
+    `👉 ${url}`,
+    ...(isFree ? ["✅ 가입하신 뒤 안내 사이트에 있는 카카오톡 오픈채팅으로 원하시는 혜택(1번 또는 2번)을 말씀해 주시면 무료로 넣어 드려요!"] : []),
+    "━━━━━━━━━━━━━━",
+    "",
+    "관심 있으신 분은 안내 사이트에서 편하게 둘러봐 주세요 😊",
+  ].join("\n");
 }
 
 /** 혜택을 말할 곳 문구("오픈채팅방에 "). 장소를 밝히지 않는 플랫폼은 빈 문자열. */

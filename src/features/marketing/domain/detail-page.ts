@@ -82,16 +82,22 @@ export const discountRate = (o: DetailOption): number | null => (o.list === null
  * linkInIntro: 메시지에 외부 주소를 쓰면 플랫폼이 지워서(문토), 초대 멘트에 주소를 넣지 않고 클럽 소개글(buildClubIntro)의 안내 주소로 가도록 안내한다.
  * femaleFocus: 여성 회원을 우선 모집하는 글로 쓴다(문토). 이 플랫폼에서 신청한 여성 회원에게 매칭권 OPEN_EVENT.femaleMatchTickets 장을 더 지급한다.
  * freeEvent: 이 플랫폼에서 신청한 분께 오픈 기간 이벤트 상품(OPEN_EVENT.items) 중 하나를 무료로 준다(문토). 가입 후 원하는 상품을 말하면 운영진이 지급한다.
+ * openChat: 카카오톡 오픈채팅방에 올리는 홍보 플랫폼. 상세페이지는 만들지 않고(DETAIL_PLATFORM_KEYS 에서 빠진다) 초대 멘트만 오픈채팅방용 문구(buildOpenChatInvite)로 쓴다.
  */
-export const DETAIL_PLATFORMS: Record<"frip" | "munto" | "naver", { name: string; claimIn: string | null; inviteNote: string | null; linkInIntro: boolean; format: "image" | "text"; freeEvent: boolean; femaleFocus: boolean; sliceHeight: number | null; fixedFee: boolean; optionDefs: readonly DetailOptionDef[] | null }> = {
-  frip:  { name: "프립", claimIn: null, inviteNote: null, linkInIntro: false, format: "image", freeEvent: false, femaleFocus: false, sliceHeight: null, fixedFee: false, optionDefs: FRIP_OPTION_DEFS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
-  naver: { name: "네이버", claimIn: "카카오톡 오픈채팅방", inviteNote: "안내 주소로 들어오시면 오프라인 로테이블 일정도 함께 있어요. 같이 구경해 보세요 👀", linkInIntro: false, format: "text",  freeEvent: true,  femaleFocus: false, sliceHeight: null, fixedFee: true,  optionDefs: null }, // 네이버도 문토처럼 무료로 초대한다(글로 붙여 넣고, 안내 멘트는 chat-guide.ts)
-  munto: { name: "문토", claimIn: null, inviteNote: null, linkInIntro: true,  format: "text",  freeEvent: true,  femaleFocus: true,  sliceHeight: null, fixedFee: true,  optionDefs: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
+export const DETAIL_PLATFORMS: Record<"frip" | "munto" | "naver" | "openchat", { name: string; claimIn: string | null; inviteNote: string | null; linkInIntro: boolean; format: "image" | "text"; freeEvent: boolean; femaleFocus: boolean; sliceHeight: number | null; fixedFee: boolean; openChat: boolean; optionDefs: readonly DetailOptionDef[] | null }> = {
+  frip:  { name: "프립", claimIn: null, inviteNote: null, linkInIntro: false, format: "image", freeEvent: false, femaleFocus: false, sliceHeight: null, fixedFee: false, openChat: false, optionDefs: FRIP_OPTION_DEFS }, // 프립이 긴 이미지를 줄여 저장하던 문제를 고쳐(2026-12-07) 섹션 경계에서 최대 DETAIL_MAX_PARTS 장
+  naver: { name: "네이버", claimIn: "카카오톡 오픈채팅방", inviteNote: "안내 주소로 들어오시면 오프라인 로테이블 일정도 함께 있어요. 같이 구경해 보세요 👀", linkInIntro: false, format: "text",  freeEvent: true,  femaleFocus: false, sliceHeight: null, fixedFee: true,  openChat: false, optionDefs: null }, // 네이버도 문토처럼 무료로 초대한다(글로 붙여 넣고, 안내 멘트는 chat-guide.ts)
+  munto: { name: "문토", claimIn: null, inviteNote: null, linkInIntro: true,  format: "text",  freeEvent: true,  femaleFocus: true,  sliceHeight: null, fixedFee: true,  openChat: false, optionDefs: null }, // 문토는 무료로 신청만 받고, 이용 방법·비용은 신청 후 운영진이 따로 안내한다(detail-text.ts)
+  openchat: { name: "오픈채팅", claimIn: "안내 사이트의 카카오톡 오픈채팅방", inviteNote: null, linkInIntro: false, format: "text", freeEvent: true, femaleFocus: false, sliceHeight: null, fixedFee: true, openChat: true, optionDefs: null }, // 상세페이지 없음. 초대 멘트만 쓴다
 };
 
 export type DetailPlatform = keyof typeof DETAIL_PLATFORMS;
 
-export const DETAIL_PLATFORM_KEYS = Object.keys(DETAIL_PLATFORMS) as DetailPlatform[];
+/** 상세페이지를 만드는 플랫폼(오픈채팅은 상세페이지가 없다). 상세페이지 화면의 선택지. */
+export const DETAIL_PLATFORM_KEYS = (Object.keys(DETAIL_PLATFORMS) as DetailPlatform[]).filter((key) => !DETAIL_PLATFORMS[key].openChat);
+
+/** 멘트를 만드는 플랫폼 전체(상세페이지가 없는 오픈채팅 포함). 멘트 화면의 선택지. */
+export const CHAT_PLATFORM_KEYS = Object.keys(DETAIL_PLATFORMS) as DetailPlatform[];
 
 export const DEFAULT_DETAIL_PLATFORM: DetailPlatform = "frip";
 
