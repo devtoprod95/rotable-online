@@ -35,6 +35,7 @@ export async function findMemberForAdmin(id: number): Promise<AdminMemberDetail 
     gender:        row.profile.gender as Gender,
     birthYear:     row.profile.birthYear,
     region:        row.profile.region,
+    autoSuspendExempt: row.autoSuspendExempt,
     status:        row.status as MemberStatus,
     prefPickLimit: await findPrefPickLimit(Number(row.id)),
     createdAt:     row.createdAt,
@@ -106,8 +107,17 @@ export async function changeMemberStatus(id: number, target: MemberStatus, { rea
   }
 
   const { count } = target === "suspended"
-    ? { count: (await suspendMembers([id], reason)).length } // 정지는 소개 정리까지 함께 한다
+    ? { count: (await suspendMembers([id], reason, "manual")).length } // 정지는 소개 정리까지 함께 한다
     : await prisma.memberAccount.updateMany({ where: { id, status: "rejected" }, data: { status: "pending", rejectReason: "", rejectedAt: null } });
 
   return count > 0 ? "changed" : false;
+}
+
+export async function setAutoSuspendExempt(memberIds: number[], exempt: boolean): Promise<number> {
+  const { count } = await prisma.memberAccount.updateMany({
+    where: { id: { in: memberIds }, status: { not: "withdrawn" }, autoSuspendExempt: !exempt },
+    data:  { autoSuspendExempt: exempt },
+  });
+
+  return count;
 }

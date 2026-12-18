@@ -81,27 +81,35 @@ function Summary({ data }: { data: MemberSummary }) {
       </div>
 
       {/* 사진 바로 아래에 회원 정보와 프로필 항목을 한 카드로 이어서 위아래로 오가지 않게 한다.
-          첫 줄에 회원 ID · 이름(성별) · 상태 · 휴대폰 순으로 가로로 나란히 둔다(아래 프로필 항목과 같은 "이름표 + 값" 모양). 모바일은 회원 ID·이름 한 줄, 상태·휴대폰 다음 줄. 사진만 가운데, 글자는 모두 왼쪽 정렬. */}
+          모바일은 회원 ID·이름, 상태·자동 정지 면제, 휴대폰 순으로 세 줄에 나눠 보여 준다. */}
       <div className="card card-sm">
         <div className={`card-status-start ${data.gender === "M" ? "bg-blue" : "bg-pink"}`} />
         <div className="card-body d-flex flex-column gap-3 p-3">
           <div className="row g-2">
-            <div className="col-4 col-md-2">
+            <div className="col-4 col-lg-2">
               <div className="text-secondary small mb-1">회원 ID</div>
               <div className="adm-quick-value fs-3 fw-bold lh-sm">{data.id}</div>
             </div>
-            <div className="col-8 col-md-4">
+            <div className="col-8 col-lg-3">
               <div className="text-secondary small mb-1">이름</div>
               <div className="adm-quick-value flex-wrap gap-1">
                 <span className="fs-3 fw-bold text-break lh-sm">{data.name}</span>
                 <GenderBadge gender={data.gender as Gender} />
               </div>
             </div>
-            <div className="col-4 col-md-2">
+            <div className="col-4 col-lg-2">
               <div className="text-secondary small mb-1">상태</div>
               <div className="adm-quick-value"><MemberStatusBadge status={data.status as MemberStatus} /></div>
             </div>
-            <div className="col-8 col-md-4">
+            <div className="col-8 col-lg-2">
+              <div className="text-secondary small mb-1">자동 정지 면제</div>
+              <div className="adm-quick-value">
+                <span className={data.autoSuspendExempt ? "badge bg-blue-lt" : "badge bg-secondary-lt"}>
+                  {data.autoSuspendExempt ? "적용 중" : "미적용"}
+                </span>
+              </div>
+            </div>
+            <div className="col-12 col-lg-3">
               <div className="text-secondary small mb-1">휴대폰 (누르면 복사)</div>
               <div className="adm-quick-value"><AdminPhoneCopy phone={data.phone} large /></div>
             </div>

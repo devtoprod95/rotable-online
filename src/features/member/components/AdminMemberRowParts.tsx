@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MemberHistoryButton } from "@/features/introduction/components/MemberHistoryButton";
+import { AutoSuspendButton } from "@/features/member/components/AutoSuspendSetting";
 import { MemberQuickView } from "@/features/member/components/MemberQuickView";
 import { ImpersonateButton } from "@/features/auth/components/ImpersonateButton";
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
@@ -69,7 +70,7 @@ export function MemberMobileInfo({ member, now }: { member: IntroInfoMember; now
       <UsageBadges member={member} />
       {member.needsIntro || member.picksUnsaved || showHold(member) ? (
         <div className="d-flex flex-wrap gap-1">
-          {member.needsIntro ? <span className="badge bg-orange-lt">소개 필요</span> : null}
+          {member.needsIntro ? <HintTip text={INTRO_NEEDED_HINT}><span className="badge bg-orange-lt">소개 필요</span></HintTip> : null}
           {member.picksUnsaved ? <span className="badge bg-yellow-lt"><i className="ti ti-list-check me-1" aria-hidden="true" />선호 조건 저장 전</span> : null}
           {showHold(member) ? <MatchTicketHoldBadge hold={member.ticketHold} /> : null}
         </div>
@@ -127,7 +128,7 @@ export function MemberIntroInfo({ member, now }: { member: IntroInfoMember; now:
   );
 }
 
-export function MemberActions({ member, canIntroduce, canGrant }: { member: { id: number; name: string; status: MemberStatus; ticketHold: MatchTicketHold | null; planName: string | null; remaining: number; prefPickLimit: number; matchTickets: number }; canIntroduce: boolean; canGrant: boolean }) {
+export function MemberActions({ member, canIntroduce, canGrant, canApprove }: { member: { id: number; name: string; status: MemberStatus; autoSuspendExempt: boolean; ticketHold: MatchTicketHold | null; planName: string | null; remaining: number; prefPickLimit: number; matchTickets: number }; canIntroduce: boolean; canGrant: boolean; canApprove: boolean }) {
   const manage    = canImpersonate(member.status);
   const quick     = member.status !== MEMBER_STATUS.WITHDRAWN;
   const intro     = manage && canIntroduce && member.status === MEMBER_STATUS.ACTIVE && member.ticketHold === null;
@@ -151,6 +152,11 @@ export function MemberActions({ member, canIntroduce, canGrant }: { member: { id
       ) : null}
       {grant ? <div className="adm-btn-wide"><MemberGrantButton id={member.id} name={member.name} planName={member.planName} remaining={formatRemaining(member.remaining)} picks={member.prefPickLimit} matchHeld={member.matchTickets} /></div> : null}
       {revoke ? <div className="adm-btn-wide"><ProductRevokeButton memberId={member.id} memberName={member.name} /></div> : null}
+      {canApprove && member.status !== MEMBER_STATUS.WITHDRAWN ? (
+        <div className="adm-btn-wide adm-auto-suspend">
+          <AutoSuspendButton memberId={member.id} memberName={member.name} exempt={member.autoSuspendExempt} />
+        </div>
+      ) : null}
     </div>
   );
 }

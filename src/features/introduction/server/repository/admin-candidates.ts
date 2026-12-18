@@ -5,7 +5,8 @@ import type { RecommendSettings } from "@/features/introduction/domain/recommend
 import { getRecommendSettings } from "@/features/introduction/server/recommend-settings";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/features/member/domain/pref-items";
 import { INTRO_RESPONSE, type IntroResponse, type IntroReturn } from "@/features/payment/domain/payment";
-import { prisma } from "@/shared/server/prisma";
+import { Prisma } from "@/generated/prisma/client";
+import { getSchema, prisma } from "@/shared/server/prisma";
 import { computeQuota } from "@/features/payment/server/repository";
 import { findMatchTicketHolds } from "./deadlines";
 
@@ -220,6 +221,9 @@ export async function createIntroductions(memberId: number, targetIds: number[],
   }
 
   return prisma.$transaction(async (tx) => {
+    // 서로 반대 방향으로 동시에 소개해도 먼저 저장된 이력을 확인하도록 같은 순서로 잠근다.
+    const schema = Prisma.raw(`"${getSchema()}"`);
+    await tx.$queryRaw`SELECT id FROM ${schema}.member_accounts WHERE id = ANY(${[memberId, ...ids]}::bigint[]) ORDER BY id FOR UPDATE`;
     const [member, targets] = await Promise.all([
       tx.memberAccount.findUnique({ where: { id: memberId }, include: { profile: true } }),
       tx.memberAccount.findMany({ where: { id: { in: ids } }, include: { profile: true } }),
@@ -232,7 +236,7 @@ export async function createIntroductions(memberId: number, targetIds: number[],
       return "invalid" as const;
     }
 
-    if ((await tx.matchIntroduction.count({ where: { memberId, targetId: { in: ids } } })) > 0) {
+    if ((await tx.matchIntroduction.count({ where: { OR: [{ memberId, targetId: { in: ids } }, { targetId: memberId, memberId: { in: ids } }] } })) > 0) {
       return "duplicate" as const;
     }
 

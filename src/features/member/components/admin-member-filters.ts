@@ -95,6 +95,7 @@ export const LOGIN_FILTER = [
 export const RISK_FILTER = [
   { value: "all", label: "전체" },
   { value: "yes", label: "정지 예정" },
+  { value: "exempt", label: "자동 정지 면제" },
 ];
 
 /** 빠른 필터(자주 쓰는 조건). 상세 필터와 같은 주소 값을 켜고 끈다. */

@@ -8,6 +8,7 @@ import { PartnerPhoneCopy } from "@/features/introduction/components/PartnerPhon
 import { IntroductionCarousel, ProfileCarousel } from "@/features/introduction/components/IntroductionCarousel";
 import { PurchaseGuide, type BankInfo } from "@/features/payment/components/PurchaseGuide";
 import { Countdown } from "@/shared/components/Countdown";
+import { getCurrentMember } from "@/features/auth/server/session";
 import { MINE_VISIBLE_NOTICE, NO_REPLY_NOTICE, noReplyDeadline } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MUTUAL_VISIBLE_NOTICE, matchTicketDeadline, mutualVisibleUntil, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/features/member/domain/member-options";
@@ -182,7 +183,7 @@ export async function MutualSection({ memberId }: { memberId: number }) {
 /** 나를 선택한 분: 나를 먼저 매칭 희망했고 나는 아직 답하지 않은 분. 매칭 희망하면 바로 서로 매칭 희망 탭으로 옮겨진다(소개 수를 쓰지 않는다). */
 export async function ChosenMeSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
-  const [chosen, hold] = await Promise.all([listChosenMe(memberId), getMatchTicketHold(memberId)]);
+  const [chosen, hold, member] = await Promise.all([listChosenMe(memberId), getMatchTicketHold(memberId), getCurrentMember()]);
   const onlyChosen     = chosen.filter((c) => !c.mutual);
   const now            = new Date();
   const year           = now.getFullYear();
@@ -194,7 +195,7 @@ export async function ChosenMeSection({ memberId }: { memberId: number }) {
   return (
     <Section title="나를 선택한 분" description="나에게 먼저 매칭 희망을 보낸 분이에요. 프로필을 보고 마음에 들면 매칭 희망을 보내 주세요.">
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
-      {soonest !== undefined ? (
+      {!member?.autoSuspendExempt && soonest !== undefined ? (
         <p className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-900">
           {NO_REPLY_NOTICE.chosen} <Countdown deadline={soonest.toISOString()} initialNow={now.toISOString()} /> 남았어요.
         </p>
@@ -227,7 +228,7 @@ export async function ChosenMeSection({ memberId }: { memberId: number }) {
 /** 받은 소개: 아직 답하지 않은 소개. */
 export async function ReceivedSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
-  const [introductions, quota, hold] = await Promise.all([listNewIntroductions(memberId), getQuota(memberId), getMatchTicketHold(memberId)]);
+  const [introductions, quota, hold, member] = await Promise.all([listNewIntroductions(memberId), getQuota(memberId), getMatchTicketHold(memberId), getCurrentMember()]);
   const now                          = new Date();
   const year                         = now.getFullYear();
   // 무응답 기한(소개받은 시각 + 2일) 중 가장 먼저 다가오는 것. 매칭권 미구매로 묶여 답할 수 없는 동안은 정지하지 않으므로 보여 주지 않는다.
@@ -236,7 +237,7 @@ export async function ReceivedSection({ memberId }: { memberId: number }) {
   return (
     <Section title="받은 소개" description="운영진이 직접 고른 분이에요. 옆으로 넘겨 프로필을 보고 매칭 희망 여부를 알려 주세요.">
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
-      {soonest !== undefined ? (
+      {!member?.autoSuspendExempt && soonest !== undefined ? (
         <p className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-900">
           {NO_REPLY_NOTICE.received} <Countdown deadline={soonest.toISOString()} initialNow={now.toISOString()} /> 남았어요.
         </p>

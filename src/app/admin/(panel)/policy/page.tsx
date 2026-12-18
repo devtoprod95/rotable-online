@@ -4,7 +4,7 @@ import { AdminPage, TableSkeleton } from "@/shared/components/admin/ui";
 import { MobileToc } from "@/shared/components/admin/MobileToc";
 import { INTRO_INTERVAL_HOURS, MAX_INTRODUCE, NO_REPLY_DAYS, PREF_SAVE_DAYS, SUSPEND_REASON_NO_REPLY } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MUTUAL_VISIBLE_DAYS, SUSPEND_REASON_MATCH_UNPAID } from "@/features/payment/domain/match-ticket";
-import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
+import { AUTO_SUSPEND_HINT, PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { PURCHASE_REASONS, PAY_METHOD_LABEL, INTRO_RETURN_LABEL, OPEN_EVENT, lifetimeLabel } from "@/features/payment/domain/payment";
 import { getLifetimePrice } from "@/features/payment/server/repository";
 import { PUSH_MESSAGE } from "@/features/push/domain/push";
@@ -127,6 +127,7 @@ async function PolicyBody() {
               <Deadline label="연락처 공개 후 탭에 보임"       days={MUTUAL_VISIBLE_DAYS}        result="탭에서 숨김" />
             </div>
             <Callout icon="info-circle">매칭권 미구매로 묶인 회원은 답할 수 없으니 무응답으로는 정지하지 않아요. 매칭권 기한만 봐요.</Callout>
+            <Callout icon="shield-check">회원 상세에서 자동 정지 면제를 적용할 수 있어요. {AUTO_SUSPEND_HINT}</Callout>
             <h4 className="mt-4 mb-2">회원에게 보이는 정지 사유</h4>
             <div className="d-flex flex-column gap-2">
               <Reason title="무응답" text={SUSPEND_REASON_NO_REPLY} />

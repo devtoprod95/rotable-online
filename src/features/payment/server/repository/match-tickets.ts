@@ -102,7 +102,7 @@ export interface AppliedTicket {
 
 export async function applyHeldTickets(memberId: number): Promise<AppliedTicket[]> {
   return prisma.$transaction(async (tx) => {
-    const member = await tx.memberAccount.findUnique({ where: { id: memberId }, select: { status: true } });
+    const member = await tx.memberAccount.findUnique({ where: { id: memberId }, select: { status: true, autoSuspendExempt: true } });
     if (member?.status !== MEMBER_STATUS.ACTIVE) {
       return [];
     }
@@ -124,8 +124,14 @@ export async function applyHeldTickets(memberId: number): Promise<AppliedTicket[
     }
 
     // 상대가 나를 매칭 희망한 행(b)마다 나도 상대를 매칭 희망했고, 내 매칭권이 결제 완료·환불이 아닌 것. 상대가 탈퇴·정지했으면 뺀다.
+    // 면제 회원의 기한이 끝난 건은 건너뛴다. 일반 회원의 정지 복구 시 보유분 처리 규칙은 유지한다.
+    const cutoff = new Date(Date.now() - MATCH_TICKET_DEADLINE_DAYS * 86_400_000);
     const intros = await tx.matchIntroduction.findMany({
       where: {
+        OR: member.autoSuspendExempt ? [
+          { respondedAt: { gt: cutoff } },
+          { member: { introducedTo: { some: { memberId, response: INTRO_RESPONSE.OK, returnedAt: null, respondedAt: { gt: cutoff } } } } },
+        ] : undefined,
         targetId:   memberId,
         response:   INTRO_RESPONSE.OK,
         returnedAt: null,

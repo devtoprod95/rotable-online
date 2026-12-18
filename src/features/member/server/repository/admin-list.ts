@@ -20,6 +20,7 @@ export interface AdminMemberSummary {
   gender:        Gender;
   birthYear:     number;
   region:        string;
+  autoSuspendExempt: boolean;
   status:        MemberStatus;
   suspendReason: string; // 정지 사유(member_accounts.suspend_reason). 정지 상태일 때만 채운다. 빈 문자열 = 표시 안 함
   prefPickLimit: number;
@@ -70,6 +71,7 @@ export interface MemberListQuery {
   picked:     "all" | "yes" | "no"; // 선호 조건을 저장한 회원(0개 포함) / 결제했는데 아직 저장하지 않은 회원(판정은 getPrefPickState, 회원 화면과 같다)
   prefKey:    string | null;        // 이 항목(PREF_ITEMS 의 key)을 중요 선호 조건으로 고른 회원만
   ticketHold: boolean;              // 매칭권 미구매로 묶인 회원만(src/features/payment/domain/match-ticket.ts)
+  exemptOnly?: boolean;
   atRisk:     boolean;              // 정지 예정(매칭권 미구매 또는 무응답 기한 진행 중)인 회원만(findAtRiskMemberIds)
   tickets:    "all" | "has" | "none"; // 보유 매칭권이 있는 / 없는 회원
   plan:       "all" | "none" | number; // 이 소개권(ticket_plans.id)을 받은 적 있는 회원 / 소개권을 받은 적 없는 회원
@@ -148,6 +150,9 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
     and.push({ id: { in: [...(await findMatchTicketHolds(null)).keys()].map(BigInt) } });
   }
 
+  if (query.exemptOnly) {
+    and.push({ autoSuspendExempt: true });
+  }
   if (query.atRisk) {
     and.push({ id: { in: [...(await findAtRiskMemberIds())].map(BigInt) } });
   }
@@ -254,6 +259,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           gender:        row.profile.gender as Gender,
           birthYear:     row.profile.birthYear,
           region:        row.profile.region,
+          autoSuspendExempt: row.autoSuspendExempt,
           status:        row.status as MemberStatus,
           suspendReason: row.status === MEMBER_STATUS.SUSPENDED ? row.suspendReason : "",
           prefPickLimit: pickLimits.get(Number(row.id)) ?? 1,

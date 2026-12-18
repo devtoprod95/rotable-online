@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AdminPage, EmptyState, Pagination, TableSkeleton } from "@/shared/components/admin/ui";
+import { BulkAutoSuspendButton } from "@/features/member/components/AutoSuspendSetting";
 import { BulkStatusButton } from "@/features/member/components/BulkStatusButton";
 import { BulkPushButton } from "@/features/push/components/BulkPushButton";
 import { GrantButton, GrantSelectionProvider, MemberCheck, SelectAllCheck } from "@/features/payment/components/GrantSelection";
@@ -17,6 +18,8 @@ import { PAGE_SIZE, buildQuery, parsePage, parseQuery, pick } from "@/shared/lib
 import { listMembersForAdmin } from "@/features/member/server/repository";
 import { listPlans } from "@/features/payment/server/repository";
 import { canAccess, requireAdminPage } from "@/features/admin/server/admin-session";
+import { HintTip } from "@/shared/components/admin/HintTip";
+import { AUTO_SUSPEND_HINT } from "@/features/member/domain/member-options";
 import { INTRO_NEEDED_HINT } from "@/features/introduction/domain/introduction-rules";
 import { STATUS_FILTER, SORT_FILTER, INTRO_FILTER, QUOTA_FILTER, AGE_FILTER, PICKED_FILTER, HOLD_FILTER, PREF_KEY_FILTER, REAPPLY_FILTER, REJOIN_FILTER, TICKETS_FILTER, JOINED_FILTER, LOGIN_FILTER, RISK_FILTER, QUICK_FILTERS, GENDER_FILTER, REGION_FILTER } from "@/features/member/components/admin-member-filters";
 import { MemberActivity, introAgo, MemberMobileInfo, MemberIntroInfo, MemberActions } from "@/features/member/components/AdminMemberRowParts";
@@ -75,6 +78,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     picked:     picked as "all" | "yes" | "no",
     prefKey:    prefKey === "all" ? null : prefKey,
     ticketHold: hold === "held",
+    exemptOnly: risk === "exempt",
     atRisk:     risk === "yes",
     tickets:    tickets as "all" | "has" | "none",
     plan:       plan === "all" || plan === "none" ? plan : Number(plan),
@@ -88,7 +92,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   const offset   = (result.page - 1) * result.size;
   const rowNo    = (index: number): number => (sort === "newest" ? result.total - offset - index : offset + index + 1);
   const selectable = (status: MemberStatus): boolean =>
-    status === MEMBER_STATUS.ACTIVE || status === MEMBER_STATUS.PENDING || (canApprove && status === MEMBER_STATUS.SUSPENDED);
+    canApprove ? status !== MEMBER_STATUS.WITHDRAWN : status === MEMBER_STATUS.ACTIVE || status === MEMBER_STATUS.PENDING;
   const pickable = members.filter((m) => selectable(m.status)).map((m) => m.id);
   const filters  = { q, sort, status, gender, region, intro, quota, age, reapply, rejoin, picked, pref: prefKey, hold, risk, tickets, plan, joined, login };
   // 상세 필터 항목(빠른 필터와 같은 주소 값). 첫 옵션이 기본값이다.
@@ -102,7 +106,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
     { name: "tickets", label: "보유 매칭권",  options: TICKETS_FILTER,  section: "이용 현황" },
     { name: "plan",    label: "소개권",       options: PLAN_FILTER,     section: "이용 현황" },
     { name: "hold",    label: "매칭권 미구매", options: HOLD_FILTER,    section: "이용 현황" },
-    { name: "risk",    label: "정지 예정",    options: RISK_FILTER,     section: "이용 현황" },
+    { name: "risk",    label: "자동 정지",    options: RISK_FILTER,     section: "이용 현황" },
     { name: "joined",  label: "가입일",       options: JOINED_FILTER,   section: "활동" },
     { name: "login",   label: "최근 로그인",  options: LOGIN_FILTER,    section: "활동" },
     { name: "reapply", label: "재승인 요청",  options: REAPPLY_FILTER,  section: "활동" },
@@ -119,19 +123,20 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
       <MemberSearch action="/admin/members" values={values} groups={groups} quick={QUICK_FILTERS} />
 
       <div className="card">
-        {/* PC: 제목 오른쪽에 [상태 변경] [지급하기] [정렬]. 모바일: 제목 아래에 버튼 두 개를 반씩, 정렬은 한 줄 전체 */}
+        {/* PC: 제목 오른쪽에 [상태 변경] [지급하기] [정렬]. 모바일: 제목 아래에 일괄 작업을 두 개씩, 정렬은 한 줄 전체 */}
         <div className="card-header adm-list-head">
           <h3 className="card-title">회원 목록 <span className="text-secondary fw-normal">{result.total}명</span></h3>
           <div className="adm-list-actions">
             {canApprove ? <BulkStatusButton plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount, unlimited: p.unlimited }))} /> : null}
+            {canApprove ? <BulkAutoSuspendButton /> : null}
             {admin.isSuper ? <BulkPushButton /> : null}
             {canGrant ? <GrantButton /> : null}
             <div className="adm-list-sort"><SortSelect action="/admin/members" value={sort} options={SORT_FILTER} /></div>
           </div>
         </div>
-        {/* "소개 필요"의 뜻을 목록 위에 늘 보여 준다(배지·필터의 말풍선은 모바일에서 볼 수 없다). 판정은 needsIntroduction, 문구는 INTRO_NEEDED_HINT 한 곳. */}
-        <div className="card-body border-bottom py-2 small text-secondary">
-          <i className="ti ti-info-circle me-1" aria-hidden="true" /><b className="text-orange">소개 필요</b> = {INTRO_NEEDED_HINT}
+        <div className="card-body border-bottom py-0 d-flex flex-wrap gap-3 small adm-member-hints">
+          <HintTip text={INTRO_NEEDED_HINT}><i className="ti ti-help-circle me-1" aria-hidden="true" />소개 필요</HintTip>
+          <HintTip text={AUTO_SUSPEND_HINT}><i className="ti ti-help-circle me-1" aria-hidden="true" />자동 정지 면제</HintTip>
         </div>
       {members.length === 0 ? (
         <div className="card-body">
@@ -179,11 +184,12 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                   <td><MemberIntroInfo member={m} now={now} /></td>
                   <td>
                     <MemberStatusWithReason status={m.status} suspendReason={m.suspendReason} />
+                    {m.autoSuspendExempt ? <HintTip text={AUTO_SUSPEND_HINT}><span className="badge bg-blue-lt">자동 정지 면제</span></HintTip> : null}
                     {m.reapplied ? <span className="badge bg-blue-lt ms-1">재요청</span> : null}
                     {m.rejoined ? <span className="badge bg-purple-lt ms-1">재가입</span> : null}
                     {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">선호 기본 {m.prefPickLimit}개</div> : null}
                   </td>
-                  <td><MemberActions member={m} canIntroduce={canIntroduce} canGrant={canGrant} /></td>
+                  <td><MemberActions member={m} canIntroduce={canIntroduce} canGrant={canGrant} canApprove={canApprove} /></td>
                 </tr>
               ))}
             </tbody>
@@ -192,6 +198,12 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
 
         {/* 좁은 화면에서는 표 대신 카드 목록으로 보여 준다 */}
         <div className="list-group list-group-flush d-xl-none">
+          {(canGrant || canApprove) && pickable.length > 0 ? (
+            <label className="list-group-item d-flex align-items-center gap-2 mb-0 cursor-pointer">
+              <SelectAllCheck ids={pickable} />
+              이 페이지 전체 선택
+            </label>
+          ) : null}
           {members.map((m, index) => (
             <div key={m.id} className="list-group-item">
               <div className="d-flex align-items-start gap-2">
@@ -207,6 +219,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                     <GenderBadge gender={m.gender} />
                     <span className="fw-bold text-truncate">{m.name}</span>
                     <MemberStatusWithReason status={m.status} suspendReason={m.suspendReason} />
+                    {m.autoSuspendExempt ? <HintTip text={AUTO_SUSPEND_HINT}><span className="badge bg-blue-lt">자동 정지 면제</span></HintTip> : null}
                     {m.reapplied ? <span className="badge bg-blue-lt">재요청</span> : null}
                     {m.rejoined ? <span className="badge bg-purple-lt">재가입</span> : null}
                   </div>
@@ -220,7 +233,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                 <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} lastActiveAt={m.lastActiveAt} />
                 {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">점수 {m.score}</div> : null}
               </details>
-              <MemberActions member={m} canIntroduce={canIntroduce} canGrant={canGrant} />
+              <MemberActions member={m} canIntroduce={canIntroduce} canGrant={canGrant} canApprove={canApprove} />
             </div>
           ))}
         </div>

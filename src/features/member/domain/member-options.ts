@@ -311,3 +311,5 @@ export const PREF_PICK_LIMIT = {
   MAX:     6,
   DEFAULT: 1, // 처음 가진 개수(지급이 없을 때)
 } as const;
+
+export const AUTO_SUSPEND_HINT = "받은 소개·매칭 희망 무응답, 매칭권 미구매, 선호 조건 미저장으로 자동 정지되지 않아요. 기한이 지난 소개와 매칭은 종료되고, 운영진은 직접 정지할 수 있어요.";

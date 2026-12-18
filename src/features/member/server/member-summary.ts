@@ -29,6 +29,7 @@ export async function buildMemberSummary(id: number): Promise<MemberSummary | nu
     phone:   member.phone,
     gender:  member.gender,
     status:  member.status,
+    autoSuspendExempt: member.autoSuspendExempt,
     suspendReason: member.status === MEMBER_STATUS.SUSPENDED ? member.suspendReason : "",
     picksNone:     pick !== null && pick.saved && pick.picks.length === 0,
     photos,

@@ -11,11 +11,13 @@ import { Prisma, PrismaClient } from "@/generated/prisma/client";
  * 어댑터 옵션 schema 가 search_path 를 그 스키마 하나로 고정하므로 rotable 의 public 테이블에는 접근하지 않는다.
  * (scripts/migrate.mjs 도 같은 규칙으로 연결한다. 환경변수 이름은 rotable 의 DB_* 와 같다.)
  */
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient; prismaSchemaKey?: string };
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient; prismaSchemaKey?: string; onlinePool?: Pool };
+// 개발 서버와 운영 서버가 같은 세션 한도(15개)를 공유한다. 개발 환경에서는 초과 요청을 풀에서 대기시킨다.
+const POOL_MAX = process.env.NODE_ENV === "development" ? 3 : 10;
 
 // `prisma generate` 로 컬럼이 바뀌면 이 값이 달라진다. 개발 서버는 핫 리로드 때 globalThis 의 옛 클라이언트를 그대로 써서
 // 새 컬럼이 undefined 로 오므로, 값이 달라졌으면 클라이언트를 새로 만든다(서버 재시작이 필요 없게).
-const SCHEMA_KEY = JSON.stringify(Object.entries(Prisma).filter(([name]) => name.endsWith("ScalarFieldEnum")));
+const SCHEMA_KEY = JSON.stringify([POOL_MAX, Object.entries(Prisma).filter(([name]) => name.endsWith("ScalarFieldEnum"))]);
 
 export function getSchema(): string {
   const schema = process.env.DB_SCHEMA ?? "public_online";
@@ -33,16 +35,16 @@ function createClient(): PrismaClient {
   }
 
   // 연결 풀을 직접 만들어 넘긴다: 느린 쿼리를 기록할 때 그 순간 연결을 기다리던 쿼리 수를 함께 남기려고(아래 $on).
-  const pool = new Pool(
+  // 스키마 변경으로 Prisma Client를 교체해도 기존 연결 풀을 재사용한다.
+  const pool = globalForPrisma.onlinePool ??= new Pool(
     {
       host:     DB_HOST,
       port:     Number(DB_PORT ?? 5432),
       database: DB_DATABASE,
       user:     DB_USERNAME,
       password: DB_PASSWORD,
-      max:      10,
-      // 기본값(10초)이면 잠깐만 쉬어도 연결이 끊겨, 다음 요청이 SSL 연결을 새로 맺느라(약 0.4초 × 동시에 여는 수) 느려진다. 오래 유지한다.
-      idleTimeoutMillis: 300_000,
+      max:      POOL_MAX,
+      idleTimeoutMillis: process.env.NODE_ENV === "development" ? 30_000 : 300_000,
       keepAlive:         true,
       // Supabase 는 SSL 이 필요하다. DB_SSLMODE=disable 이면 끈다.
       ssl:      DB_SSLMODE === "disable" ? false : { rejectUnauthorized: false },
@@ -58,7 +60,7 @@ function createClient(): PrismaClient {
   client.$on("query", (e) => {
     // 기록 자체의 쿼리(system_logs)는 건너뛴다. 기록이 기록을 낳지 않게 한다. 순환 import 를 피하려고 동적으로 불러온다.
     if (e.duration >= SLOW_QUERY_MS && !e.query.includes("system_logs")) {
-      const poolState = `[연결 대기 ${pool.waitingCount} · 사용 중 ${pool.totalCount - pool.idleCount}/${pool.options.max ?? 10}]`;
+      const poolState = `[연결 대기 ${pool.waitingCount} · 사용 중 ${pool.totalCount - pool.idleCount}/${POOL_MAX}]`;
       void import("@/features/system/server/repository").then((m) => m.addLog("slow_query", e.query.replace(/\s+/g, " ").slice(0, 200), `${poolState} ${e.query.replace(/\s+/g, " ").slice(0, 1900)}`, e.duration));
     }
   });

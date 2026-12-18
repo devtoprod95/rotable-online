@@ -26,9 +26,11 @@ export async function findMatchTicketHolds(memberIds: number[] | null): Promise<
     SELECT a.member_id
       FROM ${schema}.match_introductions a
       JOIN ${schema}.match_introductions b ON b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK} AND b.returned_at IS NULL
+      JOIN ${schema}.member_accounts m     ON m.id = a.member_id
       JOIN ${schema}.member_accounts t     ON t.id = a.target_id AND t.status NOT IN (${MEMBER_STATUS.WITHDRAWN}, ${MEMBER_STATUS.SUSPENDED})
      WHERE a.response = ${INTRO_RESPONSE.OK}
        AND a.returned_at IS NULL
+       AND (NOT m.auto_suspend_exempt OR GREATEST(a.responded_at, b.responded_at) + make_interval(days => ${MATCH_TICKET_DEADLINE_DAYS}) > now())
        ${only}
        AND NOT EXISTS (
          SELECT 1 FROM ${schema}.payment_tickets o
@@ -52,7 +54,7 @@ async function findUnpaidMutualSince(memberIds: number[] | null): Promise<Map<nu
     SELECT a.member_id, MIN(GREATEST(a.responded_at, b.responded_at)) AS since
       FROM ${schema}.match_introductions a
       JOIN ${schema}.match_introductions b ON b.member_id = a.target_id AND b.target_id = a.member_id AND b.response = ${INTRO_RESPONSE.OK} AND b.returned_at IS NULL
-      JOIN ${schema}.member_accounts m     ON m.id = a.member_id AND m.status = ${MEMBER_STATUS.ACTIVE}
+      JOIN ${schema}.member_accounts m     ON m.id = a.member_id AND m.status = ${MEMBER_STATUS.ACTIVE} AND NOT m.auto_suspend_exempt
       JOIN ${schema}.member_accounts t     ON t.id = a.target_id AND t.status NOT IN (${MEMBER_STATUS.WITHDRAWN}, ${MEMBER_STATUS.SUSPENDED})
      WHERE a.response = ${INTRO_RESPONSE.OK}
        AND a.returned_at IS NULL
@@ -128,13 +130,13 @@ export async function reapplyReturnedTickets(partnerIds: number[] | null): Promi
  * 승인 완료 회원들을 정지하고, 그 회원과 끝나지 않은 소개를 정리한다(closeIntroductionsWith). 정지는 모두 이 함수로 한다.
  * 실제로 정지한 회원을 돌려준다(정지 알림용).
  */
-export async function suspendMembers(memberIds: number[], reason: string): Promise<number[]> {
+export async function suspendMembers(memberIds: number[], reason: string, mode: "automatic" | "manual" = "automatic"): Promise<number[]> {
   const suspended: number[] = [];
 
   for (const id of [...new Set(memberIds)]) {
     await prisma.$transaction(async (tx) => {
       const now       = new Date();
-      const { count } = await tx.memberAccount.updateMany({ where: { id, status: MEMBER_STATUS.ACTIVE }, data: { status: MEMBER_STATUS.SUSPENDED, suspendReason: reason, suspendedAt: now } });
+      const { count } = await tx.memberAccount.updateMany({ where: { id, status: MEMBER_STATUS.ACTIVE, ...(mode === "automatic" ? { autoSuspendExempt: false } : {}) }, data: { status: MEMBER_STATUS.SUSPENDED, suspendReason: reason, suspendedAt: now } });
       if (count > 0) {
         await tx.memberSession.deleteMany({ where: { memberId: id } });
         suspended.push(id);
@@ -169,7 +171,7 @@ export async function suspendUnpaidMatchMembers(): Promise<{ suspended: number[]
  */
 async function findPrefUnsavedSince(): Promise<Map<number, number>> {
   const rows = await prisma.memberAccount.findMany({
-    where:  { status: MEMBER_STATUS.ACTIVE, prefPicksSavedAt: null, tickets: { some: { kind: TICKET_KIND.PLAN, status: TICKET_STATUS.CONFIRMED } } },
+    where:  { status: MEMBER_STATUS.ACTIVE, autoSuspendExempt: false, prefPicksSavedAt: null, tickets: { some: { kind: TICKET_KIND.PLAN, status: TICKET_STATUS.CONFIRMED } } },
     select: { id: true, approvedAt: true, createdAt: true, tickets: { where: { kind: TICKET_KIND.PLAN, status: TICKET_STATUS.CONFIRMED }, select: { confirmedAt: true, createdAt: true } } },
   });
 
@@ -217,7 +219,7 @@ export async function findMembersNearMatchDeadline(): Promise<number[]> {
  * 무응답 소개: 내가 매칭 희망(ok)을 보냈는데 상대가 아직 답하지 않은 소개 행(상대→나 행이 없거나 답 대기). 두 회원 모두 승인 완료일 때만.
  * 기한 = 내가 답한 시각(responded_at) + NO_REPLY_DAYS 일. 저장하지 않고 계산한다(규칙: introduction-rules.ts).
  */
-async function findNoReplyRows(targetIds: number[] | null = null): Promise<{ id: bigint; member_id: bigint; target_id: bigint; responded_at: Date }[]> {
+async function findNoReplyRows(targetIds: number[] | null = null, includeExempt = false): Promise<{ id: bigint; member_id: bigint; target_id: bigint; responded_at: Date }[]> {
   const schema = Prisma.raw(`"${getSchema()}"`);
   const only   = targetIds === null ? Prisma.empty : Prisma.sql`AND a.target_id = ANY(${targetIds}::bigint[])`; // 이 회원들이 답해야 하는 것만
 
@@ -227,6 +229,7 @@ async function findNoReplyRows(targetIds: number[] | null = null): Promise<{ id:
       JOIN ${schema}.member_accounts m ON m.id = a.member_id AND m.status = ${MEMBER_STATUS.ACTIVE}
       JOIN ${schema}.member_accounts t ON t.id = a.target_id AND t.status = ${MEMBER_STATUS.ACTIVE}
      WHERE a.response = ${INTRO_RESPONSE.OK}
+       AND (${includeExempt} OR NOT t.auto_suspend_exempt)
        AND a.returned_at IS NULL
        AND a.responded_at IS NOT NULL
        ${only}
@@ -243,16 +246,17 @@ async function findNoReplyRows(targetIds: number[] | null = null): Promise<{ id:
  * 상대가 나를 먼저 매칭 희망했다면 그 소개는 "나를 선택한 분"에서 답하므로 여기서 빼고 그쪽 규칙(상대가 매칭 희망한 시각 기준)을 따른다.
  * 기한은 소개받은 시각(created_at) + NO_REPLY_DAYS 일이다.
  */
-async function findReceivedNoReplyRows(memberIds: number[] | null = null): Promise<{ member_id: bigint; created_at: Date }[]> {
+async function findReceivedNoReplyRows(memberIds: number[] | null = null, includeExempt = false): Promise<{ id: bigint; member_id: bigint; created_at: Date; auto_suspend_exempt: boolean }[]> {
   const schema = Prisma.raw(`"${getSchema()}"`);
   const only   = memberIds === null ? Prisma.empty : Prisma.sql`AND a.member_id = ANY(${memberIds}::bigint[])`;
 
   return prisma.$queryRaw`
-    SELECT a.member_id, a.created_at
+    SELECT a.id, a.member_id, a.created_at, m.auto_suspend_exempt
       FROM ${schema}.match_introductions a
       JOIN ${schema}.member_accounts m ON m.id = a.member_id AND m.status = ${MEMBER_STATUS.ACTIVE}
       JOIN ${schema}.member_accounts t ON t.id = a.target_id AND t.status NOT IN (${MEMBER_STATUS.WITHDRAWN}, ${MEMBER_STATUS.SUSPENDED})
      WHERE a.response = ${INTRO_RESPONSE.NONE}
+       AND (${includeExempt} OR NOT m.auto_suspend_exempt)
        AND a.source = ${INTRO_SOURCE.ADMIN}
        AND a.returned_at IS NULL
        ${only}
@@ -269,13 +273,13 @@ async function findReceivedNoReplyRows(memberIds: number[] | null = null): Promi
  */
 export async function expireNoReplyIntroductions(): Promise<{ restored: number[]; suspended: number[] }> {
   const cutoff   = Date.now() - NO_REPLY_DAYS * 86_400_000;
-  const rows     = (await findNoReplyRows()).filter((r) => r.responded_at.getTime() <= cutoff);
-  const received = (await findReceivedNoReplyRows()).filter((r) => r.created_at.getTime() <= cutoff).map((r) => Number(r.member_id)); // 받은 소개에 답하지 않은 회원(소개 수는 돌려주지 않는다)
+  const rows     = (await findNoReplyRows(null, true)).filter((r) => r.responded_at.getTime() <= cutoff);
+  const received = (await findReceivedNoReplyRows(null, true)).filter((r) => r.created_at.getTime() <= cutoff);
   if (rows.length === 0 && received.length === 0) {
     return { restored: [], suspended: [] };
   }
 
-  const held     = await findMatchTicketHolds([...new Set([...rows.map((r) => Number(r.target_id)), ...received])]);
+  const held     = await findMatchTicketHolds([...new Set([...rows.map((r) => Number(r.target_id)), ...received.map((r) => Number(r.member_id))])]);
   const now      = new Date();
   const restored = new Set<number>();
   const targets  = new Set<number>();
@@ -290,8 +294,18 @@ export async function expireNoReplyIntroductions(): Promise<{ restored: number[]
     }
   }
 
-  for (const id of received) {
-    if (!held.has(id)) {
+  for (const row of received) {
+    const id = Number(row.member_id);
+    if (held.has(id)) {
+      continue;
+    }
+    if (row.auto_suspend_exempt) {
+      // 면제 회원은 계정을 정지하지 않아 전체 소개 정리가 실행되지 않는다. 기한이 지난 소개 한 건만 반환한다.
+      await prisma.matchIntroduction.updateMany({
+        where: { id: row.id, response: INTRO_RESPONSE.NONE, returnedAt: null, target: { introductions: { none: { targetId: id, response: INTRO_RESPONSE.OK } } } },
+        data:  { returnedAt: now, returnedReason: INTRO_RETURN.NO_REPLY },
+      });
+    } else {
       targets.add(id);
     }
   }
@@ -362,7 +376,7 @@ export async function getSuspensionDeadlines(memberIds: number[]): Promise<Map<n
 
 /** 지금 정지 예정인 회원 전체(매칭권 미구매로 묶였거나, 받은 소개·나를 선택한 분에 답할 기한이 진행 중). 회원 목록의 "정지 예정" 필터가 쓴다. 규칙은 getSuspensionDeadline 과 같다. */
 export async function findAtRiskMemberIds(): Promise<Set<number>> {
-  const [held, chosen, received] = await Promise.all([findMatchTicketHolds(null), findNoReplyRows(), findReceivedNoReplyRows()]);
+  const [held, chosen, received] = await Promise.all([findUnpaidMutualSince(null), findNoReplyRows(), findReceivedNoReplyRows()]);
 
   return new Set([...held.keys(), ...chosen.map((r) => Number(r.target_id)), ...received.map((r) => Number(r.member_id))]);
 }

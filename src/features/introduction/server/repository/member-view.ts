@@ -1,5 +1,6 @@
 import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, type Gender, type PhotoKind } from "@/features/member/domain/member-options";
+import { getCurrentMember } from "@/features/auth/server/session";
 import { compareByUrgency, noReplyDeadline } from "@/features/introduction/domain/introduction-rules";
 import { holdOf, isMutualVisible, matchTicketDeadline, PAID_MATCH_STATUSES, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { INTRO_RESPONSE, INTRO_SOURCE, TICKET_KIND, TICKET_STATUS, type TicketStatus } from "@/features/payment/domain/payment";
@@ -218,7 +219,12 @@ export async function listVisibleMutuals(memberId: number): Promise<ChosenMe[]> 
 
   // 상대가 정지·탈퇴해 이어질 수 없는 서로 매칭 희망은, 내가 매칭권을 샀던 경우에만 "돌려받았어요" 안내로 남긴다(그 밖에는 끝난 짝이라 숨긴다).
   // 돌려받은 안내도 연락처 공개와 같은 기간(MUTUAL_VISIBLE_DAYS)만 보여 준다.
-  return (await listChosenMe(memberId)).filter((c) => c.mutual && isMutualVisible(c.revealedAt, now) && isMutualVisible(c.ticketReturnedAt, now) && (c.paid || !(c.withdrawn || c.partnerSuspended)));
+  const exempt = (await getCurrentMember())?.autoSuspendExempt;
+
+  return (await listChosenMe(memberId)).filter((c) =>
+    c.mutual && isMutualVisible(c.revealedAt, now) && isMutualVisible(c.ticketReturnedAt, now)
+    && (c.paid || (!c.withdrawn && !c.partnerSuspended && (!exempt || (c.mutualAt !== null && matchTicketDeadline(c.mutualAt) > now)))));
+
 }
 
 /** 내 프로필 미리보기: 소개받은 분에게 보이는 그대로(공개 설정을 반영한 같은 변환 toIntroProfile). 프로필이 없으면 null. */

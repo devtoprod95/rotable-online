@@ -22,6 +22,7 @@ export interface SessionMember {
   name:         string;
   gender:       Gender;
   status:       MemberStatus;
+  autoSuspendExempt: boolean;
   facePhotoId:  number | null; // 헤더 아바타용. 얼굴 사진 중 첫 번째
   rejectReason: string;        // 승인 거절 사유(status 가 rejected 일 때만 의미). 회원 홈에 보여 준다.
   reapplied:    boolean;       // 승인 거절 뒤 재승인을 요청해 다시 심사 대기 중인가
@@ -113,6 +114,7 @@ export async function findMemberBySessionHash(tokenHash: string): Promise<Sessio
         phone:        member.phone,
         name:         member.profile.name,
         gender:       member.profile.gender as Gender,
+        autoSuspendExempt: member.autoSuspendExempt,
         status:       member.status as MemberStatus,
         facePhotoId:  member.photos[0] ? Number(member.photos[0].id) : null,
         rejectReason: member.rejectReason,

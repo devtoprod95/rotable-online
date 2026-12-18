@@ -261,6 +261,7 @@ async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
         reappliedAt={member.reappliedAt ? formatDateTime(member.reappliedAt) : null}
         canEdit={canAccess(admin, ADMIN_PAGE.MEMBER_EDIT)}
         canApprove={canAccess(admin, ADMIN_PAGE.MEMBER_APPROVE)}
+        autoSuspendExempt={member.autoSuspendExempt}
         plans={(await listPlans()).map((pl) => ({ id: pl.id, name: pl.name, profileCount: pl.profileCount, unlimited: pl.unlimited }))}
         year={new Date().getFullYear()}
       />

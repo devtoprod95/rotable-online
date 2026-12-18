@@ -3,6 +3,7 @@
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AutoSuspendButton } from "./AutoSuspendSetting";
 import { AdminBackButton } from "@/shared/components/admin/AdminBackButton";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
 import { PAY_METHOD_LABEL } from "@/features/payment/domain/payment";
@@ -37,6 +38,7 @@ export function MemberDetailForm({
   reappliedAt,
   canEdit,
   canApprove,
+  autoSuspendExempt,
   plans,
   year,
 }: {
@@ -52,6 +54,7 @@ export function MemberDetailForm({
   reappliedAt:      string | null; // 재승인을 요청한 시각(표시용 문자열)
   canEdit:          boolean;
   canApprove:       boolean;
+  autoSuspendExempt: boolean;
   plans:            GrantPlan[];   // 승인과 함께 지급할 소개권 목록
   year:             number; // 선호 나이 ↔ 출생연도 변환에 쓰는 올해(서버가 요청 시점에 계산해 넘긴다)
 }) {
@@ -250,6 +253,9 @@ export function MemberDetailForm({
 
       <ActionBar>
         <AdminBackButton fallbackHref="/admin/members" label="목록으로" />
+        {canApprove && status !== MEMBER_STATUS.WITHDRAWN ? (
+          <AutoSuspendButton memberId={memberId} exempt={autoSuspendExempt} />
+        ) : null}
         {reviewing ? (
           <>
             <button type="button" className="btn btn-primary" onClick={() => setDialog("approve")} disabled={busy}>

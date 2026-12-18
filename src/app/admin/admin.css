@@ -322,6 +322,7 @@ aside.navbar-vertical[class*="navbar-expand"] .adm-subnav .nav-link { padding-in
 .adm-btn-grid .btn     { display: inline-flex; align-items: center; justify-content: center; width: 100%; }
 @media (max-width: 1199.98px) {
   .adm-btn-grid                       { min-width: 0; max-width: none; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--adm-line); } /* 모바일 카드: 정보 아래에 가로 전체로 */
+  .adm-btn-grid > .adm-auto-suspend,
   .adm-btn-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } /* 버튼이 홀수면 마지막이 한 줄을 다 쓴다 */
 }
 
@@ -955,3 +956,8 @@ a, .page-link          { -webkit-user-drag: none; }
 /* 홍보 피드 미리보기: 1080×1080 그림(.adm-feed-root)을 카드 폭에 맞춰 줄여 보여 준다. 축소 배율은 FeedBuilder 가 폭을 재서 transform 으로 준다 */
 .adm-feed-preview          { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: var(--adm-radius-lg); border: 1px solid var(--adm-line); }
 .adm-feed-root             { position: absolute; top: 0; left: 0; height: 1080px; transform-origin: top left; box-shadow: none; }
+
+.adm-member-hints .adm-tip { min-height: 2.5rem; }
+@media (max-width: 575.98px) {
+  .adm-member-hints .adm-tip:last-child .adm-tip-body { left: -5rem; }
+}
