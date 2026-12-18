@@ -9,6 +9,8 @@
 - Docker Compose 개발환경, Railway 배포(`Dockerfile`)
 - 푸시·자동 소개는 미정
 
+**다음 개발 작업** — [시스템 보완 과제 1~4순위](docs/system-improvements.md)에서 현재 문제, 수정할 코드, 완료 기준을 확인한다. 첫 번째 과제는 DB 연결 한도 초과 재발 방지다.
+
 ## 실행 (Docker)
 
 `.env.example` 을 `.env` 로 복사하고 `DB_*` 는 `~/project/rotable/.env` 값을 옮긴다.

@@ -17,7 +17,33 @@ export async function register() {
   registerProcessErrorHandlers();
 }
 
-/** 서버 오류를 system_logs 에 남기고 운영진 텔레그램으로 알린다(reportError). 헤더·쿠키·쿼리스트링은 남기지 않는다. */
+/** 대시보드용 요청 정보만 추린다. 쿠키, 인증 정보, 액션 식별자는 기록하지 않는다. */
+function requestDiagnostics(headers: Parameters<Instrumentation.onRequestError>[1]["headers"]): string[] {
+  const read = (name: string) => {
+    const value = headers[name];
+    return (Array.isArray(value) ? value[0] : value)?.replace(/[\r\n\t]/g, " ").trim() ?? "";
+  };
+
+  const origin = read("origin");
+  let source   = origin || "없음";
+  if (origin && origin !== "null") {
+    try {
+      const url = new URL(origin);
+      source    = ["http:", "https:"].includes(url.protocol) ? url.origin.slice(0, 300) : "형식 오류";
+    } catch {
+      source = "형식 오류";
+    }
+  }
+
+  return [
+    `User-Agent: ${read("user-agent").slice(0, 512) || "없음"}`,
+    `Content-Type: ${read("content-type").split(";")[0].trim().slice(0, 128) || "없음"}`,
+    `Next-Action: ${headers["next-action"] !== undefined ? "있음" : "없음"}`,
+    `Origin: ${source}`,
+  ];
+}
+
+/** 요청 정보는 서버 오류 상세에만 추가하고 텔레그램 알림에는 포함하지 않는다. */
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   if (process.env.NEXT_RUNTIME !== "nodejs") {
     return;
@@ -31,7 +57,13 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   await addLog(
     "error",
     err.message || err.name,
-    [`${request.method} ${request.path.split("?")[0]}`, `route: ${context.routePath} (${context.routeType})`, digest ? `digest: ${digest}` : "", err.stack ?? ""].filter(Boolean).join("\n"),
+    [
+      `${request.method} ${request.path.split("?")[0]}`,
+      `route: ${context.routePath} (${context.routeType})`,
+      digest ? `digest: ${digest}` : "",
+      ...requestDiagnostics(request.headers),
+      err.stack ?? "",
+    ].filter(Boolean).join("\n"),
   );
 
   // 리다이렉트·404 처럼 Next 가 흐름 제어용으로 던지는 것은 오류가 아니다.
