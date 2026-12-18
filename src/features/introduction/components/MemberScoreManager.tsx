@@ -14,7 +14,7 @@ const DEFAULT_REASON = "인기 회원";
 
 /**
  * 회원 상세의 점수. 합계와 최근 기록을 보여 주고, 운영진이 점수를 올리거나 내린다(기록 1건 추가).
- * 점수가 높을수록 소개 후보에서 먼저 추천된다(조건을 모두 충족한 후보끼리). 회원 화면에는 보이지 않는다.
+ * 추천 설정에서 점수 기준을 켜면 앞선 조건이 같은 후보 중 점수가 높은 회원이 먼저 추천된다. 조정 내역은 운영진만 본다.
  */
 export function MemberScoreManager({ memberId, score, canEdit }: { memberId: number; score: MemberScore; canEdit: boolean }) {
   const router                = useRouter();

@@ -13,6 +13,8 @@ import { VISIBILITY_PATH } from "@/features/member/domain/profile-visibility";
 import { APP_SETUP_PATH } from "@/features/push/domain/push";
 import { Countdown } from "@/shared/components/Countdown";
 import { getMemberDeadline } from "@/features/introduction/server/repository";
+import { getRecommendSettings } from "@/features/introduction/server/recommend-settings";
+import { MyScore } from "@/features/introduction/components/MyScore";
 import { SUSPENSION_INFO, memberDeadlineText } from "@/features/introduction/domain/introduction-rules";
 import { formatRemaining } from "@/features/payment/domain/payment";
 import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/features/payment/server/repository";
@@ -107,6 +109,7 @@ async function MemberCard() {
         ) : null}
       </div>
       </div>
+      {member ? <ScoreRow score={member.matchScore} /> : null}
       {quota !== null && tickets !== null ? (
         <Link href="/tickets" className="grid grid-cols-3 gap-2 text-center">
           {[
@@ -123,6 +126,12 @@ async function MemberCard() {
       ) : null}
     </section>
   );
+}
+
+async function ScoreRow({ score }: { score: number }) {
+  const { chosenPoints, sortKeys } = await getRecommendSettings();
+
+  return <MyScore score={score} chosenPoints={chosenPoints} usedForRanking={sortKeys.includes("score")} />;
 }
 
 async function Menus() {

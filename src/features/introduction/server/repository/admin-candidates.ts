@@ -43,7 +43,7 @@ export interface IntroCandidate {
   charm:          string;
   idealType:      string;
   photos:         { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서
-  score:          number;   // 회원 점수 합계(member_accounts.match_score. 운영진에게만 보인다)
+  score:          number;   // 회원 점수 합계(member_accounts.match_score). 소개 상대에게는 공개하지 않는다.
   okCount:        number;   // 받은 OK 수: 이 사람이 소개받아 OK 를 받은 횟수(match_introductions 에서 센다. 따로 저장하지 않는다)
   unmet:          string[]; // 받는 회원이 고른 선호 조건 중 이 사람이 충족하지 못한 항목 이름. 비어 있으면 모두 충족
   reverseUnmet:   string[]; // 이 사람이 고른 선호 조건 중 받는 회원이 충족하지 못한 항목 이름. 비어 있으면 서로 조건이 맞음
