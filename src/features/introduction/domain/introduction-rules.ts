@@ -94,12 +94,21 @@ export function shortTimeLeft(at: Date, now: Date = new Date()): string {
   return days > 0 ? `${days}일 ${hours}시간` : hours > 0 ? `${hours}시간` : `${minutes}분`;
 }
 
-/** 내가 선택한 분·나를 선택한 분 탭의 무응답 안내. */
-export const NO_REPLY_NOTICE = {
-  mine:     `${NO_REPLY_DAYS}일 안에 상대가 답하지 않으면 그 소개는 목록에서 사라지고, 소개 수를 그만큼 돌려드려요.`,
-  chosen:   `매칭 희망을 받고 ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.`,
-  received: `소개를 받고 ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.`,
-} as const;
+/** 내가 선택한 분에게 답이 없을 때 보낸 쪽에 보여 주는 안내. */
+export const NO_REPLY_RETURN_NOTICE = `${NO_REPLY_DAYS}일 안에 상대가 답하지 않으면 그 소개는 목록에서 사라지고, 소개 수를 그만큼 돌려드려요.`;
+
+/** 응답 기한은 같고, 기한이 지났을 때의 안내만 자동 정지 면제 여부에 따라 달라진다. */
+export function replyDeadlineNotice(cause: "no_reply_chosen" | "no_reply_received", exempt: boolean): string {
+  const start = cause === "no_reply_chosen" ? "매칭 희망을 받고" : "소개를 받고";
+
+  return exempt
+    ? `${start} ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스를 선택하지 않으면 자동으로 패스돼요.`
+    : `${start} ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.`;
+}
+
+export function memberDeadlineText(cause: SuspensionCause, exempt: boolean): string {
+  return exempt && cause !== "match_unpaid" ? replyDeadlineNotice(cause, true) : SUSPENSION_INFO[cause].text;
+}
 
 /** 소개 간격(시간). 운영진은 회원에게 이틀에 한 번 소개한다. */
 export const INTRO_INTERVAL_HOURS = 48;

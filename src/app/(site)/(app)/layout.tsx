@@ -13,7 +13,7 @@ import { Brand } from "@/shared/components/Brand";
 import { ImpersonationBanner } from "@/features/auth/components/ImpersonationBanner";
 import { getCurrentMember, isImpersonating } from "@/features/auth/server/session";
 import { countUnreadMemberPush } from "@/features/push/server/push-repository";
-import { countNewMatches, getSuspensionDeadline } from "@/features/introduction/server/repository";
+import { countNewMatches, getMemberDeadline } from "@/features/introduction/server/repository";
 import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 
 /**
@@ -74,7 +74,7 @@ async function AppNavWithBadge() {
   const member = await getCurrentMember();
   const count  = member === null ? 0 : await countNewMatches(member.id);
   const unread = member === null ? 0 : await countUnreadMemberPush(member.id);
-  const urgent = member?.status === MEMBER_STATUS.ACTIVE && (await getSuspensionDeadline(member.id)) !== null; // 정지 예정이라 답해야 할 일이 있음(매칭 탭에 알림 표시)
+  const urgent = member?.status === MEMBER_STATUS.ACTIVE && (await getMemberDeadline(member.id)) !== null; // 응답 또는 결제 기한이 있음(매칭 탭에 알림 표시)
   const proxy  = await isImpersonating(); // 대행 로그인 중에는 운영진 기기의 앱 아이콘 뱃지를 회원 숫자로 바꾸지 않는다
 
   return (

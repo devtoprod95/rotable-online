@@ -330,16 +330,22 @@ export async function findMembersNearNoReplyDeadline(): Promise<number[]> {
   ])];
 }
 
-/**
- * 이 회원이 지금 정지될 수 있는 가장 이른 시각과 원인(무엇을 하지 않으면 정지되는지). 없으면 null. 예약 작업과 같은 규칙이다(docs/product/suspend-withdraw.md 1절).
- * 매칭권 미구매로 묶였으면 매칭권 기한만 본다(묶인 동안은 무응답으로 정지하지 않는다). 아니면 받은 소개·나를 선택한 분의 무응답 기한 중 가장 이른 것.
- */
-export const getSuspensionDeadline = cache(async (memberId: number): Promise<{ at: Date; cause: SuspensionCause } | null> => {
-  return (await getSuspensionDeadlines([memberId])).get(memberId) ?? null;
-}); // 한 요청 안에서 하단 탭·매칭 탭·내 정보가 같은 회원을 물어도 한 번만 읽는다
+/** 회원 화면은 자동 정지 면제 회원에게도 응답 기한을 보여 준다. 매칭권 미구매로 응답할 수 없는 동안은 제외한다. */
+export const getMemberDeadline = cache(async (memberId: number): Promise<{ at: Date; cause: SuspensionCause } | null> => {
+  return (await findDeadlines([memberId], true)).get(memberId) ?? null;
+});
 
-/** getSuspensionDeadline 을 여러 회원에 대해 한 번에(회원 목록 한 쪽). 정지 예정이 없는 회원은 Map 에 없다. */
-export async function getSuspensionDeadlines(memberIds: number[]): Promise<Map<number, { at: Date; cause: SuspensionCause }>> {
+/** 실제 정지 예정만 조회한다. 면제 회원의 자동 패스 기한은 포함하지 않는다. */
+export const getSuspensionDeadline = cache(async (memberId: number) => {
+  return (await getSuspensionDeadlines([memberId])).get(memberId) ?? null;
+});
+
+/** 관리자 목록의 정지 예정 표시는 자동 정지 면제 회원을 제외한다. */
+export function getSuspensionDeadlines(memberIds: number[]) {
+  return findDeadlines(memberIds, false);
+}
+
+async function findDeadlines(memberIds: number[], includeExemptReplies: boolean): Promise<Map<number, { at: Date; cause: SuspensionCause }>> {
   const result = new Map<number, { at: Date; cause: SuspensionCause }>();
   if (memberIds.length === 0) {
     return result;
@@ -348,8 +354,8 @@ export async function getSuspensionDeadlines(memberIds: number[]): Promise<Map<n
   const [held, unpaid, chosen, received] = await Promise.all([
     findMatchTicketHolds(memberIds),
     findUnpaidMutualSince(memberIds),
-    findNoReplyRows(memberIds),
-    findReceivedNoReplyRows(memberIds),
+    findNoReplyRows(memberIds, includeExemptReplies),
+    findReceivedNoReplyRows(memberIds, includeExemptReplies),
   ]);
 
   // 매칭권 미구매로 묶였으면 매칭권 기한만 본다.
@@ -374,7 +380,7 @@ export async function getSuspensionDeadlines(memberIds: number[]): Promise<Map<n
   return result;
 }
 
-/** 지금 정지 예정인 회원 전체(매칭권 미구매로 묶였거나, 받은 소개·나를 선택한 분에 답할 기한이 진행 중). 회원 목록의 "정지 예정" 필터가 쓴다. 규칙은 getSuspensionDeadline 과 같다. */
+/** 지금 정지 예정인 회원 전체(매칭권 미구매로 묶였거나, 받은 소개·나를 선택한 분에 답할 기한이 진행 중). 회원 목록의 "정지 예정" 필터가 쓴다. 규칙은 getSuspensionDeadlines 와 같다. */
 export async function findAtRiskMemberIds(): Promise<Set<number>> {
   const [held, chosen, received] = await Promise.all([findUnpaidMutualSince(null), findNoReplyRows(), findReceivedNoReplyRows()]);
 

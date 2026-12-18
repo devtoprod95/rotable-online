@@ -12,8 +12,8 @@ import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/mem
 import { VISIBILITY_PATH } from "@/features/member/domain/profile-visibility";
 import { APP_SETUP_PATH } from "@/features/push/domain/push";
 import { Countdown } from "@/shared/components/Countdown";
-import { getSuspensionDeadline } from "@/features/introduction/server/repository";
-import { SUSPENSION_INFO } from "@/features/introduction/domain/introduction-rules";
+import { getMemberDeadline } from "@/features/introduction/server/repository";
+import { SUSPENSION_INFO, memberDeadlineText } from "@/features/introduction/domain/introduction-rules";
 import { formatRemaining } from "@/features/payment/domain/payment";
 import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/features/payment/server/repository";
 import { getCurrentMember } from "@/features/auth/server/session";
@@ -84,7 +84,7 @@ async function MemberCard() {
   // 승인 완료 회원은 지금 소개권·남은 소개 수·보유 매칭권을 함께 보여 준다(주문 탭과 같은 계산).
   const active  = member?.status === MEMBER_STATUS.ACTIVE;
   const [plan, quota, tickets, suspension] = active && member
-    ? await Promise.all([getCurrentPlan(member.id), getQuota(member.id), getMatchTicketBalance(member.id), getSuspensionDeadline(member.id)])
+    ? await Promise.all([getCurrentPlan(member.id), getQuota(member.id), getMatchTicketBalance(member.id), getMemberDeadline(member.id)])
     : [null, null, null, null];
 
   return (
@@ -102,7 +102,7 @@ async function MemberCard() {
         </p>
         {suspension !== null ? (
           <Link href={SUSPENSION_INFO[suspension.cause].href} className="w-fit rounded-xl bg-amber-50 px-2.5 py-1 text-xs font-semibold leading-relaxed text-amber-900">
-            ⏰ {SUSPENSION_INFO[suspension.cause].text} <b><Countdown deadline={suspension.at.toISOString()} initialNow={new Date().toISOString()} /></b> 남았어요 ›
+            ⏰ {memberDeadlineText(suspension.cause, member?.autoSuspendExempt === true)} <b><Countdown deadline={suspension.at.toISOString()} initialNow={new Date().toISOString()} /></b> 남았어요 ›
           </Link>
         ) : null}
       </div>

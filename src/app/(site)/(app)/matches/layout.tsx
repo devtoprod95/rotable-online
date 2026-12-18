@@ -7,7 +7,7 @@ import { primaryButtonClass } from "@/shared/components/form-ui";
 import { MATCH_TAB_PATH } from "@/features/introduction/domain/match-tabs";
 import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { MUTUAL_LABEL } from "@/features/payment/domain/payment";
-import { getMatchCounts, getSuspensionDeadline, listVisibleMutuals } from "@/features/introduction/server/repository";
+import { getMatchCounts, getMemberDeadline, listVisibleMutuals } from "@/features/introduction/server/repository";
 import { SUSPENSION_INFO } from "@/features/introduction/domain/introduction-rules";
 import { getPrefPickState } from "@/features/member/server/member-prefs";
 import { getCurrentMember } from "@/features/auth/server/session";
@@ -53,8 +53,8 @@ async function MatchesShell({ children }: { children: ReactNode }) {
     return <Notice title="심사 대기 중이에요" body="운영진이 확인을 마치면 선호 조건을 고르고 소개를 받을 수 있어요." />;
   }
 
-  const [pick, counts, mutuals, suspension] = await Promise.all([getPrefPickState(member.id), getMatchCounts(member.id), listVisibleMutuals(member.id), getSuspensionDeadline(member.id)]); // 서로 기다리지 않게 함께 읽는다
-  const urgentHref                          = suspension === null ? null : SUSPENSION_INFO[suspension.cause].href; // 정지 예정 원인을 풀 수 있는 탭
+  const [pick, counts, mutuals, suspension] = await Promise.all([getPrefPickState(member.id), getMatchCounts(member.id), listVisibleMutuals(member.id), getMemberDeadline(member.id)]); // 서로 기다리지 않게 함께 읽는다
+  const urgentHref                          = suspension === null ? null : SUSPENSION_INFO[suspension.cause].href; // 응답하거나 결제할 수 있는 탭
   const mutualCount                         = { count: mutuals.length, hasNew: mutuals.some((m) => m.isNew) }; // 목록과 같은 기준(연락처 공개 3일 뒤 숨김)
   if (pick !== null && !pick.paid) {
     return <Notice title="소개권 결제가 먼저 필요해요" body="소개권을 결제하고 운영진이 확인하면 선호 조건을 고르고 소개를 받을 수 있어요." href="/tickets" action="소개권 보러 가기" />;

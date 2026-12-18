@@ -9,7 +9,7 @@ import { IntroductionCarousel, ProfileCarousel } from "@/features/introduction/c
 import { PurchaseGuide, type BankInfo } from "@/features/payment/components/PurchaseGuide";
 import { Countdown } from "@/shared/components/Countdown";
 import { getCurrentMember } from "@/features/auth/server/session";
-import { MINE_VISIBLE_NOTICE, NO_REPLY_NOTICE, noReplyDeadline } from "@/features/introduction/domain/introduction-rules";
+import { MINE_VISIBLE_NOTICE, NO_REPLY_RETURN_NOTICE, noReplyDeadline, replyDeadlineNotice } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MUTUAL_VISIBLE_NOTICE, matchTicketDeadline, mutualVisibleUntil, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/features/member/domain/member-options";
 import { MUTUAL_LABEL, TICKET_STATUS, type TicketStatus } from "@/features/payment/domain/payment";
@@ -189,15 +189,16 @@ export async function ChosenMeSection({ memberId }: { memberId: number }) {
   const year           = now.getFullYear();
   // 무응답 기한: 매칭권 미구매로 묶여 답할 수 없는 동안은 정지하지 않으므로 보여 주지 않는다(src/features/introduction/domain/introduction-rules.ts).
   const deadlineOf     = (c: ChosenMe): Date | null => (hold === null && !c.withdrawn && c.chosenAt !== null ? noReplyDeadline(c.chosenAt) : null);
-  // 여러 분이면 가장 먼저 다가오는 기한(한 분이라도 넘기면 정지되므로 이것이 실제 정지 시각이다).
+  // 여러 분이면 가장 먼저 다가오는 응답 기한을 보여 준다.
   const soonest        = onlyChosen.map(deadlineOf).filter((d): d is Date => d !== null).sort((a, b) => a.getTime() - b.getTime())[0];
 
   return (
     <Section title="나를 선택한 분" description="나에게 먼저 매칭 희망을 보낸 분이에요. 프로필을 보고 마음에 들면 매칭 희망을 보내 주세요.">
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
-      {!member?.autoSuspendExempt && soonest !== undefined ? (
+      {soonest !== undefined ? (
         <p className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-900">
-          {NO_REPLY_NOTICE.chosen} <Countdown deadline={soonest.toISOString()} initialNow={now.toISOString()} /> 남았어요.
+          {replyDeadlineNotice("no_reply_chosen", member?.autoSuspendExempt === true)}
+          <span className="block font-bold"><Countdown deadline={soonest.toISOString()} initialNow={now.toISOString()} /> 남았어요.</span>
         </p>
       ) : null}
       {onlyChosen.length === 0 ? (
@@ -237,9 +238,10 @@ export async function ReceivedSection({ memberId }: { memberId: number }) {
   return (
     <Section title="받은 소개" description="운영진이 직접 고른 분이에요. 옆으로 넘겨 프로필을 보고 매칭 희망 여부를 알려 주세요.">
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
-      {!member?.autoSuspendExempt && soonest !== undefined ? (
+      {soonest !== undefined ? (
         <p className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-900">
-          {NO_REPLY_NOTICE.received} <Countdown deadline={soonest.toISOString()} initialNow={now.toISOString()} /> 남았어요.
+          {replyDeadlineNotice("no_reply_received", member?.autoSuspendExempt === true)}
+          <span className="block font-bold"><Countdown deadline={soonest.toISOString()} initialNow={now.toISOString()} /> 남았어요.</span>
         </p>
       ) : null}
       {introductions.length === 0 ? (
@@ -273,7 +275,7 @@ export async function MyChoicesSection({ memberId }: { memberId: number }) {
         <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-5">
           <li>상대도 매칭 희망을 보내면 <b>{MUTUAL_LABEL}</b> 탭으로 옮겨 알려 드려요.</li>
           <li>상대가 패스하면 해당 카드에 안내가 나와요.</li>
-          <li>{NO_REPLY_NOTICE.mine}</li>
+          <li>{NO_REPLY_RETURN_NOTICE}</li>
         </ul>
         <p className="mt-1.5 text-xs text-zinc-500">{MINE_VISIBLE_NOTICE} 기다리는 동안 다른 소개도 계속 받을 수 있어요.</p>
       </div>
