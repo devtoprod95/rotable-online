@@ -132,5 +132,21 @@ export async function findPasswordHash(memberId: number): Promise<string | null>
 }
 
 export async function updatePasswordHash(memberId: number, passwordHash: string): Promise<void> {
-  await prisma.memberAccount.update({ where: { id: memberId }, data: { passwordHash } });
+  await prisma.$transaction([
+    prisma.memberAccount.update({ where: { id: memberId }, data: { passwordHash } }),
+    prisma.memberSession.deleteMany({ where: { memberId } }),
+  ]);
+}
+
+export async function renewMemberSession(tokenHash: string, now: Date, cutoff: Date, expiresAt: Date): Promise<boolean> {
+  const { count } = await prisma.memberSession.updateMany({
+    where: {
+      tokenHash,
+      expiresAt: { gt: now, lte: cutoff },
+      member:    { status: { notIn: ["suspended", "withdrawn"] }, profile: { isNot: null } },
+    },
+    data:  { expiresAt },
+  });
+
+  return count > 0;
 }

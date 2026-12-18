@@ -1,3 +1,4 @@
+import { SessionRenewal } from "@/features/auth/components/SessionRenewal";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -31,6 +32,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex-1 bg-zinc-200">
+      <SessionRenewal scope="member" />
       <div className="relative mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-gray-50 shadow-xl">
         <div className="sticky top-0 z-30">
           <Suspense fallback={null}>

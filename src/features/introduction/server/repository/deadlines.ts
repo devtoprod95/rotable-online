@@ -136,6 +136,7 @@ export async function suspendMembers(memberIds: number[], reason: string): Promi
       const now       = new Date();
       const { count } = await tx.memberAccount.updateMany({ where: { id, status: MEMBER_STATUS.ACTIVE }, data: { status: MEMBER_STATUS.SUSPENDED, suspendReason: reason, suspendedAt: now } });
       if (count > 0) {
+        await tx.memberSession.deleteMany({ where: { memberId: id } });
         suspended.push(id);
         await closeIntroductionsWith(tx, id, INTRO_RETURN.SUSPENDED, now);
       }

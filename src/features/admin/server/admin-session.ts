@@ -1,4 +1,5 @@
 import "server-only";
+import { sessionCookie, sessionExpiry } from "@/features/auth/server/session-policy";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -22,7 +23,6 @@ import { burnPasswordCheck, verifyPassword } from "@/features/auth/server/passwo
  * - 권한: 역할이 허용한 항목(admin_role_pages)의 합집합. 최고관리자는 모든 항목.
  */
 
-const SESSION_HOURS = 12;
 const FAIL_LIMIT    = 5;
 const LOCK_MINUTES  = 10;
 
@@ -43,17 +43,11 @@ const LOCKED       = `로그인 시도가 많아 잠시 막아 두었어요. ${L
 
 async function openSession(adminId: number): Promise<void> {
   const token     = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + SESSION_HOURS * 60 * 60 * 1000);
+  const expiresAt = sessionExpiry();
 
   await insertAdminSession(adminId, hashToken(token), expiresAt);
 
-  (await cookies()).set(ADMIN_COOKIE, token, {
-    httpOnly: true,
-    secure:   process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path:     "/",
-    expires:  expiresAt,
-  });
+  (await cookies()).set(ADMIN_COOKIE, token, sessionCookie(expiresAt));
 }
 
 export async function loginAdmin(username: string, password: string): Promise<AdminLoginResult> {

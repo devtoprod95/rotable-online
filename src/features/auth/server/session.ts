@@ -1,4 +1,5 @@
 import "server-only";
+import { sessionCookie, sessionExpiry } from "@/features/auth/server/session-policy";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
@@ -11,7 +12,6 @@ import {
   type SessionMember,
 } from "@/features/member/server/repository";
 
-const SESSION_HOURS     = 12; // 로그인한 시각부터 12시간(활동해도 늘어나지 않는다)
 const IMPERSONATE_HOURS = 4;  // 관리자 대행 로그인 세션은 짧게 둔다
 
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
@@ -23,10 +23,10 @@ const hashToken = (token: string): string => createHash("sha256").update(token).
  */
 export async function createSession(memberId: number, options: { impersonated?: boolean } = {}): Promise<void> {
   const impersonated = options.impersonated === true;
-  const token        = randomBytes(32).toString("base64url");
-  const expiresAt    = new Date(Date.now() + (impersonated ? IMPERSONATE_HOURS : SESSION_HOURS) * 60 * 60 * 1000);
+  const token        = (impersonated ? "" : "m.") + randomBytes(32).toString("base64url");
+  const expiresAt    = impersonated ? new Date(Date.now() + IMPERSONATE_HOURS * 60 * 60 * 1000) : sessionExpiry();
   const store        = await cookies();
-  const cookie       = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", expires: expiresAt };
+  const cookie       = sessionCookie(expiresAt);
 
   await insertSession(memberId, hashToken(token), expiresAt);
 

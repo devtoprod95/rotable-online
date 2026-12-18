@@ -1,5 +1,6 @@
 import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
+import { destroySession } from "@/features/auth/server/session";
 import { guardMember } from "@/features/auth/server/member-api";
 import { changePassword } from "@/features/member/server/member-profile";
 import { readJsonBody } from "@/shared/lib/read-json-body";
@@ -19,6 +20,10 @@ export async function PUT(request: Request) {
   }
 
   const result = await changePassword(member.id, current, next);
+
+  if (result.ok) {
+    await destroySession();
+  }
 
   return result.ok ? apiSuccess(null, "비밀번호를 바꿨어요.") : apiFail(result.message, result.status);
 }

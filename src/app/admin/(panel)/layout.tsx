@@ -1,3 +1,4 @@
+import { SessionRenewal } from "@/features/auth/components/SessionRenewal";
 import { Suspense, type ReactNode } from "react";
 import { NavigationLoading } from "@/shared/components/NavigationLoading";
 import { AdminBrand } from "@/features/admin/components/AdminBrand";
@@ -18,6 +19,7 @@ import { countUnreadAdminPush } from "@/features/push/server/admin-push-reposito
 export default function AdminPanelLayout({ children }: { children: ReactNode }) {
   return (
     <div className="page">
+      <SessionRenewal scope="admin" />
       <Suspense fallback={<SidebarSkeleton />}>
         <Sidebar />
       </Suspense>

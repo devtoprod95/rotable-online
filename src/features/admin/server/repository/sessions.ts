@@ -83,3 +83,16 @@ export async function findAdminBySessionHash(tokenHash: string): Promise<AdminSe
 export async function deleteAdminSessions(adminId: number): Promise<void> {
   await prisma.adminSession.deleteMany({ where: { adminId } });
 }
+
+export async function renewAdminSession(tokenHash: string, now: Date, cutoff: Date, expiresAt: Date): Promise<boolean> {
+  const { count } = await prisma.adminSession.updateMany({
+    where: {
+      tokenHash,
+      expiresAt: { gt: now, lte: cutoff },
+      admin:     { isActive: true },
+    },
+    data:  { expiresAt },
+  });
+
+  return count > 0;
+}

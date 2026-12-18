@@ -60,15 +60,17 @@ export function PasswordForm() {
         open={done}
         icon="🔒"
         title="비밀번호를 바꿨어요"
+        message="새 비밀번호로 다시 로그인해 주세요."
         onClose={() => {
           setDone(false);
-          router.replace("/me");
+          router.replace("/login");
         }}
       />
       <ConfirmModal
         open={confirm}
         icon="🔒"
         title="비밀번호를 바꿀까요?"
+        message="변경하면 모든 기기에서 로그아웃돼요."
         confirmText={busy ? "바꾸는 중…" : "바꾸기"}
         busy={busy}
         onConfirm={save}
