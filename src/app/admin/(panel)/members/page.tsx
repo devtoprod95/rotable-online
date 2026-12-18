@@ -127,7 +127,12 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
         <div className="card-header adm-list-head">
           <h3 className="card-title">회원 목록 <span className="text-secondary fw-normal">{result.total}명</span></h3>
           <div className="adm-list-actions">
-            {canApprove ? <BulkStatusButton plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount, unlimited: p.unlimited }))} /> : null}
+            {canApprove ? (
+              <BulkStatusButton
+                members={members.map(({ id, status }) => ({ id, status }))}
+                plans={plans.map((p) => ({ id: p.id, name: p.name, profileCount: p.profileCount, unlimited: p.unlimited }))}
+              />
+            ) : null}
             {canApprove ? <BulkAutoSuspendButton /> : null}
             {admin.isSuper ? <BulkPushButton /> : null}
             {canGrant ? <GrantButton /> : null}

@@ -7,7 +7,7 @@ import { AdminAlert } from "@/shared/components/admin/AdminModal";
 import { ApproveGrantFields, approveGrantPayload, approveGrantValid, EMPTY_APPROVE_GRANT, type ApproveGrant } from "@/features/payment/components/ApproveGrantFields";
 import type { GrantPlan } from "@/features/payment/components/GrantForm";
 import { useSelectedIds } from "@/features/payment/components/GrantSelection";
-import { BULK_STATUS_FROM, MEMBER_STATUS, MEMBER_STATUS_LABEL, STATUS_NEEDS_REASON, type MemberStatus } from "@/features/member/domain/member-options";
+import { BULK_STATUS_FROM, MEMBER_STATUS, MEMBER_STATUS_LABEL, STATUS_NEEDS_REASON, bulkStatusRule, type MemberStatus } from "@/features/member/domain/member-options";
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
 
 const TARGETS = Object.keys(BULK_STATUS_FROM) as MemberStatus[];
@@ -17,7 +17,7 @@ const TARGETS = Object.keys(BULK_STATUS_FROM) as MemberStatus[];
  * 승인 완료로 바꾸면 심사 대기는 승인(선호 조건은 기본 1개)이고 소개권·매칭권을 함께 지급할 수 있다. 승인 거절·정지는 사유를 적는다(회원도 본다).
  * 고른 회원이 없으면 비활성이다.
  */
-export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {
+export function BulkStatusButton({ plans, members }: { plans: GrantPlan[]; members: { id: number; status: MemberStatus }[] }) {
   const router              = useRouter();
   const selection           = useSelectedIds();
   const [open, setOpen]     = useState(false);
@@ -32,10 +32,23 @@ export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {
   }
 
   const count       = selection.ids.length;
+  const selected    = members.filter((m) => selection.ids.includes(m.id));
+  const outside     = count - selected.length;
+  const eligible    = selected.filter((m) => BULK_STATUS_FROM[target]?.includes(m.status)).length;
+  const blocked     = eligible === 0 && outside === 0;
   const needsReason = STATUS_NEEDS_REASON.includes(target);
   const active      = target === MEMBER_STATUS.ACTIVE;
-  const valid       = (!needsReason || reason.trim() !== "")
+  const valid       = !blocked && (!needsReason || reason.trim() !== "")
     && (!active || approveGrantValid(grant));
+
+  const summary = Object.values(MEMBER_STATUS).flatMap((status) => {
+    const total = selected.filter((m) => m.status === status).length;
+
+    return total ? [`${MEMBER_STATUS_LABEL[status]} ${total}명`] : [];
+  });
+  if (outside > 0) {
+    summary.push(`현재 목록 밖 ${outside}명`);
+  }
 
   async function change() {
     if (selection === null) {
@@ -57,6 +70,9 @@ export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {
 
       setOpen(false);
       setNotice({ message: res.message, ok: res.ok });
+      if (res.status === 409) {
+        router.refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -97,14 +113,22 @@ export function BulkStatusButton({ plans }: { plans: GrantPlan[] }) {
                     <select id="bulk-status" className="form-select" value={target} onChange={(e) => setTarget(e.target.value as MemberStatus)}>
                       {TARGETS.map((s) => <option key={s} value={s}>{MEMBER_STATUS_LABEL[s]}</option>)}
                     </select>
-                    <div className="form-hint mt-1">
-                      {(BULK_STATUS_FROM[target] ?? []).map((s) => MEMBER_STATUS_LABEL[s]).join(" · ")} 회원만 바뀌고, 그 밖의 회원은 건너뛰어요.
+                    <div className="form-hint mt-2">현재 상태 · {summary.join(" · ")}</div>
+                    <div className={blocked ? "text-danger mt-2" : "mt-2"} aria-live="polite">
+                      <div className="fw-bold">
+                        {outside > 0
+                          ? "목록 밖의 회원은 변경할 때 상태를 확인해요."
+                          : blocked && selected.every((m) => m.status === target)
+                            ? `선택한 회원은 이미 ‘${MEMBER_STATUS_LABEL[target]}’ 상태예요.`
+                            : `변경 가능 ${eligible}명 · 제외 ${count - eligible}명`}
+                      </div>
+                      <div>{bulkStatusRule(target)}</div>
                     </div>
                   </div>
-                  {active ? (
+                  {active && !blocked ? (
                     <ApproveGrantFields plans={plans} value={grant} onChange={setGrant} />
                   ) : null}
-                  {needsReason ? (
+                  {needsReason && !blocked ? (
                     <div>
                       <label className="form-label mb-1" htmlFor="bulk-reason">사유 (회원도 볼 수 있어요)</label>
                       <textarea id="bulk-reason" className="form-control" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />

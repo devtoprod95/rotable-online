@@ -1,5 +1,5 @@
 import { ADMIN_PAGE } from "@/features/admin/domain/admin-pages";
-import { BULK_STATUS_FROM, MEMBER_STATUS_LABEL, STATUS_NEEDS_REASON, type MemberStatus } from "@/features/member/domain/member-options";
+import { BULK_STATUS_FROM, MEMBER_STATUS_LABEL, STATUS_NEEDS_REASON, bulkStatusRule, type MemberStatus } from "@/features/member/domain/member-options";
 import { PURCHASE_LIMITS } from "@/features/payment/domain/payment";
 import { PUSH_KIND } from "@/features/push/domain/push";
 import { apiFail, apiSuccess } from "@/shared/lib/api-response";
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return apiFail(`회원을 1~${PURCHASE_LIMITS.MEMBERS_MAX}명 골라 주세요.`);
   }
 
-  if (BULK_STATUS_FROM[target] === undefined) {
+  if (!Object.hasOwn(BULK_STATUS_FROM, target)) {
     return apiFail("바꿀 상태를 다시 골라 주세요.");
   }
 
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
   }
 
   if (changed.length === 0) {
-    return apiFail("바꿀 수 있는 상태의 회원이 없어요.", 409);
+    return apiFail(`${bulkStatusRule(target)} 선택한 회원의 현재 상태를 다시 확인해 주세요.`, 409);
   }
 
   if (grant !== null) {
@@ -73,5 +73,5 @@ export async function POST(request: Request) {
 
   const skipped = ids.length - changed.length;
 
-  return apiSuccess({ changed: changed.length, skipped }, `${changed.length}명을 ${MEMBER_STATUS_LABEL[target]}(으)로 바꿨어요.${grant !== null ? " 선택한 소개권·매칭권을 함께 지급했어요." : ""}${skipped > 0 ? ` 바꿀 수 없는 상태의 ${skipped}명은 건너뛰었어요.` : ""}`);
+  return apiSuccess({ changed: changed.length, skipped }, `${changed.length}명의 상태를 ‘${MEMBER_STATUS_LABEL[target]}’로 바꿨어요.${grant !== null ? " 선택한 소개권·매칭권을 함께 지급했어요." : ""}${skipped > 0 ? ` ${skipped}명은 제외했어요. ${bulkStatusRule(target)}` : ""}`);
 }

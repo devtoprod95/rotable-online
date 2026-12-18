@@ -151,6 +151,15 @@ export const BULK_STATUS_FROM: Partial<Record<MemberStatus, MemberStatus[]>> = {
   [MEMBER_STATUS.PENDING]:   [MEMBER_STATUS.REJECTED],
 };
 
+/** 상태 변경 창과 서버 응답에서 같은 변경 조건을 안내한다. */
+export function bulkStatusRule(target: MemberStatus): string {
+  const from = (BULK_STATUS_FROM[target] ?? []).map((s) => MEMBER_STATUS_LABEL[s]).join(" · ");
+
+  return target === MEMBER_STATUS.SUSPENDED
+    ? `‘${from}’ 회원만 정지할 수 있어요.`
+    : `‘${from}’ 회원만 ‘${MEMBER_STATUS_LABEL[target]}’로 변경할 수 있어요.`;
+}
+
 /** 일괄 상태 변경에서 사유를 적어야 하는 상태(회원도 사유를 본다). */
 export const STATUS_NEEDS_REASON: readonly MemberStatus[] = [MEMBER_STATUS.REJECTED, MEMBER_STATUS.SUSPENDED];
 
