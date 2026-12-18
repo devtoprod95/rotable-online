@@ -87,7 +87,8 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
   // 번호(No): 가입 최신순이면 가장 최근 가입이 가장 큰 번호가 되도록 내림차순, 그 밖의 정렬은 보이는 순서대로 오름차순.
   const offset   = (result.page - 1) * result.size;
   const rowNo    = (index: number): number => (sort === "newest" ? result.total - offset - index : offset + index + 1);
-  const selectable = (status: MemberStatus): boolean => status === MEMBER_STATUS.ACTIVE || status === MEMBER_STATUS.PENDING; // 지급·승인 대상: 승인 완료(지급), 심사 대기(지급·승인)
+  const selectable = (status: MemberStatus): boolean =>
+    status === MEMBER_STATUS.ACTIVE || status === MEMBER_STATUS.PENDING || (canApprove && status === MEMBER_STATUS.SUSPENDED);
   const pickable = members.filter((m) => selectable(m.status)).map((m) => m.id);
   const filters  = { q, sort, status, gender, region, intro, quota, age, reapply, rejoin, picked, pref: prefKey, hold, risk, tickets, plan, joined, login };
   // 상세 필터 항목(빠른 필터와 같은 주소 값). 첫 옵션이 기본값이다.
