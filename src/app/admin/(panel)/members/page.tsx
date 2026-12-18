@@ -219,7 +219,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                 ) : <span className="text-secondary small pt-1">{rowNo(index)}</span>}
                 <MemberPhotoPreview name={m.name} photos={m.photos} />
                 {/* 카드를 눌러도 상세로 가지 않는다(상세는 아래 [수정] 버튼). 번호를 누르면 복사된다. */}
-                <div className="flex-fill" style={{ minWidth: 0 }}>
+                <div className="flex-fill adm-member-info" style={{ minWidth: 0 }}>
                   <div className="d-flex align-items-center flex-wrap gap-1">
                     <GenderBadge gender={m.gender} />
                     <span className="fw-bold text-truncate">{m.name}</span>

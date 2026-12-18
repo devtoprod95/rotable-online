@@ -961,3 +961,9 @@ a, .page-link          { -webkit-user-drag: none; }
 @media (max-width: 575.98px) {
   .adm-member-hints .adm-tip:last-child .adm-tip-body { left: -5rem; }
 }
+
+/* 모바일 회원 카드의 말풍선은 배지 위치와 관계없이 회원 정보 영역 안에 표시한다. */
+.adm-member-info                      { position: relative; }
+.adm-member-info .adm-tip             { position: static; }
+.adm-member-info .adm-tip-body        { display: none; max-width: min(16rem, 100%); overflow-wrap: anywhere; }
+.adm-member-info .adm-tip:is(:hover, :focus) .adm-tip-body { display: block; }
