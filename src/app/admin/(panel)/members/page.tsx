@@ -184,7 +184,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
                   </td>
                   <td>
                     <div><AdminPhoneCopy phone={m.phone} /></div>
-                    <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} lastActiveAt={m.lastActiveAt} />
+                    <MemberActivity member={m} />
                   </td>
                   <td><MemberIntroInfo member={m} now={now} /></td>
                   <td>
@@ -235,7 +235,7 @@ async function MemberList({ searchParams }: { searchParams: Promise<Record<strin
               {/* 자주 보지 않는 활동 정보는 접어 둔다 */}
               <details className="adm-m-more">
                 <summary>활동 정보{m.status === MEMBER_STATUS.ACTIVE ? ` · 마지막 소개 ${introAgo(m.lastIntroAt, now)}` : ""}</summary>
-                <MemberActivity createdAt={m.createdAt} lastLoginAt={m.lastLoginAt} lastActiveAt={m.lastActiveAt} />
+                <MemberActivity member={m} />
                 {m.status === MEMBER_STATUS.ACTIVE ? <div className="text-secondary small">점수 {m.score}</div> : null}
               </details>
               <MemberActions member={m} canIntroduce={canIntroduce} canGrant={canGrant} canApprove={canApprove} />

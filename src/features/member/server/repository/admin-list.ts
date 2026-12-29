@@ -27,6 +27,7 @@ export interface AdminMemberSummary {
   createdAt:     Date;
   lastLoginAt:   Date | null;
   lastActiveAt:  Date;
+  suspendedAt:   Date | null; // 정지한 시각
   photos:        { id: number; kind: PhotoKind }[]; // 얼굴 사진 → 스타일 사진 순서. 목록은 첫 사진만 미리 보여 주고 누르면 모두 보여 준다
   reapplied:     boolean; // 승인 거절 뒤 재승인을 요청한 심사 대기 회원
   rejoined:      boolean; // 탈퇴했다가 같은 휴대폰 번호로 다시 가입한 회원(저장하지 않고 member_withdrawals 의 번호로 판정, findRejoinedPhones)
@@ -266,6 +267,7 @@ export async function listMembersForAdmin(query: MemberListQuery): Promise<Paged
           createdAt:     row.createdAt,
           lastLoginAt:   row.lastLoginAt,
           lastActiveAt:  row.lastActiveAt,
+          suspendedAt:   row.suspendedAt,
           photos:        row.photos.map((ph) => ({ id: Number(ph.id), kind: ph.kind as PhotoKind })),
           reapplied:     row.reappliedAt !== null,
           rejoined:      rejoinedPhones.has(row.phone),

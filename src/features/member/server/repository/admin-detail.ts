@@ -11,7 +11,6 @@ import { type AdminMemberSummary, findRejoinedPhones } from "./admin-list";
 export interface AdminMemberDetail extends AdminMemberSummary {
   rejectReason:   string;
   suspendReason:  string;      // 정지 사유. 빈 문자열=정지된 적 없음
-  suspendedAt:    Date | null; // 정지한 시각
   reapplyMessage: string;
   reappliedAt:    Date | null;
   prefPicks:      string[]; // 회원이 고른 중요 선호 조건 키(src/features/member/domain/pref-items.ts)

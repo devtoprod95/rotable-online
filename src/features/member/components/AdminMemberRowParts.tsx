@@ -9,6 +9,7 @@ import { MemberGrantButton } from "@/features/payment/components/GrantSelection"
 import { INTRO_NEEDED_HINT, SUSPENSION_INFO, shortTimeLeft, type SuspensionCause } from "@/features/introduction/domain/introduction-rules";
 import { HintTip } from "@/shared/components/admin/HintTip";
 import { MEMBER_STATUS, type MemberStatus } from "@/features/member/domain/member-options";
+import type { AdminMemberSummary } from "@/features/member/server/repository/admin-list";
 import { MatchTicketHoldBadge } from "@/features/payment/components/MatchTicketHoldBadge";
 import type { MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { formatDateTime } from "@/shared/lib/format-date";
@@ -22,12 +23,16 @@ const PICKS_UNSAVED_HINT = "소개권은 있지만 회원이 선호 조건 화�
 
 const canImpersonate = (status: MemberStatus): boolean => status !== MEMBER_STATUS.SUSPENDED && status !== MEMBER_STATUS.WITHDRAWN;
 
-export function MemberActivity({ createdAt, lastLoginAt, lastActiveAt }: { createdAt: Date; lastLoginAt: Date | null; lastActiveAt: Date }) {
+type ActivityMember = Pick<AdminMemberSummary, "createdAt" | "lastLoginAt" | "lastActiveAt" | "status" | "suspendedAt">;
+
+export function MemberActivity({ member }: { member: ActivityMember }) {
+  const { createdAt, lastLoginAt, lastActiveAt, status, suspendedAt } = member;
   return (
     <div className="text-secondary small">
       <div>가입 {formatDateTime(createdAt)}</div>
       <div>최근 로그인 {lastLoginAt ? formatDateTime(lastLoginAt) : "기록 없음"}</div>
       <div>최근 활동 {formatDateTime(lastActiveAt)}</div>
+      {status === MEMBER_STATUS.SUSPENDED ? <div>정지 일시 {suspendedAt ? formatDateTime(suspendedAt) : "기록 없음"}</div> : null}
     </div>
   );
 }

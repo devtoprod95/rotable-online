@@ -7,7 +7,7 @@ import { ProfilePhotoCarousel } from "@/features/member/components/PhotoGallery"
 import { AdminPhoneCopy } from "@/features/member/components/AdminPhoneCopy";
 import { GenderBadge } from "@/features/member/components/GenderBadge";
 import { MemberStatusBadge } from "@/features/member/components/MemberStatusBadge";
-import type { Gender, MemberStatus } from "@/features/member/domain/member-options";
+import { MEMBER_STATUS, type Gender, type MemberStatus } from "@/features/member/domain/member-options";
 import type { MemberSummary } from "@/features/member/domain/member-summary";
 
 /** 이 글자 수를 넘는 값은 한 줄 전체를 쓴다. */
@@ -114,10 +114,15 @@ function Summary({ data }: { data: MemberSummary }) {
               <div className="adm-quick-value"><AdminPhoneCopy phone={data.phone} large /></div>
             </div>
           </div>
-          {data.suspendReason !== "" ? (
-            <div className="alert alert-danger mb-0 py-2">
-              <div className="fw-bold small">정지 사유</div>
-              <div className="text-break" style={{ whiteSpace: "pre-wrap" }}>{data.suspendReason}</div>
+          {data.status === MEMBER_STATUS.SUSPENDED ? (
+            <div className="alert alert-danger mb-0 py-2 d-flex flex-column gap-2">
+              <div><span className="fw-bold small me-2">정지 일시</span>{data.suspendedAt ?? "기록 없음"}</div>
+              {data.suspendReason !== "" ? (
+                <div>
+                  <div className="fw-bold small">정지 사유</div>
+                  <div className="text-break" style={{ whiteSpace: "pre-wrap" }}>{data.suspendReason}</div>
+                </div>
+              ) : null}
             </div>
           ) : null}
           {data.usage !== null ? (
