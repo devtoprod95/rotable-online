@@ -1,5 +1,6 @@
 import "server-only";
-import { JOB_RUN_STATUS, JOB_STALE_MINUTES, LOG_KEEP_DAYS, type SystemJobKey, type SystemLogKind } from "@/features/system/domain/system";
+import { cache } from "react";
+import { JOB_RUN_STATUS, JOB_STALE_MINUTES, JOB_WHEN_OFF, LOG_KEEP_DAYS, type SystemJobKey, type SystemLogKind } from "@/features/system/domain/system";
 import { Prisma } from "@/generated/prisma/client";
 import { getSchema, prisma } from "@/shared/server/prisma";
 
@@ -103,6 +104,27 @@ export async function pausedJobKeys(): Promise<Set<string>> {
   return new Set(rows.map((row) => row.jobKey));
 }
 
+/** 요청 안에서만 공유한다. 회원별 면제와 별개로 해당 정지 스위치를 끄면 모든 회원에게 면제 규칙을 적용한다. */
+export const getSuspensionPolicy = cache(async (exempt = false) => {
+  if (exempt) {
+    return { noReply: false, unpaid: false, pref: false };
+  }
+
+  const paused = await pausedJobKeys().catch((error: unknown) => {
+    // 071 적용 전에는 스위치가 없으므로 기존 정지 규칙을 따른다.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021") {
+      return new Set<string>();
+    }
+    throw error;
+  });
+
+  return {
+    noReply: !paused.has("expire-no-reply"),
+    unpaid:  !paused.has("suspend-unpaid-match"),
+    pref:    !paused.has("suspend-pref-unsaved"),
+  };
+});
+
 const jobLock = (key: SystemJobKey) => `system-job:${key}`;
 
 /** 실행 선점과 같은 잠금을 사용한다. 이미 선점한 실행은 그대로 마치고 다음 예약부터 반영한다. */
@@ -121,7 +143,7 @@ export async function setJobSchedule(jobKey: SystemJobKey, enabled: boolean): Pr
  * 작업 실행을 선점한다. 이미 실행 중이면 null, 자동 실행을 껐으면 "paused"를 돌려준다.
  * 서버가 여러 개 떠도 한 곳만 실행하도록 트랜잭션 단위 advisory lock 으로 "실행 중 확인 + 기록 추가"를 한 번에 한다.
  */
-export async function claimRun(jobKey: SystemJobKey, trigger: "schedule" | "manual"): Promise<number | null | "paused"> {
+export async function claimRun(jobKey: SystemJobKey, trigger: "schedule" | "manual"): Promise<{ id: number; paused: boolean } | null | "paused"> {
   return prisma.$transaction(async (tx) => {
     // 071 적용 전에는 기존 주기로 실행한다. 설정 테이블이 있는데 조회가 실패하면 실행하지 않는다.
     const [{ locked, ready }] = await tx.$queryRaw<{ locked: boolean; ready: boolean }[]>`
@@ -132,7 +154,8 @@ export async function claimRun(jobKey: SystemJobKey, trigger: "schedule" | "manu
       return null;
     }
 
-    if (trigger === "schedule" && ready && await tx.systemJobPause.findUnique({ where: { jobKey } })) {
+    const paused = ready && (await tx.systemJobPause.findUnique({ where: { jobKey } })) !== null;
+    if (trigger === "schedule" && paused && !JOB_WHEN_OFF[jobKey]) {
       return "paused" as const;
     }
 
@@ -144,7 +167,7 @@ export async function claimRun(jobKey: SystemJobKey, trigger: "schedule" | "manu
 
     const run = await tx.systemJobRun.create({ data: { jobKey, trigger } });
 
-    return Number(run.id);
+    return { id: Number(run.id), paused };
   });
 }
 

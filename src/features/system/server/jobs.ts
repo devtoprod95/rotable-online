@@ -1,5 +1,7 @@
 import "server-only";
 import type { SystemJobKey } from "@/features/system/domain/system";
+import { MEMBER_EVENT } from "@/features/system/domain/realtime";
+import { publishToMember } from "@/features/system/server/realtime";
 import { PUSH_KIND } from "@/features/push/domain/push";
 import { expireNoReplyIntroductions, findMembersNearMatchDeadline, findMembersNearPrefDeadline, findMembersNearNoReplyDeadline, suspendPrefUnsavedMembers, suspendUnpaidMatchMembers } from "@/features/introduction/server/repository";
 import { sendPushToMember } from "@/features/push/server/push";
@@ -11,7 +13,7 @@ import { snapshotAndPurgeVisits } from "@/features/marketing/server/traffic";
 import { purgeExpiredWithdrawals } from "@/features/member/server/repository";
 
 /** 예약 작업의 실행 함수. key 는 src/features/system/domain/system.ts 의 SYSTEM_JOBS 와 같다. 결과 요약 문장을 돌려준다. */
-export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
+export const JOB_HANDLERS: Record<SystemJobKey, (paused: boolean) => Promise<string>> = {
   "purge-system-logs": async () => {
     const { logs, runs } = await purgeOldRecords();
     const visits        = await snapshotAndPurgeVisits();
@@ -29,8 +31,8 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
 
     return `회원 ${introduced}명에게 소개 ${pairs}건을 보냈어요.`;
   },
-  "suspend-unpaid-match": async () => {
-    const { suspended: ids, applied } = await suspendUnpaidMatchMembers();
+  "suspend-unpaid-match": async (paused) => {
+    const { suspended: ids, applied } = await suspendUnpaidMatchMembers(!paused);
     for (const id of ids) {
       await sendPushToMember(id, PUSH_KIND.SUSPENDED);
     }
@@ -38,7 +40,9 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
       await sendPushToMember(id, PUSH_KIND.MATCH_CONFIRMED); // 돌려받은 매칭권이 다른 서로 매칭 희망에 바로 쓰임
     }
 
-    return `매칭권 미구매 회원 ${ids.length}명을 정지했어요. 돌려받은 매칭권 ${applied.length}장을 다른 매칭에 썼어요.`;
+    const result = paused ? "회원 정지 없이 매칭을 정리했어요." : `매칭권 미구매 회원 ${ids.length}명을 정지했어요.`;
+
+    return `${result} 돌려받은 매칭권 ${applied.length}장을 다른 매칭에 썼어요.`;
   },
   "suspend-pref-unsaved": async () => {
     const ids = await suspendPrefUnsavedMembers();
@@ -64,16 +68,19 @@ export const JOB_HANDLERS: Record<SystemJobKey, () => Promise<string>> = {
 
     return `매칭권 결제 기한이 하루 남은 회원 ${ids.length}명에게 알림을 보냈어요.`;
   },
-  "expire-no-reply": async () => {
-    const { restored, suspended } = await expireNoReplyIntroductions();
+  "expire-no-reply": async (paused) => {
+    const { restored, suspended, passed, updated } = await expireNoReplyIntroductions(!paused);
     for (const id of restored) {
-      await sendPushToMember(id, PUSH_KIND.NO_REPLY_BACK);
+      await sendPushToMember(id, PUSH_KIND.PASS);
+    }
+    for (const id of updated) {
+      await publishToMember(id, MEMBER_EVENT.MATCH);
     }
     for (const id of suspended) {
       await sendPushToMember(id, PUSH_KIND.SUSPENDED);
     }
 
-    return `무응답으로 ${suspended.length}명을 정지하고, ${restored.length}명에게 소개 수를 돌려줬어요.`;
+    return `자동 패스 ${passed}건을 처리하고 ${restored.length}명에게 소개 횟수를 돌려줬어요. 정지 ${suspended.length}명.`;
   },
   "remind-no-reply": async () => {
     const ids = await findMembersNearNoReplyDeadline();

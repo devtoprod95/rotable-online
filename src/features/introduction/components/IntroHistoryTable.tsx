@@ -3,7 +3,7 @@ import { HintTip } from "@/shared/components/admin/HintTip";
 import { MemberNameLink } from "@/features/member/components/MemberNameLink";
 import { MemberPhotoPreview } from "@/features/member/components/MemberPhotoPreview";
 import type { GalleryPhoto } from "@/features/member/components/PhotoGallery";
-import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, TICKET_STATUS_LABEL, type IntroResponse } from "@/features/payment/domain/payment";
+import { ADMIN_AUTO_PASS_LABEL, INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, TICKET_STATUS_LABEL, type IntroResponse } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
 import type { IntroHistoryRow } from "@/features/introduction/server/repository";
 
@@ -17,14 +17,14 @@ const RESPONSE_COLOR: Record<IntroResponse, string> = {
 };
 
 /** 응답 배지와 답한 시각. response 가 null 이면 그쪽 기록 자체가 없다(상대가 이 회원을 소개받은 적 없음) → "소개받지 않음". */
-function ResponseBadge({ response, at, none = "-" }: { response: IntroResponse | null; at?: Date | null; none?: string }) {
+function ResponseBadge({ response, autoPass, at, none = "-" }: { response: IntroResponse | null; autoPass: boolean; at?: Date | null; none?: string }) {
   if (response === null) {
     return <span className="text-secondary small">{none}</span>;
   }
 
   return (
     <>
-      <span className={`badge ${RESPONSE_COLOR[response]}`}>{INTRO_RESPONSE_LABEL[response]}</span>
+      <span className={`badge ${RESPONSE_COLOR[response]}`}>{autoPass ? ADMIN_AUTO_PASS_LABEL : INTRO_RESPONSE_LABEL[response]}</span>
       {at ? <span className="text-secondary small d-block">{formatDateTime(at)}</span> : null}
     </>
   );
@@ -40,6 +40,9 @@ const reverseNone = (r: IntroHistoryRow): string => `${r.targetName}님은 ${r.m
  * 답해서 생긴 기록은 운영진 소개가 아니라 소개 수를 쓰지 않고, 소개한 관리자도 없다.
  */
 function HowBadge({ r, compact = false }: { r: IntroHistoryRow; compact?: boolean }) {
+  if (r.source === "reply" && r.autoPass) {
+    return <span className="badge bg-azure-lt">응답 기한 만료</span>;
+  }
   if (compact) {
     return r.source === "reply"
       ? <span className="badge bg-azure-lt">매칭 희망에 답함</span>
@@ -118,16 +121,16 @@ export function IntroHistoryTable({ items, hide, rowNo, photos }: { items: Intro
                 {compact ? (
                   <td>
                     {/* 회원별 이력: 이름으로 누가 누구에게 답했는지 밝힌다(받은 회원 → 상대, 상대 → 받은 회원) */}
-                    <div className="adm-ih-answer"><span>{r.memberName} → {r.targetName}</span><div><ResponseBadge response={r.response} at={r.respondedAt} /></div></div>
+                    <div className="adm-ih-answer"><span>{r.memberName} → {r.targetName}</span><div><ResponseBadge response={r.response} autoPass={r.autoPass} at={r.respondedAt} /></div></div>
                     <div className="adm-ih-answer mt-2">
                       <span>{r.targetName} → {r.memberName}</span>
-                      <div>{r.reverseResponse === null ? <span className="text-secondary small">{reverseNone(r)}</span> : <ResponseBadge response={r.reverseResponse} at={r.reverseRespondedAt} />}</div>
+                      <div>{r.reverseResponse === null ? <span className="text-secondary small">{reverseNone(r)}</span> : <ResponseBadge response={r.reverseResponse} autoPass={r.reverseAutoPass} at={r.reverseRespondedAt} />}</div>
                     </div>
                   </td>
                 ) : (
                   <>
-                    <td><ResponseBadge response={r.response} at={r.respondedAt} /></td>
-                    <td><ResponseBadge response={r.reverseResponse} at={r.reverseRespondedAt} none={REVERSE_NONE} /></td>
+                    <td><ResponseBadge response={r.response} autoPass={r.autoPass} at={r.respondedAt} /></td>
+                    <td><ResponseBadge response={r.reverseResponse} autoPass={r.reverseAutoPass} at={r.reverseRespondedAt} none={REVERSE_NONE} /></td>
                   </>
                 )}
                 <td><OutcomeBadges r={r} /></td>
@@ -152,13 +155,13 @@ export function IntroHistoryTable({ items, hide, rowNo, photos }: { items: Intro
                 <div className="adm-ih-person">
                   {person(r.memberId, r.memberName, r.memberGender)}
                   <div className="adm-ih-to">{r.memberName} → {r.targetName}</div>
-                  <ResponseBadge response={r.response} at={r.respondedAt} />
+                  <ResponseBadge response={r.response} autoPass={r.autoPass} at={r.respondedAt} />
                 </div>
                 <i className="ti ti-arrows-left-right adm-ih-arrow" aria-hidden="true" />
                 <div className="adm-ih-person">
                   {person(r.targetId, r.targetName, r.targetGender)}
                   <div className="adm-ih-to">{r.targetName} → {r.memberName}</div>
-                  {r.reverseResponse === null ? <span className="text-secondary small">{reverseNone(r)}</span> : <ResponseBadge response={r.reverseResponse} at={r.reverseRespondedAt} />}
+                  {r.reverseResponse === null ? <span className="text-secondary small">{reverseNone(r)}</span> : <ResponseBadge response={r.reverseResponse} autoPass={r.reverseAutoPass} at={r.reverseRespondedAt} />}
                 </div>
               </div>
             ) : (
@@ -166,13 +169,13 @@ export function IntroHistoryTable({ items, hide, rowNo, photos }: { items: Intro
               <div className="adm-ih-person">
                 {hide !== "member" ? person(r.memberId, r.memberName, r.memberGender, "text-truncate") : <b>이 회원</b>}
                 <div className="small mt-1">받은 회원의 답</div>
-                <ResponseBadge response={r.response} at={r.respondedAt} />
+                <ResponseBadge response={r.response} autoPass={r.autoPass} at={r.respondedAt} />
               </div>
               <i className="ti ti-arrow-right adm-ih-arrow" aria-hidden="true" />
               <div className="adm-ih-person">
                 {hide !== "target" ? person(r.targetId, r.targetName, r.targetGender, "text-truncate") : <b>이 회원</b>}
                 <div className="small mt-1">상대의 답</div>
-                <ResponseBadge response={r.reverseResponse} at={r.reverseRespondedAt} none={REVERSE_NONE} />
+                <ResponseBadge response={r.reverseResponse} autoPass={r.reverseAutoPass} at={r.reverseRespondedAt} none={REVERSE_NONE} />
               </div>
             </div>
             )}

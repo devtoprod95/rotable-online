@@ -7,7 +7,7 @@ import { HeldTickets, type HeldTicket } from "@/features/payment/components/Held
 import { MemberIntroductionButton } from "@/features/introduction/components/MemberIntroductionButton";
 import { Section } from "@/shared/components/admin/ui";
 import { koreanAge } from "@/features/member/domain/member-options";
-import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, formatRemaining, type IntroResponse } from "@/features/payment/domain/payment";
+import { ADMIN_AUTO_PASS_LABEL, INTRO_RESPONSE, INTRO_RESPONSE_LABEL, INTRO_RETURN_LABEL, formatRemaining, type IntroResponse } from "@/features/payment/domain/payment";
 import { formatDateTime } from "@/shared/lib/format-date";
 import type { AdminIntroduction } from "@/features/introduction/server/repository";
 import type { PurchaseRow, MatchTicketBalance, Quota } from "@/features/payment/server/repository";
@@ -109,7 +109,7 @@ export function IntroductionManager({
                     <span className="text-secondary small text-nowrap">{koreanAge(year, i.birthYear)}세 · {i.region}</span>
                   </div>
                   <div className="d-flex align-items-center gap-2 ms-auto">
-                    <span className={`badge ${RESPONSE_LABEL[i.response].color}`}>{RESPONSE_LABEL[i.response].label}</span>
+                    <span className={`badge ${RESPONSE_LABEL[i.response].color}`}>{i.autoPass ? ADMIN_AUTO_PASS_LABEL : RESPONSE_LABEL[i.response].label}</span>
                     {i.returned ? <span className="badge bg-purple-lt" title="소개 수 1회를 돌려줬어요">반환 · {INTRO_RETURN_LABEL[i.returned]}</span> : null}
                     <span className="text-secondary small text-nowrap">{formatDateTime(i.createdAt)}</span>
                   </div>

@@ -4,7 +4,7 @@ import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
 import { BackLink } from "@/shared/components/BackLink";
 import { ListPager } from "@/shared/components/ListPager";
-import { PURCHASE_KIND, PURCHASE_KIND_LABEL, INTRO_RETURN_LABEL, TICKET_KIND, TICKET_KIND_LABEL, TICKET_STATUS_LABEL } from "@/features/payment/domain/payment";
+import { PURCHASE_KIND, PURCHASE_KIND_LABEL, MEMBER_INTRO_RETURN_LABEL, TICKET_KIND, TICKET_KIND_LABEL, TICKET_STATUS_LABEL } from "@/features/payment/domain/payment";
 import { buildQuery, parsePage, totalPagesOf } from "@/shared/lib/pagination";
 import { findReturnedMatchTickets, listPurchasesForMember, listTicketsForMember, listReturnedIntroductions } from "@/features/payment/server/repository";
 import { MATCH_TICKET_RETURN_LABEL } from "@/features/payment/domain/match-ticket";
@@ -64,15 +64,15 @@ async function HistoryBody({ searchParams }: { searchParams: Promise<Record<stri
                 <p className="text-sm font-bold text-zinc-900">매칭권 1회 돌려받음</p>
                 <p className="text-xs text-zinc-500">{formatWhen(item.ticket.returnedAt)} · {MATCH_TICKET_RETURN_LABEL[item.ticket.reason]}</p>
               </div>
-              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">자동 반환</span>
+              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">반환</span>
             </li>
           ) : item.type === "returned" ? (
             <li key={`returned-${item.intro.id}`} className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="text-sm font-bold text-zinc-900">소개 1회 돌려받음</p>
-                <p className="text-xs text-zinc-500">{formatWhen(item.intro.returnedAt)} · {INTRO_RETURN_LABEL[item.intro.reason]}</p>
+                <p className="text-xs text-zinc-500">{formatWhen(item.intro.returnedAt)} · {MEMBER_INTRO_RETURN_LABEL[item.intro.reason]}</p>
               </div>
-              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">자동 반환</span>
+              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">반환</span>
             </li>
           ) : item.type === "grant" ? (
             <li key={`grant-${item.grant.id}`} className="flex items-center justify-between gap-3 py-3">

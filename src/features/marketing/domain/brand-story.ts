@@ -67,8 +67,8 @@ export function standardSteps(fixed: boolean) {
 /** 매너 관리: 실제로 동작하는 응답 기한·정지 규칙(introduction-rules.ts, match-ticket.ts)과 연락처 보호. */
 export function mannerRules(fixed: boolean) {
   return [
-    { icon: "clock-x",       title: "답하지 않으면 정지",           body: `매칭 희망을 받고 ${NO_REPLY_DAYS}일 동안 답하지 않으면 이용이 정지돼요` },
-    { icon: "ticket-off",    title: "약속을 미루면 정지",           body: `서로 매칭 희망 후 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권이 ${fixed ? "확인되지" : "구매되지"} 않으면 이용이 정지돼요` },
+    { icon: "clock-x",       title: "답변 기한 안내",               body: `매칭 희망을 받으면 ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스로 답해 주세요` },
+    { icon: "ticket-off",    title: "매칭권 확인 기한",           body: `서로 매칭 희망 후 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권이 ${fixed ? "확인되지" : "구매되지"} 않으면 연결이 종료돼요` },
     { icon: "user-x",        title: "거짓 정보는 이용 제한",        body: "사실과 다른 정보가 확인되거나 본인 귀책이 있으면 이용이 제한되고 탈퇴 처리될 수 있어요" },
     { icon: "lock",          title: "연락처는 마지막에",            body: "두 분 모두 매칭을 희망하고 매칭권이 확인된 뒤에만 휴대폰 번호가 공개돼요" },
     { icon: "arrow-back-up", title: "연결되지 못하면 매칭권 반환", body: MATCH_TICKET_RETURN_NOTICE },
@@ -100,7 +100,7 @@ export const BRIDGE = [
   { offline: "현장에서 참가자를 한 분씩 맞이해요",        online: "가입한 분의 사진과 소개 글을 운영진이 한 분씩 심사해요" },
   { offline: "진행자가 대화가 잘 이어지도록 챙겨요",      online: "운영진이 두 분의 프로필과 조건을 보고 직접 골라 소개해요" },
   { offline: "서로 선택해야만 매칭이 성사돼요",            online: "두 분 모두 매칭을 희망해야만 다음 단계로 이어져요" },
-  { offline: "매너를 지키지 않으면 다시 참여할 수 없어요", online: "응답 기한과 이용 정지 규칙으로 성실한 회원만 남아요" },
+  { offline: "매너를 지키지 않으면 다시 참여할 수 없어요", online: "응답 기한을 안내하고 매칭 희망 결과를 알려 드려요" },
 ] as const;
 
 /**

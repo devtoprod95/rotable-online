@@ -8,12 +8,11 @@ import { PartnerPhoneCopy } from "@/features/introduction/components/PartnerPhon
 import { IntroductionCarousel, ProfileCarousel } from "@/features/introduction/components/IntroductionCarousel";
 import { PurchaseGuide, type BankInfo } from "@/features/payment/components/PurchaseGuide";
 import { Countdown } from "@/shared/components/Countdown";
-import { getCurrentMember } from "@/features/auth/server/session";
-import { MINE_VISIBLE_NOTICE, NO_REPLY_RETURN_NOTICE, noReplyDeadline, replyDeadlineNotice } from "@/features/introduction/domain/introduction-rules";
+import { MINE_VISIBLE_NOTICE, NO_REPLY_DAYS, noReplyDeadline, replyDeadlineNotice } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_HOLD_NOTICE, MATCH_TICKET_HOLD, MUTUAL_VISIBLE_NOTICE, matchTicketDeadline, mutualVisibleUntil, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { WITHDRAWN_NAME } from "@/features/member/domain/member-options";
 import { MUTUAL_LABEL, TICKET_STATUS, type TicketStatus } from "@/features/payment/domain/payment";
-import { getMatchTicketDeadline, getMatchTicketHold, listChosenMe, listMyChoices, listNewIntroductions, listVisibleMutuals, type ChosenMe } from "@/features/introduction/server/repository";
+import { countRecentPasses, getMemberSuspensionPolicy, getMatchTicketDeadline, getMatchTicketHold, listChosenMe, listMyChoices, listNewIntroductions, listVisibleMutuals, type ChosenMe } from "@/features/introduction/server/repository";
 import { getPaymentSettings, getQuota } from "@/features/payment/server/repository";
 
 /**
@@ -76,7 +75,7 @@ function MutualAction({ item, pay, now }: { item: ChosenMe; pay: { price: number
   if (item.ticketReturnedAt !== null) {
     return (
       <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-700">
-        {item.withdrawn ? "상대가 탈퇴해" : item.partnerSuspended ? "상대의 이용이 정지되어" : "상대가 기한 안에 매칭권을 구매하지 않아"} 연결할 수 없어요. 구매한 매칭권은 자동으로 돌려드렸어요. 다음 매칭에 그대로 쓸 수 있어요.
+        {item.withdrawn ? "상대가 탈퇴해 연결할 수 없어요." : item.partnerSuspended ? "상대의 이용이 정지되어 연결할 수 없어요." : "이번 매칭은 패스됐어요."} 구매한 매칭권은 자동으로 돌려드렸어요. 다음 매칭에 그대로 쓸 수 있어요.
       </p>
     );
   }
@@ -183,7 +182,7 @@ export async function MutualSection({ memberId }: { memberId: number }) {
 /** 나를 선택한 분: 나를 먼저 매칭 희망했고 나는 아직 답하지 않은 분. 매칭 희망하면 바로 서로 매칭 희망 탭으로 옮겨진다(소개 수를 쓰지 않는다). */
 export async function ChosenMeSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
-  const [chosen, hold, member] = await Promise.all([listChosenMe(memberId), getMatchTicketHold(memberId), getCurrentMember()]);
+  const [chosen, hold, policy] = await Promise.all([listChosenMe(memberId), getMatchTicketHold(memberId), getMemberSuspensionPolicy()]);
   const onlyChosen     = chosen.filter((c) => !c.mutual);
   const now            = new Date();
   const year           = now.getFullYear();
@@ -197,7 +196,7 @@ export async function ChosenMeSection({ memberId }: { memberId: number }) {
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
       {soonest !== undefined ? (
         <p className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-900">
-          {replyDeadlineNotice("no_reply_chosen", member?.autoSuspendExempt === true)}
+          {replyDeadlineNotice("no_reply_chosen", !policy.noReply)}
           <span className="block font-bold"><Countdown deadline={soonest.toISOString()} initialNow={now.toISOString()} /> 남았어요.</span>
         </p>
       ) : null}
@@ -229,7 +228,7 @@ export async function ChosenMeSection({ memberId }: { memberId: number }) {
 /** 받은 소개: 아직 답하지 않은 소개. */
 export async function ReceivedSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
-  const [introductions, quota, hold, member] = await Promise.all([listNewIntroductions(memberId), getQuota(memberId), getMatchTicketHold(memberId), getCurrentMember()]);
+  const [introductions, quota, hold, policy] = await Promise.all([listNewIntroductions(memberId), getQuota(memberId), getMatchTicketHold(memberId), getMemberSuspensionPolicy()]);
   const now                          = new Date();
   const year                         = now.getFullYear();
   // 무응답 기한(소개받은 시각 + 2일) 중 가장 먼저 다가오는 것. 매칭권 미구매로 묶여 답할 수 없는 동안은 정지하지 않으므로 보여 주지 않는다.
@@ -240,7 +239,7 @@ export async function ReceivedSection({ memberId }: { memberId: number }) {
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
       {soonest !== undefined ? (
         <p className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-900">
-          {replyDeadlineNotice("no_reply_received", member?.autoSuspendExempt === true)}
+          {replyDeadlineNotice("no_reply_received", !policy.noReply)}
           <span className="block font-bold"><Countdown deadline={soonest.toISOString()} initialNow={now.toISOString()} /> 남았어요.</span>
         </p>
       ) : null}
@@ -263,24 +262,26 @@ export async function ReceivedSection({ memberId }: { memberId: number }) {
 /** 내가 선택한 분: 내가 매칭 희망했고 상대의 답을 기다리는 분(서로 매칭 희망이 된 분은 제외). */
 export async function MyChoicesSection({ memberId }: { memberId: number }) {
   await connection(); // 올해(new Date)를 쓰므로 요청이 들어온 뒤에 계산한다(Cache Components)
-  const [choices, hold] = await Promise.all([listMyChoices(memberId), getMatchTicketHold(memberId)]);
-  const mine            = choices.filter((c) => !c.mutual);
-  const year = new Date().getFullYear();
+  const [choices, hold, passed] = await Promise.all([listMyChoices(memberId), getMatchTicketHold(memberId), countRecentPasses(memberId)]);
+  const mine                    = choices.filter((c) => !c.mutual);
+  const year                    = new Date().getFullYear();
 
   return (
     <Section title="내가 선택한 분" description="내가 매칭 희망을 보낸 분이에요. 상대도 매칭 희망을 보내면 서로 매칭 희망 탭으로 옮겨 알려 드려요.">
       {hold !== null ? <HoldNotice hold={hold} memberId={memberId} /> : null}
       <div className="mb-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm leading-relaxed text-zinc-700">
-        <p className="font-extrabold text-brand-700">⏳ 상대의 답을 기다리는 중이에요</p>
+        <p className="font-extrabold text-brand-700">매칭 희망을 보낸 뒤에는</p>
         <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-5">
           <li>상대도 매칭 희망을 보내면 <b>{MUTUAL_LABEL}</b> 탭으로 옮겨 알려 드려요.</li>
-          <li>상대가 패스하면 해당 카드에 안내가 나와요.</li>
-          <li>{NO_REPLY_RETURN_NOTICE}</li>
+          <li>패스된 소개는 알림으로 알려 드려요.</li>
         </ul>
         <p className="mt-1.5 text-xs text-zinc-500">{MINE_VISIBLE_NOTICE} 기다리는 동안 다른 소개도 계속 받을 수 있어요.</p>
       </div>
+      {passed > 0 ? (
+        <p className="mb-3 text-sm font-bold text-brand-700">최근 {NO_REPLY_DAYS}일 동안 보낸 매칭 희망 중 {passed}건이 패스됐어요.</p>
+      ) : null}
       {mine.length === 0 ? (
-        <Empty>아직 매칭 희망을 보낸 분이 없어요. 받은 소개에서 마음에 드는 분께 매칭 희망을 보내 보세요.</Empty>
+        <Empty>지금은 답을 기다리는 소개가 없어요.</Empty>
       ) : (
         <ProfileCarousel
           slides={mine.map((c) => ({
@@ -290,11 +291,11 @@ export async function MyChoicesSection({ memberId }: { memberId: number }) {
             ) : (
               <div className="flex flex-col gap-3">
                 {c.passed ? (
-                  <p className="rounded-2xl border border-zinc-300 bg-white px-4 py-3 text-center text-sm font-bold text-zinc-800">🙏 아쉽게도 이번에는 인연이 닿지 않았어요. 상대가 패스했어요</p>
+                  <p className="rounded-2xl border border-zinc-300 bg-white px-4 py-3 text-center text-sm font-bold text-zinc-800">🙏 아쉽게도 이번 소개는 패스됐어요.</p>
                 ) : (
                   <p className="rounded-2xl bg-brand-50 px-4 py-3 text-center text-sm font-semibold leading-relaxed text-brand-700">
                     💗 매칭 희망을 보냈어요. 상대가 아직 답하지 않았어요
-                    {c.chosenAt !== null ? <><br /><Countdown deadline={noReplyDeadline(c.chosenAt).toISOString()} initialNow={new Date().toISOString()} /> 안에 답이 없으면 이 소개는 사라지고 소개 수를 돌려드려요</> : null}
+                    {c.chosenAt !== null ? <><br /><Countdown deadline={noReplyDeadline(c.chosenAt).toISOString()} initialNow={new Date().toISOString()} />  남았어요</> : null}
                   </p>
                 )}
                 <IntroProfileView profile={c.profile} year={year} />

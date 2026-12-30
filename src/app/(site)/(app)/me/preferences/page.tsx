@@ -9,6 +9,7 @@ import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { toReapplyInitial } from "@/features/member/domain/member-profile-form";
 import { findProfileForm } from "@/features/member/server/repository";
 import { getPrefPickState } from "@/features/member/server/member-prefs";
+import { getMemberSuspensionPolicy } from "@/features/introduction/server/repository";
 import { getCurrentMember } from "@/features/auth/server/session";
 
 export const metadata: Metadata = { title: "선호 조건" };
@@ -37,9 +38,10 @@ async function Body() {
     redirect("/me");
   }
 
-  const [profile, pick] = await Promise.all([
+  const [profile, pick, policy] = await Promise.all([
     findProfileForm(member.id),
     member.status === MEMBER_STATUS.ACTIVE ? getPrefPickState(member.id) : Promise.resolve(null),
+    getMemberSuspensionPolicy(),
   ]);
   if (profile === null) {
     redirect("/me");
@@ -57,7 +59,7 @@ async function Body() {
         <div className="rounded-3xl border-2 border-brand-400 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(255,45,138,0.45)]">
           <span className="inline-block rounded-full bg-brand-500 px-3 py-1 text-xs font-extrabold text-white">💌 소개 시작까지 한 단계</span>
           <p className="mt-2 text-base font-extrabold text-zinc-900">선호 조건을 저장하면 소개가 시작돼요</p>
-          <p className="mt-1 text-sm leading-relaxed text-zinc-600">아래에서 꼭 지키고 싶은 조건을 골라 저장해 주세요. 없으면 고르지 않고 저장해도 돼요.{!member.autoSuspendExempt ? ` 소개권을 받은 뒤 ${PREF_SAVE_DAYS}일 안에 저장하지 않으면 이용이 정지돼요.` : null}</p>
+          <p className="mt-1 text-sm leading-relaxed text-zinc-600">아래에서 꼭 지키고 싶은 조건을 골라 저장해 주세요. 없으면 고르지 않고 저장해도 돼요.{policy.pref ? ` 소개권을 받은 뒤 ${PREF_SAVE_DAYS}일 안에 저장하지 않으면 이용이 정지돼요.` : null}</p>
         </div>
       ) : null}
       <PreferencesForm initial={initial} pick={pickInfo} />

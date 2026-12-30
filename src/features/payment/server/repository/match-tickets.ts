@@ -3,6 +3,7 @@ import { MEMBER_STATUS } from "@/features/member/domain/member-options";
 import { MATCH_TICKET_DEADLINE_DAYS, PAID_MATCH_STATUSES, type MatchTicketReturnReason } from "@/features/payment/domain/match-ticket";
 import { TICKET_KIND, TICKET_STATUS, INTRO_RESPONSE } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
+import { getSuspensionPolicy } from "@/features/system/server/repository";
 import { getSchema, prisma } from "@/shared/server/prisma";
 import { sumRevokedByMember } from "./revoked";
 
@@ -101,6 +102,8 @@ export interface AppliedTicket {
 }
 
 export async function applyHeldTickets(memberId: number): Promise<AppliedTicket[]> {
+  const { unpaid } = await getSuspensionPolicy();
+
   return prisma.$transaction(async (tx) => {
     const member = await tx.memberAccount.findUnique({ where: { id: memberId }, select: { status: true, autoSuspendExempt: true } });
     if (member?.status !== MEMBER_STATUS.ACTIVE) {
@@ -128,7 +131,7 @@ export async function applyHeldTickets(memberId: number): Promise<AppliedTicket[
     const cutoff = new Date(Date.now() - MATCH_TICKET_DEADLINE_DAYS * 86_400_000);
     const intros = await tx.matchIntroduction.findMany({
       where: {
-        OR: member.autoSuspendExempt ? [
+        OR: member.autoSuspendExempt || !unpaid ? [
           { respondedAt: { gt: cutoff } },
           { member: { introducedTo: { some: { memberId, response: INTRO_RESPONSE.OK, returnedAt: null, respondedAt: { gt: cutoff } } } } },
         ] : undefined,

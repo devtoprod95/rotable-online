@@ -40,7 +40,7 @@ export const SYSTEM_JOBS = [
     label:       "매칭권 미구매 회원 정지",
     cron:        "0 * * * *",
     when:        "매시 정각",
-    description: "서로 매칭 희망이 된 뒤 2일 안에 매칭권을 구매하지 않은(매칭권이 지급되지 않은) 회원을 정지하고 사유를 남겨요.",
+    description: "서로 매칭 희망 후 2일 안에 매칭권이 없으면 연결이 끝나고 상대의 매칭권이 돌아와요. ON일 때만 미구매 회원을 정지해요.",
   },
   {
     key:         "suspend-pref-unsaved",
@@ -65,10 +65,10 @@ export const SYSTEM_JOBS = [
   },
   {
     key:         "expire-no-reply",
-    label:       "무응답 정리",
+    label:       "무응답 회원 정지",
     cron:        "10 * * * *",
     when:        "매시 10분",
-    description: "매칭 희망이나 운영진 소개를 받고 2일 동안 답하지 않은 회원을 정지해요. 매칭 희망을 보낸 쪽에는 소개 수를 돌려줘요.",
+    description: "2일 동안 답이 없으면 자동 패스하고 매칭 희망을 보낸 분에게 알림과 함께 소개 횟수를 돌려줘요. ON일 때만 무응답 회원을 정지해요.",
   },
   {
     key:         "remind-no-reply",
@@ -80,6 +80,12 @@ export const SYSTEM_JOBS = [
 ] as const;
 
 export type SystemJobKey = (typeof SYSTEM_JOBS)[number]["key"];
+
+/** 회원 정지 스위치를 꺼도 기한이 끝난 소개와 매칭권은 정리한다. */
+export const JOB_WHEN_OFF: Partial<Record<SystemJobKey, string>> = {
+  "expire-no-reply":      "자동 패스만",
+  "suspend-unpaid-match": "매칭권 반환·재적용만",
+};
 
 export const isSystemJobKey = (value: string): value is SystemJobKey => SYSTEM_JOBS.some((job) => job.key === value);
 

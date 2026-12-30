@@ -1,4 +1,5 @@
 import "server-only";
+import { isAutoPass } from "@/features/introduction/domain/introduction-rules";
 import { WITHDRAWN_NAME, type Gender } from "@/features/member/domain/member-options";
 import { INTRO_RESPONSE, type IntroResponse, type IntroReturn, type TicketStatus } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
@@ -33,6 +34,8 @@ export interface IntroHistoryRow {
   targetName:      string;
   targetGender:    Gender | null;
   response:        IntroResponse;
+  autoPass:        boolean;
+  reverseAutoPass: boolean;
   respondedAt:     Date | null;
   reverseResponse: IntroResponse | null; // 상대가 이 회원을 소개받은 적이 있으면 그 응답. NULL = 소개받은 적 없음(상대 쪽 기록이 없음)
   reverseRespondedAt: Date | null;       // 상대가 답한 시각. NULL = 아직 답하지 않음 또는 기록 없음
@@ -114,7 +117,7 @@ export async function listIntroductionHistory(query: IntroHistoryQuery): Promise
   // 이 쪽 소개의 반대 방향 소개(상대가 회원을 소개받은 기록)를 한 번에 가져온다.
   const reverse = rows.length === 0 ? [] : await prisma.matchIntroduction.findMany({
     where:  { OR: rows.map((r) => ({ memberId: r.targetId, targetId: r.memberId })) },
-    select: { memberId: true, targetId: true, response: true, respondedAt: true },
+    select: { memberId: true, targetId: true, response: true, respondedAt: true, returnedReason: true },
   });
   const reverseOf = new Map(reverse.map((r) => [`${r.memberId}-${r.targetId}`, r]));
 
@@ -132,6 +135,8 @@ export async function listIntroductionHistory(query: IntroHistoryQuery): Promise
       targetName:      r.target.profile?.name ?? WITHDRAWN_NAME,
       targetGender:    (r.target.profile?.gender ?? null) as Gender | null,
       response:        r.response as IntroResponse,
+      autoPass:        isAutoPass(r, backRow),
+      reverseAutoPass: isAutoPass(backRow, r),
       respondedAt:     r.respondedAt,
       reverseResponse: back,
       reverseRespondedAt: backRow?.respondedAt ?? null,

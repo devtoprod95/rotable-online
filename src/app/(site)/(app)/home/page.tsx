@@ -19,7 +19,7 @@ import { getCurrentPlan, getMatchTicketBalance, getQuota } from "@/features/paym
 import { getMatchTicketDeadline, getMatchTicketHold } from "@/features/introduction/server/repository";
 import { Countdown } from "@/shared/components/Countdown";
 import { SUSPENSION_INFO, memberDeadlineText } from "@/features/introduction/domain/introduction-rules";
-import { getMemberDeadline } from "@/features/introduction/server/repository";
+import { getMemberDeadline, getMemberSuspensionPolicy } from "@/features/introduction/server/repository";
 import { getPrefPickState } from "@/features/member/server/member-prefs";
 import { getCurrentMember } from "@/features/auth/server/session";
 
@@ -91,6 +91,7 @@ async function MemberStatus() {
   const deadline = active && hold === MATCH_TICKET_HOLD.UNPAID ? await getMatchTicketDeadline(member.id) : null; // 지나면 정지된다
   const noReply  = active && hold === null ? await getMemberDeadline(member.id) : null; // 묶이지 않았을 때: 받은 소개·나를 선택한 분 응답 기한
   const picked   = pick?.done ? pick.items.filter((item) => pick.picks.includes(item.key)) : []; // 고른 선호 조건(이름과 정한 값)
+  const autoPass = noReply !== null && !(await getMemberSuspensionPolicy()).noReply;
   const full     = active && paid; // 승인 완료 + 결제 완료: 매칭 현황을 맨 위에 두는 홈
   const current  = member === null ? 0 : resolveJourneyStep(member.status, paid, pick?.done ?? false);
   const step     = JOURNEY_STEPS[current];
@@ -116,8 +117,8 @@ async function MemberStatus() {
       {/* 응답 기한이 있으면 맨 위에 알린다(매칭권 미구매 안내와 같은 자리, 같은 규칙 getMemberDeadline). */}
       {noReply !== null ? (
         <Link href={SUSPENSION_INFO[noReply.cause].href} className="block rounded-3xl border-2 border-amber-300 bg-white p-5 shadow-[0_6px_20px_-8px_rgba(245,158,11,0.45)]">
-          <span className="inline-block rounded-full bg-amber-400 px-3 py-1 text-xs font-extrabold text-white">⏰ {member?.autoSuspendExempt ? "자동 패스 예정" : "이용 정지 예정"}</span>
-          <p className="mt-2 text-base font-extrabold text-zinc-900">{memberDeadlineText(noReply.cause, member?.autoSuspendExempt === true)}</p>
+          <span className="inline-block rounded-full bg-amber-400 px-3 py-1 text-xs font-extrabold text-white">⏰ {autoPass ? "응답 기한" : "이용 정지 예정"}</span>
+          <p className="mt-2 text-base font-extrabold text-zinc-900">{memberDeadlineText(noReply.cause, autoPass)}</p>
           <p className="mt-1 text-sm font-bold text-amber-800"><Countdown deadline={noReply.at.toISOString()} initialNow={new Date().toISOString()} /> 남았어요.</p>
           <span className={primaryButtonClass + " mt-4 block text-center"}>{SUSPENSION_INFO[noReply.cause].action}</span>
         </Link>

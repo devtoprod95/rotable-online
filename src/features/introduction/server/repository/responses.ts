@@ -1,7 +1,7 @@
 import "server-only";
 import { MEMBER_STATUS, WITHDRAWN_NAME } from "@/features/member/domain/member-options";
 import { compareByUrgency, mineVisibleSince } from "@/features/introduction/domain/introduction-rules";
-import { INTRO_RESPONSE, INTRO_SOURCE, type IntroResponse } from "@/features/payment/domain/payment";
+import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, type IntroResponse } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/server/prisma";
 import { addChosenScore } from "@/features/introduction/server/score-repository";
@@ -22,6 +22,22 @@ export interface MyChoice {
   passed:    boolean;       // 상대가 패스함(내 매칭 희망에 패스로 답함)
   chosenAt:  Date | null;   // 내가 OK 한 시각
   profile:   IntroProfile | null; // 받은 소개와 같은 프로필. 탈퇴했으면 null
+}
+
+/** 최근 패스 건수. 직접 답한 건과 기한 처리된 건을 합산하고 프로필 노출 기간은 늘리지 않는다. */
+export function countRecentPasses(memberId: number): Promise<number> {
+  const since = mineVisibleSince();
+
+  return prisma.matchIntroduction.count({
+    where: {
+      memberId,
+      response: INTRO_RESPONSE.OK,
+      OR: [
+        { returnedReason: INTRO_RETURN.NO_REPLY, returnedAt: { gte: since } },
+        { returnedAt: null, target: { introductions: { some: { targetId: memberId, response: INTRO_RESPONSE.PASS, respondedAt: { gte: since } } } } },
+      ],
+    },
+  });
 }
 
 /** 내가 선택한 분: 내가 OK 한 소개. 최근에 고른 순. 서로 OK·패스는 상대가 나에게 보낸 행(상대→나)의 response 로 판정한다(저장하지 않는다). */
@@ -169,6 +185,15 @@ export async function respondToChosen(chosenId: number, memberId: number, respon
 
   try {
     const done = await prisma.$transaction(async (tx) => {
+      // 자동 패스와 같은 순서로 잠근다. 기한 정리가 먼저 끝났으면 새 응답을 만들지 않는다.
+      const { count } = await tx.matchIntroduction.updateMany({
+        where: { id: chosenId, targetId: memberId, returnedAt: null, response: INTRO_RESPONSE.OK },
+        data:  { chosenSeenAt: now },
+      });
+      if (count === 0) {
+        return false;
+      }
+
       const existing = await tx.matchIntroduction.findUnique({ where: { memberId_targetId: { memberId: BigInt(memberId), targetId: partnerId } }, select: { id: true, response: true } });
       if (existing !== null && existing.response !== INTRO_RESPONSE.NONE) {
         return false;
@@ -180,7 +205,6 @@ export async function respondToChosen(chosenId: number, memberId: number, respon
       if (response === INTRO_RESPONSE.OK) {
         await addChosenScore(tx, mine.id, partnerId); // 나를 선택한 분도 내 매칭 희망을 받은 것이라 점수가 쌓인다
       }
-      await tx.matchIntroduction.update({ where: { id: chosenId }, data: { chosenSeenAt: now } });
 
       return true;
     });

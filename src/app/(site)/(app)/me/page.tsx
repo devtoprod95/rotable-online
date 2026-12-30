@@ -12,7 +12,7 @@ import { MEMBER_STATUS, MEMBER_STATUS_LABEL } from "@/features/member/domain/mem
 import { VISIBILITY_PATH } from "@/features/member/domain/profile-visibility";
 import { APP_SETUP_PATH } from "@/features/push/domain/push";
 import { Countdown } from "@/shared/components/Countdown";
-import { getMemberDeadline } from "@/features/introduction/server/repository";
+import { getMemberDeadline, getMemberSuspensionPolicy } from "@/features/introduction/server/repository";
 import { getRecommendSettings } from "@/features/introduction/server/recommend-settings";
 import { MyScore } from "@/features/introduction/components/MyScore";
 import { SUSPENSION_INFO, memberDeadlineText } from "@/features/introduction/domain/introduction-rules";
@@ -104,7 +104,7 @@ async function MemberCard() {
         </p>
         {suspension !== null ? (
           <Link href={SUSPENSION_INFO[suspension.cause].href} className="w-fit rounded-xl bg-amber-50 px-2.5 py-1 text-xs font-semibold leading-relaxed text-amber-900">
-            ⏰ {memberDeadlineText(suspension.cause, member?.autoSuspendExempt === true)} <b><Countdown deadline={suspension.at.toISOString()} initialNow={new Date().toISOString()} /></b> 남았어요 ›
+            ⏰ {memberDeadlineText(suspension.cause, !(await getMemberSuspensionPolicy()).noReply)} <b><Countdown deadline={suspension.at.toISOString()} initialNow={new Date().toISOString()} /></b> 남았어요 ›
           </Link>
         ) : null}
       </div>

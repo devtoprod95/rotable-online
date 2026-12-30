@@ -8,6 +8,7 @@ import { AdminPage, EmptyState, Pagination, Section, TableSkeleton } from "@/sha
 import {
   ADMIN_ONLINE_WINDOW_MIN,
   JOB_TRIGGER_LABEL,
+  JOB_WHEN_OFF,
   LOG_KEEP_DAYS,
   QUEUE_JOBS,
   SERVER_REFRESH_SECS,
@@ -202,14 +203,15 @@ async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<
         {paused === null ? (
           <div className="alert alert-warning mb-0">자동 실행 설정을 불러오지 못했어요. DB 연결과 071 마이그레이션 적용 여부를 확인해 주세요.</div>
         ) : (
-          <div className="px-3 py-2 small text-secondary">자동 실행을 끄면 다음 예약부터 건너뛰어요. 진행 중인 작업은 끝까지 실행되고, 꺼 둔 작업도 [지금 실행]으로 한 번 실행할 수 있어요.</div>
+          <div className="px-3 py-2 small text-secondary">OFF는 다음 예약부터 적용돼요. 무응답·매칭권 미구매 회원 정지를 꺼도 자동 패스와 매칭권 반환은 계속돼요. 진행 중인 작업과 [지금 실행]은 유지돼요.</div>
         )}
         <ResponsiveRecords
           columns={["작업", "자동 실행", "주기", "다음 실행", "마지막 실행"]}
           rows={SYSTEM_JOBS.map((job, index) => {
             const last    = lastRuns?.[index] ?? null;
             const enabled = paused === null ? null : !paused.has(job.key);
-            const next    = enabled ? nextRunOf(job.cron) : null;
+            const fallback = enabled === false ? JOB_WHEN_OFF[job.key] : undefined;
+            const next     = enabled || fallback ? nextRunOf(job.cron) : null;
 
             return {
               key:    job.key,
@@ -221,7 +223,12 @@ async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<
                 </>,
                 enabled === null ? "확인 불가" : <JobScheduleSwitch jobKey={job.key} label={job.label} enabled={enabled} />,
                 job.when,
-                enabled === false ? <span className="text-secondary text-nowrap">중지됨</span> : next ? formatDateTime(next) : "-",
+                next ? (
+                  <>
+                    {fallback ? <div className="fw-bold text-nowrap">{fallback}</div> : null}
+                    {formatDateTime(next)}
+                  </>
+                ) : enabled === false ? "중지됨" : "-",
                 last ? (
                   <>
                     <RunBadge run={last} />

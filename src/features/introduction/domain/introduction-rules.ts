@@ -8,6 +8,7 @@ import { DRINK_FREQUENCY_OPTIONS, MEMBER_STATUS, PREF_SMOKER } from "@/features/
 import type { MemberProfileForm } from "@/features/member/domain/member-profile-form";
 import type { PrefKey } from "@/features/member/domain/pref-items";
 import type { RecommendSortKey } from "@/features/introduction/domain/recommend-settings";
+import { INTRO_RESPONSE, INTRO_RETURN } from "@/features/payment/domain/payment";
 import { MATCH_TAB_PATH } from "@/features/introduction/domain/match-tabs";
 
 /** 한 번에 추천하는 최소 인원. 남은 소개 수가 이 수 이하이면 남은 수를 모두 추천한다. */
@@ -26,10 +27,8 @@ export function recommendCount(remaining: number): number {
 }
 
 /**
- * 무응답 규칙(받은 소개에도 같다: 운영진 소개를 받고 NO_REPLY_DAYS 일 안에 답하지 않으면 받은 회원을 정지한다. 이때 소개 수는 돌려주지 않는다).
- * 매칭 희망을 받은 회원이 NO_REPLY_DAYS 일 안에 답(매칭 희망·패스)하지 않으면 예약 작업(expire-no-reply)이
- * 보낸 쪽의 그 소개 행을 반환 표시해(match_introductions.returned_at) 소개 수를 돌려주고(반환된 소개는 차감에서 빠져 바로 1 늘어난다, 주문 내역에 기록), 받은 쪽을 정지한다.
- * 받은 쪽이 매칭권 미구매로 묶여 답할 수 없는 동안은 정지하지 않는다(소개 수는 돌려준다). 하루 남았을 때 받은 쪽에 한 번 알린다(remind-no-reply).
+ * 매칭 희망에 답이 없으면 자동 패스하고 보낸 쪽의 소개를 반환한다. 받은 소개만 있었으면 해당 소개를 정리한다.
+ * 무응답 정지 ON일 때만 정지한다. 회원별 면제, 매칭권 미구매로 답할 수 없는 회원은 정지하지 않는다.
  */
 export const NO_REPLY_DAYS = 2;
 
@@ -94,15 +93,22 @@ export function shortTimeLeft(at: Date, now: Date = new Date()): string {
   return days > 0 ? `${days}일 ${hours}시간` : hours > 0 ? `${hours}시간` : `${minutes}분`;
 }
 
-/** 내가 선택한 분에게 답이 없을 때 보낸 쪽에 보여 주는 안내. */
-export const NO_REPLY_RETURN_NOTICE = `${NO_REPLY_DAYS}일 안에 상대가 답하지 않으면 그 소개는 목록에서 사라지고, 소개 수를 그만큼 돌려드려요.`;
+/** 관리자 표시용. 답변 전용 행은 소개를 차감하지 않아 반대편 매칭 희망 행에만 반환 사유가 남는다. */
+type PassRecord = { response: string; returnedReason: string };
+
+export function isAutoPass(row: PassRecord | undefined, reverse?: PassRecord): boolean {
+  return row?.response === INTRO_RESPONSE.PASS && (
+    row.returnedReason === INTRO_RETURN.NO_REPLY ||
+    (reverse?.response === INTRO_RESPONSE.OK && reverse.returnedReason === INTRO_RETURN.NO_REPLY)
+  );
+}
 
 /** 응답 기한은 같고, 기한이 지났을 때의 안내만 자동 정지 면제 여부에 따라 달라진다. */
 export function replyDeadlineNotice(cause: "no_reply_chosen" | "no_reply_received", exempt: boolean): string {
   const start = cause === "no_reply_chosen" ? "매칭 희망을 받고" : "소개를 받고";
 
   return exempt
-    ? `${start} ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스를 선택하지 않으면 자동으로 패스돼요.`
+    ? `${start} ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스를 선택해 주세요. 기한이 지나면 답할 수 없어요.`
     : `${start} ${NO_REPLY_DAYS}일 안에 매칭 희망이나 패스로 답하지 않으면 이용이 정지돼요.`;
 }
 

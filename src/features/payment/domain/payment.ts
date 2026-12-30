@@ -61,10 +61,18 @@ export const INTRO_RETURN = {
 
 export type IntroReturn = (typeof INTRO_RETURN)[keyof typeof INTRO_RETURN];
 
-export const INTRO_RETURN_LABEL: Record<IntroReturn, string> = {
-  [INTRO_RETURN.NO_REPLY]:  "응답 기한 만료",
+/** 회원에게는 반환 사유 중 패스의 처리 방식을 구분하지 않는다. */
+export const MEMBER_INTRO_RETURN_LABEL: Record<IntroReturn, string> = {
+  [INTRO_RETURN.NO_REPLY]:  INTRO_RESPONSE_LABEL[INTRO_RESPONSE.PASS],
   [INTRO_RETURN.WITHDRAWN]: "상대가 탈퇴함",
   [INTRO_RETURN.SUSPENDED]: "상대 이용 정지",
+};
+
+/** 관리자 전용. 기한 처리와 직접 응답을 구분한다. */
+export const ADMIN_AUTO_PASS_LABEL = "자동 패스";
+export const INTRO_RETURN_LABEL: Record<IntroReturn, string> = {
+  ...MEMBER_INTRO_RETURN_LABEL,
+  [INTRO_RETURN.NO_REPLY]: ADMIN_AUTO_PASS_LABEL,
 };
 
 /** 서로 매칭 희망(양쪽 행이 모두 ok)을 부르는 이름. 회원·관리자 화면이 같이 쓴다. */

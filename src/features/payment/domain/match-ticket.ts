@@ -1,5 +1,5 @@
 import { NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
-import { TICKET_STATUS, REFUND_POLICY, type TicketStatus } from "@/features/payment/domain/payment";
+import { INTRO_RESPONSE, INTRO_RESPONSE_LABEL, TICKET_STATUS, REFUND_POLICY, type TicketStatus } from "@/features/payment/domain/payment";
 
 /**
  * 매칭권 규칙. 단일 저장소.
@@ -56,7 +56,7 @@ export const mutualVisibleUntil = (revealedAt: Date): Date => new Date(revealedA
 export type MatchTicketReturnReason = "unpaid" | "withdrawn" | "suspended";
 
 export const MATCH_TICKET_RETURN_LABEL: Record<MatchTicketReturnReason, string> = {
-  unpaid:    `상대가 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권을 구매하지 않음`,
+  unpaid:    INTRO_RESPONSE_LABEL[INTRO_RESPONSE.PASS],
   withdrawn: "상대가 탈퇴함",
   suspended: "상대 이용 정지",
 };
@@ -92,7 +92,7 @@ export function mutualProgressText(myOrderStatus: TicketStatus | null, partnerPa
 
 /** 매칭권 구매 화면(매칭 탭 구매 전 · 구매 안내)에 눈에 띄게 보여 주는 이용 제한·매칭권 반환·환불 안내. 순서: 기한 정지 → 반환 → 환불 규정(REFUND_POLICY) → 귀책 제한. */
 export const MATCH_TICKET_POLICY = [
-  `서로 매칭 희망이 된 뒤 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권을 구매하지 않으면 이용이 정지돼요.`,
+  `서로 매칭 희망이 된 뒤 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권이 확인되지 않으면 연결이 종료돼요.`,
   MATCH_TICKET_RETURN_NOTICE,
   ...REFUND_POLICY,
   "귀책사유가 본인에게 있으면 이유를 불문하고 서비스 이용이 제한돼요.",
@@ -100,12 +100,12 @@ export const MATCH_TICKET_POLICY = [
 
 /** 매칭 희망을 보내기 전에 꼭 보여 주는 안내. 받은 소개·나를 선택한 분이 같이 쓴다. */
 export const MATCH_WISH_WARNING =
-  "매칭 희망은 되돌릴 수 없어요. 상대도 매칭 희망을 보내 서로 매칭 희망이 되면, 매칭권을 구매하지 않을 경우 서비스를 이용할 수 없어요.";
+  "매칭 희망은 되돌릴 수 없어요. 상대도 매칭 희망을 보내 서로 매칭 희망이 되면, 매칭권이 확인되거나 기한이 끝날 때까지 새 소개와 응답이 제한돼요.";
 
 /** 묶인 회원에게 보여 주는 안내. 홈·매칭 탭이 같이 쓴다. */
 export const MATCH_HOLD_NOTICE: Record<MatchTicketHold, { title: string; body: string }> = {
   [MATCH_TICKET_HOLD.UNPAID]: {
     title: "서로 매칭 희망이 되었어요. 매칭권부터 구매해 주세요",
-    body:  "매칭권을 구매해야 서비스를 계속 이용할 수 있어요. 프립이나 계좌이체로 구매하고 카카오톡으로 인증하면 운영진이 확인해 매칭권을 드려요. 확인되기 전까지는 새로운 소개를 받을 수 없고, 다른 소개에도 답할 수 없어요.",
+    body:  "프립이나 계좌이체로 구매하고 카카오톡으로 인증하면 운영진이 확인해 매칭권을 드려요. 매칭권 확인 전에는 기한이 끝날 때까지 새 소개와 응답이 제한돼요.",
   },
 };

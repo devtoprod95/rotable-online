@@ -1,5 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { MEMBER_STATUS, PHOTO_KIND, type Gender, type PhotoKind } from "@/features/member/domain/member-options";
+import { getSuspensionPolicy } from "@/features/system/server/repository";
 import { getCurrentMember } from "@/features/auth/server/session";
 import { compareByUrgency, noReplyDeadline } from "@/features/introduction/domain/introduction-rules";
 import { holdOf, isMutualVisible, matchTicketDeadline, PAID_MATCH_STATUSES, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
@@ -213,17 +215,24 @@ export async function listChosenMe(memberId: number): Promise<ChosenMe[]> {
   return items.sort((a, b) => compareByUrgency({ deadline: deadlineOf(a), at: a.mutualAt ?? a.chosenAt }, { deadline: deadlineOf(b), at: b.mutualAt ?? b.chosenAt }) || b.id - a.id);
 }
 
+/** 회원 화면은 개별 면제와 서버의 사유별 정지 설정을 함께 반영한다. */
+export const getMemberSuspensionPolicy = cache(async () => {
+  const member = await getCurrentMember();
+
+  return getSuspensionPolicy(member?.autoSuspendExempt || undefined);
+});
+
 /** 목록에 보여 줄 서로 매칭 희망. 연락처가 공개되거나 매칭권을 돌려받은 지 3일이 지난 것과, 상대가 정지·탈퇴했는데 내가 결제하지 않은 것은 뺀다. 홈·매칭 탭·탭 숫자가 같이 쓴다. */
 export async function listVisibleMutuals(memberId: number): Promise<ChosenMe[]> {
   const now = new Date();
 
   // 상대가 정지·탈퇴해 이어질 수 없는 서로 매칭 희망은, 내가 매칭권을 샀던 경우에만 "돌려받았어요" 안내로 남긴다(그 밖에는 끝난 짝이라 숨긴다).
   // 돌려받은 안내도 연락처 공개와 같은 기간(MUTUAL_VISIBLE_DAYS)만 보여 준다.
-  const exempt = (await getCurrentMember())?.autoSuspendExempt;
+  const { unpaid } = await getMemberSuspensionPolicy();
 
   return (await listChosenMe(memberId)).filter((c) =>
     c.mutual && isMutualVisible(c.revealedAt, now) && isMutualVisible(c.ticketReturnedAt, now)
-    && (c.paid || (!c.withdrawn && !c.partnerSuspended && (!exempt || (c.mutualAt !== null && matchTicketDeadline(c.mutualAt) > now)))));
+    && (c.paid || (!c.withdrawn && !c.partnerSuspended && (unpaid || (c.mutualAt !== null && matchTicketDeadline(c.mutualAt) > now)))));
 
 }
 

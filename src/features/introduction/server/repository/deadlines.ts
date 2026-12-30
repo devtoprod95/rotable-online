@@ -5,6 +5,7 @@ import { NO_REPLY_DAYS, PREF_SAVE_DAYS, SUSPEND_REASON_NO_REPLY, SUSPEND_REASON_
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_HOLD, matchTicketDeadline, PAID_MATCH_STATUSES, SUSPEND_REASON_MATCH_UNPAID, type MatchTicketHold } from "@/features/payment/domain/match-ticket";
 import { INTRO_RESPONSE, INTRO_RETURN, INTRO_SOURCE, TICKET_KIND, TICKET_STATUS, type IntroReturn } from "@/features/payment/domain/payment";
 import { Prisma } from "@/generated/prisma/client";
+import { getSuspensionPolicy } from "@/features/system/server/repository";
 import { getSchema, prisma } from "@/shared/server/prisma";
 import { applyHeldTickets, findReturnedMatchTickets, type AppliedTicket } from "@/features/payment/server/repository";
 
@@ -19,6 +20,8 @@ export async function findMatchTicketHolds(memberIds: number[] | null): Promise<
     return new Map();
   }
 
+  const { unpaid } = await getSuspensionPolicy();
+
   // Raw SQL 은 어댑터의 schema 옵션(search_path)이 적용되지 않으므로 스키마 이름을 직접 붙인다. (getSchema 는 식별자 형식을 검증한다)
   const schema = Prisma.raw(`"${getSchema()}"`);
   const only   = memberIds === null ? Prisma.empty : Prisma.sql`AND a.member_id = ANY(${memberIds}::bigint[])`;
@@ -30,7 +33,7 @@ export async function findMatchTicketHolds(memberIds: number[] | null): Promise<
       JOIN ${schema}.member_accounts t     ON t.id = a.target_id AND t.status NOT IN (${MEMBER_STATUS.WITHDRAWN}, ${MEMBER_STATUS.SUSPENDED})
      WHERE a.response = ${INTRO_RESPONSE.OK}
        AND a.returned_at IS NULL
-       AND (NOT m.auto_suspend_exempt OR GREATEST(a.responded_at, b.responded_at) + make_interval(days => ${MATCH_TICKET_DEADLINE_DAYS}) > now())
+       AND ((${unpaid} AND NOT m.auto_suspend_exempt) OR GREATEST(a.responded_at, b.responded_at) + make_interval(days => ${MATCH_TICKET_DEADLINE_DAYS}) > now())
        ${only}
        AND NOT EXISTS (
          SELECT 1 FROM ${schema}.payment_tickets o
@@ -48,6 +51,10 @@ export async function findMatchTicketHolds(memberIds: number[] | null): Promise<
  * memberIds 가 null 이면 승인 완료 회원 전체에서 찾는다. 결제 기한 안내와 정지 예약 작업(suspendUnpaidMatchMembers)이 같이 쓴다.
  */
 async function findUnpaidMutualSince(memberIds: number[] | null): Promise<Map<number, Date>> {
+  if (!(await getSuspensionPolicy()).unpaid) {
+    return new Map();
+  }
+
   const schema = Prisma.raw(`"${getSchema()}"`);
   const only   = memberIds === null ? Prisma.empty : Prisma.sql`AND a.member_id = ANY(${memberIds}::bigint[])`;
   const rows   = await prisma.$queryRaw<{ member_id: bigint; since: Date }[]>`
@@ -154,9 +161,13 @@ export async function suspendMembers(memberIds: number[], reason: string, mode: 
 }
 
 /** 예약 작업: 결제 기한이 지난 매칭권 미구매 회원을 정지하고 사유를 남긴다. 정지한 회원을 돌려준다. */
-export async function suspendUnpaidMatchMembers(): Promise<{ suspended: number[]; applied: AppliedTicket[] }> {
+export async function suspendUnpaidMatchMembers(suspend = true): Promise<{ suspended: number[]; applied: AppliedTicket[] }> {
   // 먼저 기한이 지나 돌려받은 매칭권을 다른 미구매 매칭에 쓴다(돌려받은 매칭권이 있는 분이 미구매로 정지되지 않게).
   const applied = await reapplyReturnedTickets(null);
+  if (!suspend) {
+    return { suspended: [], applied };
+  }
+
   const cutoff  = Date.now() - MATCH_TICKET_DEADLINE_DAYS * 86_400_000;
   const ids    = [...(await findUnpaidMutualSince(null)).entries()].filter(([, since]) => since.getTime() <= cutoff).map(([id]) => id);
 
@@ -192,6 +203,10 @@ export async function suspendPrefUnsavedMembers(): Promise<number[]> {
 
 /** 선호 조건 저장 기한까지 24시간이 남지 않은(23~24시간 남은) 회원. 기한 알림(remind-pref-unsaved)이 매시간 부른다. 1시간 구간이라 매시간 실행하면 회원마다 한 번만 걸린다. */
 export async function findMembersNearPrefDeadline(): Promise<number[]> {
+  if (!(await getSuspensionPolicy()).pref) {
+    return [];
+  }
+
   const now = Date.now();
 
   return [...(await findPrefUnsavedSince()).entries()]
@@ -220,6 +235,10 @@ export async function findMembersNearMatchDeadline(): Promise<number[]> {
  * 기한 = 내가 답한 시각(responded_at) + NO_REPLY_DAYS 일. 저장하지 않고 계산한다(규칙: introduction-rules.ts).
  */
 async function findNoReplyRows(targetIds: number[] | null = null, includeExempt = false): Promise<{ id: bigint; member_id: bigint; target_id: bigint; responded_at: Date }[]> {
+  if (!includeExempt && !(await getSuspensionPolicy()).noReply) {
+    return [];
+  }
+
   const schema = Prisma.raw(`"${getSchema()}"`);
   const only   = targetIds === null ? Prisma.empty : Prisma.sql`AND a.target_id = ANY(${targetIds}::bigint[])`; // 이 회원들이 답해야 하는 것만
 
@@ -247,6 +266,10 @@ async function findNoReplyRows(targetIds: number[] | null = null, includeExempt 
  * 기한은 소개받은 시각(created_at) + NO_REPLY_DAYS 일이다.
  */
 async function findReceivedNoReplyRows(memberIds: number[] | null = null, includeExempt = false): Promise<{ id: bigint; member_id: bigint; created_at: Date; auto_suspend_exempt: boolean }[]> {
+  if (!includeExempt && !(await getSuspensionPolicy()).noReply) {
+    return [];
+  }
+
   const schema = Prisma.raw(`"${getSchema()}"`);
   const only   = memberIds === null ? Prisma.empty : Prisma.sql`AND a.member_id = ANY(${memberIds}::bigint[])`;
 
@@ -267,29 +290,67 @@ async function findReceivedNoReplyRows(memberIds: number[] | null = null, includ
   `;
 }
 
-/**
- * 예약 작업: 기한이 지난 무응답 소개를 정리한다. 보낸 쪽의 소개 행을 반환 표시해(returned_at) 소개 수를 돌려주고(운영진 소개였을 때 1 늘어난다, 주문 내역에 기록),
- * 받은 쪽을 정지하고 사유를 남긴다. 받은 쪽이 매칭권 미구매로 묶여 답할 수 없으면 정지하지 않는다. 소개 수를 돌려받은 회원 목록을 돌려준다(알림용).
- */
-export async function expireNoReplyIntroductions(): Promise<{ restored: number[]; suspended: number[] }> {
+/** 매칭 희망에 대한 답과 기한 처리는 보낸 쪽 행부터 잠근다. 먼저 답한 경우에는 반환·알림 모두 건너뛴다. */
+async function passExpiredChoice(row: { id: bigint; member_id: bigint; target_id: bigint }, now: Date): Promise<boolean> {
+  const schema   = Prisma.raw(`"${getSchema()}"`);
+  const memberId = row.target_id;
+  const targetId = row.member_id;
+
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: bigint }[]>`
+      SELECT a.id FROM ${schema}.match_introductions a
+       WHERE a.id = ${row.id} AND a.response = ${INTRO_RESPONSE.OK} AND a.returned_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM ${schema}.payment_tickets o WHERE o.introduction_id = a.id)
+       FOR UPDATE
+    `;
+    if (locked.length === 0) {
+      return false;
+    }
+
+    const back   = await tx.matchIntroduction.findUnique({ where: { memberId_targetId: { memberId, targetId } }, select: { id: true } });
+    const pass   = { response: INTRO_RESPONSE.PASS, respondedAt: now };
+    const refund = { returnedAt: now, returnedReason: INTRO_RETURN.NO_REPLY };
+
+    if (back) {
+      // 양쪽 모두 운영진 소개를 받았다면 미응답 쪽도 소개 1회를 돌려받는다.
+      const { count } = await tx.matchIntroduction.updateMany({
+        where: { id: back.id, response: INTRO_RESPONSE.NONE, returnedAt: null },
+        data:  { ...pass, ...refund },
+      });
+      if (count === 0) {
+        return false;
+      }
+    } else {
+      await tx.matchIntroduction.create({ data: { memberId, targetId, source: INTRO_SOURCE.REPLY, ...pass } });
+    }
+
+    await tx.matchIntroduction.update({ where: { id: row.id }, data: refund });
+
+    return true;
+  });
+}
+
+/** 정지 여부와 관계없이 만료된 소개만 닫는다. 회원별 면제는 suspendMembers 에서 다시 확인한다. */
+export async function expireNoReplyIntroductions(suspend?: boolean) {
+  const enforce = suspend ?? (await getSuspensionPolicy()).noReply;
   const cutoff   = Date.now() - NO_REPLY_DAYS * 86_400_000;
   const rows     = (await findNoReplyRows(null, true)).filter((r) => r.responded_at.getTime() <= cutoff);
   const received = (await findReceivedNoReplyRows(null, true)).filter((r) => r.created_at.getTime() <= cutoff);
-  if (rows.length === 0 && received.length === 0) {
-    return { restored: [], suspended: [] };
-  }
-
   const held     = await findMatchTicketHolds([...new Set([...rows.map((r) => Number(r.target_id)), ...received.map((r) => Number(r.member_id))])]);
   const now      = new Date();
   const restored = new Set<number>();
+  const updated  = new Set<number>();
   const targets  = new Set<number>();
+  let passed     = 0;
 
   for (const row of rows) {
-    const { count } = await prisma.matchIntroduction.updateMany({ where: { id: row.id, response: INTRO_RESPONSE.OK, returnedAt: null, tickets: { none: {} } }, data: { returnedAt: now, returnedReason: INTRO_RETURN.NO_REPLY } });
-    if (count > 0) {
+    if (await passExpiredChoice(row, now)) {
+      const id = Number(row.target_id);
+      passed++;
       restored.add(Number(row.member_id));
-      if (!held.has(Number(row.target_id))) {
-        targets.add(Number(row.target_id));
+      updated.add(id);
+      if (enforce && !held.has(id)) {
+        targets.add(id);
       }
     }
   }
@@ -299,18 +360,24 @@ export async function expireNoReplyIntroductions(): Promise<{ restored: number[]
     if (held.has(id)) {
       continue;
     }
-    if (row.auto_suspend_exempt) {
-      // 면제 회원은 계정을 정지하지 않아 전체 소개 정리가 실행되지 않는다. 기한이 지난 소개 한 건만 반환한다.
-      await prisma.matchIntroduction.updateMany({
-        where: { id: row.id, response: INTRO_RESPONSE.NONE, returnedAt: null, target: { introductions: { none: { targetId: id, response: INTRO_RESPONSE.OK } } } },
-        data:  { returnedAt: now, returnedReason: INTRO_RETURN.NO_REPLY },
-      });
-    } else {
+    if (enforce && !row.auto_suspend_exempt) {
       targets.add(id);
+      continue;
+    }
+    // 상대가 먼저 매칭 희망을 보냈다면 그 시각부터 새로 기한을 세므로 건너뛴다.
+    const { count } = await prisma.matchIntroduction.updateMany({
+      where: { id: row.id, response: INTRO_RESPONSE.NONE, returnedAt: null, target: { introductions: { none: { targetId: id, response: INTRO_RESPONSE.OK } } } },
+      data:  { response: INTRO_RESPONSE.PASS, respondedAt: now, returnedAt: now, returnedReason: INTRO_RETURN.NO_REPLY },
+    });
+    if (count > 0) {
+      passed++;
+      updated.add(id);
     }
   }
 
-  return { restored: [...restored], suspended: await suspendMembers([...targets], SUSPEND_REASON_NO_REPLY) };
+  const suspended = targets.size > 0 ? await suspendMembers([...targets], SUSPEND_REASON_NO_REPLY) : [];
+
+  return { restored: [...restored], suspended, passed, updated: [...updated] };
 }
 
 /** 매칭 희망(나를 선택한 분)·운영진 소개(받은 소개)에 답할 기한까지 24시간이 남지 않은(23~24시간 남은) 회원. 무응답 기한 알림(remind-no-reply)이 매시간 부른다. */

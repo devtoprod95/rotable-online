@@ -80,7 +80,7 @@ const FAQS = [
   },
   {
     question: "서로 매칭을 희망한 뒤에는 어떻게 되나요?",
-    answer:   `두 분 모두 매칭권을 구매할 수 있어요. 매칭권이 확인되기 전에는 새 소개와 응답이 제한될 수 있어요. 서로 매칭 희망이 된 시점부터 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 결제하지 않으면 이용이 정지될 수 있어요. 정확한 기한은 매칭 화면에서 확인할 수 있어요.`,
+    answer:   `두 분 모두 매칭권을 구매할 수 있어요. 매칭권이 확인되기 전에는 새 소개와 응답이 제한될 수 있어요. 서로 매칭 희망이 된 시점부터 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 매칭권이 확인되지 않으면 연결이 종료돼요. 정확한 기한은 매칭 화면에서 확인할 수 있어요.`,
   },
   {
     question: "저만 매칭권을 결제하면 어떻게 되나요?",
@@ -239,7 +239,7 @@ export default function Home() {
             {/* 응답 기한 규칙: 이용자에게는 "답장을 기다리다 지치지 않는다"는 장점이다. 첫 화면에서 한 줄로 알린다. */}
             <p className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-zinc-900 px-4 py-3 text-sm font-bold text-white">
               <span aria-hidden="true">⏱</span>
-              <span>{NO_REPLY_DAYS}일 안에 답하지 않으면 자동 정지</span>
+              <span>{NO_REPLY_DAYS}일 안에 매칭 희망 또는 패스</span>
               <span className="text-brand-200">상대를 기다리게 하는 분은 남지 않아요</span>
             </p>
             {/* 오픈 기간 이벤트: 상품마다 칸을 나눠 이름과 가격을 크게 보여 준다. 모바일(375px)도 두 칸 나란히, 이름은 두 줄까지 접힌다. */}
@@ -457,17 +457,17 @@ export default function Home() {
         <section id="safety" aria-labelledby="safety-title" className={`${SECTION_SCROLL} border-t border-brand-100 bg-white`}>
           <div className={`${CONTENT_WIDTH} ${SECTION_SPACE}`}>
             <h2 id="safety-title" className={H2}>믿을 수 있는 분만, 약속을 지키는 분만</h2>
-            <p className={LEAD}>가입한 분을 운영진이 한 분씩 확인하고, 응답 기한과 이용 정지 규칙으로 성실한 회원만 남게 관리해요.</p>
+            <p className={LEAD}>가입한 분을 운영진이 한 분씩 확인하고, 답을 기다리는 분을 위해 응답 기한을 정해 두었어요.</p>
             {/* 응답 기한 강조: 숫자를 크게. 모바일(375px)은 숫자 위, 설명 아래로 쌓이고 데스크톱은 숫자 왼쪽, 설명 오른쪽이다. */}
             <div className={`${BLOCK_GAP} flex flex-col gap-4 rounded-3xl bg-gradient-to-br from-brand-500 to-brand-600 p-5 text-white shadow-[0_12px_32px_-12px_rgba(255,45,138,0.55)] sm:flex-row sm:items-center sm:gap-8 sm:p-7`}>
               <div className="shrink-0 text-center sm:text-left">
                 <span className="block text-7xl font-extrabold leading-none sm:text-8xl">{NO_REPLY_DAYS}<span className="ml-1 text-3xl sm:text-4xl">일</span></span>
-                <span className="mt-2 block text-sm font-bold text-brand-100">안에 답하지 않으면 정지</span>
+                <span className="mt-2 block text-sm font-bold text-brand-100">안에 답해 주세요</span>
               </div>
               <div>
-                <h3 className="text-xl font-extrabold break-keep sm:text-2xl">상대를 기다리게 하는 분은 바로 정지해요</h3>
+                <h3 className="text-xl font-extrabold break-keep sm:text-2xl">답을 언제까지 기다려야 할지 알려 드려요</h3>
                 <p className="mt-2 text-base leading-relaxed text-pretty break-keep text-brand-50">
-                  소개를 받거나 매칭 희망을 받으면 {NO_REPLY_DAYS}일 안에 &lsquo;매칭 희망&rsquo; 또는 &lsquo;패스&rsquo;로 답해야 해요. 기한이 지나면 시스템이 자동으로 이용을 정지해요. 가벼운 마음으로 소개를 받아 두고 상대를 기다리게 하는 분은 이곳에 남을 수 없어요. 그래서 내가 보낸 마음은 기약 없이 묻히지 않아요.
+                  소개를 받거나 매칭 희망을 받으면 {NO_REPLY_DAYS}일 안에 &lsquo;매칭 희망&rsquo; 또는 &lsquo;패스&rsquo;로 답해야 해요. 보낸 매칭 희망의 결과는 알림으로 알려 드려요.
                 </p>
               </div>
             </div>

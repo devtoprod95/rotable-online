@@ -50,6 +50,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     await notifyAppliedTickets((await Promise.all([applyHeldTickets(member.id), applyHeldTickets(result.partnerId)])).flat()); // 쓰였으면 매칭권 확인·연락처 공개를 알린다
     await publishToMember(result.partnerId, MEMBER_EVENT.MATCH);
     pushAfterResponse(result.partnerId, PUSH_KIND.MUTUAL); // 나는 화면에서 바로 안내받는다
+  } else {
+    pushAfterResponse(result.partnerId, PUSH_KIND.PASS);
   }
 
   return apiSuccess({ mutual: response === INTRO_RESPONSE.OK }, response === INTRO_RESPONSE.OK ? "서로 매칭 희망이 되었어요. 서로 매칭 희망 탭에서 매칭권을 구매해 주세요." : "패스했어요.");

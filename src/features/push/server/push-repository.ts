@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/shared/server/prisma";
 import { ADMIN_MESSAGE_KEEP_DAYS, PUSH_KEEP_DAYS, type PushNotificationItem } from "@/features/push/domain/push-inbox";
-import { PUSH_KIND } from "@/features/push/domain/push";
+import { PUSH_KIND, PUSH_MESSAGE } from "@/features/push/domain/push";
 import { MEMBER_STATUS, type Gender, type PhotoKind } from "@/features/member/domain/member-options";
 import { searchTermWhere, splitSearchTerms } from "@/features/member/server/member-search";
 
@@ -59,6 +59,11 @@ export async function countUnreadMemberPush(memberId: number): Promise<number> {
   return prisma.memberPushNotification.count({ where: { memberId: BigInt(memberId), readAt: null } });
 }
 
+/** 예전에 저장한 알림도 회원에게는 일반 패스와 같은 내용과 종류로 보낸다. */
+function memberNotice(row: PushNotificationItem): PushNotificationItem {
+  return row.kind === "no_reply_back" ? { ...row, kind: PUSH_KIND.PASS, ...PUSH_MESSAGE[PUSH_KIND.PASS] } : row;
+}
+
 /** 최근 알림(최신순). 서비스 알림과 운영진 알림(30일 보관)을 각각 limit 개씩 읽어 합친다. 화면의 탭이 kind 로 나눈다. */
 export async function listMemberPush(memberId: number, limit: number): Promise<PushNotificationItem[]> {
   const where = { memberId: BigInt(memberId) };
@@ -68,14 +73,14 @@ export async function listMemberPush(memberId: number, limit: number): Promise<P
   ]);
   const rows = [...service, ...admin].sort((a, b) => Number(b.id - a.id));
 
-  return rows.map((r) => ({ id: Number(r.id), kind: r.kind, title: r.title, body: r.body, url: r.url, createdAt: r.createdAt, read: r.readAt !== null }));
+  return rows.map((r) => memberNotice({ id: Number(r.id), kind: r.kind, title: r.title, body: r.body, url: r.url, createdAt: r.createdAt, read: r.readAt !== null }));
 }
 
 /** 가장 최근에 받은 알림 하나(없으면 null). 알림 카드(PushToast)가 새 알림 신호를 받았을 때 읽는다. */
 export async function findLatestMemberPush(memberId: number): Promise<PushNotificationItem | null> {
   const r = await prisma.memberPushNotification.findFirst({ where: { memberId: BigInt(memberId) }, orderBy: { id: "desc" } });
 
-  return r === null ? null : { id: Number(r.id), kind: r.kind, title: r.title, body: r.body, url: r.url, createdAt: r.createdAt, read: r.readAt !== null };
+  return r === null ? null : memberNotice({ id: Number(r.id), kind: r.kind, title: r.title, body: r.body, url: r.url, createdAt: r.createdAt, read: r.readAt !== null });
 }
 
 /** 알림 하나를 읽음 처리한다(이미 읽었으면 그대로). 남은 안 읽은 수를 돌려준다. */

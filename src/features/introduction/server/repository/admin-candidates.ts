@@ -1,6 +1,6 @@
 import "server-only";
 import { MEMBER_STATUS, PHOTO_KIND, WITHDRAWN_NAME, type Gender, type PhotoKind } from "@/features/member/domain/member-options";
-import { makeCandidateComparer, rankCandidate, recommendCount } from "@/features/introduction/domain/introduction-rules";
+import { isAutoPass, makeCandidateComparer, rankCandidate, recommendCount } from "@/features/introduction/domain/introduction-rules";
 import type { RecommendSettings } from "@/features/introduction/domain/recommend-settings";
 import { getRecommendSettings } from "@/features/introduction/server/recommend-settings";
 import { PREF_ITEMS, activePrefItems, type ActivePrefItem } from "@/features/member/domain/pref-items";
@@ -21,6 +21,7 @@ export interface AdminIntroduction {
   birthYear: number;
   region:    string;
   response:  IntroResponse;
+  autoPass:  boolean;
   returned:  IntroReturn | null; // 소개 수를 돌려준 사유. NULL = 반환 안 됨
   createdAt: Date;
 }
@@ -66,7 +67,12 @@ export interface IntroCandidateList {
 export async function listIntroductionsForAdmin(memberId: number): Promise<AdminIntroduction[]> {
   const rows = await prisma.matchIntroduction.findMany({
     where:   { memberId },
-    include: { target: { select: { profile: { select: { name: true, birthYear: true, region: true } } } } },
+    include: {
+      target: { select: {
+        profile:       { select: { name: true, birthYear: true, region: true } },
+        introductions: { where: { targetId: memberId }, select: { response: true, returnedReason: true } },
+      } },
+    },
     orderBy: { id: "desc" },
   });
 
@@ -77,6 +83,7 @@ export async function listIntroductionsForAdmin(memberId: number): Promise<Admin
     birthYear: r.target.profile?.birthYear ?? 0,
     region:    r.target.profile?.region ?? "",
     response:  r.response as IntroResponse,
+    autoPass:  isAutoPass(r, r.target.introductions[0]),
     returned:  r.returnedAt === null ? null : (r.returnedReason as IntroReturn),
     createdAt: r.createdAt,
   }));

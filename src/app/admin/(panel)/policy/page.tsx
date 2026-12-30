@@ -9,6 +9,7 @@ import { PURCHASE_REASONS, PAY_METHODS, PAY_METHOD_LABEL, INTRO_RETURN_LABEL, OP
 import { getOpenEventItems } from "@/features/marketing/server/repository";
 import { PUSH_MESSAGE } from "@/features/push/domain/push";
 import { LOG_KEEP_DAYS, SYSTEM_JOBS } from "@/features/system/domain/system";
+import { getSuspensionPolicy } from "@/features/system/server/repository";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
 
 export const metadata: Metadata = { title: "운영 정책 안내" };
@@ -53,7 +54,7 @@ export default function PolicyPage() {
 
 async function PolicyBody() {
   await requireAdminPage(null);
-  const eventItems = await getOpenEventItems();
+  const [eventItems, policy] = await Promise.all([getOpenEventItems(), getSuspensionPolicy()]);
 
   return (
     <>
@@ -117,12 +118,12 @@ async function PolicyBody() {
             />
           </Part>
 
-          <Part id="deadline" no={4} title="기한과 정지" lead="기한 안에 하지 않으면 예약 작업이 매시간 확인해 자동으로 처리해요. 하루 전에 푸시로 한 번 알려요.">
+          <Part id="deadline" no={4} title="기한과 정지" lead="서버 대시보드의 현재 정지 설정을 반영해요. 자동 정지가 꺼진 항목은 정지 예정 안내와 기한 전 알림에서 제외해요.">
             <div className="d-flex flex-column gap-3">
-              <Deadline label="받은 소개에 답하기"            days={NO_REPLY_DAYS}              result="정지"                      danger />
-              <Deadline label="나를 선택한 분에게 답하기"     days={NO_REPLY_DAYS}              result="정지 · 보낸 쪽 소개 수 +1" danger />
-              <Deadline label="서로 매칭 희망 후 매칭권 구매" days={MATCH_TICKET_DEADLINE_DAYS} result="정지"                      danger />
-              <Deadline label="소개권 결제 확인 후 선호 조건 저장" days={PREF_SAVE_DAYS}        result="정지" danger />
+              <Deadline label="받은 소개에 답하기"              days={NO_REPLY_DAYS}              result={policy.noReply ? "정지" : "자동 패스"} danger={policy.noReply} />
+              <Deadline label="나를 선택한 분에게 답하기"       days={NO_REPLY_DAYS}              result={policy.noReply ? "정지 · 보낸 쪽 소개 수 +1" : "자동 패스 · 보낸 쪽 소개 수 +1"} danger={policy.noReply} />
+              <Deadline label="서로 매칭 희망 후 매칭권 구매"   days={MATCH_TICKET_DEADLINE_DAYS} result={policy.unpaid ? "정지" : "연결 종료 · 상대 매칭권 반환"} danger={policy.unpaid} />
+              <Deadline label="소개권 지급 후 선호 조건 저장"   days={PREF_SAVE_DAYS}             result={policy.pref ? "정지" : "정지 없음"} danger={policy.pref} />
               <Deadline label="내가 선택한 분 목록에 보임"     days={NO_REPLY_DAYS}              result="목록에서 숨김" />
               <Deadline label="연락처 공개 후 탭에 보임"       days={MUTUAL_VISIBLE_DAYS}        result="탭에서 숨김" />
             </div>
