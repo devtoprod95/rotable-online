@@ -70,7 +70,7 @@ async function PaymentsBody({ searchParams }: { searchParams: Promise<Record<str
   return (
     <div className="d-flex flex-column gap-3">
       <div className="alert alert-info mb-0" role="note">
-        계좌이체·프립 구매는 서비스에 저장되지 않아요. 회원이 카카오톡 오픈채팅에 남긴 입금자명·구매한 상품(프립은 리뷰 인증)을 확인한 뒤,
+        프립·계좌이체 구매는 서비스에 저장되지 않아요. 회원이 카카오톡 오픈채팅에 남긴 입금자명·구매한 상품(프립은 리뷰 인증)을 확인한 뒤,
         회원 상세의 <b>소개 · 소개권 관리 &gt; 지급</b>에서 소개권·매칭권·선호 조건을 넣어 주세요(받은 금액·결제수단과 함께). 지급하면 아래 결제 목록과 매출에 같이 생겨요.
       </div>
 

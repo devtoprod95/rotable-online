@@ -1,4 +1,4 @@
-import { OPEN_EVENT } from "@/features/payment/domain/payment";
+import { OPEN_EVENT, formatPrice } from "@/features/payment/domain/payment";
 
 /**
  * 외부 판매·초대 플랫폼(프립·문토·네이버)에 올리는 상세페이지 이미지 설정. 단일 저장소.
@@ -6,7 +6,7 @@ import { OPEN_EVENT } from "@/features/payment/domain/payment";
  * 새 플랫폼은 여기 한 줄만 추가하면 관리자 상세페이지 화면의 선택지와 문구가 같이 바뀐다.
  * fixedFee = 평생소개권 가격(DB ticket_plans.price) 하나를 참가비로 올리는 플랫폼(문토·네이버). 가격은 서버가 읽어 lifetimePrice 로 넘긴다.
  * null 이면 옵션(optionDefs)으로 여러 상품을 파는 플랫폼이다(프립: 오픈 이벤트 2종·소개권 3종·매칭권·선호 조건 추가). 옵션 가격은 DB(marketing_platform_prices)가 원본이다.
- * 정액이면 판매가·구매·환불 문구 대신 "오픈 기간 이벤트(평생소개권) + 참가비" 안내를 그린다(DetailPageArtwork). 무료로 올리지 않으므로 "무료" 표현은 쓰지 않는다.
+ * 정액이면 판매가·구매·환불 문구 대신 "오픈 기간 이벤트(평생소개권) + 참가비" 안내를 그린다(DetailPageArtwork).
  * 플랫폼은 외부 경로 안내를 금지하므로 사이트 주소·오픈채팅은 그림에 넣지 않는다. 구매하면 운영진이 직접 연락해 가입 링크와 안내를 전한다.
  */
 /**
@@ -33,8 +33,8 @@ export interface DetailOption extends DetailOptionDef {
 
 /** 프립 상품 옵션 구성(2026-12-09 기준). 옵션 이름 앞의 [리뷰약속]은 후기 작성을 약속하면 받는 특가라 가격표에 "리뷰 약속 특가"로 밝힌다. */
 const FRIP_OPTION_DEFS: readonly DetailOptionDef[] = [
-  { key: "event-lifetime", group: "event", name: OPEN_EVENT.planName,          plan: null,       body: "소개 횟수 제한 없음 · 선호 조건 1개",       once: true, lifetime: true },
-  { key: "event-basic",    group: "event", name: "Basic 소개권 + 매칭권 1회", plan: "Basic",    body: "선호 조건 1개 · 매칭권 1회 포함" },
+  { key: OPEN_EVENT.items[0].key, group: "event", name: OPEN_EVENT.items[0].name, plan: null,       body: "소개 횟수 제한 없음 · 선호 조건 1개",       once: true, lifetime: true },
+  { key: OPEN_EVENT.items[1].key, group: "event", name: OPEN_EVENT.items[1].name, plan: "Basic",    body: "선호 조건 1개 · 매칭권 1회 포함" },
   { key: "plan-basic",     group: "plan",  name: "Basic 소개권",               plan: "Basic",    body: "선호 조건 1개" },
   { key: "plan-standard",  group: "plan",  name: "Standard 소개권",            plan: "Standard", body: "선호 조건 1개" },
   { key: "plan-premium",   group: "plan",  name: "Premium 소개권",             plan: "Premium",  body: "선호 조건 1개" },
@@ -54,7 +54,9 @@ export function resolveOptions(defs: readonly DetailOptionDef[] | null, rows: re
   return (defs ?? []).map((def) => {
     const row = rows.find((r) => r.key === def.key);
 
-    return { ...def, list: def.lifetime || !row || row.list === 0 ? null : row.list, price: def.lifetime ? lifetimePrice : row?.price ?? 0 };
+    const price = def.lifetime ? lifetimePrice : row?.price ?? 0;
+
+    return { ...def, list: price === 0 || def.lifetime || !row || row.list === 0 ? null : row.list, price };
   });
 }
 
@@ -65,8 +67,14 @@ export const editableDefs = (defs: readonly DetailOptionDef[] | null): DetailOpt
 export const DETAIL_PRICE_MAX = 10_000_000;
 
 
-/** 가격 표기. 1만원 단위로 떨어지면 "1만원", 아니면 "5,000원". */
-export const feeText = (won: number): string => (won % 10_000 === 0 ? `${won / 10_000}만원` : `${won.toLocaleString("ko-KR")}원`);
+/** 이벤트 가격이 0원이면 무료, 그 외에는 만원 단위로 줄여 쓴다. */
+export const feeText = (won: number): string => (won > 0 && won % 10_000 === 0 ? `${won / 10_000}만원` : formatPrice(won));
+
+export const startingFeeText = (won: number): string => (won === 0 ? "무료로 시작" : `${feeText(won)}부터`);
+
+/** 프립은 두 이벤트 판매가가 모두 0원일 때 무료 신청으로 안내한다. */
+export const hasFreeEvent = (options: readonly DetailOption[]): boolean =>
+  OPEN_EVENT.items.every((item) => options.some((o) => o.key === item.key && o.price === 0));
 
 /** 할인율(정수 %). 정가가 없으면 null. */
 export const discountRate = (o: DetailOption): number | null => (o.list === null || o.list <= o.price ? null : Math.round((1 - o.price / o.list) * 100));

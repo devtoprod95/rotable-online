@@ -2,7 +2,7 @@ import { MAX_INTRODUCE, NO_REPLY_DAYS } from "@/features/introduction/domain/int
 import { OPEN_EVENT, REFUND_POLICY_TEXT } from "@/features/payment/domain/payment";
 import { MATCH_TICKET_DEADLINE_DAYS } from "@/features/payment/domain/match-ticket";
 import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearText } from "@/features/member/domain/member-options";
-import { DETAIL_PLATFORMS, feeText, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { DETAIL_PLATFORMS, feeText, hasFreeEvent, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 
 /**
  * 상세페이지에 붙여 넣는 글. 글로만 올리는 플랫폼(문토·네이버)은 이 글이 상세페이지 전부이고, 이미지로 올리는 프립은 이미지와 함께 올린다.
@@ -24,16 +24,17 @@ export function buildDetailText({ platform, year, options }: { platform: DetailP
   // 오픈 기간 이벤트 상품(택1). 문토 신청자에게는 이 중 하나를 무료로 준다(이름의 원본은 OPEN_EVENT.items).
   const [lifetime, basic] = OPEN_EVENT.items;
   const free              = DETAIL_PLATFORMS[platform].freeEvent;
+  const freeChoice        = free || hasFreeEvent(options);
 
   // 판매 플랫폼(프립)의 가격표. 옵션 이름·구성은 코드(FRIP_OPTION_DEFS), 가격은 DB 값(options)을 읽는다. 정가가 있으면 함께 적는다.
   const priceLine = (o: DetailOption) => [`· ${o.name} ${feeText(o.price)}${o.list !== null ? ` (정가 ${feeText(o.list)})` : ""}`, `   └ ${o.body}`];
   const sale = [
-    `🎁 ${OPEN_EVENT.title} (${OPEN_EVENT.period}) 아래 중 하나를 골라요`,
+    `🎁 ${OPEN_EVENT.title} (${OPEN_EVENT.period}) 아래 중 하나를 ${freeChoice ? "무료로 " : ""}골라요`,
     ...options.filter((o) => o.group === "event").flatMap(priceLine),
     "",
     "🎟 소개권·옵션 (필요한 만큼 골라요)",
     ...options.filter((o) => o.group !== "event").flatMap(priceLine),
-    "👉 구매하시면 운영진이 직접 연락해 가입 방법과 이용 안내를 전해 드려요.",
+    "👉 신청하시면 운영진이 직접 연락해 가입 방법과 이용 안내를 전해 드려요.",
   ];
 
   // 무료 혜택을 주는 플랫폼(문토·네이버)과 판매 플랫폼(프립)은 혜택·구매 안내와 첫 질문만 다르다. 나머지 문구는 같이 쓴다.
@@ -47,13 +48,13 @@ export function buildDetailText({ platform, year, options }: { platform: DetailP
       ]
     : sale;
 
-  const firstFaq = free
+  const firstFaq = freeChoice
     ? ["Q. 정말 무료인가요?", `A. 네! ${OPEN_EVENT.period}으로 ${name} 신청자에게 ${lifetime.name} 또는 ${basic.name} 중 하나를 무료로 드려요. 한 계정에 한 번이에요.`]
-    : ["Q. 구매하면 바로 소개받나요?", "A. 구매를 확인한 운영진이 직접 연락드려요. 안내에 따라 프로필을 등록하면 심사 후 소개가 시작돼요."];
+    : ["Q. 신청하면 바로 소개받나요?", "A. 신청을 확인한 운영진이 직접 연락드려요. 안내에 따라 프로필을 등록하면 심사 후 소개가 시작돼요."];
 
   const refundFaq = free
     ? []
-    : ["Q. 환불은 되나요?", `A. ${REFUND_POLICY_TEXT}`, "Q. 매칭권은 언제 필요한가요?", `A. 서로 매칭을 희망하면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 각자 매칭권을 구매해요. 연결되지 못하면 쓴 매칭권은 돌려드려요.`];
+    : ["Q. 환불은 되나요?", `A. ${REFUND_POLICY_TEXT}`, "Q. 매칭권은 언제 필요한가요?", `A. 서로 매칭을 희망하면 보유한 매칭권을 써요. 없다면 ${MATCH_TICKET_DEADLINE_DAYS}일 안에 구매해 주세요. 연결되지 못하면 쓴 매칭권은 돌려드려요.`];
 
   if (DETAIL_PLATFORMS[platform].femaleFocus) {
     return buildFemaleFocusText({ name, year, join });
@@ -90,7 +91,7 @@ export function buildDetailText({ platform, year, options }: { platform: DetailP
     "   └ 웹에서 바로 쓰고, 새 소개와 매칭 소식은 알림으로 받아요",
     "",
     "📝 진행 방법",
-    free ? `1️⃣ ${name}에서 신청 → 운영진이 따로 연락` : `1️⃣ ${name}에서 옵션 구매 → 운영진이 직접 연락`,
+    `1️⃣ ${name}에서 신청 → 운영진이 직접 연락`,
     "2️⃣ 프로필 등록 → 운영진 심사",
     "3️⃣ 꼭 지킬 조건 고르기",
     `4️⃣ 조건에 맞는 분을 한 번에 최대 ${MAX_INTRODUCE}명씩 소개`,

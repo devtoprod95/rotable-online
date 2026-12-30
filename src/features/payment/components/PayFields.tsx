@@ -1,6 +1,6 @@
 "use client";
 
-import { PURCHASE_LIMITS, PAY_METHOD, PAY_METHODS, PAY_METHOD_LABEL, type PayMethod } from "@/features/payment/domain/payment";
+import { PURCHASE_LIMITS, DEFAULT_PAY_METHOD, PAY_METHODS, PAY_METHOD_LABEL, type PayMethod } from "@/features/payment/domain/payment";
 
 /** 지급 폼의 받은 금액·결제수단 입력 값. 금액은 입력 칸이라 문자열로 두고, 보낼 때 숫자로 바꾼다. */
 export interface PayInput {
@@ -8,7 +8,7 @@ export interface PayInput {
   method: PayMethod;
 }
 
-export const EMPTY_PAY: PayInput = { amount: "0", method: PAY_METHOD.BANK }; // 기본 0원(무료)
+export const EMPTY_PAY: PayInput = { amount: "0", method: DEFAULT_PAY_METHOD }; // 기본 0원(무료)
 
 /** 서버로 보낼 값. 금액이 비어 있으면 0원(무료)으로 본다. */
 export const payPayload = (pay: PayInput): { amount: number; method: PayMethod } => ({ amount: Number(pay.amount || 0), method: pay.method });
@@ -58,7 +58,7 @@ export function PayAmountInput({ value, onChange, id, label = "받은 금액 (�
 
 /**
  * 받은 금액과 결제수단 입력. 매출의 원본이라 지급할 때마다 정확히 넣는다(회원 한 명당 받은 금액). 기본은 0원(무료)이다.
- * 결제수단은 어디서 받았는가(계좌이체·프립·문토)이고, 무료는 금액 0원으로 남긴다(예: 문토에서 무료). 모바일(375px): 결제수단 버튼 3개가 한 줄에, 금액은 그 아래 전체 폭.
+ * 결제수단은 어디서 받았는가(프립·문토·계좌이체)이고, 무료는 금액 0원으로 남긴다(예: 문토에서 무료). 모바일(375px): 결제수단 버튼 3개가 한 줄에, 금액은 그 아래 전체 폭.
  */
 export function PayFields({ value, onChange, idPrefix = "pay" }: { value: PayInput; onChange: (value: PayInput) => void; idPrefix?: string }) {
   return (

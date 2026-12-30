@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { secondaryButtonClass, primaryButtonClass } from "@/shared/components/form-ui";
 import { ConfirmModal } from "@/shared/components/ui/Modal";
-import { formatPrice } from "@/features/payment/domain/payment";
+import { PAY_METHOD, PAY_METHODS, formatPrice } from "@/features/payment/domain/payment";
 import { KAKAO_SUPPORT_URL } from "@/features/site/domain/site";
 import { copyText } from "@/shared/lib/copy-text";
 
@@ -16,7 +16,7 @@ export interface BankInfo {
 type Guide = "bank" | "frip" | null;
 
 /**
- * 소개권·매칭권 구매 안내 버튼 두 개([계좌이체] [프립], 50%씩). 주문이나 요청을 저장하지 않고 안내 모달만 보여 준다.
+ * 소개권·매칭권 구매 안내 버튼 두 개([프립] [계좌이체], 50%씩). 주문이나 요청을 저장하지 않고 안내 모달만 보여 준다.
  * - 계좌이체: 입금 계좌·금액을 알려 주고, 입금 뒤 카카오톡 오픈채팅에 입금자명과 구매한 상품만 남기게 한다.
  * - 프립: 과정을 알린 뒤 [프립으로 이동]을 누르면 프립을 새 창으로 연다. 구매 뒤 리뷰 인증을 오픈채팅에 남기게 한다.
  * 운영진이 오픈채팅에서 확인하면 소개권·매칭권을 지급하고, 회원은 주문 내역에서 확인한다.
@@ -74,16 +74,24 @@ export function PurchaseGuide({ product, amount, bank, fripUrl }: { product: str
       <ConfirmModal open={guide === "frip"} icon="🛍️" title="프립으로 구매하기" message={fripText} confirmText="프립으로 이동" cancelText="닫기" onConfirm={openFrip} onClose={close} />
 
       <div className={`grid gap-2 ${hasBank && hasFrip ? "grid-cols-2" : "grid-cols-1"}`}>
-        {hasBank ? (
-          <button type="button" onClick={() => setGuide("bank")} className={primaryButtonClass}>
-            계좌이체 · {formatPrice(amount)}
-          </button>
-        ) : null}
-        {hasFrip ? (
-          <button type="button" onClick={() => setGuide("frip")} className={hasBank ? secondaryButtonClass : primaryButtonClass}>
-            프립으로 구매
-          </button>
-        ) : null}
+        {PAY_METHODS.map((method) => {
+          if (method === PAY_METHOD.FRIP && hasFrip) {
+            return (
+              <button key={method} type="button" onClick={() => setGuide(method)} className={hasBank ? secondaryButtonClass : primaryButtonClass}>
+                프립으로 구매
+              </button>
+            );
+          }
+          if (method === PAY_METHOD.BANK && hasBank) {
+            return (
+              <button key={method} type="button" onClick={() => setGuide(method)} className={primaryButtonClass}>
+                계좌이체 · {formatPrice(amount)}
+              </button>
+            );
+          }
+
+          return null;
+        })}
       </div>
     </>
   );

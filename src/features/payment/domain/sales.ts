@@ -1,4 +1,4 @@
-import { PURCHASE_KIND, PAY_METHOD, type PurchaseKind, type PayMethod } from "@/features/payment/domain/payment";
+import { PURCHASE_KIND, PAY_METHODS, type PurchaseKind, type PayMethod } from "@/features/payment/domain/payment";
 
 /**
  * 매출 화면의 값. 매출은 저장하지 않고 조회할 때 결제 payment_purchases(amount·method)에서 센다. 원본은 그 표 한 곳이다.
@@ -46,7 +46,7 @@ export interface SalesSummary {
 }
 
 /** 매출 차트·표에 그리는 결제수단. 쌓는 순서. */
-export const SALES_METHODS: PayMethod[] = [PAY_METHOD.BANK, PAY_METHOD.FRIP, PAY_METHOD.MUNTO];
+export const SALES_METHODS = PAY_METHODS;
 
 /** 유료·무료 필터: 전체 · 유료(받은 금액 있음) · 무료(0원). 주소의 ?pay= 값. */
 export const SALES_FILTERS = [

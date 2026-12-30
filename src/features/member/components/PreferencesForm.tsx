@@ -108,7 +108,7 @@ export function PreferencesForm({ initial, pick }: { initial: ReapplyInitial; pi
 
           {!pick.paid ? (
             <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-sm leading-relaxed text-zinc-600">
-              소개권을 결제하고 운영진이 확인하면 선호 조건을 고를 수 있어요. 선호 조건은 지금 저장해 둘 수 있어요.
+              소개권을 받으면 선호 조건을 고를 수 있어요. 선호 조건은 지금 저장해 둘 수 있어요.
             </p>
           ) : need === 0 ? (
             <p className="rounded-2xl bg-zinc-50 px-4 py-3 text-sm leading-relaxed text-zinc-600">

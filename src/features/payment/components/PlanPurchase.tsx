@@ -8,30 +8,25 @@ interface Plan {
   id:           number;
   name:         string;
   profileCount: number;
-  price:        number;  // 소개권 가격(계좌이체). 0 이면 아직 정하지 않아 보여 주지 않는다. 평생소개권도 ticket_plans.price
+  price:        number;  // 소개권 가격(계좌이체). 무료 이벤트는 주문 화면에서 따로 안내한다.
   unlimited:    boolean; // 평생소개권(소개 횟수 제한 없음, 한 계정에 한 번)
 }
 
 /**
- * 소개권 구매 안내. 소개권을 고른 뒤 맨 아래 [계좌이체] [프립] 버튼으로 구매 과정을 안내받는다(PurchaseGuide).
+ * 소개권 구매 안내. 소개권을 고른 뒤 맨 아래 [프립] [계좌이체] 버튼으로 구매 과정을 안내받는다(PurchaseGuide).
  * 주문은 만들지 않고, 운영진이 오픈채팅에서 확인해 소개권을 지급한다. 선호 조건 추가는 소개권과 따로 PrefPickPurchase 에서 산다.
  * 프립의 가격은 프립 사이트에 적혀 있다.
  */
 export function PlanPurchase({ plans, bank, fripUrl }: { plans: Plan[]; bank: BankInfo; fripUrl: string }) {
-  const sellable          = fripUrl !== "" ? plans : plans.filter((p) => p.price > 0); // 프립은 가격을 프립 사이트가 정하므로 가격이 없어도 고를 수 있다
-  const [planId, setPlan] = useState<number | null>(sellable[0]?.id ?? null);
+  const [planId, setPlan] = useState<number | null>(plans[0]?.id ?? null);
   const plan              = plans.find((p) => p.id === planId);
-
-  if (sellable.length === 0) {
-    return <p className="card-soft rounded-3xl bg-white p-5 text-center text-sm text-zinc-500">가격을 준비하고 있어요</p>;
-  }
 
   return (
     <section className="card-soft flex flex-col gap-4 rounded-3xl bg-white p-5">
       <h2 className="text-base font-bold text-zinc-900">소개권 구매</h2>
 
       <div role="radiogroup" aria-label="소개권" className="flex flex-col gap-2">
-        {sellable.map((p) => (
+        {plans.map((p) => (
           <button
             key={p.id}
             type="button"

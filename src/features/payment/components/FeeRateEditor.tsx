@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminAlert, AdminConfirm } from "@/shared/components/admin/AdminModal";
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
-import { PAY_METHOD_LABEL, type PayMethod } from "@/features/payment/domain/payment";
+import { DEFAULT_PAY_METHOD, PAY_METHOD_LABEL, type PayMethod } from "@/features/payment/domain/payment";
 import { FEE_RATE_MAX, SALES_METHODS, rateOn, type FeeRate } from "@/features/payment/domain/sales";
 import { PayMethodField } from "@/features/payment/components/PayFields";
 
@@ -18,7 +18,7 @@ export function FeeRateEditor({ rates, today }: { rates: FeeRate[]; today: strin
   const [open, setOpen]         = useState(false);
   const [busy, setBusy]         = useState(false);
   const [notice, setNotice]     = useState<{ ok: boolean; message: string } | null>(null);
-  const [method, setMethod]     = useState<PayMethod>(SALES_METHODS[1]);
+  const [method, setMethod]     = useState<PayMethod>(DEFAULT_PAY_METHOD);
   const [rate, setRate]         = useState("20");
   const [startsOn, setStartsOn] = useState(today);
 
@@ -54,7 +54,7 @@ export function FeeRateEditor({ rates, today }: { rates: FeeRate[]; today: strin
             </div>
           ))}
         </div>
-        <button type="button" className="btn btn-outline-primary w-100" style={{ minHeight: "2.5rem" }} onClick={() => setOpen(true)}>
+        <button type="button" className="btn btn-outline-primary w-100" style={{ minHeight: "2.5rem" }} onClick={() => { setMethod(DEFAULT_PAY_METHOD); setOpen(true); }}>
           <i className="ti ti-pencil me-1" aria-hidden="true" />수수료율 바꾸기
         </button>
         <details>

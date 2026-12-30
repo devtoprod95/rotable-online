@@ -1,7 +1,7 @@
 "use client";
 
 import type { GrantPlan } from "@/features/payment/components/GrantForm";
-import { PURCHASE_LIMITS, PURCHASE_REASONS, PAY_METHOD, planCountText, type PayMethod } from "@/features/payment/domain/payment";
+import { PURCHASE_LIMITS, PURCHASE_REASONS, DEFAULT_PAY_METHOD, planCountText, type PayMethod } from "@/features/payment/domain/payment";
 import { PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
 import { PayAmountInput, PayMethodField } from "@/features/payment/components/PayFields";
 
@@ -29,7 +29,7 @@ export const EMPTY_APPROVE_GRANT: ApproveGrant = {
   pickAmount:  "0",
   choice:      PURCHASE_REASONS[0],
   custom:      "",
-  method:      PAY_METHOD.BANK,
+  method:      DEFAULT_PAY_METHOD,
 };
 
 const PICK_ROOM = PREF_PICK_LIMIT.MAX - PREF_PICK_LIMIT.DEFAULT; // 한 번에 더할 수 있는 선호 조건 개수

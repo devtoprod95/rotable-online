@@ -42,7 +42,7 @@ export const SUSPEND_REASON_NO_REPLY = `매칭 희망을 받고 ${NO_REPLY_DAYS}
  */
 export const PREF_SAVE_DAYS = 5;
 
-export const SUSPEND_REASON_PREF_UNSAVED = `소개권 결제 확인 후 ${PREF_SAVE_DAYS}일 동안 선호 조건을 저장하지 않아 이용이 정지되었어요.`;
+export const SUSPEND_REASON_PREF_UNSAVED = `소개권을 받은 뒤 ${PREF_SAVE_DAYS}일 동안 선호 조건을 저장하지 않아 이용이 정지되었어요.`;
 
 /** 매칭 희망을 받은 쪽이 답해야 하는 기한(상대가 매칭 희망한 시각 + NO_REPLY_DAYS 일). */
 export const noReplyDeadline = (chosenAt: Date): Date => new Date(chosenAt.getTime() + NO_REPLY_DAYS * 86_400_000);

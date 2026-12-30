@@ -9,7 +9,7 @@ import { PAYMENT_LIMITS } from "@/features/payment/domain/payment";
 import { adminRequest } from "@/features/admin/lib/admin-fetch";
 import type { PaymentSettings, PlanRow } from "@/features/payment/server/repository";
 
-/** 결제 설정: 소개권·매칭권 가격(안내용), 입금 계좌, 프립 링크. 가격 0 은 "아직 정하지 않음"이라 계좌이체 안내를 보여 주지 않는다. */
+/** 결제 설정: 소개권·매칭권 가격(안내용), 입금 계좌, 프립 링크. 0원은 평생소개권만 무료, 그 외에는 가격 미설정이다. */
 export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSettings; plans: PlanRow[] }) {
   const router                = useRouter();
   // 입력 칸 값(모두 문자열로 두고 보낼 때 숫자로 바꾼다). 소개권 가격은 소개권 id 별로 따로 둔다.
@@ -62,7 +62,7 @@ export function PaymentSettingsForm({ settings, plans }: { settings: PaymentSett
           <div key={plan.id} className="col-12 col-md-4">
             <FormField
               label={plan.unlimited ? `${plan.name} 가격 (소개 횟수 제한 없음)` : `${plan.name} 소개권 가격 (소개 ${plan.profileCount}명)`}
-              hint={plan.unlimited ? "원 단위. 소개권 화면·랜딩·상세페이지·멘트의 참가비에 같이 쓰여요." : "원 단위. 0 이면 회원이 구매할 수 없어요."}
+              hint={plan.unlimited ? "0원은 무료예요. 주문·랜딩·상세페이지·안내 멘트에 함께 반영돼요." : "원 단위. 0 이면 회원이 구매할 수 없어요."}
             >
               <input type="number" min={0} max={PAYMENT_LIMITS.PRICE_MAX} className="form-control" value={prices[plan.id]} onChange={(e) => setPrices((p) => ({ ...p, [plan.id]: e.target.value }))} />
             </FormField>

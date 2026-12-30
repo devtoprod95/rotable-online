@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { buildChatGuide, buildClaimMessage, buildClubIntro, buildHashtags, buildInviteMessage, buildOpenChatNotice } from "@/features/marketing/domain/chat-guide";
 import { TRAFFIC_PARAM, trackedUrl } from "@/features/marketing/domain/traffic-source";
-import { DETAIL_PLATFORMS, CHAT_PLATFORM_KEYS, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { DETAIL_PLATFORMS, CHAT_PLATFORM_KEYS, hasFreeEvent, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 
 type Mode = "guide" | "invite" | "claim" | "intro" | "notice";
 
@@ -46,11 +46,12 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions, li
   const initialMode             = parseMode(useSearchParams().get(MODE_PARAM));
   const [mode, setMode]         = useState<Mode>(initialMode);
   const [platform, setPlatform] = useState<DetailPlatform>(DEFAULT_PLATFORM);
-    const [free, setFree]         = useState(true);
+  const [free, setFree]         = useState(true);
   const [url, setUrl]           = useState(initialUrl);
   const [copied, setCopied]     = useState<"text" | "url" | "tags" | null>(null);
 
-  const make                    = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "claim" ? buildClaimMessage() : m === "intro" ? buildClubIntro() : m === "notice" ? buildOpenChatNotice() : m === "guide" ? buildChatGuide({ platform: p, url: u, year, limit, lifetimePrice }) : buildInviteMessage({ platform: p, url: u, free: f, limit, options: p === "frip" ? fripOptions : [], lifetimePrice }));
+  const freeByDefault = (p: DetailPlatform) => DETAIL_PLATFORMS[p].freeEvent || hasFreeEvent(fripOptions);
+  const make          = (m: Mode, p: DetailPlatform, u: string, f: boolean): string => (m === "claim" ? buildClaimMessage() : m === "intro" ? buildClubIntro() : m === "notice" ? buildOpenChatNotice() : m === "guide" ? buildChatGuide({ platform: p, url: u, year, limit, lifetimePrice, options: p === "frip" ? fripOptions : [] }) : buildInviteMessage({ platform: p, url: u, free: f, limit, options: p === "frip" ? fripOptions : [], lifetimePrice }));
   const [text, setText]         = useState(() => make(initialMode, DEFAULT_PLATFORM, initialUrl, true));
   const [tags, setTags]         = useState(() => buildHashtags());
 
@@ -58,7 +59,7 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions, li
     const m = next.mode ?? mode;
     const p = next.platform ?? platform;
     const u = next.url ?? url;
-    const f = next.free ?? (next.platform ? DETAIL_PLATFORMS[next.platform].freeEvent : free); // 플랫폼을 바꾸면 이용 조건도 그 플랫폼 기본으로(문토 무료, 프립 참가비 안내)
+    const f = next.free ?? (next.platform ? freeByDefault(next.platform) : free);
 
     setMode(m);
     setPlatform(p);
@@ -106,7 +107,7 @@ export function ChatGuideBuilder({ url: initialUrl, year, limit, fripOptions, li
               ))}
             </div>
           </div>
-          {mode === "invite" ? (
+          {mode === "invite" && !freeByDefault(platform) ? (
             <>
               <div className="col-12 col-md">
                 <label className="form-label mb-1">이용 조건</label>

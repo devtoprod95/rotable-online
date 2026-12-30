@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoadingMark } from "@/shared/components/NavigationLoading";
 import { Suspense } from "react";
+import { getOpenEventItems } from "@/features/marketing/server/repository";
+import { KakaoSupportButton } from "@/features/site/components/KakaoSupportButton";
 import { BackLink } from "@/shared/components/BackLink";
 import { PlanPurchase, PrefPickPurchase } from "@/features/payment/components/PlanPurchase";
 import { OPEN_EVENT, formatRemaining } from "@/features/payment/domain/payment";
@@ -45,24 +47,27 @@ async function TicketsBody() {
   if (member.status !== MEMBER_STATUS.ACTIVE) {
     return (
       <section className="card-soft rounded-3xl bg-white p-5 text-sm leading-relaxed text-zinc-600">
-        <p className="font-bold text-zinc-900">승인이 끝나면 소개권을 구매할 수 있어요</p>
+        <p className="font-bold text-zinc-900">승인이 끝나면 소개권을 받을 수 있어요</p>
         <p className="mt-1">운영진이 가입 정보를 확인하고 승인하면 이곳에서 소개권과 주문 내역을 볼 수 있어요.</p>
       </section>
     );
   }
 
-  const [plans, quota, settings, base, tickets, balance] = await Promise.all([
+  const [plans, quota, settings, base, tickets, balance, eventItems] = await Promise.all([
     listPlans(),
     getQuota(member.id),
     getPaymentSettings(),
     findPrefPickBase(member.id),
     listPlanTickets(member.id),
     getMatchTicketBalance(member.id),
+    getOpenEventItems(),
   ]);
 
   const bank     = { name: settings.bankName, account: settings.bankAccount, holder: settings.bankHolder };
-  // 평생소개권은 한 계정에 한 번이라 이미 받았으면 뺀다.
-  const sellable = plans.filter((p) => !(p.unlimited && quota.unlimited));
+  // 무료 이벤트는 운영진이 확인 후 지급한다. 일반 Basic은 별도 판매 상품이다.
+  const claimed    = tickets.some((ticket) => ticket.reason === OPEN_EVENT.reason);
+  const freeItems  = claimed ? [] : eventItems.filter((item) => item.price === 0 && !(item.key === OPEN_EVENT.items[0].key && quota.unlimited));
+  const sellable   = plans.filter((p) => p.unlimited ? !quota.unlimited && p.price > 0 : p.price > 0 || settings.fripUrl !== "");
 
   return (
     <>
@@ -111,7 +116,20 @@ async function TicketsBody() {
         <p className="mt-2 text-[13px] leading-relaxed text-zinc-500">서로 매칭 희망이 되면 보유한 매칭권을 한 장씩 써서 바로 연결돼요. 받은 내역은 위쪽 [주문 내역]에서 볼 수 있어요.</p>
       </section>
 
-      <PlanPurchase plans={sellable} bank={bank} fripUrl={settings.fripUrl} />
+      {freeItems.length > 0 ? (
+        <section className="card-soft flex flex-col gap-3 rounded-3xl bg-white p-5">
+          <h2 className="text-base font-bold text-zinc-900">{OPEN_EVENT.title} · 무료</h2>
+          {freeItems.map((item) => (
+            <div key={item.key}>
+              <p className="font-bold text-brand-700">{item.name}</p>
+              <p className="text-sm text-zinc-600">{item.short}</p>
+            </div>
+          ))}
+          <p className="text-sm leading-relaxed text-zinc-700">가입한 플랫폼과 성함, 원하는 상품 한 가지를 알려 주세요. 운영진이 확인한 뒤 무료로 넣어 드려요.</p>
+          <KakaoSupportButton />
+        </section>
+      ) : null}
+      {sellable.length > 0 ? <PlanPurchase plans={sellable} bank={bank} fripUrl={settings.fripUrl} /> : null}
       <PrefPickPurchase held={base} room={Math.max(0, PREF_PICK_LIMIT.MAX - base)} price={settings.prefPickPrice} bank={bank} />
     </>
   );

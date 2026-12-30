@@ -95,7 +95,7 @@ export function BulkStatusButton({ plans, members }: { plans: GrantPlan[]; membe
           }
         }}
       />
-      <button type="button" className="btn btn-sm btn-success text-nowrap" disabled={count === 0} onClick={() => setOpen(true)} title={count === 0 ? "상태를 바꿀 회원을 먼저 골라 주세요" : undefined}>
+      <button type="button" className="btn btn-sm btn-success text-nowrap" disabled={count === 0} onClick={() => { setGrant((prev) => ({ ...prev, method: EMPTY_APPROVE_GRANT.method })); setOpen(true); }} title={count === 0 ? "상태를 바꿀 회원을 먼저 골라 주세요" : undefined}>
         <i className="ti ti-user-check me-1" aria-hidden="true" />상태 변경{count > 0 ? ` (${count}명)` : ""}
       </button>
       {open ? createPortal(

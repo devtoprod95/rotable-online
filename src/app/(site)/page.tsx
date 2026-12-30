@@ -12,14 +12,14 @@ import { PublicHeader } from "@/features/site/components/PublicHeader";
 import { MemberAware } from "@/features/site/components/MemberAware";
 import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/form-ui";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MATCH_TICKET_RETURN_NOTICE, MATCH_WISH_WARNING } from "@/features/payment/domain/match-ticket";
-import { OPEN_EVENT, REFUND_POLICY_TEXT, lifetimeLabel } from "@/features/payment/domain/payment";
-import { getLifetimePrice } from "@/features/payment/server/repository";
+import { OPEN_EVENT, REFUND_POLICY_TEXT, formatPrice } from "@/features/payment/domain/payment";
+import { getOpenEventItems } from "@/features/marketing/server/repository";
 import { MAX_INTRODUCE, NO_REPLY_DAYS } from "@/features/introduction/domain/introduction-rules";
 import { GENDER, JOIN_MIN_HEIGHT, PREF_PICK_LIMIT, joinAgeText } from "@/features/member/domain/member-options";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_NAME_KO, getSiteUrl } from "@/features/site/domain/site";
 import { BRIDGE, COMPARE_COST_LABEL, COMPARE_NOTE, CREW, DOCS_PRIVATE_NOTE, EASY_POINTS, JOIN_DOCS, KEEP_CHOSEN, OWN_STRENGTHS, PREF_STORY, WORRIES, commonNotices, compareRows, joinPeople, mannerRules, privacyItems, standardSteps } from "@/features/marketing/domain/brand-story";
 import { PREF_ITEMS } from "@/features/member/domain/pref-items";
-import { feeText } from "@/features/marketing/domain/detail-page";
+import { startingFeeText } from "@/features/marketing/domain/detail-page";
 import { FIRST_COME } from "@/features/marketing/domain/open-event-limit";
 import { getOpenEventLimit } from "@/features/marketing/server/open-event";
 import { ServiceScreens } from "@/features/marketing/components/ServiceScreens";
@@ -130,7 +130,7 @@ const OFFLINE_EVENTS = [
 ];
 
 /** 운영진·강점·비교·심사·매너 문구의 원본은 brand-story.ts(판매 플랫폼 상세페이지와 같다). 사이트 가입은 신분증·직업 증명까지 받으므로 fixed=false. */
-const COMPARE  = compareRows("", false); // 비용 줄의 로테이블 칸(가장 싼 상품 = 평생소개권)은 DB 가격이라 LifetimeFee 로 따로 그린다
+const COMPARE  = compareRows("", false); // 비용 줄은 EventFee 에서 이벤트 최저가를 읽는다
 const STANDARD = standardSteps(false);
 const JOIN     = joinPeople(joinAgeText); // 랜딩은 해마다 바뀌는 출생연도 대신 나이로 적는다
 const PRIVACY  = privacyItems(false);
@@ -148,22 +148,19 @@ const H2             = "text-3xl font-extrabold tracking-tight text-balance brea
 const LEAD           = "mt-3 max-w-2xl text-base leading-relaxed text-pretty break-keep text-zinc-600";
 const CARD           = "rounded-3xl border border-brand-100 bg-white p-5 sm:p-6";
 
+/** 빌드 시 DB가 없어 요청 때 이벤트 가격을 읽는다. 비교표에는 가장 낮은 가격을 쓴다. */
+async function EventFee({ index }: { index?: number }) {
+  await connection();
+  const items = await getOpenEventItems();
+
+  return index === undefined ? startingFeeText(Math.min(...items.map((item) => item.price))) : formatPrice(items[index].price);
+}
+
 /**
  * 오픈 기간 이벤트의 선착순 문구(OPEN_EVENT_LIMIT 환경변수). 인원이 없으면 아무것도 그리지 않는다. 요청 때마다 읽는다(환경변수를 바꾸면 바로 반영).
  * banner = 이벤트 상자 안의 "선착순 N명" 강조(분홍 알약 + 마감되면 종료 안내), action = 회원가입 버튼 바로 위의 행동 유도 문구.
  * 모바일(375px): 알약과 문구가 줄바꿈되며 전체 폭을 쓴다.
  */
-/**
- * 평생소개권 가격 표기. 가격의 원본은 DB ticket_plans.price(결제 설정에서 고친다). 빌드에는 DB 가 없어 요청 때 읽는다(Suspense 안에서 쓴다).
- * short = 비교표처럼 "5천원" 꼴, 아니면 "5,000원".
- */
-async function LifetimeFee({ short = false, suffix = "" }: { short?: boolean; suffix?: string }) {
-  await connection();
-  const price = await getLifetimePrice();
-
-  return <>{short ? feeText(price) : lifetimeLabel(price)}{suffix}</>;
-}
-
 async function FirstCome({ part }: { part: "banner" | "action" }) {
   await connection();
 
@@ -261,7 +258,7 @@ export default function Home() {
                       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-extrabold text-brand-700" aria-hidden="true">{index + 1}</span>
                       <span className="text-sm font-bold leading-snug break-keep text-zinc-900 sm:text-base">{item.name}</span>
                     </span>
-                    <span className="text-xl font-extrabold text-brand-700 sm:text-2xl">{item.label ?? <Suspense><LifetimeFee /></Suspense>}</span>
+                    <span className="text-xl font-extrabold text-brand-700 sm:text-2xl">{<Suspense><EventFee index={index} /></Suspense>}</span>
                   </li>
                 ))}
               </ol>
@@ -377,7 +374,7 @@ export default function Home() {
                   <b className="col-span-3 bg-zinc-50 px-3 py-2 text-left text-sm font-extrabold text-zinc-900 sm:col-span-1 sm:bg-transparent sm:py-4 sm:text-center">{row.label}</b>
                   <span className="px-2 py-3 text-zinc-500 sm:py-4">{row.agency}</span>
                   <span className="px-2 py-3 text-zinc-500 sm:py-4">{row.app}</span>
-                  <span className="bg-brand-50 px-2 py-3 font-extrabold text-brand-700 sm:py-4">{row.label === COMPARE_COST_LABEL ? <Suspense><LifetimeFee short suffix="부터" /></Suspense> : row.ours}</span>
+                  <span className="bg-brand-50 px-2 py-3 font-extrabold text-brand-700 sm:py-4">{row.label === COMPARE_COST_LABEL ? <Suspense><EventFee /></Suspense> : row.ours}</span>
                 </div>
               ))}
             </div>
@@ -565,7 +562,7 @@ export default function Home() {
                     <li key={item.name}>
                       <h3 className="flex flex-wrap items-baseline gap-x-2 text-xl font-extrabold break-keep text-zinc-900">
                         <span>{index + 1}. {item.name}</span>
-                        <span className="text-brand-700">{item.label ?? <Suspense><LifetimeFee /></Suspense>}</span>
+                        <span className="text-brand-700">{<Suspense><EventFee index={index} /></Suspense>}</span>
                       </h3>
                       <p className="mt-1 text-base leading-relaxed break-keep text-zinc-600">{item.body}</p>
                     </li>

@@ -200,9 +200,9 @@ async function MemberStatus() {
       {/* 승인 완료 뒤 소개권 구매 전: 구매 안내로 보낸다(계좌이체·프립으로 구매하고 오픈채팅에 남기면 운영진이 지급한다). */}
       {active && !paid ? (
         <section className="card-soft rounded-3xl bg-white p-5">
-          <h2 className="text-base font-bold text-zinc-900">소개권을 구매해 주세요</h2>
+          <h2 className="text-base font-bold text-zinc-900">소개권을 신청해 주세요</h2>
           <p className="mb-4 mt-1 text-sm leading-relaxed text-zinc-500">
-            소개권과 함께 고를 선호 조건 수를 정해 구매해 주세요. 운영진이 확인하면 소개가 시작돼요.
+            주문 화면에서 오픈 이벤트와 소개권을 확인해 주세요. 신청하신 상품은 운영진이 확인한 뒤 넣어 드려요.
           </p>
           <Link href="/tickets" className={primaryButtonClass + " block text-center"}>
             소개권 보러 가기

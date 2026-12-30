@@ -12,7 +12,7 @@ const text    = (value: unknown, max: number): string | null => (typeof value ==
 /**
  * 결제 설정 저장: 매칭권 가격, 입금 계좌, 프립 링크, 소개권별 가격, 선호 조건 1개 추가 가격.
  * body: { matchTicketPrice, prefPickPrice, fripUrl, bankName, bankAccount, bankHolder, plans: [{ id, price }] }
- * 가격 0 = 아직 정하지 않음.
+ * 가격 0 = 평생소개권은 무료, 그 외에는 가격 미설정.
  */
 export async function PUT(request: Request) {
   const admin = await guardAdmin(ADMIN_PAGE.PAYMENTS);

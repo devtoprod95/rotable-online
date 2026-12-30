@@ -17,9 +17,11 @@ const kstDate       = (at: Date): string => new Date(at.getTime() + KST_OFFSET_M
 
 /** 수수료율 이력 전체(결제수단별 최신순). */
 export async function listFeeRates(): Promise<FeeRate[]> {
-  const rows = await prisma.paymentFeeRate.findMany({ orderBy: [{ method: "asc" }, { startsOn: "desc" }] });
+  const rows = await prisma.paymentFeeRate.findMany({ orderBy: { startsOn: "desc" } });
 
-  return rows.map((r) => ({ id: Number(r.id), method: r.method as PayMethod, ratePercent: r.ratePercent, startsOn: r.startsOn.toISOString().slice(0, 10) }));
+  return SALES_METHODS.flatMap((method) => rows
+    .filter((r) => r.method === method)
+    .map((r) => ({ id: Number(r.id), method, ratePercent: r.ratePercent, startsOn: r.startsOn.toISOString().slice(0, 10) })));
 }
 
 /** 수수료율을 넣는다. 같은 결제수단·시작일이 이미 있으면 비율만 바꾼다. */

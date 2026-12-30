@@ -36,7 +36,7 @@ export function DetailPriceEditor({ platform, platformName, options, disabled, o
   }
 
   async function save() {
-    const prices = editable.map((o) => ({ key: o.key, list: Number(draft[o.key].list || 0), price: Number(draft[o.key].price || 0) }));
+    const prices = editable.map((o) => ({ key: o.key, list: Number(draft[o.key].list || 0), price: draft[o.key].price === "" ? null : Number(draft[o.key].price) }));
 
     setSaving(true);
     try {
@@ -60,7 +60,7 @@ export function DetailPriceEditor({ platform, platformName, options, disabled, o
         {changed ? <span className="badge bg-orange-lt ms-2">저장 안 됨</span> : null}
       </summary>
       <div className="card-body d-flex flex-column gap-3">
-        <div className="text-secondary small">{platformName} 상품 옵션의 정가·판매가예요. 저장하면 상세페이지 기본 틀과 안내·초대 멘트에 새 가격이 들어가요. 정가를 0으로 두면 정가 없이 판매가만 보여요.</div>
+        <div className="text-secondary small">{platformName} 상품 옵션의 정가·판매가예요. 저장하면 상세페이지 기본 틀과 안내·초대 멘트에 새 가격이 들어가요. 정가를 0으로 두면 정가를 숨겨요. 이벤트 판매가가 0원이면 무료로 표시하고, Basic 이벤트 판매가는 랜딩에도 반영돼요.</div>
 
         {options.map((o) => {
           const d = draft[o.key];
@@ -85,7 +85,7 @@ export function DetailPriceEditor({ platform, platformName, options, disabled, o
                       <button type="button" className="btn btn-outline-secondary" disabled={disabled} onClick={() => { setTempText(String(lifetimePrice)); onTempLifetime(null); }}>되돌리기</button>
                     ) : null}
                   </div>
-                  <div className="form-hint small text-secondary mt-1">결제 설정 가격은 {feeText(lifetimePrice)}이에요. 여기서 바꾼 가격은 이 화면의 그림·글에만 쓰이고 저장되지 않아요(새로고침하면 돌아가요). 계속 쓰려면 결제 관리 → 결제 설정에서 바꿔 주세요.</div>
+                  <div className="form-hint small text-secondary mt-1">결제 설정에 표시되는 가격은 {feeText(lifetimePrice)}입니다. 여기서 바꾼 가격은 이 화면의 그림·글에만 쓰이고 저장되지 않아요(새로고침하면 돌아가요). 계속 쓰려면 결제 관리 → 결제 설정에서 바꿔 주세요.</div>
                 </div>
               ) : (
                 <>
@@ -97,7 +97,7 @@ export function DetailPriceEditor({ platform, platformName, options, disabled, o
                     </div>
                   </div>
                   <div className="col-6 col-md-3">
-                    <label className="form-label small mb-1">판매가</label>
+                    <label className="form-label small mb-1">판매가{o.group === "event" && d.price !== "" && Number(d.price) === 0 ? " (무료)" : ""}</label>
                     <div className="input-group">
                       <input className="form-control" inputMode="numeric" value={d.price} maxLength={String(DETAIL_PRICE_MAX).length} disabled={disabled || saving} aria-label={`${o.name} 판매가`} onChange={(e) => edit(o.key, "price", e.target.value)} />
                       <span className="input-group-text">원</span>

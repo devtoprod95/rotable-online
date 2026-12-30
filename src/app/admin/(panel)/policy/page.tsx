@@ -5,8 +5,8 @@ import { MobileToc } from "@/shared/components/admin/MobileToc";
 import { INTRO_INTERVAL_HOURS, MAX_INTRODUCE, NO_REPLY_DAYS, PREF_SAVE_DAYS, SUSPEND_REASON_NO_REPLY } from "@/features/introduction/domain/introduction-rules";
 import { MATCH_TICKET_DEADLINE_DAYS, MATCH_TICKET_POLICY, MUTUAL_VISIBLE_DAYS, SUSPEND_REASON_MATCH_UNPAID } from "@/features/payment/domain/match-ticket";
 import { AUTO_SUSPEND_HINT, PREF_PICK_LIMIT } from "@/features/member/domain/member-options";
-import { PURCHASE_REASONS, PAY_METHOD_LABEL, INTRO_RETURN_LABEL, OPEN_EVENT, lifetimeLabel } from "@/features/payment/domain/payment";
-import { getLifetimePrice } from "@/features/payment/server/repository";
+import { PURCHASE_REASONS, PAY_METHODS, PAY_METHOD_LABEL, INTRO_RETURN_LABEL, OPEN_EVENT, formatPrice } from "@/features/payment/domain/payment";
+import { getOpenEventItems } from "@/features/marketing/server/repository";
 import { PUSH_MESSAGE } from "@/features/push/domain/push";
 import { LOG_KEEP_DAYS, SYSTEM_JOBS } from "@/features/system/domain/system";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
@@ -53,7 +53,7 @@ export default function PolicyPage() {
 
 async function PolicyBody() {
   await requireAdminPage(null);
-  const lifetimePrice = await getLifetimePrice();
+  const eventItems = await getOpenEventItems();
 
   return (
     <>
@@ -94,7 +94,7 @@ async function PolicyBody() {
           <Part id="todo" no={2} title="운영진이 할 일" lead="자동으로 처리되지 않아 사람이 직접 해야 하는 일이에요.">
             <div className="d-flex flex-column gap-2">
               <Todo icon="user-check"     title="가입 심사"          where="회원 관리 → 심사 대기 회원"           body={`문토 신청자는 남녀 모두 오픈 이벤트 상품 하나를 무료로 지급하고, 여성 회원에게는 여기에 더해 매칭권 ${OPEN_EVENT.femaleMatchTickets}장도 무료로 지급해요(명목 ‘${OPEN_EVENT.reason}’, 문토 상세페이지에 약속한 혜택). 승인하면서 필요하면 소개권·매칭권을 함께 지급해요. 선호 조건을 따로 결제받으면 지급 → 선호 조건에서 추가 개수와 받은 금액을 넣어요.`} />
-              <Todo icon="brand-kakao-talk" title="구매 확인 → 지급" where="카카오톡 오픈채팅 → 회원 상세 → 지급" body={`회원이 남긴 입금자명·상품(프립은 리뷰 인증)을 확인하고, 받은 금액과 결제수단(${PAY_METHOD_LABEL.bank}·${PAY_METHOD_LABEL.frip}·${PAY_METHOD_LABEL.munto})을 넣어 지급해요. 이 금액이 매출 화면에 합산되고, 지급해야 주문 내역이 생겨요.`} />
+              <Todo icon="brand-kakao-talk" title="구매 확인 → 지급" where="카카오톡 오픈채팅 → 회원 상세 → 지급" body={`회원이 남긴 입금자명·상품(프립은 리뷰 인증)을 확인하고, 받은 금액과 결제수단(${PAY_METHODS.map((method) => PAY_METHOD_LABEL[method]).join("·")})을 넣어 지급해요. 이 금액이 매출 화면에 합산되고, 지급해야 주문 내역이 생겨요.`} />
               <Todo icon="heart-handshake" title="소개하기"          where="회원 목록 → 소개하기"                body="회원이 결제 후 선호 조건 화면에서 선호 조건을 저장해야 소개할 수 있어요(0개 저장도 가능). 저장 전에는 목록에 ‘선호 조건 저장 전’으로 보여요. 한 번에 지금 소개권의 남은 소개 수까지만 돼요." />
               <Todo icon="robot" title="자동 소개(참고)" where="서버 → 예약 작업 → 자동 소개" tone="blue" body={`소개가 필요한 회원(회원 목록의 ‘소개 필요’)에게 매일 9~21시 매시 5분에 시스템 추천(선호 조건을 모두 충족한 분)을 최대 ${MAX_INTRODUCE}명까지 자동으로 소개해요. 마지막 소개 후 ${INTRO_INTERVAL_HOURS / 24}일이 지나야 하고, 답하지 않은 받은 소개가 남았거나 추천할 분이 없거나 매칭권 미구매로 묶인 회원은 건너뛰어요. 후보가 모자라면 있는 만큼만 소개해요. 소개하면 회원에게 푸시가 가고, 운영진 텔레그램에 소개 정보(누구에게 누구를 소개했는지)가 와요. 운영진은 자동 소개와 별개로 직접 더 소개할 수도 있어요.`} />
               <Todo icon="receipt-refund" title="매칭권 환불"        where="환불 · 반환 메뉴"                     body="회원이 환불을 요청했을 때만. 환불은 구매일로부터 30일 이내, 서비스 제공 전에만 돼요(환불 규정). 상대가 사지 않아 연결되지 못한 매칭권은 환불이 아니라 자동으로 되돌려줘요." />
@@ -175,7 +175,7 @@ async function PolicyBody() {
           <Part id="pay" no={6} title="구매·지급" lead="서비스는 결제를 받지 않아요. 회원은 안내만 받고, 운영진이 확인해서 지급해요.">
             <Flow
               steps={[
-                { icon: "building-bank",    title: "회원 구매",      note: "계좌이체 또는 프립" },
+                { icon: "building-bank",    title: "회원 구매",      note: "프립 또는 계좌이체" },
                 { icon: "brand-kakao-talk", title: "오픈채팅에 남김", note: "입금자명·상품 / 리뷰 인증" },
                 { icon: "gift",             title: "운영진 지급",    note: "회원 상세 → 지급" },
                 { icon: "receipt",          title: "주문 내역 생김", note: "회원·관리자 모두" },
@@ -185,9 +185,9 @@ async function PolicyBody() {
             <div className="alert alert-info mt-3 mb-0">
               <b>{OPEN_EVENT.title}</b> ({OPEN_EVENT.period}): 랜딩에 아래 상품 중 택1로 안내 중이에요. 자동 지급은 없어요.
               <ul className="my-1">
-                {OPEN_EVENT.items.map((item, index) => <li key={item.name}>{index + 1}. {item.name} {item.label ?? lifetimeLabel(lifetimePrice)} → {item.grant} 지급</li>)}
+                {eventItems.map((item, index) => <li key={item.name}>{index + 1}. {item.name} {formatPrice(item.price)} → {item.grant} 지급</li>)}
               </ul>
-              구매를 확인하면 승인할 때 &ldquo;함께 지급&rdquo;(또는 회원 상세 → 지급)에서 명목 &ldquo;{OPEN_EVENT.reason}&rdquo;으로 넣어 주세요.
+              신청을 확인하면 무료 상품은 받은 금액을 0원으로 두고, 승인할 때 &ldquo;함께 지급&rdquo;(또는 회원 상세 → 지급)에서 명목 &ldquo;{OPEN_EVENT.reason}&rdquo;으로 넣어 주세요.
               평생소개권은 한 계정에 한 번만 지급되고(이미 받은 회원은 건너뜀), 재가입한 계정은 다시 받을 수 있어요.
             </div>
             <h4 className="mt-4 mb-2">매칭권 구매 전 회원에게 보이는 안내</h4>

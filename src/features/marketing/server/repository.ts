@@ -1,4 +1,6 @@
 import "server-only";
+import { cache } from "react";
+import { OPEN_EVENT } from "@/features/payment/domain/payment";
 import { DETAIL_LIMITS, DETAIL_PLATFORMS, DETAIL_PRICE_MAX, editableDefs, isDetailPlatform, resolveOptions, type DetailOption, type DetailPlatform, type DetailPriceRow } from "@/features/marketing/domain/detail-page";
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/shared/server/prisma";
@@ -117,6 +119,16 @@ export async function getPlatformOptions(platform: DetailPlatform): Promise<Deta
   return resolveOptions(defs, rows.map((r) => ({ key: r.optionKey, list: r.listPrice, price: r.price })), lifetimePrice);
 }
 
+/** 랜딩·주문·문의·운영 정책이 같은 이벤트 가격을 쓴다. 한 요청 안에서는 한 번만 읽는다. */
+export const getOpenEventItems = cache(async () => {
+  const options = await getPlatformOptions("frip");
+
+  return OPEN_EVENT.items.map((item) => ({
+    ...item,
+    price: options.find((o) => o.key === item.key)!.price,
+  }));
+});
+
 export type PlatformPricesInput = { platform: DetailPlatform; prices: DetailPriceRow[] };
 
 /** 입력 확인. 그 플랫폼에서 고칠 수 있는 옵션의 가격이 빠짐없이 있어야 한다. 통과하면 다듬은 값, 아니면 안내 문구. */
@@ -124,18 +136,18 @@ export function parsePlatformPrices(body: Record<string, unknown>): PlatformPric
   if (!isDetailPlatform(body.platform)) {
     return "플랫폼을 다시 골라 주세요.";
   }
-  const keys = editableDefs(DETAIL_PLATFORMS[body.platform].optionDefs).map((d) => d.key);
+  const defs = editableDefs(DETAIL_PLATFORMS[body.platform].optionDefs);
   const rows = Array.isArray(body.prices) ? body.prices : [];
   const prices: DetailPriceRow[] = [];
 
-  for (const key of keys) {
+  for (const { key, group } of defs) {
     const row   = rows.find((r): r is Record<string, unknown> => typeof r === "object" && r !== null && (r as Record<string, unknown>).key === key);
     const list  = row?.list;
     const price = row?.price;
     const valid = (n: unknown, min: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= min && n <= DETAIL_PRICE_MAX;
 
-    if (!valid(list, 0) || !valid(price, 1)) {
-      return `가격은 판매가 1원 이상, 정가 0원(없음) 이상의 숫자로 적어 주세요(최대 ${DETAIL_PRICE_MAX.toLocaleString("ko-KR")}원).`;
+    if (!valid(list, 0) || !valid(price, group === "event" ? 0 : 1)) {
+      return `정가는 0원 이상, 판매가는 이벤트 상품 0원 이상, 그 외 1원 이상으로 적어 주세요(최대 ${DETAIL_PRICE_MAX.toLocaleString("ko-KR")}원).`;
     }
     if (list !== 0 && list < price) {
       return "정가는 판매가보다 낮을 수 없어요. 정가가 없으면 0으로 두세요.";

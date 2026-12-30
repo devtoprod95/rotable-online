@@ -1,4 +1,4 @@
-import { DETAIL_PLATFORMS, feeText, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
+import { DETAIL_PLATFORMS, feeText, hasFreeEvent, type DetailOption, type DetailPlatform } from "@/features/marketing/domain/detail-page";
 import { FIRST_COME } from "@/features/marketing/domain/open-event-limit";
 import { trackedUrl } from "@/features/marketing/domain/traffic-source";
 import { OPEN_EVENT } from "@/features/payment/domain/payment";
@@ -10,13 +10,13 @@ import { GENDER, GENDER_OPTIONS, JOIN_MIN_HEIGHT, REGION_OPTIONS, joinBirthYearT
 /**
  * 판매·초대 플랫폼(프립·문토·네이버) 채팅방에서 회원에게 보내는 안내 멘트. 플랫폼마다 인사 문구가 다르다.
  * 구성: 인사 → 안내 사이트(강조) → 가입 조건 → 소개가 늦어질 수 있다는 안내 → 추가 문의는 메시지로.
- * 구매한 플랫폼(프립, 무료 아님): 구매한 분께 ① 미회원이면 안내 사이트에서 가입 ② 리뷰 작성 후 스크린샷 인증 ③ 확인 뒤 구매한 상품을 운영진이 넣어 주는 순서를 안내한다.
+ * 프립 유료 상품: 구매한 분께 ① 미회원이면 안내 사이트에서 가입 ② 리뷰 작성 후 스크린샷 인증 ③ 확인 뒤 구매한 상품을 운영진이 넣어 주는 순서를 안내한다.
  * 무료 이벤트 플랫폼(freeEvent, 문토·네이버): 오픈 기간 이벤트 상품 중 하나를 무료로 주고, 사이트에서 가입한 뒤 원하는 상품을 말하면 운영진이 무료로 넣어 준다고 밝힌다.
  * 안내 사이트 주소에는 플랫폼 이름의 ?src= 가 자동으로 붙는다(유입 경로 추적, traffic-source.ts).
  * 숫자·조건은 서비스의 원본 상수를 읽는다(가입 조건·이벤트 구성·참가비·오픈 초기 안내).
  * 문구는 관리자 화면(채팅방 안내 멘트)에서 고친 뒤 복사해 쓴다. 저장하지 않는다.
  */
-export function buildChatGuide({ platform, url: baseUrl, year, limit = null, lifetimePrice }: { platform: DetailPlatform; url: string; year: number; limit?: number | null; lifetimePrice: number }): string {
+export function buildChatGuide({ platform, url: baseUrl, year, limit = null, lifetimePrice, options = [] }: { options?: readonly DetailOption[]; platform: DetailPlatform; url: string; year: number; limit?: number | null; lifetimePrice: number }): string {
   const url   = trackedUrl(baseUrl, platform); // 주소 끝에 ?src=플랫폼 을 붙여 유입 경로를 센다
   const info  = DETAIL_PLATFORMS[platform];
   const fixed = info.fixedFee;
@@ -30,7 +30,8 @@ export function buildChatGuide({ platform, url: baseUrl, year, limit = null, lif
     return `· ${name}: ${joinBirthYearText(gender, year)}${height ? `, 키 ${height}cm 이상` : ""}`;
   });
 
-  const greeting = info.freeEvent
+  const isFree   = info.freeEvent || hasFreeEvent(options);
+  const greeting = isFree
     ? [
       "안녕하세요 😊 로테이블입니다.",
       `${info.name}에서 신청해 주셔서 감사합니다!`,
@@ -61,7 +62,7 @@ export function buildChatGuide({ platform, url: baseUrl, year, limit = null, lif
     "━━━━━━━━━━━━━━",
     "📌 안내 사이트 (꼭 확인해 주세요!)",
     `👉 ${url}`,
-    ...(info.freeEvent ? [`✅ 사이트에서 가입하신 뒤, ${claimWhere(info)}원하시는 혜택(1번 또는 2번)을 말씀해 주세요.`, "   확인 후 운영진이 무료로 넣어 드려요!"] : []),
+    ...(isFree ? [`✅ 사이트에서 가입하신 뒤, ${claimWhere(info)}원하시는 혜택(1번 또는 2번)을 말씀해 주세요.`, "   확인 후 운영진이 무료로 넣어 드려요!"] : []),
     "━━━━━━━━━━━━━━",
     "",
     "📋 가입 조건",
@@ -92,7 +93,7 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true, limit 
   const label = feeText(fee);
 
   // free(무료 타입, 무료 이벤트 플랫폼은 늘 무료): 오픈 기간 이벤트 상품 중 하나를 무료로 준다고 안내한다. 구성은 OPEN_EVENT.items 를 그대로 읽는다.
-  const isFree = free || info.freeEvent;
+  const isFree = free || info.freeEvent || hasFreeEvent(options);
   const offer  = isFree
     ? [`🎁 이번 ${OPEN_EVENT.title}(${OPEN_EVENT.period})로 아래 중 하나를 무료로 드려요.`, ...freeEventLines()].join("\n")
     : fixed
@@ -127,7 +128,7 @@ export function buildInviteMessage({ platform, url: baseUrl, free = true, limit 
       ? [`✅ 가입하신 뒤 ${claimWhere(info)}원하시는 혜택(1번 또는 2번)을 말씀해 주시면 무료로 넣어 드려요!`]
       : fixed
       ? []
-      : [`✅ ${info.name}에서 원하시는 혜택(1번 또는 2번)을 구매하신 뒤 가입해 주시면,`, "   확인 후 운영진이 직접 넣어 드려요!"]),
+      : [`✅ ${info.name}에서 원하시는 혜택(1번 또는 2번)을 신청하신 뒤 가입해 주시면,`, "   확인 후 운영진이 직접 넣어 드려요!"]),
     "━━━━━━━━━━━━━━",
   ];
 
@@ -416,7 +417,9 @@ function freeEventLines(): string[] {
  * 한 줄 구성은 서비스의 원본(OPEN_EVENT.items)을 읽고, 가격은 그 플랫폼 상품 옵션(options 의 event 그룹, 같은 순서. 가격 원본은 DB marketing_platform_prices)을 읽는다.
  */
 function paidEventLines(all: readonly DetailOption[]): string[] {
-  const options = all.filter((o) => o.group === "event");
+  return OPEN_EVENT.items.map((item, i) => {
+    const option = all.find((o) => o.key === item.key);
 
-  return OPEN_EVENT.items.map((item, i) => `${numberMark(i)} ${item.name}${options[i] ? ` (${feeText(options[i].price)})` : ""}: ${item.short}`);
+    return `${numberMark(i)} ${item.name}${option ? ` (${feeText(option.price)})` : ""}: ${item.short}`;
+  });
 }
