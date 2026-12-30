@@ -449,6 +449,13 @@ model AdminSession {
   @@map("admin_sessions")
 }
 
+model SystemJobPause {
+  jobKey   String   @id @map("job_key") @db.VarChar(50)
+  pausedAt DateTime @default(now()) @map("paused_at") @db.Timestamptz(6)
+
+  @@map("system_job_pauses")
+}
+
 model SystemJobRun {
   id         BigInt    @id @default(autoincrement())
   jobKey     String    @map("job_key") @db.VarChar(50)

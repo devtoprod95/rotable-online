@@ -206,7 +206,7 @@ async function PolicyBody() {
             </div>
           </Part>
 
-          <Part id="jobs" no={8} title="예약 작업" lead={`서버가 정해진 시각에 자동으로 실행해요. 결과는 서버 대시보드에서 보고, 기록은 ${LOG_KEEP_DAYS}일 보관해요.`}>
+          <Part id="jobs" no={8} title="예약 작업" lead={`서버 대시보드에서 작업별로 자동 실행을 켜거나 끄고 실행 결과를 확인할 수 있어요. 실행 기록은 ${LOG_KEEP_DAYS}일 보관해요.`}>
             <div className="d-flex flex-column gap-2">
               {SYSTEM_JOBS.map((job) => (
                 <div key={job.key} className="adm-policy-case">

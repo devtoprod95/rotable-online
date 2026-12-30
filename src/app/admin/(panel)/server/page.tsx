@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/shared/components/admin/AutoRefresh";
 import { JobRunButton } from "@/features/system/components/JobRunButton";
+import { JobScheduleSwitch } from "@/features/system/components/JobScheduleSwitch";
 import { LogClearButton } from "@/features/system/components/LogClearButton";
 import { AdminPage, EmptyState, Pagination, Section, TableSkeleton } from "@/shared/components/admin/ui";
 import {
@@ -19,7 +20,7 @@ import { ADMIN_MENU, menuLeaves } from "@/features/admin/domain/admin-pages";
 import { formatDateTime } from "@/shared/lib/format-date";
 import { buildQuery, parsePage } from "@/shared/lib/pagination";
 import { listOnlineAdmins } from "@/features/admin/server/presence";
-import { countLogsSince, lastRunsOf, listLogs, listRunsPage, migrationSummary, tableStats } from "@/features/system/server/repository";
+import { countLogsSince, lastRunsOf, listLogs, listRunsPage, migrationSummary, pausedJobKeys, tableStats } from "@/features/system/server/repository";
 import { getQueueStatus, queueMode } from "@/features/system/server/queue";
 import { nextRunOf } from "@/features/system/server/scheduler";
 import { requireAdminPage } from "@/features/admin/server/admin-session";
@@ -89,7 +90,7 @@ async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<
   const runPage = parsePage((await searchParams).runPage);
 
   const since24h = msAgo(86_400_000);
-  const [status, checks, queue, tables, migrations, runs, slow, errors, errorCount, slowCount, lastRuns, onlineAdmins] = await Promise.all([
+  const [status, checks, queue, tables, migrations, runs, slow, errors, errorCount, slowCount, lastRuns, onlineAdmins, paused] = await Promise.all([
     getServerStatus(),
     checkConnections(),
     getQueueStatus(),
@@ -102,6 +103,7 @@ async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<
     safe(countLogsSince(SYSTEM_LOG_KIND.SLOW_QUERY, since24h)),
     safe(lastRunsOf(SYSTEM_JOBS.map((job) => job.key))),
     listOnlineAdmins(),
+    safe(pausedJobKeys()),
   ]);
 
   const mode        = queueMode();
@@ -197,11 +199,17 @@ async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<
       </Section>
 
       <Section title="예약 작업 (스케줄)" icon="clock-play">
+        {paused === null ? (
+          <div className="alert alert-warning mb-0">자동 실행 설정을 불러오지 못했어요. DB 연결과 071 마이그레이션 적용 여부를 확인해 주세요.</div>
+        ) : (
+          <div className="px-3 py-2 small text-secondary">자동 실행을 끄면 다음 예약부터 건너뛰어요. 진행 중인 작업은 끝까지 실행되고, 꺼 둔 작업도 [지금 실행]으로 한 번 실행할 수 있어요.</div>
+        )}
         <ResponsiveRecords
-          columns={["작업", "주기", "다음 실행", "마지막 실행"]}
+          columns={["작업", "자동 실행", "주기", "다음 실행", "마지막 실행"]}
           rows={SYSTEM_JOBS.map((job, index) => {
-            const last = lastRuns?.[index] ?? null;
-            const next = nextRunOf(job.cron);
+            const last    = lastRuns?.[index] ?? null;
+            const enabled = paused === null ? null : !paused.has(job.key);
+            const next    = enabled ? nextRunOf(job.cron) : null;
 
             return {
               key:    job.key,
@@ -211,8 +219,9 @@ async function ServerDashboard({ searchParams }: { searchParams: Promise<Record<
                   <div className="fw-bold">{job.label}</div>
                   <div className="text-secondary small fw-normal">{job.description}</div>
                 </>,
+                enabled === null ? "확인 불가" : <JobScheduleSwitch jobKey={job.key} label={job.label} enabled={enabled} />,
                 job.when,
-                next ? formatDateTime(next) : "-",
+                enabled === false ? <span className="text-secondary text-nowrap">중지됨</span> : next ? formatDateTime(next) : "-",
                 last ? (
                   <>
                     <RunBadge run={last} />

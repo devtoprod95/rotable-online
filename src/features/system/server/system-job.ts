@@ -10,12 +10,16 @@ export type RunJobResult = { ok: true; message: string } | { ok: false; message:
 
 /** 예약 작업 하나를 실행하고 결과를 system_job_runs 에 남긴다. 예약(croner)과 관리자의 [지금 실행]이 같은 함수를 쓴다. */
 export async function runJob(key: SystemJobKey, trigger: "schedule" | "manual"): Promise<RunJobResult> {
-  let runId: number | null;
+  let runId: Awaited<ReturnType<typeof claimRun>>;
 
   try {
     runId = await claimRun(key, trigger);
   } catch (error) {
-    return { ok: false, message: `실행을 시작하지 못했어요. 마이그레이션(024)을 했는지 확인해 주세요. (${error instanceof Error ? error.message : String(error)})`.slice(0, 300) };
+    return { ok: false, message: `실행을 시작하지 못했어요. (${error instanceof Error ? error.message : String(error)})`.slice(0, 300) };
+  }
+
+  if (runId === "paused") {
+    return { ok: true, message: "자동 실행이 꺼져 있어 이번 예약을 건너뛰었어요." };
   }
 
   if (runId === null) {

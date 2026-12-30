@@ -1,6 +1,6 @@
 /**
  * 서버 대시보드(/admin/server)가 쓰는 이름·기준값. 단일 저장소.
- * 예약 작업의 목록·주기는 여기서만 정하고, DB(system_job_runs)에는 실행 결과만 쌓는다.
+ * 예약 작업의 목록·주기는 여기서만 정한다. DB에는 자동 실행을 끈 작업(system_job_pauses)과 실행 기록(system_job_runs)을 둔다.
  * 새 예약 작업을 만들면 SYSTEM_JOBS 에 항목을 넣고 src/features/system/server/jobs.ts 에 같은 key 의 실행 함수를 만든다.
  */
 
